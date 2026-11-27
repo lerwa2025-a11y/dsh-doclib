@@ -105,6 +105,18 @@ window.__ModuleLoader__.load({
         vaultDeleteDirWarn: '文件夹里的所有内容会一起移入回收站',
         vaultFormatBoldSample: '加粗文字',
         vaultFormatCodeSample: '代码',
+        mdCtxParagraph: '正文',
+        mdCtxHeading: '标题',
+        mdCtxBold: '加粗',
+        mdCtxItalic: '斜体',
+        mdCtxCode: '行内代码',
+        mdCtxQuote: '引用',
+        mdCtxBullet: '无序列表',
+        mdCtxTodo: '待办事项',
+        mdCtxHr: '分隔线',
+        mdCtxCopy: '复制',
+        mdCtxPaste: '粘贴为纯文本',
+        mdCtxItalicSample: '斜体文字',
         // ── [t7 视觉主题] ──
         readerBg: '背景',
         readerBgAuto: '默认',
@@ -142,6 +154,8 @@ window.__ModuleLoader__.load({
         assistIdle: '空闲',
         assistRunning: '运行中',
         assistOpen: '打开会话',
+        assistSessionMenu: '会话',
+        assistOpenFull: '打开完整会话',
         /* 助手栏收起（2026-11-18 大王要求：写作助手能收起到侧边） */
         assistCollapse: '收起侧边栏',
         assistFold: '往下收助手',
@@ -149,7 +163,7 @@ window.__ModuleLoader__.load({
         assistYou: '我',
         assistAi: '助手',
         assistHistoryLoading: '读取对话中…',
-        assistHistoryEmpty: '还没有对话。问一句试试，或点上面的「打开会话」。',
+        assistHistoryEmpty: '还没有对话。问一句试试，或点上面的「会话」打开完整对话。',
         assistHistoryMore: '只显示最近 80 条，更早的请点「打开会话」查看。',
         assistExpand: '展开侧边栏',
         assistNew: '新会话',
@@ -157,9 +171,6 @@ window.__ModuleLoader__.load({
         assistConfirmArchive: '确认归档？',
         assistSend: '发送',
         assistNoService: '当前环境没有会话服务，发不出去',
-        assistCreateSession: 'New session',
-        assistDeleteSession: 'Archive',
-        assistDeleting: 'Archiving…',
         /* 会话区常驻（2026-11-18） */
         assistCreateSession: '新建会话',
         assistDeleteSession: '归档',
@@ -173,7 +184,6 @@ window.__ModuleLoader__.load({
         assistSkillSearch: '搜索技能',
         assistSkillManage: '管理技能…',
         assistSkillNoMatch: '没有匹配的技能',
-        assistSkillEmpty: '没有可手动调用的技能（都关了或只在模型侧）。',
         assistSkillEmpty: '没有可用技能',
         assistModelLoading: '模型加载中…',
         assistModelEmpty: '没有可用模型',
@@ -231,6 +241,9 @@ window.__ModuleLoader__.load({
         copyEmptyDir: '库里还没有「文案」文件夹',
         copyEmptyDirSub: '新建一篇稿件，或在库根建一个「文案」文件夹放 .md 稿件',
         copyEmptyList: '没有找到稿件',
+        copyPickFirst: '在左边选一篇稿件',
+        copyPickFirstSub: '左边是按目录排的文案稿件；点开一篇就能在这里继续写，也可以新建一篇。',
+        searchClear: '清空搜索',
         copyNoMatch: '没有匹配的稿件',
         copyAll: '全部',
         copyUntitled: '未命名稿件',
@@ -492,6 +505,18 @@ window.__ModuleLoader__.load({
         vaultDeleteDirWarn: 'everything inside will be moved to trash too',
         vaultFormatBoldSample: 'bold text',
         vaultFormatCodeSample: 'code',
+        mdCtxParagraph: 'Body',
+        mdCtxHeading: 'Heading',
+        mdCtxBold: 'Bold',
+        mdCtxItalic: 'Italic',
+        mdCtxCode: 'Inline code',
+        mdCtxQuote: 'Quote',
+        mdCtxBullet: 'Bullet list',
+        mdCtxTodo: 'To-do',
+        mdCtxHr: 'Divider',
+        mdCtxCopy: 'Copy',
+        mdCtxPaste: 'Paste plain text',
+        mdCtxItalicSample: 'italic text',
         // ── [t7 视觉主题] ──
         readerBg: 'Background',
         readerBgAuto: 'Default',
@@ -529,13 +554,15 @@ window.__ModuleLoader__.load({
         assistIdle: 'Idle',
         assistRunning: 'Running',
         assistOpen: 'Open session',
+        assistSessionMenu: 'Session',
+        assistOpenFull: 'Open full session',
         assistCollapse: 'Collapse sidebar',
         assistFold: 'Fold assistant',
         assistUnfold: 'Unfold assistant',
         assistYou: 'You',
         assistAi: 'Assistant',
         assistHistoryLoading: 'Loading conversation…',
-        assistHistoryEmpty: 'No messages yet. Ask something, or open the session.',
+        assistHistoryEmpty: 'No messages yet. Ask something, or use "Session" above.',
         assistHistoryMore: 'Showing the latest 80 messages. Open the session for older ones.',
         assistExpand: 'Expand sidebar',
         assistNew: 'New session',
@@ -543,6 +570,9 @@ window.__ModuleLoader__.load({
         assistConfirmArchive: 'Archive?',
         assistSend: 'Send',
         assistNoService: 'No session service here; cannot send',
+        assistCreateSession: 'New session',
+        assistDeleteSession: 'Archive',
+        assistDeleting: 'Archiving…',
         assistSendFailed: 'Send failed: ',
         assistNeedWorkspace: 'Pick a workspace folder from the top bar first; this workbench needs one to hold a session',
         assistModel: 'Model',
@@ -552,7 +582,6 @@ window.__ModuleLoader__.load({
         assistSkillSearch: 'Search skills',
         assistSkillManage: 'Manage skills…',
         assistSkillNoMatch: 'No matching skills',
-        assistSkillEmpty: 'No user-invocable skills.',
         assistSkillEmpty: 'No skills',
         assistModelLoading: 'Loading models…',
         assistModelEmpty: 'No models available',
@@ -607,6 +636,9 @@ window.__ModuleLoader__.load({
         copyEmptyDir: 'No "文案" folder in this library yet',
         copyEmptyDirSub: 'Create a draft, or add a "文案" folder with .md files to the library root',
         copyEmptyList: 'No drafts found',
+        copyPickFirst: 'Pick a draft on the left',
+        copyPickFirstSub: 'Pick any draft in the tree on the left to keep writing, or create a new one.',
+        searchClear: 'Clear search',
         copyNoMatch: 'No matching drafts',
         copyAll: 'All',
         copyUntitled: 'Untitled draft',
@@ -2192,6 +2224,12 @@ function useScrollMemo(bucket, selector, ready) {
              图片行里的路径换成本地 /raw 地址（不给就只显示语法、不出缩略图）。 */
           const uploadImage = config.uploadImage
           const imageSrc = config.imageSrc
+          const readOnly = config.readOnly === true
+          const t = typeof config.t === 'function' ? config.t : (key) => key
+          /* 编辑区右键菜单（2026-11-26）：只在可编辑区域触发，电子书等只读区严格隔离 */
+          const [ctxMenu, setCtxMenu] = useState(null)
+          const ctxMenuRef = useRef(null)
+          ctxMenuRef.current = ctxMenu
 
           /* draft 的最新值：事件回调拿到的 props 可能是上一轮的，统一从这里读 */
           const draftRef = useRef(draft)
@@ -2318,7 +2356,254 @@ function useScrollMemo(bucket, selector, ready) {
 
           /* ── 结构变更一律不让浏览器做 ── */
 
+          /* 点菜单外或滚动时自动收起右键菜单 */
+          useEffect(() => {
+            if (ctxMenu === null) return undefined
+            if (typeof document === 'undefined') return undefined
+            const onDown = (event) => {
+              const target = event && event.target
+              if (target && typeof target.closest === 'function' && target.closest('.md-ctxmenu') !== null) return
+              setCtxMenu(null)
+            }
+            const onScroll = () => setCtxMenu(null)
+            document.addEventListener('mousedown', onDown)
+            document.addEventListener('scroll', onScroll, true)
+            return () => {
+              document.removeEventListener('mousedown', onDown)
+              document.removeEventListener('scroll', onScroll, true)
+            }
+          }, [ctxMenu])
+
+          const onContextMenu = (event) => {
+            if (readOnly) return
+            const node = el()
+            if (!node) return
+            event.preventDefault()
+            event.stopPropagation()
+            const source = draftRef.current
+            const sel = mdSelectionGlobal(node)
+            const fallbackAt = Math.max(0, Math.min(caretRef.current, source.length))
+            const start = sel ? sel.start : fallbackAt
+            const end = sel ? sel.end : fallbackAt
+            const line = mdSpotOfGlobal(source, start).line
+            const rawLine = mdLineTextOf(source, line)
+            const hMatch = /^(#{1,6})[ \t]+/.exec(rawLine)
+            const headingLevel = hMatch ? hMatch[1].length : 0
+            const menuW = 248
+            const menuH = 340
+            const vw = typeof window !== 'undefined' ? window.innerWidth : 1920
+            const vh = typeof window !== 'undefined' ? window.innerHeight : 1080
+            const x = Math.min(event.clientX, Math.max(8, vw - menuW - 8))
+            const y = Math.min(event.clientY, Math.max(8, vh - menuH - 8))
+            setCtxMenu({ x, y, start, end, line, headingLevel, hasSel: end > start })
+          }
+
+          const applyMenuAction = (kind, arg) => {
+            const ctx = ctxMenuRef.current
+            setCtxMenu(null)
+            if (readOnly || ctx === null) return
+            const node = el()
+            if (!node) return
+            const source = draftRef.current
+            const start = Math.max(0, Math.min(ctx.start, source.length))
+            const end = Math.max(start, Math.min(ctx.end, source.length))
+            const lineRange = () => {
+              const from = source.lastIndexOf('\n', start - 1) + 1
+              const probeEnd = end > start && source.charAt(end - 1) === '\n' ? end - 1 : end
+              const nlAfter = source.indexOf('\n', probeEnd)
+              const to = nlAfter === -1 ? source.length : nlAfter
+              return { from, to, lines: source.slice(from, to).split('\n') }
+            }
+            if (kind === 'copy') {
+              const copied = end > start ? source.slice(start, end) : mdLineTextOf(source, ctx.line)
+              if (copied !== '') void writeClipboard(copied)
+              return
+            }
+            if (kind === 'paste') {
+              if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+                void navigator.clipboard.readText().then((clip) => {
+                  if (typeof clip !== 'string' || clip === '') return
+                  const res = mdPasteInto(node, draftRef.current, clip, { caret: start })
+                  if (res.draft === draftRef.current) return
+                  pushUndo()
+                  commit(res.draft, res.caret)
+                }).catch(() => {})
+              }
+              return
+            }
+            if (kind === 'heading') {
+              const level = typeof arg === 'number' ? Math.max(0, Math.min(6, arg)) : 0
+              const rng = lineRange()
+              const single = rng.lines.length === 1
+              const outLines = rng.lines.map((lineText) => {
+                const existing = /^(#{1,6})[ \t]+/.exec(lineText)
+                const currentLv = existing ? existing[1].length : 0
+                const body = existing ? lineText.slice(existing[0].length) : lineText
+                if (level === 0) return body
+                if (single && currentLv === level) return body
+                if (!single && body.trim() === '') return lineText
+                return '#'.repeat(level) + ' ' + body
+              })
+              const joined = outLines.join('\n')
+              const next = source.slice(0, rng.from) + joined + source.slice(rng.to)
+              if (next === source) return
+              pushUndo()
+              commit(next, rng.from + joined.length)
+              return
+            }
+            if (kind === 'bold' || kind === 'italic' || kind === 'code') {
+              const mark = kind === 'bold' ? '**' : (kind === 'italic' ? '*' : String.fromCharCode(96))
+              const mLen = mark.length
+              const sample = kind === 'bold' ? t('vaultFormatBoldSample') : (kind === 'italic' ? t('mdCtxItalicSample') : t('vaultFormatCodeSample'))
+              let next = source
+              let caret = start
+              if (end > start) {
+                const picked = source.slice(start, end)
+                const innerDouble = kind === 'italic' && picked.startsWith('**') && picked.endsWith('**')
+                const outerDouble = kind === 'italic' && start >= 2 && source.slice(start - 2, start) === '**' && source.slice(end, end + 2) === '**'
+                if (!innerDouble && picked.length >= mLen * 2 && picked.startsWith(mark) && picked.endsWith(mark)) {
+                  const unwrapped = picked.slice(mLen, picked.length - mLen)
+                  next = source.slice(0, start) + unwrapped + source.slice(end)
+                  caret = start + unwrapped.length
+                } else if (!outerDouble && start >= mLen && source.slice(start - mLen, start) === mark && source.slice(end, end + mLen) === mark) {
+                  next = source.slice(0, start - mLen) + picked + source.slice(end + mLen)
+                  caret = start - mLen + picked.length
+                } else {
+                  next = source.slice(0, start) + mark + picked + mark + source.slice(end)
+                  caret = start + mLen + picked.length + mLen
+                }
+              } else {
+                next = source.slice(0, start) + mark + sample + mark + source.slice(end)
+                caret = start + mLen + sample.length
+              }
+              if (next === source) return
+              pushUndo()
+              commit(next, caret)
+              return
+            }
+            if (kind === 'quote' || kind === 'ul' || kind === 'todo') {
+              const prefix = kind === 'quote' ? '> ' : (kind === 'ul' ? '- ' : '- [ ] ')
+              const matchRe = kind === 'quote' ? /^>[ \t]?/ : (kind === 'ul' ? /^[-*][ \t]+(?!\[[ xX]\])/ : /^[-*][ \t]+\[[ xX]\][ \t]+/)
+              const rng = lineRange()
+              const nonEmpty = rng.lines.filter((lineText) => lineText.trim() !== '')
+              const allMatched = nonEmpty.length > 0 && nonEmpty.every((lineText) => matchRe.test(lineText))
+              const outLines = rng.lines.map((lineText) => {
+                if (allMatched) return lineText.replace(matchRe, '')
+                if (rng.lines.length > 1 && lineText.trim() === '') return lineText
+                return prefix + lineText.replace(/^(?:>[ \t]?|[-*][ \t]+\[[ xX]\][ \t]+|[-*][ \t]+)/, '')
+              })
+              const joined = outLines.join('\n')
+              const next = source.slice(0, rng.from) + joined + source.slice(rng.to)
+              if (next === source) return
+              pushUndo()
+              commit(next, rng.from + joined.length)
+              return
+            }
+            if (kind === 'hr') {
+              const rng = lineRange()
+              const insertAt = rng.to
+              const head = insertAt > 0 && source.charAt(insertAt - 1) !== '\n' ? '\n\n' : '\n'
+              const tail = insertAt < source.length && source.charAt(insertAt) === '\n' ? '\n' : '\n\n'
+              const chunk = head + '---' + tail
+              const next = source.slice(0, insertAt) + chunk + source.slice(insertAt)
+              pushUndo()
+              commit(next, insertAt + chunk.length)
+            }
+          }
+
+          const renderMenu = () => {
+            if (readOnly || ctxMenu === null) return null
+            const keep = (event) => { event.preventDefault(); event.stopPropagation() }
+            return h(
+              'div',
+              {
+                className: 'vp-ctxmenu md-ctxmenu',
+                style: { left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' },
+                onMouseDown: keep,
+                onContextMenu: (event) => event.preventDefault(),
+              },
+              h('div', { className: 'md-ctx-label' }, t('mdCtxHeading')),
+              h(
+                'div',
+                { className: 'md-ctx-hrow' },
+                [0, 1, 2, 3, 4, 5, 6].map((lv) => h(
+                  'button',
+                  {
+                    key: 'h' + lv,
+                    type: 'button',
+                    className: 'md-ctx-hbtn',
+                    'data-h': String(lv),
+                    'data-active': ctxMenu.headingLevel === lv ? 'true' : 'false',
+                    onMouseDown: keep,
+                    onClick: () => applyMenuAction('heading', lv),
+                  },
+                  lv === 0 ? t('mdCtxParagraph') : ('H' + lv),
+                )),
+              ),
+              h(
+                'button',
+                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item md-ctx-bold', onMouseDown: keep, onClick: () => applyMenuAction('bold') },
+                h('span', null, t('mdCtxBold')),
+                h('span', { className: 'md-ctx-tag' }, '**B**'),
+              ),
+              h('i', { className: 'vp-ctxmenu-sep' }),
+              h(
+                'button',
+                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('italic') },
+                h('span', null, t('mdCtxItalic')),
+                h('span', { className: 'md-ctx-tag' }, '*I*'),
+              ),
+              h(
+                'button',
+                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('code') },
+                h('span', null, t('mdCtxCode')),
+                h('span', { className: 'md-ctx-tag' }, String.fromCharCode(96, 67, 96)),
+              ),
+              h('i', { className: 'vp-ctxmenu-sep' }),
+              h(
+                'button',
+                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('quote') },
+                h('span', null, t('mdCtxQuote')),
+                h('span', { className: 'md-ctx-tag' }, '>'),
+              ),
+              h(
+                'button',
+                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('ul') },
+                h('span', null, t('mdCtxBullet')),
+                h('span', { className: 'md-ctx-tag' }, '-'),
+              ),
+              h(
+                'button',
+                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('todo') },
+                h('span', null, t('mdCtxTodo')),
+                h('span', { className: 'md-ctx-tag' }, '[ ]'),
+              ),
+              h(
+                'button',
+                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('hr') },
+                h('span', null, t('mdCtxHr')),
+                h('span', { className: 'md-ctx-tag' }, '---'),
+              ),
+              h('i', { className: 'vp-ctxmenu-sep' }),
+              h(
+                'button',
+                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('copy') },
+                h('span', null, t('mdCtxCopy')),
+              ),
+              h(
+                'button',
+                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('paste') },
+                h('span', null, t('mdCtxPaste')),
+              ),
+            )
+          }
+
           const onKeyDown = (event) => {
+            if (event && event.key === 'Escape' && ctxMenuRef.current !== null) {
+              event.preventDefault()
+              setCtxMenu(null)
+              return
+            }
             const node = el()
             if (!node) return
             const result = mdKeyDown(event, node, draftRef.current, {
@@ -2465,7 +2750,9 @@ function useScrollMemo(bucket, selector, ready) {
               onInput,
               onCompositionStart,
               onCompositionEnd,
+              onContextMenu,
             },
+            renderMenu,
             paint,
             sync,
             pushUndo,
@@ -2674,6 +2961,8 @@ function useScrollMemo(bucket, selector, ready) {
       /* 需求5：素材区树展开状态写回内存 */
       useEffect(() => { BOARD_MEMO.vault.expanded = expanded }, [expanded])
       const [selected, setSelected] = useState(null)
+      /* 当前在中栏打开的文件（2026-11-26 方案 6A）：点左栏文件夹只展开/选中，不清空阅读区 */
+      const [openedFile, setOpenedFile] = useState(null)
       const [doc, setDoc] = useState(null) // { path, title, text, mtime, dirty }
       const [draft, setDraft] = useState('')
       /* 单模式（2026-11-23 大王定案「只保留电子书的阅读态」）：
@@ -2689,8 +2978,8 @@ function useScrollMemo(bucket, selector, ready) {
        * 滚动位置改记编辑面 .dn-edit-surface。
        */
       useEffect(() => {
-        BOARD_MEMO.vault.selectedPath = selected && typeof selected.path === 'string' ? selected.path : ''
-      }, [selected])
+        BOARD_MEMO.vault.selectedPath = openedFile && typeof openedFile.path === 'string' ? openedFile.path : ''
+      }, [openedFile])
       useScrollMemo(BOARD_MEMO.vault, '.dn-edit-surface', doc ? doc.path : '')
       const [error, setError] = useState('')
       const [imageTick, setImageTick] = useState(0)
@@ -2886,6 +3175,7 @@ function useScrollMemo(bucket, selector, ready) {
         setRoot(next)
         setRootDraft(next)
         setSelected(null)
+        setOpenedFile(null)
         setDoc(null)
         setDraft('')
         setExpanded({})
@@ -3223,11 +3513,17 @@ function useScrollMemo(bucket, selector, ready) {
        *
        * 保持服务端返回结构不变：以后要做三库聚合视图，数据还是那样。
        */
+      const MATERIAL_GROUP_ORDER = ['笔记', '电子书', '图片', '视频', '音频']
       const flatTree = useMemo(() => {
-        if (tree.length === 1 && tree[0].type === 'dir' && tree[0].library === tree[0].name) {
-          return Array.isArray(tree[0].children) ? tree[0].children : []
+        const raw = (tree.length === 1 && tree[0].type === 'dir' && tree[0].library === tree[0].name)
+          ? (Array.isArray(tree[0].children) ? tree[0].children : [])
+          : tree
+        /* 锁定五个固定分组顺序（2026-11-26：笔记→电子书→图片→视频→音频），切排序只影响组内 */
+        const rank = (name) => {
+          const idx = MATERIAL_GROUP_ORDER.indexOf(name)
+          return idx < 0 ? 999 : idx
         }
-        return tree
+        return raw.slice().sort((a, b) => rank(a && a.name) - rank(b && b.name))
       }, [tree])
 
       const collectDirs = (nodes, out) => {
@@ -3280,9 +3576,9 @@ function useScrollMemo(bucket, selector, ready) {
 
       const openFile = async (entry) => {
         setSelected(entry)
+        setOpenedFile(entry)
         setConfirmDelete(false)
         // 切文件时清掉上一个文件的历史面板，避免串内容
-        setHistory([])
         setHistory([])
         setHistoryError('')
         setRenaming(false)
@@ -3318,6 +3614,7 @@ function useScrollMemo(bucket, selector, ready) {
           })
           setDraft(data.text)
           setSaveState('idle')
+          rememberRecent(entry.path, entry.name)
         } catch (err) {
           setDoc(null)
           setDraft('')
@@ -3408,13 +3705,14 @@ function useScrollMemo(bucket, selector, ready) {
       }
 
       const resolveImage = (src) => {
-        if (!selected) return null
+        const anchor = openedFile || selected
+        if (!anchor) return null
         if (/^(https?:|data:)/i.test(src)) return src
         // 已经是插件自己的 API 路径（以 / 开头）→ 原样返回，绝不能再当相对路径拼一次。
         // 电子书内嵌图的 src 就是 /dsh-notes/vault/ebook-asset?...，
         // 之前这里会把它拆开重拼成 /raw?path=电子书%2Fdsh-notes%2F...，导致图片 404。
         if (src.startsWith('/')) return src
-        const baseDir = selected.path.includes('/') ? selected.path.slice(0, selected.path.lastIndexOf('/')) : ''
+        const baseDir = anchor.path.includes('/') ? anchor.path.slice(0, anchor.path.lastIndexOf('/')) : ''
         const parts = (baseDir === '' ? [] : baseDir.split('/')).concat(src.split('/'))
         const out = []
         for (const part of parts) {
@@ -3550,7 +3848,7 @@ function useScrollMemo(bucket, selector, ready) {
        * 真被删了服务端下一轮 ensureMaterialGroups 也会补回来。
        * 顺序就是界面顺序，和 Host 侧 MATERIAL_GROUPS 必须一致。
        */
-      const MATERIAL_GROUPS = ['视频', '音频', '图片', '笔记', '电子书']
+      const MATERIAL_GROUPS = ['笔记', '电子书', '图片', '视频', '音频']
       /** 判断某个路径是不是素材库的固定分类（只认 素材\分类 这一层）。 */
       const isMaterialGroupPath = (path) => {
         if (typeof path !== 'string') return false
@@ -3702,11 +4000,15 @@ function useScrollMemo(bucket, selector, ready) {
         if (selected && (isFixedLib(selected.path) || isMaterialGroupPath(selected.path))) { setConfirmDelete(false); setError(t('vaultLibFixed')); return }
         if (!selected) return
         try {
-          await vaultApiPost('/delete', { path: selected.path })
+          const removedPath = selected.path
+          await vaultApiPost('/delete', { path: removedPath })
           setConfirmDelete(false)
           setSelected(null)
-          setDoc(null)
-          setDraft('')
+          if (openedFile && (openedFile.path === removedPath || openedFile.path.startsWith(removedPath + '/'))) {
+            setOpenedFile(null)
+            setDoc(null)
+            setDraft('')
+          }
           await reloadTree()
           setImageTick((tick) => tick + 1)
         } catch (err) {
@@ -3772,8 +4074,17 @@ function useScrollMemo(bucket, selector, ready) {
             ? target.path.slice(0, target.path.lastIndexOf('/') + 1)
             : ''
           const renamed = { path: parent + name, name, type: target.type, image: target.image === true }
-          if (renamed.type === 'dir') setSelected(renamed)
-          else await openFile(renamed)
+          if (renamed.type === 'dir') {
+            setSelected(renamed)
+            if (openedFile && openedFile.path.startsWith(target.path + '/')) {
+              const nextPath = renamed.path + openedFile.path.slice(target.path.length)
+              await openFile({ ...openedFile, path: nextPath })
+            }
+          } else if (openedFile && openedFile.path === target.path) {
+            await openFile(renamed)
+          } else {
+            setSelected(renamed)
+          }
         } catch (err) {
           renameGuard.current.done = false
           setRenameError('')
@@ -3791,10 +4102,10 @@ function useScrollMemo(bucket, selector, ready) {
       }
 
       const refreshHistory = async () => {
-        if (!selected || selected.type === 'dir') return
+        if (!openedFile || openedFile.type === 'dir') return
         setHistoryError('')
         try {
-          const data = await vaultApiGet(`/snapshots?path=${encodeURIComponent(selected.path)}`)
+          const data = await vaultApiGet(`/snapshots?path=${encodeURIComponent(openedFile.path)}`)
           setHistory(Array.isArray(data.items) ? data.items : [])
         } catch (err) {
           setHistoryError(messageOf(err))
@@ -3810,7 +4121,7 @@ function useScrollMemo(bucket, selector, ready) {
         if (openMenu !== 'history') return undefined
         void refreshHistory()
         return undefined
-      }, [openMenu, selected])
+      }, [openMenu, openedFile])
 
       // ── 全库搜索 ───────────────────────────────────────────────────────────
       const runSearch = async (value) => {
@@ -3842,13 +4153,14 @@ function useScrollMemo(bucket, selector, ready) {
       }
 
       const restoreSnapshot = async (name) => {
-        if (!selected) return
+        const target = openedFile || selected
+        if (!target) return
         /* 与文案区/写作区保持一致：恢复是不可撤销的覆盖，先问一句 */
         if (!window.confirm(t('vaultSnapshotRestoreConfirm'))) return
         try {
-          const saved = await vaultApiPost('/snapshot-restore', { path: selected.path, name })
-          const fresh = await vaultApiGet(`/file?path=${encodeURIComponent(selected.path)}`)
-          setDoc({ path: selected.path, title: vaultTitleOf(selected.path), text: fresh.text, mtime: fresh.mtime, dirty: false })
+          const saved = await vaultApiPost('/snapshot-restore', { path: target.path, name })
+          const fresh = await vaultApiGet(`/file?path=${encodeURIComponent(target.path)}`)
+          setDoc({ path: target.path, title: vaultTitleOf(target.path), text: fresh.text, mtime: fresh.mtime, dirty: false })
           setDraft(fresh.text)
           flashMessage(t('vaultSnapshotRestored'))
           await refreshHistory()
@@ -3973,6 +4285,8 @@ function useScrollMemo(bucket, selector, ready) {
         onDirty: () => setDoc((current) => (current ? { ...current, dirty: true } : current)),
         uploadImage: uploadPastedImage,
         imageSrc: docImageSrc,
+        readOnly: doc !== null && doc.readOnly === true,
+        t,
         onError: (err) => { setError(t('imagePasteFailed') + messageOf(err)); setImageTick((tick) => tick + 1) },
       })
 
@@ -4086,11 +4400,15 @@ function useScrollMemo(bucket, selector, ready) {
 
       const doMove = async (targetDir) => {
         if (!selected) return
+        const movedPath = selected.path
         setMoveOpen(false)
-        await moveEntryTo(selected.path, targetDir)
+        await moveEntryTo(movedPath, targetDir)
         setSelected(null)
-        setDoc(null)
-        setDraft('')
+        if (openedFile && (openedFile.path === movedPath || openedFile.path.startsWith(movedPath + '/'))) {
+          setOpenedFile(null)
+          setDoc(null)
+          setDraft('')
+        }
       }
 
       /*
@@ -4143,10 +4461,48 @@ function useScrollMemo(bucket, selector, ready) {
         await reloadTree(next)
       }
 
+      /* 同级文件夹拖拽排序（2026-11-26：只排五个固定分类下的文件夹，不排固定分类与文件） */
+      const [dragFolder, setDragFolder] = useState(null)
+      const [dropHint, setDropHint] = useState(null)
+      const parentDirOf = (p) => {
+        if (typeof p !== 'string') return ''
+        const idx = p.lastIndexOf('/')
+        return idx < 0 ? '' : p.slice(0, idx)
+      }
+      const siblingDirNamesIn = (nodes, parentPath) => {
+        for (const item of nodes || []) {
+          if (!item || item.type !== 'dir') continue
+          if (item.path === parentPath) {
+            return (item.children || []).filter((child) => child && child.type === 'dir').map((child) => child.name)
+          }
+          const hit = siblingDirNamesIn(item.children, parentPath)
+          if (hit !== null) return hit
+        }
+        return null
+      }
+      const reorderVaultFolder = async (dragPath, targetPath, pos) => {
+        const parent = parentDirOf(dragPath)
+        if (parent === '' || parent !== parentDirOf(targetPath) || dragPath === targetPath) return
+        const siblings = siblingDirNamesIn(tree, parent)
+        if (!Array.isArray(siblings) || siblings.length < 2) return
+        const dragName = dragPath.slice(parent.length + 1)
+        const targetName = targetPath.slice(parent.length + 1)
+        const without = siblings.filter((name) => name !== dragName)
+        const at = without.indexOf(targetName)
+        if (at < 0) return
+        without.splice(pos === 'after' ? at + 1 : at, 0, dragName)
+        try {
+          await vaultApiPost('/order', { parent, names: without })
+          await reloadTree()
+        } catch (err) {
+          setError(messageOf(err))
+        }
+      }
+
       /** 清掉自定义顺序，回到「文件夹在前 + 名称升序」。 */
       const resetOrder = async () => {
         try {
-          await vaultApiPost('/order-reset', {})
+          await vaultApiPost('/order-reset', { parent: MATERIAL_ROOT })
           await reloadTree()
         } catch (err) {
           setError(messageOf(err))
@@ -4175,6 +4531,7 @@ function useScrollMemo(bucket, selector, ready) {
       const clearVaultPick = () => {
         const finish = () => {
           setSelected(null)
+          setOpenedFile(null)
           setDoc(null)
           setDraft('')
           setError('')
@@ -4351,16 +4708,75 @@ function useScrollMemo(bucket, selector, ready) {
             : node.path === '文案' ? 'pen'
             : node.path === '写作' ? 'bookOpen'
             : 'folder'
+          const canDragDir = !fixedLib && !isMaterialGroupPath(node.path)
+          const isDraggingDir = dragFolder !== null && dragFolder.path === node.path
+          const dropPos = dropHint !== null && dropHint.path === node.path ? dropHint.pos : undefined
+          const renamingDirThis = renaming && renameTargetRef.current !== null && renameTargetRef.current.path === node.path
           return h(
             'div',
             { key: node.path, className: 'vp-tree-dir' },
-            h(
+            renamingDirThis
+              ? h(
+                'div',
+                { className: 'vp-tree-row vp-tree-row-edit', style: { paddingLeft: `${6 + depth * 14}px` } },
+                h('span', { className: 'vp-tree-caret' }, isOpen ? '▾' : '▸'),
+                h('span', { className: fixedLib ? 'vp-tree-icon vp-tree-icon-lib' : 'vp-tree-icon vp-tree-icon-dir' }, h(BoardIcon, { name: libIconName, className: 'wb-ic' })),
+                h('input', {
+                  className: 'vp-tree-input',
+                  autoFocus: true,
+                  value: renameDraft,
+                  onClick: (event) => event.stopPropagation(),
+                  onChange: (event) => setRenameDraft(event.target.value),
+                  onKeyDown: (event) => {
+                    if (event.key === 'Enter') { event.preventDefault(); void commitRename() }
+                    else if (event.key === 'Escape') { event.preventDefault(); cancelRename() }
+                  },
+                  onBlur: () => { if (!renameGuard.current.cancelled) void commitRename() },
+                }),
+              )
+              : h(
               'button',
               {
                 type: 'button',
                 className: 'vp-tree-row',
                 'data-active': dirActive,
                 'data-kind': 'dir',
+                'data-dragging': isDraggingDir ? 'true' : undefined,
+                'data-drop': dropPos,
+                draggable: canDragDir,
+                onDragStart: canDragDir ? (event) => {
+                  event.stopPropagation()
+                  const parent = parentDirOf(node.path)
+                  setDragFolder({ path: node.path, parent })
+                  setDropHint(null)
+                  if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', node.path) }
+                } : undefined,
+                onDragOver: canDragDir ? (event) => {
+                  if (dragFolder === null || dragFolder.path === node.path) return
+                  if (dragFolder.parent !== parentDirOf(node.path)) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                  setDropHint((prev) => (prev && prev.path === node.path && prev.pos === pos ? prev : { path: node.path, pos }))
+                } : undefined,
+                onDragLeave: canDragDir ? () => {
+                  setDropHint((prev) => (prev && prev.path === node.path ? null : prev))
+                } : undefined,
+                onDrop: canDragDir ? (event) => {
+                  if (dragFolder === null || dragFolder.path === node.path) return
+                  if (dragFolder.parent !== parentDirOf(node.path)) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                  const fromPath = dragFolder.path
+                  setDragFolder(null)
+                  setDropHint(null)
+                  void reorderVaultFolder(fromPath, node.path, pos)
+                } : undefined,
+                onDragEnd: canDragDir ? () => { setDragFolder(null); setDropHint(null) } : undefined,
                 style: { paddingLeft: `${6 + depth * 14}px` },
                 onClick: () => {
                   // 点文件夹：既展开/收起，也设为当前选中（删除、重命名、新建子项用它定位）
@@ -4392,8 +4808,28 @@ function useScrollMemo(bucket, selector, ready) {
               : null,
           )
         }
-        const active = selected !== null && selected.path === node.path
+        const active = (selected !== null && selected.path === node.path) || (openedFile !== null && openedFile.path === node.path)
         const isMarkdown = /\.(md|markdown)$/i.test(node.name)
+        const renamingFileInTree = renaming && renameTargetRef.current !== null && renameTargetRef.current.path === node.path && (!openedFile || openedFile.path !== node.path)
+        if (renamingFileInTree) {
+          return h(
+            'div',
+            { key: node.path, className: 'vp-tree-row vp-tree-row-edit', style: { paddingLeft: `${22 + depth * 14}px` } },
+            h('span', { className: 'vp-tree-icon' }, h(BoardIcon, { name: node.image ? 'image' : isMarkdown ? 'fileText' : isPlayablePath(node.path) ? (isAudioPath(node.path) ? 'music' : 'video') : 'file', className: 'wb-ic' })),
+            h('input', {
+              className: 'vp-tree-input',
+              autoFocus: true,
+              value: renameDraft,
+              onClick: (event) => event.stopPropagation(),
+              onChange: (event) => setRenameDraft(event.target.value),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') { event.preventDefault(); void commitRename() }
+                else if (event.key === 'Escape') { event.preventDefault(); cancelRename() }
+              },
+              onBlur: () => { if (!renameGuard.current.cancelled) void commitRename() },
+            }),
+          )
+        }
         return h(
           'button',
           {
@@ -4440,12 +4876,12 @@ function useScrollMemo(bucket, selector, ready) {
         return embedded ? pickBody : h('div', { className: 'dn-root' }, pickBody)
       }
 
-      const isImage = selected !== null && selected.image === true
+      const isImage = openedFile !== null && openedFile.image === true
       /* 视频 / 音频：中栏画播放卡片，不在页面里播（2026-11-24 大王要求） */
-      const isPlayable = selected !== null && selected.type !== 'dir' && isPlayablePath(selected.path)
+      const isPlayable = openedFile !== null && openedFile.type !== 'dir' && isPlayablePath(openedFile.path)
       // 电子书（mobi/azw3）是二进制只读格式：能看、能划线，但不能编辑写回。
       const isReadOnlyDoc = doc !== null && doc.readOnly === true
-      const canEdit = selected !== null && !isImage && doc !== null && !isReadOnlyDoc
+      const canEdit = openedFile !== null && !isImage && doc !== null && !isReadOnlyDoc
 
       /**
        * 阅读设置四件套：字号 / 字体 / 行距 / 底色。
@@ -4457,10 +4893,10 @@ function useScrollMemo(bucket, selector, ready) {
        */
       /* icon：按钮最左边画一个小图标（字体下拉用它，见 renderDrop('font', …) 处注释）。
        * 传空串或不传就不画，字号 / 行距 / 底色三个下拉不受影响。 */
-      const renderDrop = (key, label, title, items, current, onPick, icon) =>
+      const renderDrop = (key, label, title, items, current, onPick, icon, align) =>
         h(
           'div',
-          { className: 'vpb-drop', key },
+          { className: 'vpb-drop', key, 'data-align': align === 'right' ? 'right' : undefined },
           h(
             'button',
             {
@@ -4554,15 +4990,14 @@ function useScrollMemo(bucket, selector, ready) {
           // 有下拉展开时把 overflow 放开，否则绝对定位的面板会被横向滚动容器裁掉
           'data-menu': openMenu === '' ? 'false' : 'true',
         },
-        /* 字数与预估时长只在文档底部显示（2026-11-18 合并到一处） */
+        /* 左组：阅读排版四件套；右组：查找 / 复制 / 历史版本（2026-11-27 2B 极简底线分栏） */
         h('div', { className: 'vpb-grp' }, renderReaderControls()),
-        h('i', { className: 'vpb-sep' }),
-        /*
-         * 文档动作：查找 / 复制全文 —— 只留两个图标按钮（🔍 / 📋）。
-         * 图形靠 title + aria-label 兜底，窄列也不会把工具条撑到横向滚动。
-         * 「复制路径」按大王要求挪到标题行的「阅读 / 编辑」那一栏；
-         * 「发送到对话」大王说不要了，按钮去掉（sendToChat 函数留着备用）。
-         */
+        h('span', { className: 'vpb-spacer' }),
+        saveState === 'saving'
+          ? h('span', { className: 'vpb-state', 'data-state': 'saving' }, t('vaultSaving'))
+          : saveState === 'error'
+            ? h('span', { className: 'vpb-state', 'data-state': 'error' }, t('vaultSaveFailed'))
+            : null,
         h(
           'div',
           { className: 'vpb-grp' },
@@ -4593,48 +5028,33 @@ function useScrollMemo(bucket, selector, ready) {
             },
             h(BoardIcon, { name: 'copy', className: 'wb-ic' }),
           ),
+          doc
+            ? renderDrop(
+                'history',
+                '',
+                t('vaultHistory'),
+                historyError !== ''
+                  ? [{ id: '__err__', label: historyError }]
+                  : history.length === 0
+                    ? [{ id: '__empty__', label: t('vaultHistoryEmpty') }]
+                    : history.map((item) => ({
+                        id: item.name,
+                        label:
+                          String(item.stamp).replace('T', ' ').slice(5, 16) +
+                          ' · ' +
+                          Math.max(1, Math.round((item.size || 0) / 1024)) +
+                          ' KB',
+                      })),
+                '',
+                (id) => {
+                  if (id === '__empty__' || id === '__err__') return
+                  void restoreSnapshot(id)
+                },
+                'history',
+                'right',
+              )
+            : null,
         ),
-        saveState === 'saving'
-          ? h('span', { className: 'vpb-state', 'data-state': 'saving' }, t('vaultSaving'))
-          : saveState === 'error'
-            ? h('span', { className: 'vpb-state', 'data-state': 'error' }, t('vaultSaveFailed'))
-            : doc
-              ? h('span', { className: 'vpb-state', 'data-state': 'saved' }, t('vaultSaved'))
-              : null,
-        /*
-         * 历史版本（2026-11-19 大王要求）：原来是个会撑出内联面板的文字按钮，
-         * 现在改成和文案区/写作区一模一样的图标下拉，位置紧跟在保存状态后面。
-         * 下拉项格式对齐 ReaderBar：月-日 时:分 · 大小KB。
-         */
-        doc
-          ? renderDrop(
-              'history',
-              '',
-              t('vaultHistory'),
-              historyError !== ''
-                ? [{ id: '__err__', label: historyError }]
-                : history.length === 0
-                  ? [{ id: '__empty__', label: t('vaultHistoryEmpty') }]
-                  : history.map((item) => ({
-                      id: item.name,
-                      label:
-                        String(item.stamp).replace('T', ' ').slice(5, 16) +
-                        ' · ' +
-                        Math.max(1, Math.round((item.size || 0) / 1024)) +
-                        ' KB',
-                    })),
-              '',
-              (id) => {
-                if (id === '__empty__' || id === '__err__') return
-                void restoreSnapshot(id)
-              },
-              'history',
-            )
-          : null,
-        /*
-         * 🗑 删除按钮已移除：大王要求删除走右键菜单。
-         * 保存按钮 💾 保留（那个是高频操作，放右键反而更难用）。
-         */
       )
 
       const editorContent = (() => {
@@ -4644,7 +5064,7 @@ function useScrollMemo(bucket, selector, ready) {
          * 新用户不知道能做什么，老用户也看不到上次看到哪儿了。
          * 现在给四件事：主提示、快捷入口、最近打开、库根路径。
          */
-        if (!selected) {
+        if (!openedFile) {
           return h(
             'div',
             { className: 'vp-empty' },
@@ -4704,78 +5124,10 @@ function useScrollMemo(bucket, selector, ready) {
              */
           )
         }
-        // 选中文件夹：显示目录名（可就地改名）+ 一句提示
-        if (selected.type === 'dir') {
-          /*
-           * 2026-11-24 大王报：固定分组那里「是一个文件夹标志，而不是标题，一点就提示不能重命名」。
-           * 两个毛病都在这里：
-           *   ① 三条分支都只画了 folder 图标，压根没画 selected.name —— 看着就像个图标没有名字；
-           *   ② 点标题一律走 startRename()，而 startRename 对固定库 / 固定分组会 setError 报
-           *      「素材 / 文案 / 写作 是固定库，不能删除或改名」—— 明明不能改，却让人点得着。
-           * 改法：名字画出来；能不能改名先算成一个布尔量 dirRenameable，不能改就渲染成纯文本，
-           * 不给 onClick、不给按钮语义、也不弹错误提示。
-           */
-          const dirRenameable = !isFixedLib(selected.path) && !isMaterialGroupPath(selected.path)
-          return h(
-            'div',
-            { className: 'vp-doc' },
-            h(
-              'div',
-              { className: 'vp-dochead' },
-              renaming
-                ? h('input', {
-                    className: 'vp-titleinput',
-                    autoFocus: true,
-                    value: renameDraft,
-                    onChange: (event) => setRenameDraft(event.target.value),
-                    onKeyDown: (event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault()
-                        void commitRename()
-                      } else if (event.key === 'Escape') {
-                        cancelRename()
-                      }
-                    },
-                    onBlur: () => {
-                      if (renameGuard.current.cancelled) return
-                      void commitRename()
-                    },
-                  })
-                : mode === 'edit' && dirRenameable
-                  ? h(
-                      'button',
-                      { type: 'button', className: 'vp-doctitle', onClick: () => startRename() },
-                      h(BoardIcon, { name: 'folder', className: 'wb-ic' }),
-                      h('span', { className: 'vp-docname' }, selected.name),
-                    )
-                  : h(
-                      'span',
-                      { className: 'vp-doctitle vp-doctitle-static' },
-                      h(BoardIcon, { name: 'folder', className: 'wb-ic' }),
-                      h('span', { className: 'vp-docname' }, selected.name),
-                    ),
-              /*
-               * 改名入口（2026-11-19 大王要求）：
-               * 阅读模式下标题是纯文本（不可点、不弹悬停提示）；
-               * 编辑模式下点标题就在原地改成输入框。
-               * 左栏右键菜单里的「重命名」仍然保留。
-               */
-              h('span', { className: 'dn-spacer' }),
-            ),
-            docBar,
-            h('div', { className: 'vp-pad vp-hint' }, t('vaultFolderHint')),
-          )
-        }
-        /*
-         * 视频 / 音频（2026-11-24 大王要求）：页面里不播，只给一张卡片 + 一个按钮。
-         * 为什么不做 <video> / <audio> 内嵌播放：
-         *   ① 素材区里这些文件动辄几百 MB，浏览器要整份拉进内存；
-         *   ② 大王的用法是在剪辑/播放软件里看，页面里播完还得再开一次；
-         *   ③ 宿主机的关联播放器本来就是他惯用的那个，交给系统最省事。
-         */
+        /* 2026-11-26 方案 6A：点固定分组/文件夹只做左栏展收与选中，不再把中栏清成空标题页 */
         if (isPlayable) {
-          const sizeText = vaultSizeLabel(selected.size)
-          const audio = isAudioPath(selected.path)
+          const sizeText = vaultSizeLabel(openedFile.size)
+          const audio = isAudioPath(openedFile.path)
           return h(
             'div',
             { className: 'vp-media' },
@@ -4784,7 +5136,7 @@ function useScrollMemo(bucket, selector, ready) {
               { className: 'vp-media-ic' },
               h(BoardIcon, { name: audio ? 'music' : 'video', className: 'wb-ic-lg' }),
             ),
-            h('div', { className: 'vp-media-name' }, selected.name),
+            h('div', { className: 'vp-media-name' }, openedFile.name),
             h(
               'div',
               { className: 'vp-media-meta' },
@@ -4797,22 +5149,23 @@ function useScrollMemo(bucket, selector, ready) {
               {
                 type: 'button',
                 className: 'vp-media-go',
-                onClick: () => void openMediaExternally(selected),
+                onClick: () => void openMediaExternally(openedFile),
               },
               h(BoardIcon, { name: audio ? 'music' : 'video', className: 'wb-ic-xs' }),
               h('span', null, t('vaultMediaOpen')),
             ),
           )
         }
-        if (isImage) return h('div', { className: 'vp-imgwrap' }, h('img', { className: 'vp-img', src: buildImage(selected.path) }))
+        if (isImage) return h('div', { className: 'vp-imgwrap' }, h('img', { className: 'vp-img', src: buildImage(openedFile.path) }))
         if (!doc) return h('div', { className: 'vp-pad vp-hint' }, error !== '' ? error : t('vaultUnsupported'))
+        const renamingDocTitle = renaming && renameTargetRef.current !== null && renameTargetRef.current.path === openedFile.path && renameTargetRef.current.type !== 'dir'
         return h(
           'div',
           { className: 'vp-doc' },
           h(
             'div',
             { className: 'vp-dochead' },
-            renaming
+            renamingDocTitle
               ? h('input', {
                   className: 'vp-titleinput',
                   autoFocus: true,
@@ -4834,12 +5187,12 @@ function useScrollMemo(bucket, selector, ready) {
               : mode === 'edit'
                 ? h(
                     'button',
-                    { type: 'button', className: 'vp-doctitle', onClick: () => startRename() },
+                    { type: 'button', className: 'vp-doctitle', onClick: () => startRename(openedFile) },
                     doc.title,
                   )
                 : h('span', { className: 'vp-doctitle vp-doctitle-static' }, doc.title),
-            renaming
-              ? h('span', { className: 'vp-ext' }, splitExt(selected.name, selected.type === 'dir').ext)
+            renamingDocTitle
+              ? h('span', { className: 'vp-ext' }, splitExt(openedFile.name, false).ext)
               : null,
             /* 改名入口同文件夹分支：阅读模式纯文本，编辑模式点标题原地改 */
             h('span', { className: 'dn-spacer' }),
@@ -4925,6 +5278,7 @@ function useScrollMemo(bucket, selector, ready) {
                     },
                   }),
                 ),
+                mdPreview.renderMenu(),
               ),
             ),
         )
@@ -5076,6 +5430,15 @@ function useScrollMemo(bucket, selector, ready) {
                     void runSearch(event.target.value)
                   },
                 }),
+                query !== ''
+                  ? h('button', {
+                    type: 'button',
+                    className: 'wb-search-clear',
+                    title: t('searchClear'),
+                    'aria-label': t('searchClear'),
+                    onClick: () => { setQuery(''); void runSearch('') },
+                  }, h(BoardIcon, { name: 'x', className: 'wb-ic-xs' }))
+                  : null,
               ),
               h('button', {
                 type: 'button',
@@ -5383,21 +5746,21 @@ function useScrollMemo(bucket, selector, ready) {
            *   工具条固定部分降到约 360px，600px 窗口也装得下。
            */
             h('div', { className: 'vp-editor' }, editorContent),
-            h(
-              'div',
-              { className: 'vp-docfoot' },
-              h('span', null, h('b', null, String(doc && doc.text ? doc.text.length : 0)), ' ' + t('vaultFootWords')),
-              h('span', null, t('vaultFootPara') + ' ', h('b', null, String(doc && doc.text ? doc.text.split(/\n\s*\n/).filter((part) => part.trim() !== '').length : 0))),
-              h('span', null, t('copyMinutesPrefix'), h('b', null, String(Math.max(1, Math.round(((doc && doc.text ? doc.text.length : 0)) / 320)))), t('copyMinutesUnit')),
-              h('span', { className: 'dn-spacer' }),
-              saveState === 'saving'
-                ? h('span', { className: 'vp-savestate', 'data-state': 'saving' }, t('vaultSaving'))
-                : saveState === 'error'
-                  ? h('span', { className: 'vp-savestate', 'data-state': 'error' }, t('vaultSaveFailed'))
-                  : doc
-                    ? h('span', { className: 'vp-savestate', 'data-state': 'saved' }, t('vaultSaved'))
-                    : null,
-            ),
+            doc
+              ? h(
+                  'div',
+                  { className: 'vp-docfoot' },
+                  h('span', null, h('b', null, String(doc.text ? doc.text.length : 0)), ' ' + t('vaultFootWords')),
+                  h('span', null, t('vaultFootPara') + ' ', h('b', null, String(doc.text ? doc.text.split(/\n\s*\n/).filter((part) => part.trim() !== '').length : 0))),
+                  h('span', null, t('copyMinutesPrefix'), h('b', null, String(Math.max(1, Math.round((doc.text ? doc.text.length : 0) / 320)))), t('copyMinutesUnit')),
+                  h('span', { className: 'dn-spacer' }),
+                  saveState === 'saving'
+                    ? h('span', { className: 'vp-savestate', 'data-state': 'saving' }, t('vaultSaving'))
+                    : saveState === 'error'
+                      ? h('span', { className: 'vp-savestate', 'data-state': 'error' }, t('vaultSaveFailed'))
+                      : h('span', { className: 'vp-savestate', 'data-state': 'saved' }, t('vaultSaved')),
+                )
+              : null,
           ),
           /*
            * ── 大纲轨（v0.3 改造）────────────────────────────────────────────
@@ -5434,6 +5797,7 @@ function useScrollMemo(bucket, selector, ready) {
                 'div',
                 { className: 'vp-toc-head' },
                 h('span', { className: 'vp-toc-title' }, t('tocPanel')),
+                outline.length > 0 ? h('span', { className: 'cb-outline-n' }, String(outline.length)) : null,
                 h('button', { type: 'button', className: 'vp-toc-collapse', onClick: () => setOutlineCollapsedByUser(true), title: t('tocCollapse') }, '›'),
               ),
               outline.length > 0
@@ -5886,6 +6250,21 @@ function useScrollMemo(bucket, selector, ready) {
           'M12 7v14',
           'M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z',
         ],
+        // Lucide message-square —— 合并后的「会话 ▾」按钮
+        chat: [
+          'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+        ],
+        // Lucide external-link —— 打开完整会话
+        externalLink: [
+          'M15 3h6v6',
+          'M10 14 21 3',
+          'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
+        ],
+        // Lucide plus —— 新建会话
+        plus: [
+          'M12 5v14',
+          'M5 12h14',
+        ],
       };
 
 
@@ -6158,6 +6537,41 @@ function useScrollMemo(bucket, selector, ready) {
           setExpanded((prev) => (prev[pendingDir] === true ? prev : { ...prev, [pendingDir]: true }))
         }, [pendingDir])
         const [ctxMenu, setCtxMenu] = useState(null)
+        /* 文案区文件夹同级拖拽排序（2026-11-26：仅目录可拖，文件不排序） */
+        const [dragFolder, setDragFolder] = useState(null)
+        const [dropHint, setDropHint] = useState(null)
+        const parentDirOf = (p) => {
+          if (typeof p !== 'string') return ''
+          const idx = p.lastIndexOf('/')
+          return idx < 0 ? '' : p.slice(0, idx)
+        }
+        const siblingDirsOf = (parentPath) => {
+          if (parentPath === treeRootPath) return nodes.filter((n) => n && n.type === 'dir').map((n) => n.name)
+          const findIn = (list) => {
+            for (const item of list || []) {
+              if (!item || item.type !== 'dir') continue
+              if (item.path === parentPath) return (item.children || []).filter((c) => c && c.type === 'dir').map((c) => c.name)
+              const hit = findIn(item.children)
+              if (hit !== null) return hit
+            }
+            return null
+          }
+          return findIn(nodes)
+        }
+        const finishDrop = (dragPath, targetPath, pos) => {
+          if (typeof props.onReorder !== 'function') return
+          const parent = parentDirOf(dragPath)
+          if (parent === '' || parent !== parentDirOf(targetPath) || dragPath === targetPath) return
+          const siblings = siblingDirsOf(parent)
+          if (!Array.isArray(siblings) || siblings.length < 2) return
+          const dragName = dragPath.slice(parent.length + 1)
+          const targetName = targetPath.slice(parent.length + 1)
+          const without = siblings.filter((name) => name !== dragName)
+          const at = without.indexOf(targetName)
+          if (at < 0) return
+          without.splice(pos === 'after' ? at + 1 : at, 0, dragName)
+          props.onReorder(parent, without)
+        }
 
         /* 点外面 / 按 Esc 关右键菜单 */
         useEffect(() => {
@@ -6248,6 +6662,41 @@ function useScrollMemo(bucket, selector, ready) {
                 className: 'vp-tree-row',
                 'data-active': isActive,
                 'data-kind': isDir ? 'dir' : 'file',
+                'data-dragging': isDir && dragFolder !== null && dragFolder.path === node.path ? 'true' : undefined,
+                'data-drop': isDir && dropHint !== null && dropHint.path === node.path ? dropHint.pos : undefined,
+                draggable: isDir,
+                onDragStart: isDir ? (event) => {
+                  event.stopPropagation()
+                  setDragFolder({ path: node.path, parent: parentDirOf(node.path) })
+                  setDropHint(null)
+                  if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', node.path) }
+                } : undefined,
+                onDragOver: isDir ? (event) => {
+                  if (dragFolder === null || dragFolder.path === node.path) return
+                  if (dragFolder.parent !== parentDirOf(node.path)) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                  setDropHint((prev) => (prev && prev.path === node.path && prev.pos === pos ? prev : { path: node.path, pos }))
+                } : undefined,
+                onDragLeave: isDir ? () => {
+                  setDropHint((prev) => (prev && prev.path === node.path ? null : prev))
+                } : undefined,
+                onDrop: isDir ? (event) => {
+                  if (dragFolder === null || dragFolder.path === node.path) return
+                  if (dragFolder.parent !== parentDirOf(node.path)) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                  const fromPath = dragFolder.path
+                  setDragFolder(null)
+                  setDropHint(null)
+                  finishDrop(fromPath, node.path, pos)
+                } : undefined,
+                onDragEnd: isDir ? () => { setDragFolder(null); setDropHint(null) } : undefined,
                 style: rowStyle,
                 title: node.path,
                 onClick: () => {
@@ -6261,6 +6710,7 @@ function useScrollMemo(bucket, selector, ready) {
                 },
                 onContextMenu: (event) => openMenu(event, node),
               },
+              depth > 0 ? h('span', { className: 'vp-guides', style: { left: '12px', width: (depth * 14) + 'px' } }, Array.from({ length: depth }, (ignored, guideIndex) => h('i', { key: guideIndex, className: 'vp-guide' }))) : null,
               caretEl,
               iconEl,
               h('span', { className: 'vp-tree-name' }, isDir ? name : name.replace(/\.(md|markdown)$/i, '')),
@@ -6328,7 +6778,7 @@ function useScrollMemo(bucket, selector, ready) {
           'div',
           {
             className: 'vp-treelist',
-            style: { padding: '2px 4px 10px' },
+            style: { padding: '2px 8px 10px' },
             /* 点树里的空白处 = 取消选中（2026-11-26 大王要求） */
             onClick: (event) => {
               if (event.target !== event.currentTarget) return
@@ -6506,10 +6956,10 @@ function useScrollMemo(bucket, selector, ready) {
           return () => document.removeEventListener('mousedown', onDown)
         }, [openMenu])
 
-        const drop = (key, label, title, items, current, onPick, icon) =>
+        const drop = (key, label, title, items, current, onPick, icon, align) =>
           h(
             'div',
-            { className: 'vpb-drop', key },
+            { className: 'vpb-drop', key, 'data-align': align === 'right' ? 'right' : undefined },
             h(
               'button',
               {
@@ -6599,7 +7049,12 @@ function useScrollMemo(bucket, selector, ready) {
               setBg(readerBgOf(id))
             }),
           ),
-          h('i', { className: 'vpb-sep' }),
+          h('span', { className: 'vpb-spacer' }),
+          saveState === 'saving'
+            ? h('span', { className: 'vpb-state', 'data-state': 'saving' }, t('vaultSaving'))
+            : saveState === 'error'
+              ? h('span', { className: 'vpb-state', 'data-state': 'error' }, t('vaultSaveFailed'))
+              : null,
           h(
             'div',
             { className: 'vpb-grp' },
@@ -6627,40 +7082,33 @@ function useScrollMemo(bucket, selector, ready) {
               },
               h(BoardIcon, { name: 'copy', className: 'wb-ic' }),
             ),
+            hasDoc
+              ? drop(
+                  'history',
+                  '',
+                  t('vaultHistory'),
+                  snapError !== ''
+                    ? [{ id: '__err__', label: snapError }]
+                    : snaps.length === 0
+                      ? [{ id: '__empty__', label: t('vaultHistoryEmpty') }]
+                      : snaps.map((item) => ({
+                          id: item.name,
+                          label:
+                            String(item.stamp).replace('T', ' ').slice(5, 16) +
+                            ' · ' +
+                            Math.max(1, Math.round((item.size || 0) / 1024)) +
+                            ' KB',
+                        })),
+                  '',
+                  (id) => {
+                    if (id === '__empty__' || id === '__err__') return
+                    void restoreSnap(id)
+                  },
+                  'history',
+                  'right',
+                )
+              : null,
           ),
-          h('i', { className: 'vpb-sep' }),
-          saveState === 'saving'
-            ? h('span', { className: 'vpb-state', 'data-state': 'saving' }, t('vaultSaving'))
-            : saveState === 'error'
-              ? h('span', { className: 'vpb-state', 'data-state': 'error' }, t('vaultSaveFailed'))
-              : hasDoc
-                ? h('span', { className: 'vpb-state', 'data-state': 'saved' }, t('vaultSaved'))
-                : null,
-          hasDoc
-            ? drop(
-                'history',
-                '',
-                t('vaultHistory'),
-                snapError !== ''
-                  ? [{ id: '__err__', label: snapError }]
-                  : snaps.length === 0
-                    ? [{ id: '__empty__', label: t('vaultHistoryEmpty') }]
-                    : snaps.map((item) => ({
-                        id: item.name,
-                        label:
-                          String(item.stamp).replace('T', ' ').slice(5, 16) +
-                          ' · ' +
-                          Math.max(1, Math.round((item.size || 0) / 1024)) +
-                          ' KB',
-                      })),
-                '',
-                (id) => {
-                  if (id === '__empty__' || id === '__err__') return
-                  void restoreSnap(id)
-                },
-                'history',
-              )
-            : null,
         )
       }
       /**
@@ -7360,7 +7808,15 @@ function useScrollMemo(bucket, selector, ready) {
        * folded 由 BoardAssistant 保存（它才拿得到 flex 排布）。
        */
       const folded = props.folded === true
-      return h('div', { className: 'cb-outline', 'data-collapsed': folded ? 'true' : 'false' },
+      const customStyle = !folded && count > 0 && typeof props.height === 'number'
+        ? { flex: '0 0 ' + props.height + 'px', height: props.height + 'px' }
+        : undefined
+      return h('div', {
+        className: 'cb-outline',
+        'data-collapsed': folded ? 'true' : 'false',
+        'data-empty': count === 0 ? 'true' : 'false',
+        style: customStyle,
+      },
         h('div', { className: 'cb-outline-h' },
           /*
            * 收起侧边栏按钮放在这一行最左（2026-11-25 大王要求：靠近阅读区那一侧）。
@@ -7434,6 +7890,15 @@ function useScrollMemo(bucket, selector, ready) {
          *    没会话时选模型会 ReferenceError。
          */
         const pendingModelRef = useRef(null)
+        /* 会话就绪后，把建会话前暂存的模型选择真正落下去（2026-11-26 修） */
+        useEffect(() => {
+          if (sessionId === '' || pendingModelRef.current === null) return
+          const pending = pendingModelRef.current
+          pendingModelRef.current = null
+          void api.selectModel(sessionId, pending.provider, pending.model).catch((err) => {
+            setError(t('assistModelFailed') + messageOf(err))
+          })
+        }, [api, sessionId])
         /*
          * 技能选择（2026-11-18 大王要求）。
          * skills 是 Host 读来的全部技能（只含 userInvocable）；
@@ -7462,6 +7927,22 @@ function useScrollMemo(bucket, selector, ready) {
          */
         const [confirmSess, setConfirmSess] = useState('')
         const confirmTimer = useRef(null)
+        /* 合并后的「会话 ▾」下拉开关（2026-11-26 方案 4A） */
+        const [sessMenuOpen, setSessMenuOpen] = useState(false)
+        const sessBoxRef = useRef(null)
+        useEffect(() => {
+          if (!sessMenuOpen) return undefined
+          if (typeof document === 'undefined') return undefined
+          const onDown = (event) => {
+            const box = sessBoxRef.current
+            const node = event && event.target
+            if (box && node && typeof box.contains === 'function' && box.contains(node)) return
+            setSessMenuOpen(false)
+            setConfirmSess('')
+          }
+          document.addEventListener('mousedown', onDown)
+          return () => document.removeEventListener('mousedown', onDown)
+        }, [sessMenuOpen])
         const askConfirm = (kind) => {
           setConfirmSess(kind)
           if (confirmTimer.current) clearTimeout(confirmTimer.current)
@@ -7484,6 +7965,40 @@ function useScrollMemo(bucket, selector, ready) {
          */
         const [outlineFolded, setOutlineFolded] = useState(false)
         const [chatFolded, setChatFolded] = useState(false)
+        /* 目录与助手上下拖拽高度（2026-11-27 持久化到 localStorage） */
+        const [outlineH, setOutlineH] = useState(() => {
+          try {
+            const v = Number(window.localStorage.getItem('dsh-notes:outlineH'))
+            return Number.isFinite(v) && v >= 88 ? Math.min(520, v) : 210
+          } catch { return 210 }
+        })
+        useEffect(() => {
+          try { window.localStorage.setItem('dsh-notes:outlineH', String(outlineH)) } catch {}
+        }, [outlineH])
+        const onOutlineResize = (event) => {
+          if (outlineFolded || chatFolded) return
+          event.preventDefault()
+          const startY = event.clientY
+          const base = outlineH
+          const onMove = (moveEvent) => {
+            setOutlineH(Math.min(520, Math.max(88, base + (moveEvent.clientY - startY))))
+          }
+          const onUp = () => {
+            document.removeEventListener('mousemove', onMove)
+            document.removeEventListener('mouseup', onUp)
+            document.body.classList.remove('dsh-resizing-y')
+          }
+          document.body.classList.add('dsh-resizing-y')
+          document.addEventListener('mousemove', onMove)
+          document.addEventListener('mouseup', onUp)
+        }
+        const composerRef = useRef(null)
+        useEffect(() => {
+          const node = composerRef.current
+          if (!node) return
+          node.style.height = 'auto'
+          node.style.height = Math.min(120, Math.max(38, node.scrollHeight)) + 'px'
+        }, [draft])
 
         /*
          * 读绑定恢复会话（2026-11-18 重写，修 R10）。
@@ -8102,22 +8617,62 @@ function useScrollMemo(bucket, selector, ready) {
             h('i', { className: 'cb-status-dot', 'data-running': busy || running ? 'true' : 'false' }),
             statusText),
           /*
-           * 新会话（2026-11-25 大王要求：从底部会话区挪进标题行，做小适配 30px 行高）：
-           * 二次确认仍在（confirmSess），建会话期间禁用（sessionBusy）。
+           * 合并后的「会话 ▾」精致胶囊下拉（2026-11-26 方案 4A）：
+           * 收纳「打开完整会话」与「新建会话（带二次确认）」，标题行与输入行同时清爽。
            */
-          h('button', {
-            type: 'button',
-            className: 'cb-sess-btn cb-sess-hd',
-            disabled: sessionBusy,
-            title: sessionId !== '' ? t('assistNew') : t('assistCreateSession'),
-            onClick: () => {
-              if (confirmSess !== 'new') { askConfirm('new'); return }
-              setConfirmSess('')
-              void ensureSessionNow()
+          h('div', { className: 'cb-sess-wrap', ref: sessBoxRef },
+            h('button', {
+              type: 'button',
+              className: 'cb-sess-trigger',
+              'data-open': sessMenuOpen ? 'true' : 'false',
+              disabled: sessionBusy,
+              title: t('assistSessionMenu'),
+              'aria-haspopup': 'menu',
+              'aria-expanded': sessMenuOpen ? 'true' : 'false',
+              onClick: () => {
+                setConfirmSess('')
+                setSessMenuOpen((open) => !open)
+              },
             },
-          }, confirmSess === 'new'
-            ? t('assistConfirmNew')
-            : (sessionId !== '' ? t('assistNew') : t('assistCreateSession'))),
+              h(BoardIcon, { name: 'chat', className: 'wb-ic-xs' }),
+              h('span', null, t('assistSessionMenu')),
+              h('span', { className: 'cb-sess-caret' }, '▾'),
+            ),
+            sessMenuOpen
+              ? h('div', { className: 'cb-sess-menu', role: 'menu' },
+                h('button', {
+                  type: 'button',
+                  className: 'cb-sess-mitem',
+                  role: 'menuitem',
+                  disabled: sessionId === '',
+                  onClick: () => {
+                    setSessMenuOpen(false)
+                    setConfirmSess('')
+                    if (sessionId !== '') api.openSession(sessionId)
+                  },
+                },
+                  h(BoardIcon, { name: 'externalLink', className: 'wb-ic-xs' }),
+                  h('span', null, t('assistOpenFull')),
+                ),
+                h('i', { className: 'vp-ctxmenu-sep' }),
+                h('button', {
+                  type: 'button',
+                  className: confirmSess === 'new' ? 'cb-sess-mitem cb-sess-mitem-confirm' : 'cb-sess-mitem',
+                  role: 'menuitem',
+                  disabled: sessionBusy,
+                  onClick: () => {
+                    if (confirmSess !== 'new') { askConfirm('new'); return }
+                    setConfirmSess('')
+                    setSessMenuOpen(false)
+                    void ensureSessionNow()
+                  },
+                },
+                  h(BoardIcon, { name: 'plus', className: 'wb-ic-xs' }),
+                  h('span', null, confirmSess === 'new' ? t('assistConfirmNew') : t('assistCreateSession')),
+                ),
+              )
+              : null,
+          ),
           /*
            * 助手这一段的单段收起（2026-11-25 大王要求「往下收」）：
            * 点一下把聊天区 / 输入框 / 会话按钮全部收掉，只留这一行标题；
@@ -8149,6 +8704,7 @@ function useScrollMemo(bucket, selector, ready) {
               fold: foldButton('cb-outline-fold'),
               folded: outlineFolded,
               onToggle: () => setOutlineFolded((folded) => !folded),
+              height: chatFolded ? undefined : outlineH,
             })
             : props.outline);
 
@@ -8180,7 +8736,13 @@ function useScrollMemo(bucket, selector, ready) {
            * 上半区是章节目录、下半区是助手，中间画一条通栏细线把两块分开。
            * 只在自己带了目录的板块出现；素材区是纯助手栏，不画。
            */
-          props.outline !== undefined && props.outline !== null ? h('div', { className: 'cb-aside-sep' }) : null,
+          props.outline !== undefined && props.outline !== null
+            ? h('div', {
+              className: !outlineFolded && !chatFolded ? 'cb-aside-sep cb-aside-sep-drag' : 'cb-aside-sep',
+              title: !outlineFolded && !chatFolded ? '拖动调整目录与助手高度' : undefined,
+              onMouseDown: !outlineFolded && !chatFolded ? onOutlineResize : undefined,
+            })
+            : null,
           /*
            * 下半区（助手）标题行：有目录时落在隔离线下面，
            * 于是右栏读起来是「上面一块章节、下面一块助手」，每块都有自己的标题；
@@ -8212,186 +8774,172 @@ function useScrollMemo(bucket, selector, ready) {
                   className: msg.role === 'user' ? 'cb-msg cb-msg-user' : 'cb-msg cb-msg-ai',
                 },
                 h('div', { className: 'cb-msg-who' }, msg.role === 'user' ? t('assistYou') : t('assistAi')),
-                h('div', { className: 'cb-msg-text' }, msg.text),
+                msg.role === 'assistant'
+                  ? h('div', { className: 'cb-msg-text cb-msg-md' }, renderVaultMarkdown(msg.text, () => null))
+                  : h('div', { className: 'cb-msg-text' }, msg.text),
               ),
             ),
           ),
           chatFolded ? null : h('div', { className: 'cb-input' },
-            h(
-              'div',
-              { className: 'cb-model', ref: modelBoxRef },
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'cb-model-btn',
-                  'data-open': modelOpen ? 'true' : 'false',
-                  title: t('assistModel'),
-                  disabled: modelBusy,
-                  onClick: () => void openModels(),
-                },
-                h('span', { className: 'cb-model-txt' }, modelLabel !== '' ? modelLabel : t('assistModelPick')),
-                h('span', { className: 'cb-model-caret' }, modelBusy ? '·' : '▾'),
-              ),
-            /*
-             * 选择技能（2026-11-18 第四次）：完全照抄技能工坊的 SkillPicker。
-             * 搜索框 + 平铺列表（名称 + 描述）+「管理技能…」页脚，
-             * 点一项把 /name 插进输入框，和输入框旁那个五角星行为一致。
-             */
-            h(
-              'div',
-              { className: 'cb-skill', ref: skillBoxRef },
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'cb-skill-btn',
-                  'aria-label': t('assistSkill'),
-                  title: t('assistSkill'),
-                  'aria-haspopup': 'dialog',
-                  'aria-expanded': skillOpen ? 'true' : 'false',
-                  disabled: busy,
-                  onMouseDown: (event) => event.preventDefault(),
-                  onClick: () => setSkillOpen((open) => !open),
-                },
-                h('svg', {
-                  viewBox: '0 0 16 16',
-                  width: 14,
-                  height: 14,
-                  fill: 'none',
-                  'aria-hidden': 'true',
-                },
-                  h('path', {
-                    d: 'M8 1.9l1.75 3.55 3.9.57-2.82 2.75.66 3.89L8 10.83l-3.49 1.83.66-3.89L2.35 6.02l3.9-.57L8 1.9Z',
-                    stroke: 'currentColor',
-                    strokeWidth: 1.2,
-                    strokeLinejoin: 'round',
-                  }),
+            h('textarea', {
+              ref: composerRef,
+              className: 'cb-input-area',
+              rows: 2,
+              value: draft,
+              placeholder: t(props.placeholderKey),
+              disabled: busy,
+              onChange: (event) => setDraft(event.target.value),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+                  event.preventDefault()
+                  void send()
+                }
+              },
+            }),
+            h('div', { className: 'cb-input-bar' },
+              h('div', { className: 'cb-input-tools' },
+                h(
+                  'div',
+                  { className: 'cb-model', ref: modelBoxRef },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'cb-model-btn',
+                      'data-open': modelOpen ? 'true' : 'false',
+                      title: t('assistModel'),
+                      disabled: modelBusy,
+                      onClick: () => void openModels(),
+                    },
+                    h('span', { className: 'cb-model-txt' }, modelLabel !== '' ? modelLabel : t('assistModelPick')),
+                    h('span', { className: 'cb-model-caret' }, modelBusy ? '·' : '▾'),
+                  ),
+                  modelOpen
+                    ? h(
+                      'div',
+                      { className: 'cb-model-menu' },
+                      models.length === 0
+                        ? h('div', { className: 'cb-model-empty' }, t('assistModelEmpty'))
+                        : models.map((group, gi) =>
+                          h(
+                            'div',
+                            { key: gi, className: 'cb-model-group' },
+                            h('div', { className: 'cb-model-gh' }, group.name),
+                            (Array.isArray(group.models) ? group.models : []).map((model, mi) =>
+                              h(
+                                'button',
+                                {
+                                  key: mi,
+                                  type: 'button',
+                                  className: 'cb-model-item',
+                                  onClick: () => void pickModel(group, model),
+                                },
+                                model.name,
+                              ),
+                            ),
+                          ),
+                        ),
+                    )
+                    : null,
+                ),
+                h(
+                  'div',
+                  { className: 'cb-skill', ref: skillBoxRef },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'cb-skill-btn',
+                      'aria-label': t('assistSkill'),
+                      title: t('assistSkill'),
+                      'aria-haspopup': 'dialog',
+                      'aria-expanded': skillOpen ? 'true' : 'false',
+                      disabled: busy,
+                      onMouseDown: (event) => event.preventDefault(),
+                      onClick: () => setSkillOpen((open) => !open),
+                    },
+                    h('svg', {
+                      viewBox: '0 0 16 16',
+                      width: 14,
+                      height: 14,
+                      fill: 'none',
+                      'aria-hidden': 'true',
+                    },
+                      h('path', {
+                        d: 'M8 1.9l1.75 3.55 3.9.57-2.82 2.75.66 3.89L8 10.83l-3.49 1.83.66-3.89L2.35 6.02l3.9-.57L8 1.9Z',
+                        stroke: 'currentColor',
+                        strokeWidth: 1.2,
+                        strokeLinejoin: 'round',
+                      }),
+                    ),
+                  ),
+                  skillOpen
+                    ? h(
+                      'div',
+                      {
+                        className: 'cb-skill-picker',
+                        role: 'dialog',
+                        'aria-label': t('assistSkill'),
+                        style: skillPlace === null
+                          ? { position: 'fixed', visibility: 'hidden', top: '0px', left: '0px', width: '300px' }
+                          : {
+                            position: 'fixed',
+                            top: skillPlace.top === undefined ? undefined : skillPlace.top + 'px',
+                            bottom: skillPlace.bottom === undefined ? undefined : skillPlace.bottom + 'px',
+                            left: skillPlace.left + 'px',
+                            width: '300px',
+                          },
+                      },
+                      h('header', { className: 'cb-skill-head' },
+                        h('input', {
+                          type: 'search',
+                          className: 'cb-skill-search',
+                          value: skillQuery,
+                          autoFocus: true,
+                          placeholder: t('assistSkillSearch'),
+                          'aria-label': t('assistSkillSearch'),
+                          onChange: (event) => setSkillQuery(event.target.value),
+                          onKeyDown: (event) => {
+                            if (event.key === 'Enter' && visibleSkills.length > 0) useSkill(visibleSkills[0])
+                          },
+                        }),
+                      ),
+                      skills.length === 0
+                        ? h('p', { className: 'cb-skill-note' }, t('assistSkillEmpty'))
+                        : visibleSkills.length === 0
+                          ? h('p', { className: 'cb-skill-note' }, t('assistSkillNoMatch'))
+                          : h('ul', { className: 'cb-skill-list' }, visibleSkills.map((skill) =>
+                            h('li', { key: skill.key },
+                              h('button', {
+                                type: 'button',
+                                className: 'cb-skill-item',
+                                onClick: () => useSkill(skill),
+                              },
+                                h('strong', null, skill.name),
+                                h('small', null, skill.description),
+                              ),
+                            ),
+                          )),
+                      h('footer', { className: 'cb-skill-foot' },
+                        h('button', {
+                          type: 'button',
+                          className: 'cb-skill-link',
+                          onClick: openSkillPanel,
+                        }, t('assistSkillManage')),
+                      ),
+                    )
+                    : null,
                 ),
               ),
-              skillOpen
-                ? h(
-                  'div',
-                  {
-                    className: 'cb-skill-picker',
-                    role: 'dialog',
-                    'aria-label': t('assistSkill'),
-                    style: skillPlace === null
-                      ? { position: 'fixed', visibility: 'hidden', top: '0px', left: '0px', width: '300px' }
-                      : {
-                        position: 'fixed',
-                        top: skillPlace.top === undefined ? undefined : skillPlace.top + 'px',
-                        bottom: skillPlace.bottom === undefined ? undefined : skillPlace.bottom + 'px',
-                        left: skillPlace.left + 'px',
-                        width: '300px',
-                      },
-                  },
-                  /* 搜索框：自动聚焦，和技工坊一样 */
-                  h('header', { className: 'cb-skill-head' },
-                    h('input', {
-                      type: 'search',
-                      className: 'cb-skill-search',
-                      value: skillQuery,
-                      autoFocus: true,
-                      placeholder: t('assistSkillSearch'),
-                      'aria-label': t('assistSkillSearch'),
-                      onChange: (event) => setSkillQuery(event.target.value),
-                      onKeyDown: (event) => {
-                        if (event.key === 'Enter' && visibleSkills.length > 0) useSkill(visibleSkills[0])
-                      },
-                    }),
-                  ),
-                  skills.length === 0
-                    ? h('p', { className: 'cb-skill-note' }, t('assistSkillEmpty'))
-                    : visibleSkills.length === 0
-                      ? h('p', { className: 'cb-skill-note' }, t('assistSkillNoMatch'))
-                      : h('ul', { className: 'cb-skill-list' }, visibleSkills.map((skill) =>
-                        h('li', { key: skill.key },
-                          h('button', {
-                            type: 'button',
-                            className: 'cb-skill-item',
-                            onClick: () => useSkill(skill),
-                          },
-                            h('strong', null, skill.name),
-                            h('small', null, skill.description),
-                          ),
-                        ),
-                      )),
-                  h('footer', { className: 'cb-skill-foot' },
-                    h('button', {
-                      type: 'button',
-                      className: 'cb-skill-link',
-                      onClick: openSkillPanel,
-                    }, t('assistSkillManage')),
-                  ),
-                )
-                : null,
-            ),
-              modelOpen
-                ? h(
-                  'div',
-                  { className: 'cb-model-menu' },
-                  models.length === 0
-                    ? h('div', { className: 'cb-model-empty' }, t('assistModelEmpty'))
-                    : models.map((group, gi) =>
-                      h(
-                        'div',
-                        { key: gi, className: 'cb-model-group' },
-                        h('div', { className: 'cb-model-gh' }, group.name),
-                        (Array.isArray(group.models) ? group.models : []).map((model, mi) =>
-                          h(
-                            'button',
-                            {
-                              key: mi,
-                              type: 'button',
-                              className: 'cb-model-item',
-                              onClick: () => void pickModel(group, model),
-                            },
-                            model.name,
-                          ),
-                        ),
-                      ),
-                    ),
-                )
-                : null,
-            ),
-            /*
-             * 打开会话（2026-11-25 大王要求：从底部会话区挪进这里，紧挨技能星标，做小）：
-             * 已经建过会话才出现；点它把这段对话在 DSH 会话面板里打开。
-             */
-            sessionId !== ''
-              ? h('button', {
-                type: 'button',
-                className: 'cb-sess-btn cb-sess-in',
-                'data-primary': 'true',
-                title: t('assistOpen'),
-                onClick: () => api.openSession(sessionId),
-              }, t('assistOpen'))
-              : null,
-            /* 输入行：图标 + 输入框 + 发送键（2026-11-18 从单行改成独立一行） */
-            h('div', { className: 'cb-input-row' },
-              h(CbIcon, { name: 'sparkle', small: true }),
-              h('input', {
-                className: 'cb-input-field',
-                type: 'text',
-                value: draft,
-                placeholder: t(props.placeholderKey),
-                disabled: busy,
-                onChange: (event) => setDraft(event.target.value),
-                onKeyDown: (event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    void send()
-                  }
-                },
-              }),
               h('button', {
                 type: 'button',
                 className: 'cb-send',
                 title: t('assistSend'),
                 disabled: busy || draft.trim() === '',
                 onClick: () => void send(),
-              }, h(CbIcon, { name: 'arrowUp', small: true })))),
+              }, h(CbIcon, { name: 'arrowUp', small: true })),
+            ),
+          ),
       )
       }
 
@@ -8432,9 +8980,11 @@ function useScrollMemo(bucket, selector, ready) {
       for (const row of rows) {
         const line = row.trimEnd()
         if (line.trim() === '') continue
-        /* 一二级标题 */
-        if (/^\s{0,3}#{1,2}\s+/.test(line)) {
-          out.push({ t: 'h2', text: line.replace(/^\s{0,3}#{1,2}\s+/, '') })
+        /* 一至六级标题（2026-11-26：Obsidian 式多级标题） */
+        const hMatch = /^\s{0,3}(#{1,6})\s+(.+)$/.exec(line)
+        if (hMatch) {
+          const level = hMatch[1].length
+          out.push({ t: 'h' + level, level, text: hMatch[2].replace(/\s+#+\s*$/, '').trim() })
           continue
         }
         /* 引用 */
@@ -8582,6 +9132,15 @@ function useScrollMemo(bucket, selector, ready) {
                 placeholder: t('copySearch'),
                 onChange: (event) => setQuery(event.target.value),
               }),
+              query !== ''
+                ? h('button', {
+                  type: 'button',
+                  className: 'wb-search-clear',
+                  title: t('searchClear'),
+                  'aria-label': t('searchClear'),
+                  onClick: () => setQuery(''),
+                }, h(BoardIcon, { name: 'x', className: 'wb-ic-xs' }))
+                : null,
             ),
             h('button', {
               type: 'button',
@@ -8680,6 +9239,12 @@ function useScrollMemo(bucket, selector, ready) {
                     },
                   }, h('span', null, t(item.labelKey)), sortBy === item.id ? h('span', { className: 'vp-sortdrop-ok' }, h(BoardIcon, { name: 'check', className: 'wb-ic-xs' })) : null),
                 ),
+                h('div', { className: 'vp-sortdrop-sep' }),
+                h('button', {
+                  type: 'button',
+                  className: 'vp-sortdrop-item vp-sortdrop-clear',
+                  onClick: () => { setSortOpen(false); if (typeof props.onResetOrder === 'function') props.onResetOrder() },
+                }, h('span', { className: 'vp-sortdrop-t' }, t('vaultSortClear'))),
               )
               : null,
           ),
@@ -8704,6 +9269,7 @@ function useScrollMemo(bucket, selector, ready) {
             /* 命名行落点所在的根目录名 + 空白处取消选中（2026-11-26） */
             rootPath: typeof props.rootPath === 'string' ? props.rootPath : '',
             onClearPick: props.onClearPick || null,
+            onReorder: props.onReorder || null,
           }),
         )
       }
@@ -8778,13 +9344,39 @@ function useScrollMemo(bucket, selector, ready) {
               'div',
               { className: 'cb-empty' },
               h('div', { className: 'cb-empty-icon' }, h(BoardIcon, { name: 'pen', className: 'wb-ic-lg' })),
-              h('h2', { className: 'cb-empty-title' }, t('copyEmptyList')),
-              h('div', { className: 'cb-empty-sub' }, t('copyEmptyDirSub')),
+              h('h2', { className: 'cb-empty-title' }, props.hasDrafts ? t('copyPickFirst') : t('copyEmptyList')),
+              h('div', { className: 'cb-empty-sub' }, props.hasDrafts ? t('copyPickFirstSub') : t('copyEmptyDirSub')),
               h(
                 'button',
                 { type: 'button', className: 'cb-empty-btn', onClick: props.onCreate },
                 t('copyNewDraft'),
               ),
+              Array.isArray(props.recent) && props.recent.length > 0
+                ? h(
+                  'div',
+                  { className: 'vp-recent cb-recent' },
+                  h(
+                    'div',
+                    { className: 'vp-recent-head' },
+                    h('span', null, t('vaultRecent')),
+                    h('span', { className: 'vp-recent-line' }),
+                  ),
+                  props.recent.map((item) => h(
+                    'button',
+                    {
+                      key: item.path,
+                      type: 'button',
+                      className: 'vp-recent-item',
+                      onClick: () => { if (typeof props.onOpenRecent === 'function') props.onOpenRecent(item) },
+                      title: item.path,
+                    },
+                    h('span', { className: 'vp-recent-ic' }, h(BoardIcon, { name: 'fileText', className: 'wb-ic' })),
+                    h('span', { className: 'vp-recent-name' }, item.name),
+                    h('span', { className: 'vp-recent-path' }, dirOf(item.path)),
+                    h('span', { className: 'vp-recent-time' }, relTime(item.at)),
+                  )),
+                )
+                : null,
             ),
           )
         }
@@ -8878,7 +9470,7 @@ function useScrollMemo(bucket, selector, ready) {
                 'div',
                 { className: 'cb-prose' },
                 blocks.map((block, index) => {
-                  if (block.t === 'h2') return h('h2', { key: index }, block.text)
+                  if (/^h[1-6]$/.test(block.t)) return h(block.t, { key: index, className: 'md-read-' + block.t }, block.text)
                   if (block.t === 'quote') return h('p', { key: index, className: 'cb-quote' }, block.text)
                   return h('p', { key: index }, block.text)
                 }),
@@ -8969,13 +9561,61 @@ function useScrollMemo(bucket, selector, ready) {
          * 这里把它们写回内存，重新挂载时再还原。
          */
         useScrollMemo(BOARD_MEMO.copy, '.cb-editor-surface', doc ? doc.path : '')
-        /* 三块区域宽度（2026-11-18 大王要求可拖宽） */
-        const [listW, setListW] = useState(240)
-        const [asideW, setAsideW] = useState(268)
+        /* 三块区域宽度（2026-11-18 可拖宽；2026-11-26 持久化到 localStorage） */
+        const [listW, setListW] = useState(() => {
+          try {
+            const v = Number(window.localStorage.getItem('dsh-notes:copyListW'))
+            return Number.isFinite(v) && v > 0 ? Math.min(460, Math.max(160, v)) : 240
+          } catch { return 240 }
+        })
+        const [asideW, setAsideW] = useState(() => {
+          try {
+            const v = Number(window.localStorage.getItem('dsh-notes:copyAsideW'))
+            return Number.isFinite(v) && v > 0 ? Math.min(640, Math.max(200, v)) : 268
+          } catch { return 268 }
+        })
+        useEffect(() => {
+          try { window.localStorage.setItem('dsh-notes:copyListW', String(listW)) } catch {}
+        }, [listW])
+        useEffect(() => {
+          try { window.localStorage.setItem('dsh-notes:copyAsideW', String(asideW)) } catch {}
+        }, [asideW])
         /* 左栏收起（2026-11-24 大王要求）：整条缩成 30px 窄栏，只留一个展开按钮 */
         const [panelHidden, setPanelHidden] = useState(false)
         /* 章节目录里当前点亮的那一条（2026-11-24 方案 B）：点了才亮，跟着指针走 */
         const [outlineActive, setOutlineActive] = useState('')
+        /* 文案区最近打开（2026-11-26：存 reader-settings.copyRecent，与素材区独立） */
+        const [copyRecent, setCopyRecent] = useState([])
+        const copyRecentRef = useRef([])
+        useEffect(() => {
+          let alive = true
+          vaultApiGet('/settings')
+            .then((data) => {
+              if (!alive || !data || !Array.isArray(data.copyRecent)) return
+              copyRecentRef.current = data.copyRecent
+              setCopyRecent(data.copyRecent)
+            })
+            .catch(() => {})
+          return () => { alive = false }
+        }, [])
+        const rememberCopyRecent = (path, name) => {
+          if (typeof path !== 'string' || path === '') return
+          const displayName = name || path.split('/').pop()
+          const next = [{ path, name: displayName, at: Date.now() }]
+            .concat(copyRecentRef.current.filter((row) => row.path !== path))
+            .slice(0, 12)
+          copyRecentRef.current = next
+          setCopyRecent(next)
+          void vaultApiPost('/settings', { copyRecent: next }).catch(() => {})
+        }
+        const pruneCopyRecent = (nextTree) => {
+          const alive = collectPaths(nextTree)
+          const kept = copyRecentRef.current.filter((row) => alive.has(row.path))
+          if (kept.length === copyRecentRef.current.length) return
+          copyRecentRef.current = kept
+          setCopyRecent(kept)
+          void vaultApiPost('/settings', { copyRecent: kept }).catch(() => {})
+        }
 
         const editorRef = useRef(null)
         const noticeTimer = useRef(null)
@@ -8998,7 +9638,7 @@ function useScrollMemo(bucket, selector, ready) {
         }
 
         // 拉清单：换库根、改过稿、发给助手之后都要重拉（字数与状态会变）
-        const reload = async () => {
+        const reload = async (overrideSort) => {
           if (root === '') {
             setDocs([])
             setExists(false)
@@ -9011,8 +9651,11 @@ function useScrollMemo(bucket, selector, ready) {
             setDocs(Array.isArray(data.docs) ? data.docs : [])
       /* 目录树（2026-11-18：左栏改树后需要；拉不到就空着，不影响列表） */
       try {
-        const treeData = await vaultApiGet('/copy-tree?sortBy=' + encodeURIComponent(copySort))
-        setCopyTree(Array.isArray(treeData.tree) ? treeData.tree : [])
+        const useSort = typeof overrideSort === 'string' && overrideSort !== '' ? overrideSort : copySort
+        const treeData = await vaultApiGet('/copy-tree?sortBy=' + encodeURIComponent(useSort))
+        const nextCopyTree = Array.isArray(treeData.tree) ? treeData.tree : []
+        setCopyTree(nextCopyTree)
+        pruneCopyRecent(nextCopyTree)
       } catch (err) {
         void err
         setCopyTree([])
@@ -9075,15 +9718,17 @@ function useScrollMemo(bucket, selector, ready) {
             const data = await vaultApiGet('/file?path=' + encodeURIComponent(path))
             const text = typeof data.text === 'string' ? data.text : ''
             const row = docs.find((item) => item.path === path)
+            const docTitle = row ? row.title : vaultTitleOf(path)
             setDoc({
               path,
-              title: row ? row.title : vaultTitleOf(path),
+              title: docTitle,
               text,
               mtime: data.mtime,
               readOnly: data.readOnly === true,
             })
             setDraft(text)
             setSaveState('idle')
+            rememberCopyRecent(path, docTitle)
           } catch (err) {
             setDoc(null)
             setError(t('copyLoadFailed') + messageOf(err))
@@ -9234,7 +9879,7 @@ function useScrollMemo(bucket, selector, ready) {
               await vaultApiPost('/rename', { path: node.path, name: typed })
               flash(t('vaultRenamed'))
             } else {
-              await vaultApiPost('/move', { path: node.path, to: typed })
+              await vaultApiPost('/move', { path: node.path, targetDir: typed })
               flash(t('vaultMoved'))
             }
             void reload()
@@ -9369,6 +10014,8 @@ function useScrollMemo(bucket, selector, ready) {
           editorToText,
           uploadImage: uploadPastedImage,
           imageSrc: docImageSrc,
+          readOnly: doc !== null && doc.readOnly === true,
+          t,
           onError: (err) => { setError(t('imagePasteFailed') + messageOf(err)); setImageTick((tick) => tick + 1) },
         })
 
@@ -9511,7 +10158,7 @@ function useScrollMemo(bucket, selector, ready) {
               const inline = block.text
                 .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
                 .replace(/`(.+?)`/g, '<code>$1</code>')
-              if (block.t === 'h2') return '<h2>' + inline + '</h2>'
+              if (/^h[1-6]$/.test(block.t)) return '<' + block.t + '>' + inline + '</' + block.t + '>'
               if (block.t === 'quote') return '<blockquote>' + inline + '</blockquote>'
               return '<p>' + inline + '</p>'
             })
@@ -9725,9 +10372,15 @@ function useScrollMemo(bucket, selector, ready) {
             /* 新建稿件（2026-11-18 修：以前直接调 createDraft，作用域里没有） */
             onCreate: () => void createDraft(),
             onCreateDir: createGroup,
-            /* 排序 + 展开收起（2026-11-18） */
+            /* 排序 + 展开收起（2026-11-18） + 文件夹拖拽排序（2026-11-26） */
             sortBy: copySort,
-            onSort: (id) => { setCopySort(id); void reload() },
+            onSort: (id) => { setCopySort(id); void reload(id) },
+            onReorder: (parent, names) => {
+              void vaultApiPost('/order', { parent, names }).then(() => reload()).catch((err) => setError(messageOf(err)))
+            },
+            onResetOrder: () => {
+              void vaultApiPost('/order-reset', { parent: '文案' }).then(() => reload()).catch((err) => setError(messageOf(err)))
+            },
             treeExpanded,
             onExpandedChange: setTreeExpanded,
             onToggleExpand: toggleExpand,
@@ -9829,6 +10482,9 @@ function useScrollMemo(bucket, selector, ready) {
             aiBusy,
             onCopyMp: () => void copyMp(),
             onCreate: () => void createDraft(),
+            hasDrafts: docs.length > 0 || copyFlatten().length > 0,
+            recent: copyRecent,
+            onOpenRecent: (item) => { if (item && typeof item.path === 'string' && item.path !== '') void pick(item.path) },
             /* ReaderBar 的三个回调（2026-11-18） */
             onCopyAll: () => void copyAll(),
             onFind: openFind,
@@ -9878,6 +10534,7 @@ function useScrollMemo(bucket, selector, ready) {
           }),
           /* 浮动加号已移除：挪进上面的「稿件」标题行 */
           notice !== '' ? h('div', { className: 'cb-toast' }, notice) : null,
+          mdPreview.renderMenu(),
           h(BoardAssistant, {
             t,
             ctx: props.ctx,
@@ -9896,6 +10553,7 @@ function useScrollMemo(bucket, selector, ready) {
               activeId: outlineActive,
               fold: ctx.fold,
               folded: ctx.folded,
+              height: ctx.height,
               onToggle: ctx.onToggle,
               onPick: (item) => {
                 setOutlineActive(item.id)
@@ -10152,6 +10810,15 @@ function useScrollMemo(bucket, selector, ready) {
                 placeholder: t('writeSearch'),
                 onChange: (event) => props.onQuery(event.target.value),
               }),
+              query !== ''
+                ? h('button', {
+                  type: 'button',
+                  className: 'wb-search-clear',
+                  title: t('searchClear'),
+                  'aria-label': t('searchClear'),
+                  onClick: () => props.onQuery(''),
+                }, h(BoardIcon, { name: 'x', className: 'wb-ic-xs' }))
+                : null,
             ),
             h('button', {
               type: 'button',
@@ -10245,6 +10912,7 @@ function useScrollMemo(bucket, selector, ready) {
                       className: 'wbg-proj wbg-proj-edit',
                       'data-active': project && project.path === item.path,
                     },
+                    h(BoardIcon, { name: 'bookOpen', className: 'wb-ic wbg-proj-ic' }),
                     h('input', {
                       className: 'wbg-nameinput',
                       autoFocus: true,
@@ -10278,6 +10946,7 @@ function useScrollMemo(bucket, selector, ready) {
                     onClick: () => props.onProject(item.path),
                     title: item.path,
                   },
+                  h(BoardIcon, { name: 'bookOpen', className: 'wb-ic wbg-proj-ic' }),
                   h('span', { className: 'wbg-proj-t' }, item.name),
                   projCount,
                 )
@@ -10920,7 +11589,15 @@ function useScrollMemo(bucket, selector, ready) {
 
         return h(
           'div',
-          { className: 'wbg-doc' },
+          {
+            className: 'dn-reader wbg-doc',
+            'data-rt-bg': reader.bg,
+            'data-rf-font': reader.font,
+            style: {
+              '--dn-reader-size': (reader.fontSize || 14) + 'px',
+              '--dn-reader-line': String(reader.line || 1.85),
+            },
+          },
           h(
             'div',
             { className: 'wbg-doc-head' },
@@ -10982,7 +11659,7 @@ function useScrollMemo(bucket, selector, ready) {
                 { className: 'wbg-prose' },
                 blocks.map((block, index) => {
                   if (block.t === 'sep') return h('div', { key: index, className: 'wbg-scene-sep' }, '◆')
-                  if (block.t === 'h2') return h('h2', { key: index }, block.text)
+                  if (/^h[1-6]$/.test(block.t)) return h(block.t, { key: index, className: 'md-read-' + block.t }, block.text)
                   if (block.t === 'quote') return h('p', { key: index, className: 'wbg-p-quote' }, block.text)
                   return h('p', { key: index }, block.text)
                 }),
@@ -11056,9 +11733,25 @@ function useScrollMemo(bucket, selector, ready) {
          * 这里把它们写回内存，重新挂载时再还原。
          */
         useScrollMemo(BOARD_MEMO.write, '.wbg-editor-surface', file ? file.path : '')
-        /* 三块区域宽度（2026-11-18 大王要求可拖宽） */
-        const [listW, setListW] = useState(240)
-        const [asideW, setAsideW] = useState(268)
+        /* 三块区域宽度（2026-11-18 可拖宽；2026-11-26 持久化到 localStorage） */
+        const [listW, setListW] = useState(() => {
+          try {
+            const v = Number(window.localStorage.getItem('dsh-notes:writeListW'))
+            return Number.isFinite(v) && v > 0 ? Math.min(460, Math.max(160, v)) : 240
+          } catch { return 240 }
+        })
+        const [asideW, setAsideW] = useState(() => {
+          try {
+            const v = Number(window.localStorage.getItem('dsh-notes:writeAsideW'))
+            return Number.isFinite(v) && v > 0 ? Math.min(640, Math.max(200, v)) : 268
+          } catch { return 268 }
+        })
+        useEffect(() => {
+          try { window.localStorage.setItem('dsh-notes:writeListW', String(listW)) } catch {}
+        }, [listW])
+        useEffect(() => {
+          try { window.localStorage.setItem('dsh-notes:writeAsideW', String(asideW)) } catch {}
+        }, [asideW])
         /* 左栏收起（2026-11-24 大王要求，与文案区同一套）：整条缩成 30px 窄栏 */
         const [headHidden, setHeadHidden] = useState(false)
         /* 新建项目的自绘输入条（不用 window.prompt：Electron 不支持） */
@@ -11775,6 +12468,8 @@ function useScrollMemo(bucket, selector, ready) {
           editorToText,
           uploadImage: uploadPastedImage,
           imageSrc: docImageSrc,
+          readOnly: file !== null && file.readOnly === true,
+          t,
           onError: (err) => { setError(t('imagePasteFailed') + messageOf(err)); setImageTick((tick) => tick + 1) },
         })
 
@@ -12312,6 +13007,7 @@ function useScrollMemo(bucket, selector, ready) {
           /* 浮动加号已移除：挪进上面的「项目」标题行 */
           /* 新建项目输入条已挪进左栏 WritingList（贴着「项目 ＋」显示，2026-11-18） */
           notice !== '' ? h('div', { className: 'wbg-toast' }, notice) : null,
+          mdPreview.renderMenu(),
           h(BoardAssistant, {
             t,
             ctx: props.ctx,
@@ -12330,6 +13026,7 @@ function useScrollMemo(bucket, selector, ready) {
               activeId: outlineActive,
               fold: ctx.fold,
               folded: ctx.folded,
+              height: ctx.height,
               onToggle: ctx.onToggle,
               onPick: (item) => {
                 setOutlineActive(item.id)
@@ -12625,7 +13322,7 @@ body.dsh-resizing, body.dsh-resizing * {
 .vp-splitter { flex: 0 0 6px; cursor: col-resize; border-radius: 4px; background: transparent; }
 /* hover 反馈挪到素材库那段的 .vp-splitter::before（2026-11-26）：
    以前 hover 整条填品牌色，和常显细线叠在一起会糊，改由那条细线自己变粗变亮。 */
-.vp-tree-row { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; text-align: left; cursor: pointer; transition: background-color .12s ease; }
+.vp-tree-row { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; transition: background-color .12s ease; }
 /* 树节点右键菜单（2026-11-18）：fixed 定位避免被树面板 overflow 裁掉 */
 .vp-ctxmenu { position: fixed; z-index: 200; min-width: 168px; padding: 4px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); box-sizing: border-box; }
 .vp-ctxmenu-h { padding: 6px 8px 4px; font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-bottom: 1px solid var(--dsw-alias-border-l1); margin-bottom: 2px; }
@@ -12715,16 +13412,24 @@ body.dsh-resizing, body.dsh-resizing * {
 .vp-group-row[data-group="笔记"] { --vp-group-accent: var(--dsw-alias-state-warn-primary, var(--dsw-alias-brand-primary)); }
 .vp-group-row[data-group="电子书"] { --vp-group-accent: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); }
 
-.vp-group-row { display: flex; align-items: center; gap: 6px; margin: 3px 4px; padding: 6px 8px; min-height: 30px; box-sizing: border-box; border: 1px solid color-mix(in srgb, var(--vp-group-accent, var(--dsw-alias-border-l1)) 38%, var(--dsw-alias-border-l1)); border-radius: var(--dsw-radius-sm, 8px); background: color-mix(in srgb, var(--vp-group-accent, transparent) 7%, var(--dsw-alias-bg-layer-1)); font-size: 12px; font-weight: 700; color: var(--vp-group-accent, var(--dsw-alias-label-secondary)); cursor: pointer; }
-.vp-group-row:hover { background: color-mix(in srgb, var(--vp-group-accent, transparent) 14%, var(--dsw-alias-bg-layer-1)); }
-.vp-group-row[data-active="true"] { border-color: var(--vp-group-accent, var(--dsw-alias-brand-primary)); color: var(--vp-group-accent, var(--dsw-alias-brand-primary)); box-shadow: inset 3px 0 0 0 var(--vp-group-accent, var(--dsw-alias-brand-primary)); }
-.vp-group-row .vp-tree-caret { flex: none; width: 10px; font-size: 10px; color: color-mix(in srgb, var(--vp-group-accent, var(--dsw-alias-label-tertiary)) 70%, var(--dsw-alias-label-secondary)); }
-.vp-group-ic { flex: none; display: inline-flex; align-items: center; color: var(--vp-group-accent, var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary))); }
+/* 素材区五固定分组（2026-11-26 方案 A + 放大至 14px：明确大于下级 12.5px 子文件夹） */
+.vp-group-row { display: flex; align-items: center; gap: 7px; margin: 6px 2px 2px; padding: 6px 8px; min-height: 32px; box-sizing: border-box; border: 0; border-radius: 6px; background: transparent; font-size: 14px; font-weight: 650; letter-spacing: .01em; color: var(--dsw-alias-label-primary); cursor: pointer; transition: background .12s ease, color .12s ease; }
+.vp-group-row:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
+.vp-group-row[data-active="true"] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-brand-primary); box-shadow: inset 2px 0 0 0 var(--dsw-alias-brand-primary); }
+.vp-group-row .vp-tree-caret { flex: none; width: 11px; font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.vp-group-ic { flex: none; display: inline-flex; align-items: center; color: color-mix(in srgb, var(--vp-group-accent, var(--dsw-alias-label-secondary)) 78%, var(--dsw-alias-label-secondary)); }
+.vp-group-ic .wb-ic { width: 17px; height: 17px; }
 .vp-group-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vp-group-n { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 16px; padding: 0 5px; box-sizing: border-box; border-radius: 4px; background: color-mix(in srgb, var(--vp-group-accent, transparent) 16%, var(--dsw-alias-bg-layer-2)); font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--vp-group-accent, var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary))); }
-.vp-group-add { flex: none; margin-left: auto; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--vp-group-accent, var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary))); font-size: 13px; line-height: 1; cursor: pointer; opacity: .7; }
-.vp-group-add:hover { opacity: 1; background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-brand-primary); }
-.vp-group-add[data-open="true"] { opacity: 1; background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-brand-primary); }
+.vp-group-n { flex: none; padding: 0 2px; font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.vp-group-add { flex: none; margin-left: auto; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font-size: 13px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .12s ease, background .12s ease, color .12s ease; }
+.vp-group-row:hover .vp-group-add, .vp-group-add:focus-visible, .vp-group-add[data-open="true"] { opacity: 1; }
+.vp-group-add:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-brand-primary); }
+.vp-group-add[data-open="true"] { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-brand-primary); }
+/* 同级文件夹拖拽排序反馈：拖起半透明，目标上下边缘 2px 品牌色指示线 */
+.vp-tree-row[data-dragging="true"] { opacity: .42; }
+.vp-tree-row[data-drop="before"]::after, .vp-tree-row[data-drop="after"]::after { content: ""; position: absolute; left: 8px; right: 8px; height: 2px; background: var(--dsw-alias-brand-primary); pointer-events: none; z-index: 5; }
+.vp-tree-row[data-drop="before"]::after { top: -1px; }
+.vp-tree-row[data-drop="after"]::after { bottom: -1px; }
 
 /* ── 搜索框 + 收起左栏按钮同一行（2026-11-24 大王要求：按钮挪到搜索栏右侧）──────
  * 三个板块结构一致：外层 searchrow 负责外边距与横排，里面的搜索框改成 margin:0 + flex:1。
@@ -12961,24 +13666,44 @@ body.dsh-resizing, body.dsh-resizing * {
   font-size: 0.92em;
 }
 
-/* 标题 */
+/* 多级标题（2026-11-26 Obsidian 式：H1–H6 阶梯字号 + 每级独立语义色，全走主题变量） */
 .md-line[data-kind="h1"],
 .md-line[data-kind="h2"],
 .md-line[data-kind="h3"],
 .md-line[data-kind="h4"],
 .md-line[data-kind="h5"],
 .md-line[data-kind="h6"] {
-  font-weight: 650;
   line-height: 1.4;
-  color: var(--dsw-alias-brand-primary);
-  margin: 0.6em 0 0.3em;
+  margin: 0.65em 0 0.3em;
 }
-.md-line[data-kind="h1"] { font-size: 1.66em; border-bottom: 1px solid var(--dsw-alias-border-l1); padding-bottom: 0.25em; }
-.md-line[data-kind="h2"] { font-size: 1.38em; }
-.md-line[data-kind="h3"] { font-size: 1.17em; }
-.md-line[data-kind="h4"] { font-size: 1.03em; color: var(--dsw-alias-label-primary); }
-.md-line[data-kind="h5"],
-.md-line[data-kind="h6"] { font-size: 0.97em; color: var(--dsw-alias-label-secondary); }
+.md-line[data-kind="h1"], .md-read-h1 { font-size: 1.72em; font-weight: 700; color: var(--dsw-alias-brand-primary); border-bottom: 1px solid var(--dsw-alias-border-l1); padding-bottom: 0.25em; }
+.md-line[data-kind="h2"], .md-read-h2 { font-size: 1.44em; font-weight: 680; color: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)); }
+.md-line[data-kind="h3"], .md-read-h3 { font-size: 1.24em; font-weight: 650; color: var(--dsw-alias-state-warn-primary, var(--dsw-alias-brand-primary)); }
+.md-line[data-kind="h4"], .md-read-h4 { font-size: 1.12em; font-weight: 620; color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
+.md-line[data-kind="h5"], .md-read-h5 { font-size: 1.04em; font-weight: 600; color: color-mix(in srgb, var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)) 82%, var(--dsw-alias-label-primary)); }
+.md-line[data-kind="h6"], .md-read-h6 { font-size: 0.98em; font-weight: 600; color: color-mix(in srgb, var(--dsw-alias-brand-primary) 48%, var(--dsw-alias-label-secondary)); }
+.dn-reader .vp-read .v-h1 { color: var(--dsw-alias-brand-primary); }
+.dn-reader .vp-read .v-h2 { color: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)); }
+.dn-reader .vp-read .v-h3 { color: var(--dsw-alias-state-warn-primary, var(--dsw-alias-brand-primary)); }
+.dn-reader .vp-read .v-h4 { color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
+.dn-reader .vp-read .v-h5 { color: color-mix(in srgb, var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)) 82%, var(--dsw-alias-label-primary)); }
+.dn-reader .vp-read .v-h6 { color: color-mix(in srgb, var(--dsw-alias-brand-primary) 48%, var(--dsw-alias-label-secondary)); }
+/* 编辑区右键菜单（2026-11-26：标题一排置顶 + 加粗紧跟其下，电子书只读区不显示） */
+.md-ctxmenu { min-width: 236px; padding: 6px; }
+.md-ctx-label { padding: 2px 6px 4px; font-size: 10px; font-weight: 600; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.md-ctx-hrow { display: flex; align-items: center; gap: 3px; padding: 0 2px 6px; }
+.md-ctx-hbtn { flex: 1 1 0; min-width: 0; height: 24px; padding: 0 3px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 4px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .12s ease, border-color .12s ease; }
+.md-ctx-hbtn:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
+.md-ctx-hbtn[data-h="1"] { color: var(--dsw-alias-brand-primary); }
+.md-ctx-hbtn[data-h="2"] { color: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)); }
+.md-ctx-hbtn[data-h="3"] { color: var(--dsw-alias-state-warn-primary, var(--dsw-alias-brand-primary)); }
+.md-ctx-hbtn[data-h="4"] { color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
+.md-ctx-hbtn[data-h="5"] { color: color-mix(in srgb, var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)) 82%, var(--dsw-alias-label-primary)); }
+.md-ctx-hbtn[data-h="6"] { color: color-mix(in srgb, var(--dsw-alias-brand-primary) 48%, var(--dsw-alias-label-secondary)); }
+.md-ctx-hbtn[data-active="true"] { border-color: currentColor; background: var(--dsw-alias-bg-layer-2); }
+.md-ctx-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.md-ctx-bold { font-weight: 650; color: var(--dsw-alias-label-primary); }
+.md-ctx-tag { flex: none; padding: 1px 4px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2); font-family: Consolas, monospace; font-size: 10px; font-weight: 500; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 
 /* 引用：左竖条 + 浅底，与 .vp-read .v-quote 一致 */
 .md-line[data-kind="quote"] {
@@ -13097,69 +13822,7 @@ body.dsh-resizing, body.dsh-resizing * {
 .dn-edit-surface { font-family: inherit; font-size: inherit; line-height: inherit; }
 
 
-/* ══ [t8 · 章节导航] ══════════════════════════════════════════════════════ */
-  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.3));
-  background: none;
-  color: var(--dsw-alias-label-secondary, inherit);
-  font: inherit;
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 8px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-  background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, 0.2));
-  color: var(--dsw-alias-label-primary, inherit);
-}
-  flex: 0 0 auto;
-  width: 220px;
-  min-width: 160px;
-  max-width: 300px;
-  display: flex;
-  flex-direction: column;
-  border-left: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.24));
-  background: var(--dsw-alias-bg-layer-1, transparent);
-  overflow: hidden;
-}
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 8px 6px;
-  font-size: 12px;
-  color: var(--dsw-alias-label-secondary, inherit);
-  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.18));
-}
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-  border: 0;
-  background: none;
-  color: inherit;
-  font-size: 15px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0 4px;
-}
-  display: block;
-  width: 100%;
-  text-align: left;
-  border: 0;
-  background: none;
-  color: var(--dsw-alias-label-secondary, inherit);
-  font: inherit;
-  font-size: 12px;
-  line-height: 1.5;
-  padding: 4px 8px;
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-  color: var(--dsw-alias-brand-primary, inherit);
-  background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, 0.2));
-  font-weight: 600;
-}
+/* ══ [t8 · 章节导航] 已整合至 .vp-toc ══ */
 
 /* ══ [全文搜索] 正文栏查找条 + 命中高亮 ════════════════════════════════════ */
 .df-bar {
@@ -13674,7 +14337,8 @@ mark.df-hit[data-active="true"] {
 .cb-list-t small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 中栏空状态 */
-.cb-empty { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 40px 24px; text-align: center; }
+.cb-empty { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 40px 24px; text-align: center; }
+.cb-recent { margin-top: 20px; }
 .cb-empty-icon { font-size: 22px; line-height: 1; opacity: .5; }
 .cb-empty-title { margin: 0; font-size: 15px; font-weight: 650; color: var(--dsw-alias-label-primary); }
 .cb-empty-sub { font-size: 12px; line-height: 1.7; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); max-width: 320px; }
@@ -13744,20 +14408,18 @@ mark.df-hit[data-active="true"] {
 /* 标题栏做成带边框的卡片（2026-11-23 大王要求）：
    描边 + 圆角 + 浅底色，标题与「只读」标记都装进去，和下面的正文分开。
    注意只给文案区（.cb-doc-head）；写作区仍是通栏标题。 */
-.cb-doc-head { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 10px; margin: 0 auto 10px; padding: 10px 14px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-sm, 8px); background: var(--dsw-alias-bg-layer-1); }
-/* 卡片左右各外扩 4.5px，抵掉内边距（14）与描边（1）让标题字右移的那一截：
-   边框仍在正文栏外侧，标题字仍落在正文左缘 —— 加边框不破坏首行对齐（2026-11-18
-   大王要求的对齐；实测外扩 4.5px 时三种状态误差都是 0.0px）。
-   必须用 .cb-doc > .cb-doc-head 提特异性：后面那条「中栏限宽 760 居中」
-   把 .cb-doc-head 的左右外边距写成 auto，同特异度会把负外边距盖掉。 */
-.cb-doc > .cb-doc-head { margin-left: -4.5px; margin-right: -4.5px; }
-.cb-doc-head .cb-doc-title { flex: 1 1 auto; min-width: 0; }
-.cb-doc-head .cb-doc-title-input { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; }
-.cb-doc-head .cb-doc-meta { flex: 0 0 auto; justify-content: flex-end; }
-.cb-doc-title-input, .wbg-doc-title-input { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 1px 8px; border: 1px solid var(--dsw-alias-brand-primary); border-radius: var(--dsw-radius-sm, 8px); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 18px; font-weight: 650; line-height: 1.4; letter-spacing: -.01em; outline: none; }
+/* 文案区 / 写作区文档标题美化（2026-11-26 方案 3C：无框 23px 大标题 + 左侧板块色标） */
+.cb-doc-head, .wbg-doc-head { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 10px; margin: 0 auto 4px; padding: 8px 0 6px; border: 0; border-radius: 0; background: transparent; }
+.cb-doc-head .cb-doc-title, .wbg-doc-head .wbg-doc-title { flex: 1 1 auto; min-width: 0; }
+.cb-doc-head .cb-doc-title-input, .wbg-doc-head .wbg-doc-title-input { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; }
+.cb-doc-head .cb-doc-meta, .wbg-doc-head .wbg-doc-meta { flex: 0 0 auto; justify-content: flex-end; }
+.cb-doc-title-input, .wbg-doc-title-input { display: block; width: 100%; box-sizing: border-box; padding: 2px 6px 4px; border: 0; border-bottom: 2px solid var(--dsw-alias-brand-primary); border-radius: 4px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 60%, transparent); color: var(--dsw-alias-label-primary); font: inherit; font-size: 23px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; outline: none; }
+.cb-doc-title, .wbg-doc-title { position: relative; display: flex; align-items: center; gap: 10px; margin: 0; font-size: 23px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; color: var(--dsw-alias-label-primary); transition: color .12s ease; }
+.cb-doc-title::before, .wbg-doc-title::before { content: ""; flex: none; width: 4px; height: 22px; border-radius: 4px; }
+.cb-doc-title::before { background: var(--dsw-alias-state-warn-primary, var(--dsw-alias-brand-primary)); }
+.wbg-doc-title::before { background: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)); }
 .cb-doc-title[data-renamable="true"], .wbg-doc-title[data-renamable="true"] { cursor: text; }
 .cb-doc-title[data-renamable="true"]:hover, .wbg-doc-title[data-renamable="true"]:hover { color: var(--dsw-alias-brand-primary); }
-.cb-doc-title { margin: 0; font-size: 18px; font-weight: 650; line-height: 1.4; letter-spacing: -.01em; color: var(--dsw-alias-label-primary); }
 .cb-doc-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; /* 元信息要读，用 secondary */ color: var(--dsw-alias-label-secondary); }
 .cb-pill { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 8px; font-size: 11px; font-weight: 500; color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); }
 .cb-pill-grey { color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); }
@@ -13782,8 +14444,9 @@ mark.df-hit[data-active="true"] {
   background: transparent;     /* 纸面由 .dn-reader::before 画 */
   color: var(--dn-reader-ink);
 }
-/* 正文：用变量跟着阅读栏走，背景透明露出父级纸面 */
-.dn-reader .cb-prose, .dn-reader .wbg-prose {
+/* 正文（含单模式编辑面）：用变量跟着阅读栏走，背景透明露出父级纸面 */
+.dn-reader .cb-prose, .dn-reader .wbg-prose,
+.dn-reader .cb-editor-surface, .dn-reader .wbg-editor-surface {
   font-family: inherit;        /* 继承 .dn-reader 的 --dn-reader-font */
   font-size: var(--dn-reader-size, 14.5px);
   line-height: var(--dn-reader-line, 1.85);
@@ -13984,11 +14647,11 @@ mark.df-hit[data-active="true"] {
 /* 目录栏色条（2026-11-26 大王纠偏：色条属于右栏目录栏，不属于左栏文件树）。
    画在栏的左边缘（与阅读区交界处），和文案台 .cb-aside[data-split="true"] 同一套做法。
    宽度已由 inline style 的 tocW 决定，这里的 268px 只是首帧兜底。 */
-.vp-toc { flex: 0 0 268px; width: 268px; background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1)); box-shadow: inset 3px 0 0 0 var(--dsw-alias-brand-primary); }
+.vp-toc { flex: 0 0 268px; width: 268px; background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1)); box-shadow: inset 2px 0 0 0 var(--dsw-alias-brand-primary); }
 .vp-toc-head { padding: 12px 12px 8px; margin-bottom: 4px; }
 .vp-toc-title { font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--dsw-alias-label-primary); }
 .vp-toc-item { font-size: 12px; }
-.vp-tocrail { background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1)); box-shadow: inset 3px 0 0 0 var(--dsw-alias-brand-primary); }
+.vp-tocrail { background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1)); box-shadow: inset 2px 0 0 0 var(--dsw-alias-brand-primary); }
 /* ── 写作台（三栏占位排版）─────────────────────────────────────────────── */
 .wbg-root { flex-direction: row; }
 .wbg-ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -14072,8 +14735,7 @@ mark.df-hit[data-active="true"] {
 /* 中栏 自适应 */
 .wbg-doc { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--dsw-alias-bg-base); /* 同上：边距由容器给 */ padding: 12px 24px 16px;
   /* 同上：兜底裁剪 */ overflow: hidden; }
-.wbg-doc-head { flex: none; padding: 2px 0 0; }
-.wbg-doc-title { margin: 0 0 8px; font-size: 18px; font-weight: 650; line-height: 1.4; letter-spacing: -.01em; color: var(--dsw-alias-label-primary); }
+/* .wbg-doc-head / .wbg-doc-title 已与 .cb-doc-head 统一（方案 3C） */
 .wbg-doc-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wbg-pill { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 8px; font-size: 11px; font-weight: 500; color: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); background: var(--dsw-alias-state-business-tertiary, var(--dsw-alias-bg-layer-2)); }
 .wbg-pill-grey { color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); }
@@ -14091,11 +14753,13 @@ mark.df-hit[data-active="true"] {
 .wbg-empty-btn { margin-top: 8px; height: 26px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; }
 .wbg-empty-btn:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
 
-/* 项目切换条 */
-.wbg-projs { padding: 4px 6px 8px; }
+/* 项目切换条（2026-11-26 美化：书本图标 + 13.5px 轻卡片，压过下级正文/设定/人物） */
+.wbg-projs { padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 70%, transparent); margin-bottom: 4px; }
 .wbg-projs-k { padding: 0 4px 4px; font-size: 11px; font-weight: 600; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
-.wbg-proj { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 4px 8px; margin-bottom: 2px; border: 0; border-radius: 6px; background: none; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
-.wbg-proj:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
+.wbg-proj { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 7px 10px; margin-bottom: 0; border: 1px solid transparent; border-radius: var(--dsw-radius-sm, 8px); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; cursor: pointer; transition: background .12s ease, border-color .12s ease, color .12s ease; }
+.wbg-proj:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
+.wbg-proj-ic { flex: none; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.wbg-proj[data-active="true"] .wbg-proj-ic { color: var(--dsw-alias-brand-primary); }
 /*
  * 原地改名的输入框（2026-11-19 大王要求：不要弹窗，就在标题原地改）。
  * 三个板块共用一套观感：字号跟随所在行、底色透明、只用一圈品牌色描边表示「正在编辑」。
@@ -14111,11 +14775,11 @@ mark.df-hit[data-active="true"] {
 .wbg-newitem-input { flex: 1 1 auto; min-width: 0; }
 .wbg-newitem-tip { flex: 1 1 100%; font-size: 11px; line-height: 1.5; color: var(--dsw-alias-state-error-primary); }
 .wbg-inline-tip { flex: none; margin: 0 12px 6px; padding: 4px 8px; border-radius: var(--dsw-radius-sm, 8px); background: var(--dsw-alias-bg-layer-1); font-size: 11px; line-height: 1.5; color: var(--dsw-alias-state-error-primary); }
-/* 选中态统一按素材库（2026-11-19 大王要求）：底色同档 + 名字品牌色加粗 */
-.wbg-proj[data-active="true"] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-weight: 600; }
-.wbg-proj[data-active="true"] .wbg-proj-t { color: var(--dsw-alias-brand-primary); font-weight: 600; }
+/* 项目选中态（2026-11-26：柔和品牌微底 + 细描边 + 精致章数胶囊） */
+.wbg-proj[data-active="true"] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, var(--dsw-alias-bg-layer-1)); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, var(--dsw-alias-border-l1)); color: var(--dsw-alias-label-primary); font-weight: 650; }
+.wbg-proj[data-active="true"] .wbg-proj-t { color: var(--dsw-alias-brand-primary); font-weight: 650; }
 .wbg-proj-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wbg-proj-n { flex: none; font-size: 10px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.wbg-proj-n { flex: none; min-width: 18px; height: 18px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 4px; background: var(--dsw-alias-bg-layer-2); font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--dsw-alias-label-secondary); }
 
 /* 卷/章可点（设定项的可点样式在上面「设定区三层」里） */
 .wbg-vol { cursor: pointer; }
@@ -14173,13 +14837,14 @@ mark.df-hit[data-active="true"] {
    原来是 position:absolute + left:50% + bottom:52px 的浮层，但没有定位祖先，
    结果贴到整个窗口底部，离点击处太远。现在走正常文档流，紧跟「项目 ＋」标题行。
    左栏最窄 160px，所以改成两行：第一行标签，第二行 输入框 + 确定 + 取消。 */
-.wbg-newproj-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 12px 8px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 4px 14px rgba(0, 0, 0, .22); }
-.wbg-newproj-k { flex: 1 1 100%; font-size: 12px; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
-.wbg-newproj-input { flex: 1 1 0; min-width: 0; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; outline: none; }
+/* 新建项目输入条（2026-11-26：去掉生硬粗蓝框与重黑阴影，改成清爽内联轻卡片） */
+.wbg-newproj-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 8px 6px; padding: 8px; border-radius: var(--dsw-radius-sm, 8px); border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); }
+.wbg-newproj-k { flex: 1 1 100%; font-size: 11px; font-weight: 600; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
+.wbg-newproj-input { flex: 1 1 0; min-width: 0; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; outline: none; transition: border-color .12s ease; }
 .wbg-newproj-input:focus { border-color: var(--dsw-alias-brand-primary); }
-.wbg-newproj-go, .wbg-newproj-x { flex: none; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; }
-.wbg-newproj-go { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
-.wbg-newproj-go:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
+.wbg-newproj-go, .wbg-newproj-x { flex: none; height: 28px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; cursor: pointer; transition: background .12s ease, opacity .12s ease, color .12s ease; }
+.wbg-newproj-go { border-color: transparent; background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base)); font-weight: 600; }
+.wbg-newproj-go:hover { opacity: .9; }
 .wbg-newproj-x:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
 /* 结构编辑输入条的错误提示：占满一行，红字，别把输入框挤变形 */
 .wbg-newproj-tip { flex: 1 1 100%; font-size: 11px; line-height: 1.5; color: var(--dsw-alias-state-error-primary); }
@@ -14261,7 +14926,7 @@ mark.df-hit[data-active="true"] {
 .cb-toolbar, .wbg-toolbar { box-sizing: border-box; }
 /* 3. 工具条：窄了就横向滚，绝不裁掉后半段 */
 .cb-toolbar, .wbg-toolbar {
-  overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+  overflow-x: auto; overflow-y: hidden;
 }
 .cb-toolbar::-webkit-scrollbar, .wbg-toolbar::-webkit-scrollbar { height: 4px; }
 .cb-toolbar::-webkit-scrollbar-thumb, .wbg-toolbar::-webkit-scrollbar-thumb {
@@ -14272,7 +14937,7 @@ mark.df-hit[data-active="true"] {
   position: relative; cursor: pointer; box-sizing: border-box;
 }
 .cb-list-item[data-active="true"], .wbg-ch[data-active="true"], .wbg-proj[data-active="true"], .vp-tree-row[data-active="true"] {
-  box-shadow: inset 3px 0 0 0 var(--dsw-alias-brand-primary), 0 1px 2px rgba(0, 0, 0, .05);
+  box-shadow: inset 2px 0 0 0 var(--dsw-alias-brand-primary), 0 1px 2px rgba(0, 0, 0, .05);
 }
 .cb-list-item:hover, .wbg-ch:hover, .wbg-set:hover, .vp-tree-row:hover, .vp-toc-item:hover {
   background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2));
@@ -14402,7 +15067,10 @@ mark.df-hit[data-active="true"] {
  */
 .cb-doc > .vpb-bar, .wbg-doc > .vpb-bar {
   width: 100%;
-  margin-top: 8px; margin-bottom: 2px;
+  margin-top: 4px; margin-bottom: 6px;
+  padding: 4px 8px;
+  border-color: color-mix(in srgb, var(--dsw-alias-border-l1) 65%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 60%, transparent);
 }
 .vpb-bar[data-menu="true"] { overflow: visible; }
 /*
@@ -14532,7 +15200,7 @@ mark.df-hit[data-active="true"] {
  * 下面助手区是平台灰底 + 左边缘 3px 品牌色条（见 .cb-aside[data-split="true"]）。
  * 两块靠底色交替 + 各自的色条分开，不再靠圆角卡片。
  */
-.cb-outline { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; box-shadow: inset 3px 0 0 0 var(--dsw-alias-state-warn-primary); background: var(--dsw-alias-bg-layer-1); overflow: hidden; }
+.cb-outline { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; box-shadow: inset 2px 0 0 0 var(--dsw-alias-state-warn-primary); background: var(--dsw-alias-bg-layer-1); overflow: hidden; }
 /* 上下内边距收到 5px：行尾那颗 20×20 的收起按钮不能把标题行撑高（2026-11-24）。 */
 /* 目录标题行：小号粗体的「栏目名」，左边先是收起按钮（靠阅读区那一侧）。 */
 /* 标题行改成固定 30px，和下面助手段的标题行同高（方案 C 的 .hh） */
@@ -14545,9 +15213,7 @@ mark.df-hit[data-active="true"] {
 .cb-outline-k { flex: none; }
 /* 条目数：小圆徽章（方案 C） */
 .cb-outline-n { margin-left: 2px; min-width: 16px; padding: 1px 5px; border-radius: 50%; background: var(--dsw-alias-bg-layer-2); font-size: 10px; font-weight: 700; text-align: center; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
-.cb-outline-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 6px; scrollbar-width: thin; }
-.cb-outline-body::-webkit-scrollbar { width: 6px; }
-.cb-outline-body::-webkit-scrollbar-thumb { background: var(--dsw-alias-border-l2); border-radius: 4px; }
+.cb-outline-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 6px; }
 .cb-outline-vol { padding: 6px 6px 3px; font-size: 10px; font-weight: 600; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 .cb-outline-item { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 4px 6px; border: 0; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .cb-outline-item:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
@@ -14574,7 +15240,7 @@ mark.df-hit[data-active="true"] {
  * 这里用 aside 的 inset box-shadow 当「下段的色条」，目录自己的 inset 当上段色条，
  * 因为 padding 归零之后两者都正好压在 x=0。
  */
-.cb-aside[data-split="true"] { padding: 0; gap: 0; box-shadow: inset 3px 0 0 0 var(--dsw-alias-brand-primary); }
+.cb-aside[data-split="true"] { padding: 0; gap: 0; box-shadow: inset 2px 0 0 0 var(--dsw-alias-brand-primary); }
 /* 段内留白改成逐个子项处理（整栏不再有统一 padding） */
 .cb-aside[data-split="true"] > .cb-aside-h { flex: none; height: 30px; padding: 0 10px 0 11px; box-sizing: border-box; }
 .cb-aside[data-split="true"] > .cb-aside-err,
@@ -14643,6 +15309,19 @@ mark.df-hit[data-active="true"] {
  */
 .cb-sess-btn.cb-sess-hd { flex: none; height: 20px; padding: 0 7px; border-radius: 4px; font-size: 10.5px; }
 .cb-sess-btn.cb-sess-in { flex: none; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 10.5px; }
+/* 合并后的「会话 ▾」胶囊按钮与下拉菜单（2026-11-26 方案 4A） */
+.cb-sess-wrap { position: relative; flex: none; display: inline-flex; align-items: center; }
+.cb-sess-trigger { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; transition: background .12s ease, border-color .12s ease, color .12s ease; }
+.cb-sess-trigger:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l3, var(--dsw-alias-border-l2)); }
+.cb-sess-trigger[data-open="true"] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-2); }
+.cb-sess-trigger:disabled { opacity: .45; cursor: default; }
+.cb-sess-caret { font-size: 9px; opacity: .65; margin-left: 1px; }
+.cb-sess-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 80; min-width: 152px; padding: 4px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)); box-shadow: 0 10px 28px rgba(0, 0, 0, .28); box-sizing: border-box; }
+.cb-sess-mitem { display: flex; align-items: center; gap: 7px; width: 100%; box-sizing: border-box; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; text-align: left; white-space: nowrap; cursor: pointer; transition: background .12s ease, color .12s ease; }
+.cb-sess-mitem:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
+.cb-sess-mitem:disabled { opacity: .38; cursor: default; }
+.cb-sess-mitem-confirm { color: var(--dsw-alias-brand-primary); font-weight: 600; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); }
+.cb-sess-mitem-confirm:hover:not(:disabled) { color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); }
 
 
 .cb-sess-btn:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
@@ -14655,11 +15334,7 @@ mark.df-hit[data-active="true"] {
   flex: 1; min-height: 0; overflow-y: auto;
   display: flex; flex-direction: column; gap: 8px;
   padding: 2px 2px 4px;
-  /* 滚动条收窄，别占掉本来就窄的面板 */
-  scrollbar-width: thin;
 }
-.cb-chat::-webkit-scrollbar { width: 6px; }
-.cb-chat::-webkit-scrollbar-thumb { background: var(--dsw-alias-border-l2); border-radius: 4px; }
 .cb-chat-hint, .cb-chat-empty {
   flex: none; padding: 10px 8px; border-radius: 6px;
   font-size: 11px; line-height: 1.6;
@@ -14848,6 +15523,400 @@ mark.df-hit[data-active="true"] {
 .cb-model-item { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px 8px; border: 0; border-radius: 6px; background: none; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; line-height: 1.5; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-model-item:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
 .cb-model-empty { padding: 12px 8px; font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+/* 全工作台统一 4px 极细透明轨道滚动条（2026-11-26：去掉冲突的 scrollbar-width:thin，平时极淡、hover 浮现） */
+.cb-chat::-webkit-scrollbar,
+.cb-outline-body::-webkit-scrollbar,
+.cb-skill-list::-webkit-scrollbar,
+.cb-model-menu::-webkit-scrollbar,
+.vp-treelist::-webkit-scrollbar,
+.vp-toc-list::-webkit-scrollbar,
+.vp-read::-webkit-scrollbar,
+.dn-edit-surface::-webkit-scrollbar,
+.cb-editor-surface::-webkit-scrollbar,
+.wbg-editor-surface::-webkit-scrollbar,
+.cb-prose::-webkit-scrollbar,
+.wbg-prose::-webkit-scrollbar,
+.wbg-scroll::-webkit-scrollbar,
+.tb-scroll::-webkit-scrollbar,
+.vpb-menu::-webkit-scrollbar,
+.vp-movelist::-webkit-scrollbar,
+.vp-resultlist::-webkit-scrollbar { width: 4px; height: 4px; }
+.cb-chat::-webkit-scrollbar-track,
+.cb-outline-body::-webkit-scrollbar-track,
+.cb-skill-list::-webkit-scrollbar-track,
+.cb-model-menu::-webkit-scrollbar-track,
+.vp-treelist::-webkit-scrollbar-track,
+.vp-toc-list::-webkit-scrollbar-track,
+.vp-read::-webkit-scrollbar-track,
+.dn-edit-surface::-webkit-scrollbar-track,
+.cb-editor-surface::-webkit-scrollbar-track,
+.wbg-editor-surface::-webkit-scrollbar-track,
+.cb-prose::-webkit-scrollbar-track,
+.wbg-prose::-webkit-scrollbar-track,
+.wbg-scroll::-webkit-scrollbar-track,
+.tb-scroll::-webkit-scrollbar-track,
+.vpb-menu::-webkit-scrollbar-track,
+.vp-movelist::-webkit-scrollbar-track,
+.vp-resultlist::-webkit-scrollbar-track { background: transparent; }
+.cb-chat::-webkit-scrollbar-thumb,
+.cb-outline-body::-webkit-scrollbar-thumb,
+.cb-skill-list::-webkit-scrollbar-thumb,
+.cb-model-menu::-webkit-scrollbar-thumb,
+.vp-treelist::-webkit-scrollbar-thumb,
+.vp-toc-list::-webkit-scrollbar-thumb,
+.vp-read::-webkit-scrollbar-thumb,
+.dn-edit-surface::-webkit-scrollbar-thumb,
+.cb-editor-surface::-webkit-scrollbar-thumb,
+.wbg-editor-surface::-webkit-scrollbar-thumb,
+.cb-prose::-webkit-scrollbar-thumb,
+.wbg-prose::-webkit-scrollbar-thumb,
+.wbg-scroll::-webkit-scrollbar-thumb,
+.tb-scroll::-webkit-scrollbar-thumb,
+.vpb-menu::-webkit-scrollbar-thumb,
+.vp-movelist::-webkit-scrollbar-thumb,
+.vp-resultlist::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dsw-alias-border-l2) 40%, transparent); border-radius: 4px; }
+.cb-chat:hover::-webkit-scrollbar-thumb,
+.cb-outline-body:hover::-webkit-scrollbar-thumb,
+.cb-skill-list:hover::-webkit-scrollbar-thumb,
+.cb-model-menu:hover::-webkit-scrollbar-thumb,
+.vp-treelist:hover::-webkit-scrollbar-thumb,
+.vp-toc-list:hover::-webkit-scrollbar-thumb,
+.vp-read:hover::-webkit-scrollbar-thumb,
+.dn-edit-surface:hover::-webkit-scrollbar-thumb,
+.cb-editor-surface:hover::-webkit-scrollbar-thumb,
+.wbg-editor-surface:hover::-webkit-scrollbar-thumb,
+.cb-prose:hover::-webkit-scrollbar-thumb,
+.wbg-prose:hover::-webkit-scrollbar-thumb,
+.wbg-scroll:hover::-webkit-scrollbar-thumb,
+.tb-scroll:hover::-webkit-scrollbar-thumb,
+.vpb-menu:hover::-webkit-scrollbar-thumb,
+.vp-movelist:hover::-webkit-scrollbar-thumb,
+.vp-resultlist:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dsw-alias-border-l2) 85%, transparent); }
+.cb-chat::-webkit-scrollbar-thumb:hover,
+.cb-outline-body::-webkit-scrollbar-thumb:hover,
+.cb-skill-list::-webkit-scrollbar-thumb:hover,
+.cb-model-menu::-webkit-scrollbar-thumb:hover,
+.vp-treelist::-webkit-scrollbar-thumb:hover,
+.vp-toc-list::-webkit-scrollbar-thumb:hover,
+.vp-read::-webkit-scrollbar-thumb:hover,
+.dn-edit-surface::-webkit-scrollbar-thumb:hover,
+.cb-editor-surface::-webkit-scrollbar-thumb:hover,
+.wbg-editor-surface::-webkit-scrollbar-thumb:hover,
+.cb-prose::-webkit-scrollbar-thumb:hover,
+.wbg-prose::-webkit-scrollbar-thumb:hover,
+.wbg-scroll::-webkit-scrollbar-thumb:hover,
+.tb-scroll::-webkit-scrollbar-thumb:hover,
+.vpb-menu::-webkit-scrollbar-thumb:hover,
+.vp-movelist::-webkit-scrollbar-thumb:hover,
+.vp-resultlist::-webkit-scrollbar-thumb:hover { background: var(--dsw-alias-label-tertiary, var(--dsw-alias-border-l2)); }
+
+/* ══ [Round 3 · 2026-11-27] UI / 布局 / 样式精细优化 ═════════════════════ */
+
+/* 1. 顶栏紧凑横向胶囊（1B）：压缩高度至 ~50px，三区色相分明 */
+.wb-header { padding: 8px 16px; gap: 10px; min-height: 50px; box-sizing: border-box; }
+.wb-switch { align-items: center; gap: 6px; }
+.wb-sw {
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: var(--dsw-radius-sm, 8px);
+  border: 1px solid transparent;
+  background: transparent;
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
+}
+.wb-sw[data-board="write"] {
+  --wb-accent: var(--dsw-alias-state-done-primary, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)));
+}
+.wb-sw-icon {
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--wb-accent);
+  stroke-width: 1.85;
+}
+.wb-sw-label {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--dsw-alias-label-secondary);
+}
+.wb-sw:hover {
+  background: color-mix(in srgb, var(--wb-accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--wb-accent) 24%, transparent);
+}
+.wb-sw:hover .wb-sw-icon {
+  background: transparent;
+  border-color: transparent;
+  color: var(--wb-accent);
+}
+.wb-sw:hover .wb-sw-label {
+  color: var(--dsw-alias-label-primary);
+}
+.wb-sw[data-active="true"] {
+  background: color-mix(in srgb, var(--wb-accent) 15%, var(--dsw-alias-bg-layer-1));
+  border-color: color-mix(in srgb, var(--wb-accent) 42%, transparent);
+}
+.wb-sw[data-active="true"] .wb-sw-icon {
+  background: transparent;
+  border-color: transparent;
+  color: var(--wb-accent);
+}
+.wb-sw[data-active="true"] .wb-sw-label {
+  color: var(--wb-accent);
+  font-weight: 650;
+}
+.wb-sw:focus-visible { outline: 2px solid var(--wb-accent); outline-offset: 1px; }
+.wb-sw:focus-visible .wb-sw-icon { outline: none; }
+
+/* 写作区文档标题色标同步顶栏「写作区」语义色 */
+.wbg-doc-title::before {
+  background: var(--dsw-alias-state-done-primary, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)));
+}
+
+/* 2. 阅读工具条极简底线（2B）：无外框，左右两端分置，历史菜单右对齐防裁切 */
+.vpb-bar,
+.cb-doc > .vpb-bar,
+.wbg-doc > .vpb-bar {
+  width: 100%;
+  margin-top: 0;
+  margin-bottom: 8px;
+  padding: 2px 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 0;
+  background: transparent;
+  gap: 2px 6px;
+}
+.vpb-spacer { flex: 1 1 auto; min-width: 8px; }
+.vpb-drop[data-align="right"] .vpb-menu { left: auto; right: 0; }
+
+/* 3. 素材区视觉统一：去双竖线、标题升级 3C、底栏左对齐、目录头对齐 */
+.vp-tree { border-right: 0; }
+.vp-tree.vp-tree-fold { border-right: 1px solid var(--dsw-alias-border-l1); }
+.vp-dochead { padding: 4px 0 4px; gap: 10px; }
+.vp-doctitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -.01em;
+  padding: 2px 6px 2px 0;
+}
+.vp-doctitle::before {
+  content: "";
+  flex: none;
+  width: 4px;
+  height: 22px;
+  border-radius: 4px;
+  background: var(--dsw-alias-brand-primary);
+}
+.vp-titleinput {
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.35;
+  padding: 2px 6px 4px;
+  border: 0;
+  border-bottom: 2px solid var(--dsw-alias-brand-primary);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 60%, transparent);
+}
+.vp-docfoot { padding: 0 24px; }
+.vp-toc-head { height: 32px; box-sizing: border-box; padding: 0 10px 0 12px; margin-bottom: 4px; gap: 6px; }
+.vp-toc-title { flex: 0 1 auto; }
+.vp-toc-collapse { margin-left: auto; }
+
+/* 4. 文案区 / 写作区正文右侧滚动条留白 + 空态宽容度 + 写作区底栏裁切修复 */
+.cb-editor-surface,
+.cb-prose,
+.wbg-editor-surface,
+.wbg-prose {
+  padding-right: 18px;
+  box-sizing: border-box;
+}
+.cb-empty-sub { max-width: 380px; }
+.wbg-doc-foot { padding: 0; box-sizing: border-box; overflow: hidden; }
+.wbg-doc-foot > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wbg-foot-right { flex: none; white-space: nowrap; }
+
+/* 5. 左栏细节统一：写作区章缩进修正、去多余横线、搜索清除键、折叠按钮等高 */
+.wbg-ch { padding: 6px 8px 6px 26px; }
+.wbg-head { border-bottom: 0; padding: 4px 12px 2px; margin-bottom: 0; }
+.wb-search-clear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  cursor: pointer;
+  transition: background .12s ease, color .12s ease;
+}
+.wb-search-clear:hover {
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+}
+.vp-searchrow .cb-fold,
+.cb-searchrow .cb-fold,
+.wbg-searchrow .cb-fold {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+/* 6. 右栏「目录 + 助手」上下拖拽分隔 + 空目录自动紧凑 */
+.cb-outline { max-height: 65%; }
+.cb-outline[data-empty="true"] { flex: 0 0 auto; height: auto; max-height: none; }
+.cb-outline[data-empty="true"] .cb-outline-empty {
+  flex: none;
+  padding: 10px 12px 12px;
+  justify-content: flex-start;
+  text-align: left;
+}
+.cb-aside[data-chat-folded="true"] .cb-outline { flex: 1 1 0; height: auto; max-height: none; }
+.cb-aside-sep-drag {
+  position: relative;
+  height: 6px;
+  margin: -2px 0;
+  background: transparent;
+  cursor: row-resize;
+  z-index: 4;
+}
+.cb-aside-sep-drag::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 2px;
+  height: 1px;
+  background: var(--dsw-alias-border-l1);
+  transition: height .12s ease, background .12s ease;
+}
+.cb-aside-sep-drag:hover::after {
+  height: 2px;
+  background: var(--dsw-alias-brand-primary);
+}
+body.dsh-resizing-y,
+body.dsh-resizing-y * {
+  transition: none !important;
+  user-select: none !important;
+  cursor: row-resize !important;
+}
+
+/* 7. 助手输入区一体化 Composer（去双层套框）+ 助手气泡轻量 Markdown 排版 */
+.cb-input {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--dsw-radius-sm, 8px);
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  transition: border-color .14s ease;
+}
+.cb-input:focus-within { border-color: var(--dsw-alias-brand-primary); }
+.cb-input-area {
+  width: 100%;
+  min-height: 38px;
+  max-height: 120px;
+  box-sizing: border-box;
+  resize: none;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.55;
+  outline: none;
+  padding: 0;
+  overflow-y: auto;
+}
+.cb-input-area::placeholder { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.cb-input-area:disabled { opacity: .6; }
+.cb-input-area::-webkit-scrollbar { width: 4px; height: 4px; }
+.cb-input-area::-webkit-scrollbar-track { background: transparent; }
+.cb-input-area::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dsw-alias-border-l2) 50%, transparent); border-radius: 4px; }
+.cb-input-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 2px;
+}
+.cb-input-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.cb-input-bar .cb-model { position: static; flex: 0 1 auto; min-width: 0; max-width: 170px; }
+.cb-input-bar .cb-model-btn { max-width: 100%; }
+.cb-input-bar .cb-model-menu {
+  right: 0;
+  left: auto;
+  bottom: calc(100% + 10px);
+  width: 256px;
+  max-width: calc(100vw - 32px);
+}
+.cb-msg-md { white-space: normal; }
+.cb-msg-md .v-p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cb-msg-md .v-p:last-child { margin-bottom: 0; }
+.cb-msg-md .v-h { margin: 8px 0 4px; font-size: 12.5px; font-weight: 650; line-height: 1.45; border-bottom: 0; padding-bottom: 0; }
+.cb-msg-md .v-h:first-child { margin-top: 0; }
+.cb-msg-md .v-list { margin: 4px 0 6px; padding-left: 18px; }
+.cb-msg-md .v-list:last-child { margin-bottom: 0; }
+.cb-msg-md .v-list li { margin: 2px 0; }
+.cb-msg-md .v-quote {
+  margin: 4px 0;
+  padding: 4px 8px;
+  border-left: 2px solid var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-bg-layer-1);
+  border-radius: 0 4px 4px 0;
+  color: var(--dsw-alias-label-secondary);
+}
+.cb-msg-md .v-pre {
+  margin: 6px 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-1);
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+.cb-msg-md .v-code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--dsw-alias-bg-layer-1);
+  font-size: 11.5px;
+}
+.cb-msg-md .v-hr { border: 0; border-top: 1px solid var(--dsw-alias-border-l1); margin: 8px 0; }
+
+/* 8. H1–H6 相邻级别语义色错开（解决当前主题下 H1 与 H2 同绿撞色） */
+.md-line[data-kind="h2"], .md-read-h2, .dn-reader .vp-read .v-h2, .md-ctx-hbtn[data-h="2"] {
+  color: var(--dsw-alias-state-warn-primary, var(--dsw-alias-brand-primary));
+}
+.md-line[data-kind="h3"], .md-read-h3, .dn-reader .vp-read .v-h3, .md-ctx-hbtn[data-h="3"] {
+  color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary));
+}
+.md-line[data-kind="h4"], .md-read-h4, .dn-reader .vp-read .v-h4, .md-ctx-hbtn[data-h="4"] {
+  color: var(--dsw-alias-state-business-primary, var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)));
+}
 `
 
     const appliedContexts = typeof WeakSet === 'function' ? new WeakSet() : null

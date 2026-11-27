@@ -50,6 +50,8 @@ const DEFAULTS = {
    * ⚠️ 这里只存**引用**，不存内容。文件被删/改名后由客户端在渲染时过滤掉。
    */
   recent: [],
+  /** 文案区最近打开的稿件（与素材区 recent 独立，最多 12 条，互不挤占）。 */
+  copyRecent: [],
 }
 
 /** 最近打开最多留几条。太多会让空状态那一栏变成第二个文件树。 */
@@ -159,6 +161,7 @@ export function sanitizeSettings(value) {
     tocCollapsed: boolOf(src.tocCollapsed, DEFAULTS.tocCollapsed),
     sortBy: sortModeOf(src.sortBy),
     recent: recentOf(src.recent),
+    copyRecent: recentOf(src.copyRecent),
   }
 }
 

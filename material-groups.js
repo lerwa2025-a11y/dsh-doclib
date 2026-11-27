@@ -17,8 +17,8 @@
 import { mkdir, readdir, rename, rmdir, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
-/** 五个分类文件夹，顺序就是界面上的顺序。 */
-export const MATERIAL_GROUPS = ['视频', '音频', '图片', '笔记', '电子书']
+/** 五个分类文件夹，顺序就是界面上的顺序（2026-11-26：笔记首位，依次电子书/图片/视频/音频）。 */
+export const MATERIAL_GROUPS = ['笔记', '电子书', '图片', '视频', '音频']
 
 /** 「笔记」是兜底分类：判不出类型的都进这里（md / txt / 无扩展名的文本）。 */
 export const MATERIAL_NOTE_GROUP = '笔记'

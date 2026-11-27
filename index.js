@@ -363,7 +363,7 @@ export function apply(ctx) {
                 const explicit = query.get('sortBy') || ''
                 const sortBy = explicit !== '' ? explicit : (await readSettings()).sortBy
                 sendJson(res, 200, await treeOf(root, async (absolute, name) => {
-                  const listed = await listTree(absolute, sortBy)
+                  const listed = await listTree(absolute, sortBy, name)
                   const prefix = (nodes) => (Array.isArray(nodes) ? nodes.map((node) => ({
                     ...node,
                     path: name + '/' + node.path,
@@ -789,7 +789,7 @@ export function apply(ctx) {
                 const sortBy = explicit !== '' ? explicit : (await readSettings()).sortBy
                 sendJson(res, 200, await treeOf(root, async (absolute, name) => {
                   /* walk 回调：把一个库目录扫成一棵树，子节点路径前缀是该库名 */
-                  const listed = await listTree(absolute, sortBy)
+                  const listed = await listTree(absolute, sortBy, name)
                   const prefix = (nodes) => (Array.isArray(nodes) ? nodes.map((node) => ({
                     ...node,
                     path: name + '/' + node.path,
@@ -906,15 +906,18 @@ export function apply(ctx) {
               // 移动 / 搜索 / 回收站
               if (route === '/move' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                sendJson(res, 200, { ok: true, ...(await moveEntry(root, assertInLibrary(body.path, '源路径'), assertTargetDir(body.targetDir, '目标目录'))) })
+                const dest = body && body.targetDir !== undefined ? body.targetDir : (body && body.to)
+                sendJson(res, 200, { ok: true, ...(await moveEntry(root, assertInLibrary(body.path, '源路径'), assertTargetDir(dest, '目标目录'))) })
                 return
               }
               if (route === '/search' && req.method === 'GET') {
                 /* 搜索同样只搜三个库：结果过滤掉库根下的其他内容 */
                 const hits = await searchTree(root, query.get('q') || '')
-                const rows = Array.isArray(hits && hits.results) ? hits.results : (Array.isArray(hits) ? hits : [])
+                const rows = Array.isArray(hits && hits.items)
+                  ? hits.items
+                  : (Array.isArray(hits && hits.results) ? hits.results : (Array.isArray(hits) ? hits : []))
                 const kept = rows.filter((row) => row && insideLibraries(row.path))
-                sendJson(res, 200, Array.isArray(hits) ? kept : { ...hits, results: kept })
+                sendJson(res, 200, Array.isArray(hits) ? kept : { ...hits, items: kept })
                 return
               }
               if (route === '/trash-list' && req.method === 'GET') {

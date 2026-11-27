@@ -202,18 +202,24 @@ async function readOrderMap() {
 /** 保存某个目录下的条目顺序（names 为按显示顺序排列的名称列表）。 */
 export async function setOrder(parentRel, names) {
   const map = await readOrderMap()
-  const key = typeof parentRel === 'string' ? parentRel : ''
+  const key = typeof parentRel === 'string' ? parentRel.replaceAll('\\', '/').replace(/^\/+|\/+$/g, '') : ''
   map[key] = Array.isArray(names) ? names.filter((name) => typeof name === 'string' && name !== '') : []
-  await writeFile(join(dataDir(), ORDER_NAME), JSON.stringify(map, null, 2), 'utf8')
+  await atomicWrite(join(dataDir(), ORDER_NAME), JSON.stringify(map, null, 2))
   return { parent: key, count: map[key].length }
 }
 
-/** 清掉某个目录（或全部）的自定义顺序，回到名称排序。 */
+/** 清掉某个目录（含子目录）或全部的自定义顺序，回到名称排序。 */
 export async function clearOrder(parentRel) {
   const map = await readOrderMap()
-  if (typeof parentRel === 'string') delete map[parentRel]
-  else for (const key of Object.keys(map)) delete map[key]
-  await writeFile(join(dataDir(), ORDER_NAME), JSON.stringify(map, null, 2), 'utf8')
+  const prefix = typeof parentRel === 'string' ? parentRel.replaceAll('\\', '/').replace(/^\/+|\/+$/g, '') : ''
+  if (prefix !== '') {
+    for (const key of Object.keys(map)) {
+      if (key === prefix || key.startsWith(prefix + '/')) delete map[key]
+    }
+  } else {
+    for (const key of Object.keys(map)) delete map[key]
+  }
+  await atomicWrite(join(dataDir(), ORDER_NAME), JSON.stringify(map, null, 2))
   return { ok: true }
 }
 
@@ -221,10 +227,11 @@ export async function clearOrder(parentRel) {
  * 递归列目录。返回 [{ type:'dir'|'file', name, path, children?, size?, mtime?, image? }]
  * 跳过点开头条目；总条目超过 TREE_MAX_ENTRIES 时截断并标 truncated。
  */
-export async function listTree(root, sortByInput) {
+export async function listTree(root, sortByInput, orderPrefix) {
   let budget = TREE_MAX_ENTRIES
   const sortBy = sortModeOf(sortByInput)
   const orderMap = await readOrderMap()
+  const prefix = typeof orderPrefix === 'string' ? orderPrefix.replaceAll('\\', '/').replace(/^\/+|\/+$/g, '') : ''
   const walk = async (absolute, depth) => {
     const entries = []
     let items
@@ -234,7 +241,8 @@ export async function listTree(root, sortByInput) {
       return entries
     }
     const parentRel = relOf(root, absolute)
-    const orderKey = parentRel === '.' ? '' : parentRel
+    const localKey = parentRel === '.' ? '' : parentRel
+    const orderKey = prefix === '' ? localKey : (localKey === '' ? prefix : `${prefix}/${localKey}`)
     const customOrder = Array.isArray(orderMap[orderKey]) ? orderMap[orderKey] : []
     const indexOf = new Map(customOrder.map((name, index) => [name, index]))
     const rank = (name) => (indexOf.has(name) ? indexOf.get(name) : Number.MAX_SAFE_INTEGER)
