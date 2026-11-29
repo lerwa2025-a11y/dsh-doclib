@@ -9,7 +9,7 @@
  * - 删除不真删：移动到根目录下的 .trash\，文件名加时间戳
  * - 写入前可带 expectedMtime 做冲突检测：文件被外部改过就拒绝覆盖
  */
-import { mkdir, readdir, readFile, rename, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises'
+import { chmod, lstat, mkdir, readdir, readFile, rename, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises'
 import { statSync } from 'node:fs'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { dataDir } from './store.js'
@@ -666,7 +666,7 @@ export async function searchTree(root, keyword) {
         items.push({ path: relOf(root, child), name: entry.name, hit: 'name', excerpt: '' })
         continue
       }
-      if (isImageName(entry.name)) continue
+      if (isImageName(entry.name) || isMediaName(entry.name) || isLockedName(entry.name)) continue
       try {
         const info = await stat(child)
         if (info.size > 512 * 1024) continue
@@ -736,20 +736,84 @@ export async function restoreFromTrash(root, name) {
   return { path: relOf(root, target), isDir: info.isDirectory() }
 }
 
-/** 清空回收站（真删）。 */
+/** 让出一个事件循环 tick：删大量文件时别把 Host 卡死，否则 DSH 心跳超时直接断开连接。 */
+const yieldTick = () => new Promise((resolve) => setImmediate(resolve))
+
+/** 递归清除只读属性（不穿透符号链接），解决 Windows 删备份 / .git 只读文件报 EPERM。 */
+async function clearReadOnlyTree(targetPath, budget = { steps: 0 }) {
+  let info
+  try {
+    info = await lstat(targetPath)
+  } catch {
+    return
+  }
+  if (info.isSymbolicLink()) return
+  if (info.isDirectory()) {
+    try { await chmod(targetPath, 0o777) } catch {}
+    let children = []
+    try {
+      children = await readdir(targetPath)
+    } catch {
+      return
+    }
+    for (const child of children) {
+      budget.steps += 1
+      /* 每 64 个让一次，深目录也不会长时间霸占事件循环 */
+      if (budget.steps % 64 === 0) await yieldTick()
+      await clearReadOnlyTree(join(targetPath, child), budget)
+    }
+  } else {
+    try { await chmod(targetPath, 0o666) } catch {}
+  }
+}
+
+/** 递归移除单个回收站条目：遇 EPERM / EACCES 自动清只读再重试一次。 */
+async function removeTrashEntry(targetPath) {
+  try {
+    await rm(targetPath, { recursive: true, force: true, maxRetries: 3, retryDelay: 80 })
+    return
+  } catch (err) {
+    const code = err && err.code
+    if (code !== 'EPERM' && code !== 'EACCES') throw err
+  }
+  await clearReadOnlyTree(targetPath)
+  await yieldTick()
+  await rm(targetPath, { recursive: true, force: true, maxRetries: 3, retryDelay: 80 })
+}
+
+/**
+ * 清空回收站（真删）。
+ *
+ * 2026-11-29 重写，两个线上问题：
+ *   ① Windows 上删 .git / 备份里带只读属性的文件报 EPERM —— 先清只读属性再删；
+ *   ② 回收站条目多时同步删会长时间霸占事件循环，DSH 心跳超时直接断开连接 ——
+ *      改成逐项删、每项让出一个 tick、单条目失败不影响其它条目。
+ */
 export async function emptyTrashDir(root) {
   const dir = safeResolve(root, TRASH_DIR_NAME)
   let names = []
   try {
     names = await readdir(dir)
   } catch {
-    return { removed: 0 }
+    return { removed: 0, failed: [] }
   }
+  let removed = 0
+  const failed = []
   for (const name of names) {
     const target = join(dir, name)
-    await rm(target, { recursive: true, force: true })
+    try {
+      await removeTrashEntry(target)
+      removed += 1
+    } catch (err) {
+      failed.push({
+        name,
+        code: (err && err.code) || '',
+        reason: (err && err.message) || String(err),
+      })
+    }
+    await yieldTick()
   }
-  return { removed: names.length }
+  return { removed, failed }
 }
 
 

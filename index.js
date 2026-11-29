@@ -8,15 +8,9 @@
  */
 import { readFile } from 'node:fs/promises'
 import { mergeSettings, readSettings } from './reader-settings.js'
-import {
-  dropAllTrashedAnnotations,
-  dropAnnotations,
-  moveAnnotations,
-  readAnnotations,
-  writeAnnotations,
-} from './annotations.js'
+import { cleanTempFiles } from './store.js'
 import { parseBook, readEbookAsText, isEbookName, ebookAssetPath } from './ebook.js'
-import { clearBinding, getBinding, setBinding } from './studio-binding.js'
+import { clearBinding, getBinding, pruneBindingsTo, setBinding, unbindSessionEverywhere } from './studio-binding.js'
 import { copyStatuses, listCopyDocs } from './copy-desk.js'
 import {
   addSettingKind,
@@ -39,7 +33,7 @@ import {
 } from './write-desk.js'
 import { readTail, waitReply } from './ai-edit.js'
 import { readHistory } from './history.js'
-import { awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, warmSession } from './studio-session.js'
+import { abortSession, awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, isSessionArchived, startArchiveWatcher, warmSession } from './studio-session.js'
 import { ensureLibraries, insideLibraries, listLibraries, requireInside, treeOf } from './libraries.js'
 import { MATERIAL_GROUPS, MATERIAL_NOTE_GROUP, ensureMaterialGroups, groupOfName, isMaterialGroupName, migrateMaterialGroups } from './material-groups.js'
 import { shapeCatalog } from './skills-list.js'
@@ -193,6 +187,8 @@ function humanizeError(error) {
  * 界面是「资料库」页，只有笔记库一个视图（便签分页已移除）。
  */
 export function apply(ctx) {
+  void cleanTempFiles()
+  startArchiveWatcher(ctx, (sid) => unbindSessionEverywhere(sid))
   ctx.inject(['webServer'], (webCtx) => {
 
     // ── 笔记库路由（前缀匹配，路径含 /dsh-notes/vault/…）──────────────────
@@ -243,7 +239,30 @@ export function apply(ctx) {
                 }
                 if (req.method === 'POST') {
                   const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                  sendJson(res, 200, { ok: true, root: await setRoot(body.root) })
+                  const nextRoot = await setRoot(body.root)
+                  /*
+                   * 换库根后清掉不指向新根的旧绑定（2026-11-29 大王批准）。
+                   * 绑定表按绝对路径当 key，不清就只增不减；换回旧目录时沉睡的绑定
+                   * 还会突然对号入座，接上早已断掉的会话。
+                   */
+                  try {
+                    await pruneBindingsTo(nextRoot)
+                  } catch {
+                    /* 清残留是顺手的事，失败不能挡住换根本身 */
+                  }
+                  /* recent / copyRecent 记的是相对路径，换库后点开就是 404，一并清掉 */
+                  try {
+                    await mergeSettings({ recent: [], copyRecent: [] })
+                  } catch {
+                    /* 同上 */
+                  }
+                  /* 自定义排序记的也是相对路径 + 库名，换库后静默失效，清掉回到名称排序 */
+                  try {
+                    await clearOrder('')
+                  } catch {
+                    /* 同上 */
+                  }
+                  sendJson(res, 200, { ok: true, root: nextRoot })
                   return
                 }
               }
@@ -282,12 +301,14 @@ export function apply(ctx) {
                 const board = typeof query.get === 'function' ? (query.get('board') || '') : ''
                 const wanted = typeof board === 'string' && BOARD_PRESET[board] ? BOARD_PRESET[board] : ''
                 let preset = ''
+                let matched = false
                 if (wanted !== '' && presets.some((row) => row.id === wanted)) {
                   preset = wanted
+                  matched = true
                 } else if (presets.length > 0) {
                   preset = presets[0].id
                 }
-                sendJson(res, 200, { preset, presets })
+                sendJson(res, 200, { preset, presets, wanted, matched })
                 return
               }
 
@@ -299,16 +320,30 @@ export function apply(ctx) {
                */
               if (route === '/studio-binding') {
                 if (req.method === 'GET') {
-                  sendJson(res, 200, await getBinding(query.get('root') || ''))
+                  const key = query.get('root') || ''
+                  const info = await getBinding(key)
+                  let sessionId = info.sessionId
+                  if (sessionId !== '' && isSessionArchived(sessionId)) {
+                    sessionId = ''
+                    void clearBinding(key).catch(() => {})
+                  }
+                  const history = (Array.isArray(info.history) ? info.history : [])
+                    .map((item) => ({ ...item, archived: isSessionArchived(item.sessionId) }))
+                  sendJson(res, 200, { root: info.root, sessionId, history })
                   return
                 }
                 if (req.method === 'POST') {
                   const body = JSON.parse(await readBody(req, BODY_LIMIT))
                   if (body && body.sessionId === '') {
                     sendJson(res, 200, { ok: true, ...(await clearBinding(body.root)) })
-                    return
+                  } else {
+                    sendJson(res, 200, {
+                      ok: true,
+                      ...(await setBinding(body && body.root, body && body.sessionId, {
+                        title: body && typeof body.title === 'string' ? body.title : '',
+                      })),
+                    })
                   }
-                  sendJson(res, 200, { ok: true, ...(await setBinding(body && body.root, body && body.sessionId)) })
                   return
                 }
               }
@@ -644,6 +679,7 @@ export function apply(ctx) {
                 sendJson(res, 200, await openSession(webCtx, {
                   root: body && body.root,
                   preset: body && body.preset,
+                  title: body && typeof body.title === 'string' ? body.title : '',
                 }))
                 return
               }
@@ -653,6 +689,16 @@ export function apply(ctx) {
                 sendJson(res, 200, await sendToSession(webCtx, {
                   sessionId: body && body.sessionId,
                   text: body && body.text,
+                  board: body && body.board,
+                  context: body && body.context,
+                }))
+                return
+              }
+
+              if (route === '/studio-session-abort' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, await abortSession(webCtx, {
+                  sessionId: body && body.sessionId,
                 }))
                 return
               }
@@ -930,6 +976,8 @@ export function apply(ctx) {
                 return
               }
               if (route === '/trash-empty' && req.method === 'POST') {
+                /* 先把请求体读完再动手：keep-alive 复用连接时留着未读 body 会让下一次请求错位 */
+                await readBody(req, BODY_LIMIT).catch(() => '')
                 sendJson(res, 200, { ok: true, ...(await emptyTrashDir(root)) })
                 return
               }
@@ -956,42 +1004,6 @@ export function apply(ctx) {
               if (route === '/settings' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
                 sendJson(res, 200, { ok: true, ...(await mergeSettings(body)) })
-                return
-              }
-
-              // ── 划线标注（按库内相对路径分桶，跟文件走）──
-              // 读写某文件的标注
-              if (route === '/annotations' && req.method === 'GET') {
-                sendJson(res, 200, { items: await readAnnotations(query.get('path') || '') })
-                return
-              }
-              if (route === '/annotations' && (req.method === 'PUT' || req.method === 'POST')) {
-                const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                const items = await writeAnnotations(body.path, body.items)
-                sendJson(res, 200, { ok: true, items })
-                return
-              }
-              // 级联：改名 / 移动后同步标注主键
-              if (route === '/annotation-move' && req.method === 'POST') {
-                const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                sendJson(res, 200, { ok: true, ...(await moveAnnotations(body.from, body.to)) })
-                return
-              }
-              // 级联：删除文件时把标注挪进 .trash 墓碑键（可随回收站还原）
-              if (route === '/annotation-trash' && req.method === 'POST') {
-                const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                sendJson(res, 200, { ok: true, ...(await moveAnnotations(body.path, body.trashKey)) })
-                return
-              }
-              // 级联：彻底清掉某路径的标注
-              if (route === '/annotation-drop' && req.method === 'POST') {
-                const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                sendJson(res, 200, { ok: true, ...(await dropAnnotations(body.path)) })
-                return
-              }
-              // 清空回收站时顺带清墓碑标注
-              if (route === '/annotation-drop-trashed' && req.method === 'POST') {
-                sendJson(res, 200, { ok: true, ...(await dropAllTrashedAnnotations()) })
                 return
               }
 

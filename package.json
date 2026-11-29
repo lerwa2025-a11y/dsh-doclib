@@ -1,7 +1,7 @@
 {
   "name": "dsh-doclib",
-  "version": "0.4.0",
-  "description": "资料库：一个插件、一个页面——笔记库（递归文件夹读写 md/文本/图片/电子书，Obsidian 式编辑与阅读，带划线与快照）。",
+  "version": "0.4.1",
+  "description": "资料库：一个插件、一个页面——笔记库（递归文件夹读写 md/文本/图片/电子书，Obsidian 式实时预览编辑与电子书阅读，带自动快照与板块隔离助手）。",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -25,7 +25,6 @@
     "libraries.js",
     "vault.js",
     "reader-settings.js",
-    "annotations.js",
     "ebook.js",
     "client.js",
     "cordis.patch.yml",
@@ -37,7 +36,8 @@
     "history.js",
     "studio-session.js",
     "skills-list.js",
-    "material-groups.js"
+    "material-groups.js",
+    "skills/**/*"
   ],
   "engines": {
     "node": "^22.19.0 || >=24.0.0",

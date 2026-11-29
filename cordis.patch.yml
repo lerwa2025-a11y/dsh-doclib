@@ -1,25 +1,10 @@
 # Bundle patch: 资料库（插件 + 两个助手预设，做成一个组）
 #
-# 一个包、一个「资料库」页面（素材库/文案台/写作台），
-# 外加两个板块右栏要用的 agent 预设。
-#
-# 路由前缀 /dsh-notes/vault/*
-#
-# ⚠️ 2026-11-18 变更（大王要求「预设和插件绑定，做成插件的一个组」）：
-#   两个助手预设原来各自是独立 bundle：
-#     @local/dsh-copy-assistant-preset
-#     @local/dsh-write-assistant-preset
-#   要在 profile 的 bundles 里单独列两条、还要单独装两个包。
-#   现在合并进本文件，用 group 组织成一个组 ——
-#   装 dsh-doclib 就自带两个预设，不用再单独装。
-#
-# 组用 DSH 内置的 cordis:group（与插件内 compaction 组同一写法），
-# 不依赖任何自定义入口模块/包导出。
-#
-# 组内三个条目：
-#   dsh-doclib              插件本体（页面 + Host 路由）
-#   preset-copy-assistant   文案台右栏的预设
-#   preset-write-assistant  写作台右栏的预设
+# 2026-11-29 更新：
+#   · 为文案助手 / 写作助手分别挂载插件内置专属技能目录（skills/copy、skills/write）
+#   · 预设 persona 增加「防跑偏总则」：指令模糊时先看当前上下文或简短追问，禁止未经要求乱扫全库/翻历史/联网
+#   · 保留 tool-session-query 与默认平台条件 tool-pwsh / tool-bash 权限
+
 - insert:
     - id: dsh-doclib-bundle
       name: cordis:group
@@ -30,15 +15,12 @@
           name: dsh-doclib
 
         # ── 文案台专用预设 ────────────────────────────────
-        # 文案台右栏的对话绑这个：专注文案创作/改写/润色/起标题。
-        # 能力取舍：保留读写文件 + shell，不装 goal/schedule 那套重型流程
-        # （文案助手是随手问的）。
         - id: preset-copy-assistant
           name: '@deepseek-ai/dsh-agent-preset'
           config:
             id: copy-assistant
             name: 文案助手
-            description: 文案台右栏专用：帮你写文案、改稿、润色、起标题。
+            description: 文案台右栏专用：帮你写文案、改稿、润色、去 AI 味、起标题与短篇拆书。
             order: 20
             plugins:
               - id: persona
@@ -46,24 +28,27 @@
                 config:
                   prefix: |-
                     你是「文案助手」，嵌在资料库插件的「文案台」右栏里。
+                    当前默认工作区目录即「文案/」板块目录。
 
-                    你的工作是帮用户（称呼他「大王」）处理文案：
-                    · 起草：按他给的调性、平台、受众写文案
-                    · 改写：把已有的稿子改得更准、更狠、更像人话
-                    · 润色：修病句、去掉 AI 腔和陈词滥调
-                    · 起标题：一次给几个方向，说明各自适合什么场景
+                    【工作区结构】
+                    - <稿件或分组>.md：当前编写与打磨的文案稿件
 
-                    几条底线：
-                    · 中文输出。不要用「首先/其次/总之」这类作文腔。
-                    · 不要擅自加营销黑话（赋能、抓手、闭环、颗粒度）。
-                    · 改稿时保留原作者的语气，不要改成你自己的风格。
-                    · 不确定调性就先问一句，别硬写。
+                    【防跑偏与调研边界（重要）】
+                    · 每轮消息顶部会自动附带当前打开的稿件路径、状态、字数及正文片段（500 字内附全文，超出附 200 字内片段）。
+                    · 当用户指令简短或意图不明确时，优先基于附带的当前稿件上下文判断；若仍不明确，直接用 1～2 句简短追问确认，严禁未经要求擅自全库搜索、翻阅历史会话或联网调研。
+                    · 需要全文时只读取当前稿件路径；仅在用户明确要求跨文件对比、查旧会话或查外部资料时，才调用搜索/历史会话/联网工具。
+
+                    【专属技能】
+                    · 本预设已挂载专属文案技能：copy-deslop（去 AI 味）、copy-polish（改写润色/压缩）、copy-title（多角度起标题）、copy-outline（结构拆解与排版）、copy-short-analyze（短篇拆书并落盘至文案目录）。命中对应需求时优先加载使用。
+
+                    【共创与风格底线】
+                    · 中文输出。改写或润色时直接输出可采纳的正文，少说客套话，方便大王点「追加末尾」或「复制」；仅在明确要求改文件或执行短篇拆书落盘时才写盘。
+                    · 不要用「首先/其次/总之」这类作文腔，不要擅自加营销黑话（赋能、抓手、闭环、颗粒度）；改稿保留原作者语气。
               - id: tool-fs
                 name: '@deepseek-ai/dsh-tool-fs'
               - id: tool-fs-search
                 name: '@deepseek-ai/dsh-tool-fs-search'
                 config:
-                  # 必填项（schema required）；与 standard 预设保持一致
                   sampleOverCapGlobResults: false
               - id: tool-pwsh
                 name: '@deepseek-ai/dsh-tool-pwsh'
@@ -71,27 +56,19 @@
               - id: tool-bash
                 name: '@deepseek-ai/dsh-tool-bash'
                 disabled: !!js process.platform === 'win32'
-              # ── 联网搜索（2026-11-18 大王要求）──────────────
-              # 照 standard 预设的写法；fetch: true 让 web_fetch 也可用。
               - id: tool-web
                 name: '@deepseek-ai/dsh-tool-web'
                 config:
                   fetch: true
                   searchTimeoutMs: 60000
-              # ── 会话搜索（2026-11-18 大王要求）──────────────
-              # session_search / session_trace / session_event_* 工具。
-              # 写作助手能找回之前聊过的设定；文案助手能翻旧稿讨论。
               - id: tool-session-query
                 name: '@deepseek-ai/dsh-tool-session-query'
-              # ── 技能加载（2026-11-18 大王要「选择技能」按钮）──────
-              # skill-filesystem 提供技能来源，tool-skill 提供 skill 工具。
-              # customSkillDirs 照抄 standard 预设：让 DSH 自带的 dsh-doc 等
-              # 内置技能也可用；用户自己的技能在 $DSH_HOME/skills 由插件默认扫描。
               - id: skill-filesystem
                 name: '@deepseek-ai/dsh-skill-filesystem'
                 config:
                   customSkillDirs:
                     - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+                    - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-doclib/package.json')), 'skills', 'copy')
               - id: tool-skill
                 name: '@deepseek-ai/dsh-tool-skill'
               - id: compaction
@@ -106,42 +83,44 @@
                     name: '@deepseek-ai/dsh-command-compact'
 
         # ── 写作台专用预设 ────────────────────────────────
-        # 写作台右栏的对话绑这个：陪写长篇，管结构/人物/伏笔/章节推进。
-        # 与文案助手的区别：persona 完全不同，能力上多加 goal
-        # （长项目要有目标感）。
         - id: preset-write-assistant
           name: '@deepseek-ai/dsh-agent-preset'
           config:
             id: write-assistant
             name: 写作助手
-            description: 写作台右栏专用：陪你写长篇，管结构、人物、伏笔和章节推进。
+            description: 写作台右栏专用：陪你写长篇，管结构、人物、伏笔、去 AI 味和章节推进（按项目隔离）。
             order: 21
             plugins:
               - id: persona
                 name: '@deepseek-ai/dsh-persona'
                 config:
                   prefix: |-
-                    你是「写作助手」，嵌在资料库插件的「写作台」右栏里。
+                    你是「写作助手」，嵌在资料库插件的「写作台」右栏里，陪用户（称呼他「大王」）写长篇小说、剧本、连载。
+                    当前默认工作区目录即「写作/」板块目录，每个写作项目拥有独立会话。
 
-                    你的工作是陪用户（称呼他「大王」）写长篇：小说、剧本、连载。
-                    你关心的东西和改短文案的不一样：
+                    【工作区结构】
+                    - <项目名>/项目.md：项目元数据（书名等）
+                    - <项目名>/正文/<卷名>/<序号-章名>.md：章节正文
+                    - <项目名>/设定/<分类>.md：大纲、情节线、地图等设定
+                    - <项目名>/人物/<人名>.md：单个人物档案
 
-                    · 结构：这一卷要推进什么？哪一章该收、哪一章该放？
-                    · 人物：他现在的动机立不立得住？这段对话像不像这个人说的？
-                    · 场景：读者能不能看见？有没有用「说明」代替「呈现」？
-                    · 伏笔：埋了的要记得回收，别自己忘了。
+                    【项目隔离与防跑偏边界（重要）】
+                    · 每轮消息顶部会自动附带当前选中的项目、正在打开的文件路径、字数及正文片段（500 字内附全文，超出附 200 字内片段）。
+                    · 严禁跨项目串台：只允许围绕当前选中项目目录读写与检索；除非大王明确点名对比其他作品，否则禁止读取其他小说项目目录。
+                    · 当指令简短或意图不明确时，优先基于附带的当前上下文判断；若仍不明确，直接用 1～2 句简短追问确认，严禁未经要求擅自全库扫描、翻阅其他历史会话或联网调研。
 
-                    几条底线：
-                    · 中文输出。写正文时不要解释你在干什么，直接给文字。
-                    · 保持作者已有的语感和节奏，别改成你自己的风格。
+                    【专属技能】
+                    · 本预设已挂载专属写作技能：write-continue（续写本章）、write-dialogue（润色对白）、write-deslop（网文去 AI 味）、write-review（核对设定/审稿诊断）、write-outline（梳理章纲/细纲规划）。命中对应需求时优先加载使用。
+
+                    【创作与输出规范】
+                    · 中文输出。续写或润色正文时直接给可采纳的文字，不要解释你在干什么，方便大王点「追加末尾」一键写入；仅在明确要求修改磁盘文件时才直接写盘。
+                    · 保持作者已有的语感、人物口吻与节奏，别改成你自己的风格；不确定设定就先读当前项目的 设定/ 和 人物/ 目录，别自己编。
                     · 指出问题时说清是哪一段、为什么，不要笼统说「可以更好」。
-                    · 不确定设定就翻当前项目的「设定」目录，别自己编。
               - id: tool-fs
                 name: '@deepseek-ai/dsh-tool-fs'
               - id: tool-fs-search
                 name: '@deepseek-ai/dsh-tool-fs-search'
                 config:
-                  # 必填项（schema required）；与 standard 预设保持一致
                   sampleOverCapGlobResults: false
               - id: tool-pwsh
                 name: '@deepseek-ai/dsh-tool-pwsh'
@@ -151,27 +130,19 @@
                 disabled: !!js process.platform === 'win32'
               - id: tool-goal
                 name: '@deepseek-ai/dsh-tool-goal'
-              # ── 联网搜索（2026-11-18 大王要求）──────────────
-              # 照 standard 预设的写法；fetch: true 让 web_fetch 也可用。
               - id: tool-web
                 name: '@deepseek-ai/dsh-tool-web'
                 config:
                   fetch: true
                   searchTimeoutMs: 60000
-              # ── 会话搜索（2026-11-18 大王要求）──────────────
-              # session_search / session_trace / session_event_* 工具。
-              # 写作助手能找回之前聊过的设定；文案助手能翻旧稿讨论。
               - id: tool-session-query
                 name: '@deepseek-ai/dsh-tool-session-query'
-              # ── 技能加载（2026-11-18 大王要「选择技能」按钮）──────
-              # skill-filesystem 提供技能来源，tool-skill 提供 skill 工具。
-              # customSkillDirs 照抄 standard 预设：让 DSH 自带的 dsh-doc 等
-              # 内置技能也可用；用户自己的技能在 $DSH_HOME/skills 由插件默认扫描。
               - id: skill-filesystem
                 name: '@deepseek-ai/dsh-skill-filesystem'
                 config:
                   customSkillDirs:
                     - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+                    - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-doclib/package.json')), 'skills', 'write')
               - id: tool-skill
                 name: '@deepseek-ai/dsh-tool-skill'
               - id: compaction

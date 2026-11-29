@@ -32,6 +32,8 @@
 //
 // 全程不碰磁盘、不改任何文档。
 
+import { mkdir } from 'node:fs/promises'
+
 /** 取 sessionController（可选服务，拿不到就明确报错）。 */
 function ctrlOf(ctx) {
   const service = typeof ctx.get === 'function' ? ctx.get('sessionController') : undefined
@@ -96,6 +98,9 @@ export async function openSession(ctx, options) {
   const ctrl = ctrlOf(ctx)
   if (!ctrl) throw new Error('no-session-controller')
 
+  /* 确保板块工作区目录存在（如 工作台/写作、工作台/文案） */
+  try { await mkdir(root, { recursive: true }) } catch {}
+
   /*
    * 优先用 workspaceId（会话归属工作区，打开时不必再选）；
    * 拿不到就退回 cwd（按目录建）。两者 DSH 只认其一。
@@ -116,7 +121,15 @@ export async function openSession(ctx, options) {
   const value = await ctrl.create(request)
   const sessionId = value && typeof value.sessionId === 'string' ? value.sessionId : ''
   if (sessionId === '') throw new Error('session-create-failed')
-  return { sessionId }
+  const title = options && typeof options.title === 'string' ? options.title.trim() : ''
+  if (title !== '' && typeof ctrl.rename === 'function') {
+    try {
+      await ctrl.rename({ sessionId, title })
+    } catch {
+      /* 重命名失败不阻断新建会话 */
+    }
+  }
+  return { sessionId, title }
 }
 
 /**
@@ -124,11 +137,77 @@ export async function openSession(ctx, options) {
  *
  * mode: 'queue' —— 排成下一轮（工作台场景要的就是这个）。
  */
+
+const BOARD_ROLE_GUIDE = {
+  write: '[写作区共创助手] 你是专业小说共创助手。磁盘结构：写作/<项目>/正文/<卷>/<章>.md、设定/<分类>.md、人物/<人名>.md。请结合当前书目、章节、设定与人物保持人设口吻和伏笔连贯；如需直接修改文件，请读写对应路径。',
+  copy: '[文案区共创助手] 你是专业文案策划助手。稿件位于 文案/ 下，参考素材在 素材/ 下。请注重标题钩子、受众痛点、结构节奏与平台调性。',
+  vault: '[素材区资料助手] 你正在协助用户阅读、整理与检索 素材/ 下的笔记与资料。',
+}
+
+/**
+ * 把前端传来的当前工作区状态压成紧凑上下文块。
+ * 规则：500字以内直接附带完整正文片段；超过500字则片段不超过200字。
+ */
+export function buildContextHeader(board, context) {
+  const b = typeof board === 'string' ? board.trim() : ''
+  const guide = BOARD_ROLE_GUIDE[b] || ''
+  const ctx = context && typeof context === 'object' ? context : null
+  if (guide === '' && !ctx) return ''
+
+  const lines = []
+  if (guide !== '') lines.push(guide)
+
+  if (ctx) {
+    if (typeof ctx.projectTitle === 'string' && ctx.projectTitle !== '') {
+      const p = typeof ctx.projectPath === 'string' && ctx.projectPath !== '' ? ' (' + ctx.projectPath + ')' : ''
+      lines.push('当前项目: ' + ctx.projectTitle + p)
+      if (b === 'write' && typeof ctx.projectPath === 'string' && ctx.projectPath !== '') {
+        lines.push('【作用域约束】仅围绕项目《' + ctx.projectTitle + '》（' + ctx.projectPath + '）创作；除非用户明确点名对比其他作品，禁止读取或引用 写作/ 下的其他项目目录。')
+      }
+    }
+    if (typeof ctx.volumeTitle === 'string' && ctx.volumeTitle !== '') {
+      lines.push('当前卷: ' + ctx.volumeTitle)
+    }
+    if (typeof ctx.filePath === 'string' && ctx.filePath !== '') {
+      const kind = typeof ctx.docKind === 'string' && ctx.docKind !== '' ? '[' + ctx.docKind + '] ' : ''
+      const title = typeof ctx.fileTitle === 'string' && ctx.fileTitle !== '' ? ctx.fileTitle : ''
+      const words = typeof ctx.words === 'number' ? ' | ' + ctx.words + '字' : ''
+      const dirty = ctx.dirty === true ? ' | 有未保存改动' : ''
+      const status = typeof ctx.status === 'string' && ctx.status !== '' ? ' | 状态:' + ctx.status : ''
+      lines.push('当前打开: ' + kind + title + ' (' + ctx.filePath + ')' + words + status + dirty)
+    }
+    if (Array.isArray(ctx.mentions) && ctx.mentions.length > 0) {
+      const refs = ctx.mentions
+        .filter((m) => m && typeof m.path === 'string' && m.path !== '')
+        .slice(0, 6)
+        .map((m) => (m.label ? m.label + '(' + m.path + ')' : m.path))
+      if (refs.length > 0) lines.push('引用文件: ' + refs.join('、'))
+    }
+    if (typeof ctx.excerpt === 'string' && ctx.excerpt.trim() !== '') {
+      const mode = ctx.excerptMode === 'full' ? 'full' : 'excerpt'
+      const limit = mode === 'full' ? 500 : 200
+      const raw = ctx.excerpt.trim()
+      const clipped = raw.length > limit ? raw.slice(0, limit) + '…' : raw
+      const label = mode === 'full'
+        ? '正文全文(500字内)'
+        : (ctx.excerptMode === 'selection' ? '选中片段(<=200字)' : '光标/末尾片段(<=200字)')
+      lines.push(label + ':\n' + clipped)
+    }
+  }
+
+  if (lines.length === 0) return ''
+  return '<!-- dsh-ctx:start -->\n' + lines.join('\n') + '\n<!-- dsh-ctx:end -->\n'
+}
+
 export async function sendToSession(ctx, options) {
   const sessionId = options && typeof options.sessionId === 'string' ? options.sessionId : ''
   const text = options && typeof options.text === 'string' ? options.text : ''
+  const board = options && typeof options.board === 'string' ? options.board : ''
+  const context = options && options.context ? options.context : null
   if (sessionId === '') throw new Error('no-session')
   if (text.trim() === '') throw new Error('empty-text')
+  const header = buildContextHeader(board, context)
+  const payloadText = header !== '' ? header + text : text
 
   const ctrl = ctrlOf(ctx)
   if (!ctrl || typeof ctrl.prompt !== 'function') throw new Error('no-session-controller')
@@ -154,7 +233,7 @@ export async function sendToSession(ctx, options) {
       requestId: 'dshdoclib-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
       sessionId,
       mode: 'queue',
-      content: [{ type: 'text', text }],
+      content: [{ type: 'text', text: payloadText }],
       clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     },
     AbortSignal.timeout(60000),
@@ -350,10 +429,125 @@ export async function sessionState(ctx, options) {
 export async function closeSession(ctx, options) {
   const sessionId = options && typeof options.sessionId === 'string' ? options.sessionId : ''
   if (sessionId === '') throw new Error('no-session')
-
   const workspaces = typeof ctx.get === 'function' ? ctx.get('workspaceRegistry') : undefined
   if (!workspaces || typeof workspaces.archiveSession !== 'function') throw new Error('no-workspace-registry')
-
-  await workspaces.archiveSession(sessionId)
+  liveAgents.delete(sessionId)
+  try {
+    await workspaces.archiveSession(sessionId, { stopActivity: true })
+  } catch {
+    await workspaces.archiveSession(sessionId)
+  }
+  archivedSessionIds.add(sessionId)
   return { closed: true, sessionId }
+}
+
+/* ── 全局归档集合同步（workspace/session-archived + workspaceController.follow） ── */
+const archivedSessionIds = new Set()
+
+function replaceArchivedSet(list) {
+  if (!Array.isArray(list)) return
+  archivedSessionIds.clear()
+  for (const id of list) {
+    if (typeof id === 'string' && id !== '') archivedSessionIds.add(id)
+  }
+}
+
+export function isSessionArchived(sessionId) {
+  return typeof sessionId === 'string' && sessionId !== '' && archivedSessionIds.has(sessionId)
+}
+
+/**
+ * 订阅 DSH 原生归档事件与 workspaceController.follow() 流：
+ *   · workspace/session-archived 在注册表写队列里同步 dispatch，监听器只登记微任务立刻返回；
+ *   · workspaceController.follow() 启动时同步 baseline.value.archivedSessionIds，
+ *     并在每次归档/取消归档时实时更新内存集合。
+ */
+export function startArchiveWatcher(ctx, onArchived) {
+  if (!ctx) return
+  if (typeof ctx.on === 'function') {
+    const extractId = (arg) => {
+      if (typeof arg === 'string') return arg
+      if (arg && typeof arg.sessionId === 'string') return arg.sessionId
+      if (arg && typeof arg.id === 'string') return arg.id
+      return ''
+    }
+    ctx.on('workspace/session-archived', (payload) => {
+      const sid = extractId(payload)
+      if (sid === '') return
+      archivedSessionIds.add(sid)
+      liveAgents.delete(sid)
+      if (typeof onArchived === 'function') {
+        queueMicrotask(() => {
+          void Promise.resolve(onArchived(sid)).catch(() => {})
+        })
+      }
+    })
+    ctx.on('workspace/session-unarchiving', (payload) => {
+      const sid = extractId(payload)
+      if (sid !== '') archivedSessionIds.delete(sid)
+    })
+  }
+
+  const ac = new AbortController()
+  if (typeof ctx.on === 'function') {
+    ctx.on('dispose', () => ac.abort())
+  }
+  const startFollow = async () => {
+    try {
+      const wc = typeof ctx.get === 'function' ? ctx.get('workspaceController') : undefined
+      if (!wc || typeof wc.follow !== 'function') return
+      const stream = await wc.follow(ac.signal)
+      if (!stream) return
+      if (stream.baseline && stream.baseline.value && Array.isArray(stream.baseline.value.archivedSessionIds)) {
+        replaceArchivedSet(stream.baseline.value.archivedSessionIds)
+      }
+      const iter = stream.events || stream
+      if (iter && typeof iter[Symbol.asyncIterator] === 'function') {
+        for await (const frame of iter) {
+          if (ac.signal.aborted) break
+          if (!frame || typeof frame !== 'object') continue
+          if (frame.type === 'archived' && Array.isArray(frame.archivedSessionIds)) {
+            replaceArchivedSet(frame.archivedSessionIds)
+          } else if (frame.value && Array.isArray(frame.value.archivedSessionIds)) {
+            replaceArchivedSet(frame.value.archivedSessionIds)
+          }
+        }
+      }
+    } catch {
+      /* 某些精简环境或 dispose 时中止，忽略即可 */
+    }
+  }
+  void startFollow()
+}
+
+/**
+ * 中断当前正在运行的会话轮次（2026-11-27）。
+ * 优先调用 sessionController.abort/cancel/interrupt，兜底尝试活 Agent 上的方法。
+ */
+export async function abortSession(ctx, options) {
+  const sessionId = options && typeof options.sessionId === 'string' ? options.sessionId : ''
+  if (sessionId === '') throw new Error('no-session')
+  const ctrl = ctrlOf(ctx)
+  if (!ctrl) throw new Error('no-session-controller')
+
+  for (const method of ['abort', 'cancel', 'interrupt', 'stop']) {
+    if (typeof ctrl[method] === 'function') {
+      await ctrl[method]({ sessionId }, AbortSignal.timeout(10000))
+      return { ok: true, aborted: true, via: 'controller.' + method }
+    }
+  }
+
+  try {
+    const { agent } = await activateSession(ctx, sessionId)
+    for (const method of ['abort', 'cancel', 'interrupt', 'stop']) {
+      if (agent && typeof agent[method] === 'function') {
+        await agent[method]()
+        return { ok: true, aborted: true, via: 'agent.' + method }
+      }
+    }
+  } catch {
+    /* 激活失败时忽略，下面报错 */
+  }
+
+  throw new Error('abort-unsupported')
 }

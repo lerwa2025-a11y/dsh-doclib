@@ -9,13 +9,13 @@
  *   vault.json            库根路径            vault.js
  *   order.json            目录树自定义排序     vault.js
  *   reader-settings.json  阅读偏好            reader-settings.js
- *   annotations.json      划线标注            annotations.js
  *   ebook-cache/          电子书解包缓存       ebook.js
  *
  * 注：便签（notes.json）已于 2026-11-04 随便签功能整体移除，
  *     本文件仅保留 dataDir()。
  */
 import { mkdirSync } from 'node:fs'
+import { readdir, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -39,4 +39,28 @@ export function dataDir() {
   const dir = join(dshHome(), APP_DIR_NAME)
   mkdirSync(dir, { recursive: true })
   return dir
+}
+
+/**
+ * 启动时清理数据目录内残留的 *.tmp 临时文件（原子写被强杀时可能残留）。
+ * 静默忽略单文件删除失败，不影响主流程。
+ */
+export async function cleanTempFiles() {
+  try {
+    const dir = dataDir()
+    const names = await readdir(dir)
+    let removed = 0
+    for (const name of names) {
+      if (!name.endsWith('.tmp')) continue
+      try {
+        await unlink(join(dir, name))
+        removed += 1
+      } catch {
+        /* 可能正被占用或已删 */
+      }
+    }
+    return { removed }
+  } catch {
+    return { removed: 0 }
+  }
 }

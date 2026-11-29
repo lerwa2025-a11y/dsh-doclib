@@ -177,6 +177,38 @@ window.__ModuleLoader__.load({
         assistDeleting: '归档中…',
         assistSendFailed: '发送失败：',
         assistNeedWorkspace: '先点顶栏的「工作台区域」选一个文件夹，这个工作台才会有会话',
+        assistNeedProject: '请先在左侧选择或新建一个写作项目，每个项目拥有独立的写作助手会话',
+        assistThinking: '正在思考…',
+        assistToolRunning: '正在调用工具：',
+        assistWriting: '正在撰写回复…',
+        assistMention: '引用项目文件 (@)',
+        assistMentionEmpty: '当前没有可引用的文件',
+        assistApplyInsert: '插入光标',
+        assistApplyAppend: '追加末尾',
+        assistApplyReplace: '替换选中',
+        assistApplyCopied: '已复制',
+        assistApplied: '已写入正文',
+        assistNeedSelection: '请先在正文里选中一段文字',
+        assistDiskSynced: '助手已更新当前文档',
+        assistAbort: '中断当前回复',
+        assistAborted: '已中断',
+        assistAbortFailed: '中断失败：',
+        assistApplyAppendTip: '将这条回复空两行追加到当前打开的正文末尾（支持 Ctrl+Z 撤销）',
+        assistApplyNoDocTip: '请先在左侧打开一个可编辑的正文或稿件',
+        assistCopyTip: '复制这条回复的纯文本到剪贴板',
+        assistCtxCurrent: '当前引用：',
+        assistCtxProjectOnly: '当前项目：',
+        assistCtxNone: '未选择文件（点左侧打开文件后自动引用）',
+        assistCtxDirty: '未保存',
+        assistPresetFallback: '通用预设',
+        writeQuickContinue: '续写本章',
+        writeQuickDialog: '润色对白',
+        writeQuickSetting: '核对设定',
+        writeQuickOutline: '梳理章纲',
+        copyQuickRewrite: '改写顺畅',
+        copyQuickCompress: '精简压缩',
+        copyQuickTitles: '起 5 个标题',
+        copyQuickWechat: '公众号结构',
         assistModel: '模型',
         assistModelPick: '选择模型',
         assistSkill: '选择技能',
@@ -215,8 +247,19 @@ window.__ModuleLoader__.load({
         readOnlyBadgeTip: '这份文件是只读格式，能看不能改',
         // ── [全文搜索] ──
         docFind: '在本文中查找',
+        readerFoldAll: '全部收起标题',
+        readerUnfoldAll: '全部展开标题',
         search: '搜索全部便签',
         cancel: '取消',
+        confirm: '确定',
+        assistPresetTools: '专属工具',
+        assistHistoryLabel: '历史会话（点选找回）',
+        assistHistoryCurrent: '当前',
+        assistHistoryEmpty: '暂无其他历史会话',
+        assistPresetToolsHint: '选择预设专属技能模板（仅填入输入框，可补充要求后再发）',
+        copyQuickDeslop: '去 AI 味',
+        copyQuickAnalyze: '短篇拆书',
+        writeQuickDeslop: '去 AI 味',
         saving: '保存中…',
         saved: '已保存',
         loading: '加载中…',
@@ -575,6 +618,38 @@ window.__ModuleLoader__.load({
         assistDeleting: 'Archiving…',
         assistSendFailed: 'Send failed: ',
         assistNeedWorkspace: 'Pick a workspace folder from the top bar first; this workbench needs one to hold a session',
+        assistNeedProject: 'Select or create a writing project on the left first; each project has its own assistant session',
+        assistThinking: 'Thinking…',
+        assistToolRunning: 'Running tool: ',
+        assistWriting: 'Writing reply…',
+        assistMention: 'Mention file (@)',
+        assistMentionEmpty: 'No files to mention',
+        assistApplyInsert: 'Insert',
+        assistApplyAppend: 'Append',
+        assistApplyReplace: 'Replace',
+        assistApplyCopied: 'Copied',
+        assistApplied: 'Applied to draft',
+        assistNeedSelection: 'Select text in the editor first',
+        assistDiskSynced: 'Updated by assistant',
+        assistAbort: 'Stop generating',
+        assistAborted: 'Stopped',
+        assistAbortFailed: 'Stop failed: ',
+        assistApplyAppendTip: 'Append this reply to the end of the open document (Ctrl+Z to undo)',
+        assistApplyNoDocTip: 'Open an editable file on the left first',
+        assistCopyTip: 'Copy plain text to clipboard',
+        assistCtxCurrent: 'Context: ',
+        assistCtxProjectOnly: 'Project: ',
+        assistCtxNone: 'No file selected (open a file on the left to attach context)',
+        assistCtxDirty: 'unsaved',
+        assistPresetFallback: 'Default preset',
+        writeQuickContinue: 'Continue',
+        writeQuickDialog: 'Polish dialogue',
+        writeQuickSetting: 'Check lore',
+        writeQuickOutline: 'Chapter outline',
+        copyQuickRewrite: 'Rewrite',
+        copyQuickCompress: 'Tighten',
+        copyQuickTitles: '5 titles',
+        copyQuickWechat: 'WeChat format',
         assistModel: 'Model',
         assistModelPick: 'Select model',
         assistSkill: 'Pick skill',
@@ -611,8 +686,19 @@ window.__ModuleLoader__.load({
         readOnlyBadgeTip: 'Read-only format — you can read it but not edit it',
         // ── [全文搜索] ──
         docFind: 'Find in this document',
+        readerFoldAll: 'Collapse all headings',
+        readerUnfoldAll: 'Expand all headings',
         search: 'Search all notes',
         cancel: 'Cancel',
+        confirm: 'Confirm',
+        assistPresetTools: 'Preset tools',
+        assistHistoryLabel: 'Past sessions',
+        assistHistoryCurrent: 'Active',
+        assistHistoryEmpty: 'No other sessions',
+        assistPresetToolsHint: 'Insert a preset skill prompt into the input box',
+        copyQuickDeslop: 'De-AI polish',
+        copyQuickAnalyze: 'Analyze story',
+        writeQuickDeslop: 'De-AI polish',
         saving: 'Saving…',
         saved: 'Saved',
         loading: 'Loading…',
@@ -897,6 +983,207 @@ window.__ModuleLoader__.load({
       return false
     }
 
+    // ── 统一确认弹层（替代原生阻塞式确认框） ──────────────────────────────────
+    let _confirmListener = null
+    const _confirmQueue = []
+
+    function confirmDialog(message, opts) {
+      const text = typeof message === 'string' ? message : String(message || '')
+      if (typeof _confirmListener !== 'function') {
+        return Promise.resolve(true)
+      }
+      return new Promise((resolve) => {
+        _confirmQueue.push({
+          message: text,
+          danger: opts && opts.danger === true,
+          confirmLabel: opts && typeof opts.confirmLabel === 'string' ? opts.confirmLabel : '',
+          cancelLabel: opts && typeof opts.cancelLabel === 'string' ? opts.cancelLabel : '',
+          resolve,
+        })
+        if (_confirmQueue.length === 1) _confirmListener(_confirmQueue[0])
+      })
+    }
+
+    function ConfirmModal(props) {
+      const t = props.t
+      const [active, setActive] = useState(null)
+      useEffect(() => {
+        const listener = (item) => setActive(item)
+        _confirmListener = listener
+        if (_confirmQueue.length > 0) setActive(_confirmQueue[0])
+        return () => {
+          if (_confirmListener === listener) _confirmListener = null
+        }
+      }, [])
+
+      const finish = (ok) => {
+        const current = _confirmQueue.shift()
+        if (current) current.resolve(ok)
+        setActive(_confirmQueue.length > 0 ? _confirmQueue[0] : null)
+      }
+
+      useEffect(() => {
+        if (!active) return undefined
+        const onKey = (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            finish(false)
+          } else if (event.key === 'Enter') {
+            event.preventDefault()
+            finish(true)
+          }
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [active])
+
+      if (!active) return null
+      const lines = active.message.split('\n')
+      return h(
+        'div',
+        {
+          className: 'wb-confirm-backdrop',
+          role: 'dialog',
+          'aria-modal': 'true',
+          onClick: (event) => {
+            if (event.target === event.currentTarget) finish(false)
+          },
+        },
+        h(
+          'div',
+          { className: 'wb-confirm-card' },
+          h(
+            'div',
+            { className: 'wb-confirm-msg' },
+            lines.map((line, i) =>
+              h('div', { key: i, className: i === 0 ? 'wb-confirm-title' : 'wb-confirm-sub' }, line),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'wb-confirm-actions' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'wb-confirm-btn',
+                onClick: () => finish(false),
+              },
+              active.cancelLabel || t('cancel'),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                autoFocus: true,
+                className: active.danger ? 'wb-confirm-btn wb-confirm-btn-danger' : 'wb-confirm-btn wb-confirm-btn-primary',
+                onClick: () => finish(true),
+              },
+              active.confirmLabel || t('confirm'),
+            ),
+          ),
+        ),
+      )
+    }
+
+    // ── 共用编辑器 DOM 读写工具与宿主组件（素材/文案/写作三区共用） ─────────────
+    function editorToText(node) {
+      if (!node) return ''
+      let out = ''
+      const walk = (parent) => {
+        for (const child of parent.childNodes) {
+          if (child.nodeType === 3) out += child.nodeValue
+          else if (child.nodeName === 'BR') out += '\n'
+          else if (child.nodeName === 'DIV' || child.nodeName === 'P') {
+            if (out !== '' && !out.endsWith('\n')) out += '\n'
+            walk(child)
+            if (!out.endsWith('\n')) out += '\n'
+          } else walk(child)
+        }
+      }
+      walk(node)
+      return out.replaceAll('\u00a0', ' ')
+    }
+
+    function readSelectionIn(node) {
+      if (!node) return null
+      if (node.querySelector('.md-line') !== null) return mdSelectionGlobal(node)
+      const selection = typeof window !== 'undefined' ? window.getSelection() : null
+      if (!selection || selection.rangeCount === 0) return null
+      const range = selection.getRangeAt(0)
+      if (!node.contains(range.startContainer) || !node.contains(range.endContainer)) return null
+      const probe = document.createRange()
+      probe.setStart(node, 0)
+      probe.setEnd(range.startContainer, range.startOffset)
+      const start = probe.toString().replaceAll('\u00a0', ' ').length
+      probe.setEnd(range.endContainer, range.endOffset)
+      const end = probe.toString().replaceAll('\u00a0', ' ').length
+      return { start: Math.min(start, end), end: Math.max(start, end) }
+    }
+
+    function setCaretIn(node, offset, draft) {
+      const selection = typeof window !== 'undefined' ? window.getSelection() : null
+      if (!selection || !node) return
+      if (node.querySelector('.md-line') !== null) {
+        const spot = mdSpotOfGlobal(draft, offset)
+        mdPlaceCaret(node, spot.line, spot.offset)
+        return
+      }
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+      let remaining = Math.max(0, offset)
+      let target = null
+      let cursor = 0
+      while (walker.nextNode()) {
+        const current = walker.currentNode
+        const length = current.nodeValue.replaceAll('\u00a0', ' ').length
+        if (remaining <= length) {
+          target = current
+          cursor = remaining
+          remaining = 0
+          break
+        }
+        remaining -= length
+      }
+      const range = document.createRange()
+      if (target) range.setStart(target, Math.min(cursor, target.nodeValue.length))
+      else {
+        range.selectNodeContents(node)
+        range.collapse(false)
+      }
+      selection.removeAllRanges()
+      selection.addRange(range)
+    }
+
+    function MdEditorSurface(props) {
+      const { editorRef, echoRef, draft, mdPreview, className, ariaLabel, onAfterBlur } = props
+      const attrs = {
+        ref: (node) => {
+          editorRef.current = node
+          if (!node) return
+          if (node.getAttribute('data-composing') === 'true') return
+          if (editorToText(node) === draft) {
+            if (echoRef) echoRef.current = draft
+            return
+          }
+          if (echoRef) echoRef.current = draft
+          mdPreview.sync()
+        },
+        className,
+        contentEditable: true,
+        suppressContentEditableWarning: true,
+        spellCheck: false,
+        role: 'textbox',
+        'aria-multiline': true,
+        ...mdPreview.props,
+        onBlur: () => {
+          mdPreview.props.onBlur()
+          if (typeof onAfterBlur === 'function') onAfterBlur()
+        },
+      }
+      if (typeof ariaLabel === 'string' && ariaLabel !== '') attrs['aria-label'] = ariaLabel
+      return h('div', attrs)
+    }
+
     // ── 数据访问 ─────────────────────────────────────────────────────────────
 
     // ── 图标 ─────────────────────────────────────────────────────────────────
@@ -1023,25 +1310,37 @@ const memoOfMounted = () => {
  * 写回放在 setTimeout(0)：正文是异步拉回来的，同步设会被随后到来的内容清掉。
  */
 function useScrollMemo(bucket, selector, ready) {
+  const readyRef = useRef(ready)
+  readyRef.current = ready
+  const restoringRef = useRef(false)
   useEffect(() => {
     const onScroll = (event) => {
+      if (restoringRef.current) return
+      const key = readyRef.current
+      if (typeof key !== 'string' || key === '') return
       const node = event.target
       if (!node || typeof node.matches !== 'function') return
       if (!node.matches(selector)) return
-      bucket.scrollTop = node.scrollTop
+      if (!bucket.scrollByPath || typeof bucket.scrollByPath !== 'object') bucket.scrollByPath = {}
+      bucket.scrollByPath[key] = node.scrollTop
     }
     document.addEventListener('scroll', onScroll, true)
     return () => document.removeEventListener('scroll', onScroll, true)
   }, [bucket, selector])
   useEffect(() => {
-    if (ready === '') return
-    const value = typeof bucket.scrollTop === 'number' ? bucket.scrollTop : 0
-    if (value <= 0) return
+    if (typeof ready !== 'string' || ready === '') return
+    restoringRef.current = true
+    const map = bucket.scrollByPath && typeof bucket.scrollByPath === 'object' ? bucket.scrollByPath : {}
+    const value = typeof map[ready] === 'number' ? map[ready] : 0
     const timer = setTimeout(() => {
       const node = document.querySelector(selector)
       if (node) node.scrollTop = value
+      restoringRef.current = false
     }, 0)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      restoringRef.current = false
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready])
 }
@@ -1213,6 +1512,95 @@ function useScrollMemo(bucket, selector, ready) {
       }
       if (index < rest.length) nodes.push(rest.slice(index))
       return nodes
+    }
+
+    function syncReadFolding(container) {
+      if (!container) return
+      const children = Array.from(container.children)
+      const foldStack = []
+      for (const el of children) {
+        const m = /^H([1-6])$/.exec(el.tagName || '')
+        if (m) {
+          const lv = Number(m[1])
+          while (foldStack.length > 0 && foldStack[foldStack.length - 1] >= lv) {
+            foldStack.pop()
+          }
+          if (foldStack.length > 0) el.setAttribute('data-fold-hidden', 'true')
+          else el.removeAttribute('data-fold-hidden')
+          if (el.getAttribute('data-folded') === 'true') foldStack.push(lv)
+        } else {
+          if (foldStack.length > 0) el.setAttribute('data-fold-hidden', 'true')
+          else el.removeAttribute('data-fold-hidden')
+        }
+      }
+    }
+
+    function syncEditFolding(editor) {
+      if (!editor) return
+      const lines = Array.from(editor.querySelectorAll('.md-line'))
+      const foldStack = []
+      for (const el of lines) {
+        const kind = el.getAttribute('data-kind') || ''
+        const m = /^h([1-6])$/.exec(kind)
+        if (m) {
+          const lv = Number(m[1])
+          while (foldStack.length > 0 && foldStack[foldStack.length - 1] >= lv) {
+            foldStack.pop()
+          }
+          if (foldStack.length > 0) el.setAttribute('data-fold-hidden', 'true')
+          else el.removeAttribute('data-fold-hidden')
+          if (el.getAttribute('data-folded') === 'true') foldStack.push(lv)
+        } else {
+          if (foldStack.length > 0) el.setAttribute('data-fold-hidden', 'true')
+          else el.removeAttribute('data-fold-hidden')
+        }
+        const next = el.nextSibling
+        if (next && next.nodeName === 'BR') {
+          if (el.getAttribute('data-fold-hidden') === 'true') next.setAttribute('data-fold-hidden', 'true')
+          else next.removeAttribute('data-fold-hidden')
+        }
+      }
+    }
+
+    function onReadHeadingClick(event) {
+      if (typeof window !== 'undefined' && typeof window.getSelection === 'function') {
+        const sel = window.getSelection()
+        if (sel && sel.toString() !== '') return
+      }
+      const target = event && event.target
+      const heading = target && typeof target.closest === 'function'
+        ? target.closest('.v-h, .md-read-h1, .md-read-h2, .md-read-h3, .md-read-h4, .md-read-h5, .md-read-h6')
+        : null
+      if (!heading) return
+      const container = heading.parentElement
+      if (!container) return
+      const next = heading.getAttribute('data-folded') !== 'true'
+      if (next) heading.setAttribute('data-folded', 'true')
+      else heading.removeAttribute('data-folded')
+      syncReadFolding(container)
+    }
+
+    function toggleAllHeadings(docBox, foldAll) {
+      if (!docBox) return
+      const readBox = docBox.querySelector('.vp-read, .cb-prose, .wbg-prose')
+      if (readBox) {
+        const headings = readBox.querySelectorAll('.v-h, .md-read-h1, .md-read-h2, .md-read-h3, .md-read-h4, .md-read-h5, .md-read-h6')
+        headings.forEach((el) => {
+          if (foldAll) el.setAttribute('data-folded', 'true')
+          else el.removeAttribute('data-folded')
+        })
+        syncReadFolding(readBox)
+        return
+      }
+      const editBox = docBox.querySelector('.vp-editor-surface, .cb-editor-surface, .wbg-editor-surface')
+      if (editBox) {
+        const headings = editBox.querySelectorAll('.md-line[data-kind^="h"]')
+        headings.forEach((el) => {
+          if (foldAll) el.setAttribute('data-folded', 'true')
+          else el.removeAttribute('data-folded')
+        })
+        syncEditFolding(editBox)
+      }
     }
 
     function renderVaultMarkdown(source, resolveImage) {
@@ -2740,8 +3128,26 @@ function useScrollMemo(bucket, selector, ready) {
             else setTimeout(finish, 0)
           }
 
+          const onMouseDown = (event) => {
+            const target = event && event.target
+            const lineEl = target && typeof target.closest === 'function'
+              ? target.closest('.md-line[data-kind^="h"]')
+              : null
+            if (!lineEl) return
+            const rect = lineEl.getBoundingClientRect()
+            if (event.clientX - rect.left > 22) return
+            event.preventDefault()
+            const editor = el()
+            if (!editor) return
+            const next = lineEl.getAttribute('data-folded') !== 'true'
+            if (next) lineEl.setAttribute('data-folded', 'true')
+            else lineEl.removeAttribute('data-folded')
+            syncEditFolding(editor)
+          }
+
           return {
             props: {
+              onMouseDown,
               onSelect,
               onFocus,
               onBlur,
@@ -3078,6 +3484,8 @@ function useScrollMemo(bucket, selector, ready) {
       /** 文档工具条自绘下拉的互斥开关：'' = 全收起；否则是当前打开的那个（font / line / bg）。
        *  docBar 是常量 JSX（不是组件），不能在里面调 hook，所以展开状态必须提到这里。 */
       const [openMenu, setOpenMenu] = useState('')
+      const [allFolded, setAllFolded] = useState(false)
+      useEffect(() => { setAllFolded(false) }, [openedFile ? openedFile.path : ''])
       /** 容器宽度够不够平铺阅读设置（由容器查询算出来写进 data 属性）。 */
       const doccolRef = useRef(null)
       /** 最近打开列表（来自 reader-settings.recent，时间倒序）。 */
@@ -3191,23 +3599,6 @@ function useScrollMemo(bucket, selector, ready) {
        * 读失败静默用 name：排序不该挡住看文件。
        */
       const sortDirty = useRef(false)
-      useEffect(() => {
-        let alive = true
-        vaultApiGet('/settings')
-          .then((data) => {
-            if (!alive) return
-            if (data && typeof data.sortBy === 'string' && !sortDirty.current) {
-              const next = sortModeOf(data.sortBy)
-              setSortBy((prev) => (prev === next ? prev : next))
-            }
-          })
-          .catch(() => {
-            /* 读不到就用默认 name */
-          })
-        return () => {
-          alive = false
-        }
-      }, [])
 
       /*
        * 顶栏 ⟳：refreshTick 由 WorkbenchPage 递增，作用对象是「当前板块」。
@@ -3263,54 +3654,34 @@ function useScrollMemo(bucket, selector, ready) {
       }, [outlineCollapsed])
 
       // ── [t7 视觉主题] 读一次阅读底色偏好（磨砂已移除）。
-      // 通道由 t4 提供（GET/POST /dsh-notes/vault/settings），我只消费 background 一个字段。
-      // 失败静默用默认值：设置读不出来绝不能挡住用户看笔记。
+      // 合并初始化读取：排序 / 底色 / 大纲收起 / 最近打开(固定5条) / 阅读排版一次 GET /settings 完成。
       useEffect(() => {
         let alive = true
         vaultApiGet('/settings')
           .then((data) => {
             if (!alive || !data || typeof data !== 'object') return
+            if (typeof data.sortBy === 'string' && !sortDirty.current) {
+              const next = sortModeOf(data.sortBy)
+              setSortBy((prev) => (prev === next ? prev : next))
+            }
             setReaderBg(readerBgOf(data.background))
-            /*
-             * v0.3 布局偏好也挂在这条通道上，共用一次 GET，不再单发请求：
-             *   · tocCollapsed —— 大纲轨收起状态，重开面板后保持
-             *   · recent       —— 最近打开，空状态用它替代原来那句提示
-             */
             setOutlineCollapsed(data.tocCollapsed === true)
             if (Array.isArray(data.recent)) {
-              recentRef.current = data.recent
-              setRecent(data.recent)
+              const capped = data.recent.slice(0, 5)
+              recentRef.current = capped
+              setRecent(capped)
             }
-          })
-          .catch(() => {
-            /* 路由还没落地或暂时不可用：保持默认，不打扰用户 */
-          })
-          .then(() => {
-            if (alive) setReaderSettingsReady(true)
-          })
-        return () => {
-          alive = false
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [])
-
-      // ── [t4 阅读排版] 读一次排版偏好。
-      // 与 t7 共用同一条 GET /settings 通道，各取各的字段；服务端 merge 保证互不覆盖。
-      // 失败静默用默认值：设置读不出来绝不能挡住用户看笔记。
-      useEffect(() => {
-        let alive = true
-        vaultApiGet('/settings')
-          .then((data) => {
-            if (!alive || !data || typeof data !== 'object') return
             setReaderFont(readerFontOf(data.fontFamily))
             setReaderFontSize(clampInt(data.fontSize, RF_SIZE_MIN, RF_SIZE_MAX, RF_SIZE_DEFAULT))
             setReaderLine(readerLineOf(data.lineHeight))
           })
           .catch(() => {
-            /* 路由还没落地或暂时不可用：保持默认，不打扰用户 */
+            /* 读不到就保持默认值，绝不挡住用户看文件 */
           })
           .then(() => {
-            if (alive) setReaderFontReady(true)
+            if (!alive) return
+            setReaderSettingsReady(true)
+            setReaderFontReady(true)
           })
         return () => {
           alive = false
@@ -3462,7 +3833,7 @@ function useScrollMemo(bucket, selector, ready) {
         if (typeof path !== 'string' || path === '') return
         const next = [{ path, name: name || path.split('/').pop(), at: Date.now() }]
           .concat(recentRef.current.filter((row) => row.path !== path))
-          .slice(0, 12)
+          .slice(0, 5)
         recentRef.current = next
         setRecent(next)
         void vaultApiPost('/settings', { recent: next }).catch(() => {})
@@ -4123,11 +4494,19 @@ function useScrollMemo(bucket, selector, ready) {
         return undefined
       }, [openMenu, openedFile])
 
-      // ── 全库搜索 ───────────────────────────────────────────────────────────
+      // ── 全库搜索（200ms 防抖 + 请求序号丢弃过期响应） ─────────────────────────
+      const searchTimerRef = useRef(null)
+      const searchSeqRef = useRef(0)
+      useEffect(() => () => {
+        if (searchTimerRef.current !== null) clearTimeout(searchTimerRef.current)
+      }, [])
+
       const runSearch = async (value) => {
+        const seq = ++searchSeqRef.current
         const keyword = (value === undefined ? query : value).trim()
         if (keyword === '') {
           setSearching(false)
+          setSearchError('')
           setResults([])
           return
         }
@@ -4135,10 +4514,27 @@ function useScrollMemo(bucket, selector, ready) {
         setSearchError('')
         try {
           const data = await vaultApiGet(`/search?q=${encodeURIComponent(keyword)}`)
+          if (seq !== searchSeqRef.current) return
           setResults(Array.isArray(data.items) ? data.items : [])
         } catch (err) {
+          if (seq !== searchSeqRef.current) return
           setSearchError(messageOf(err))
         }
+      }
+
+      const scheduleSearch = (value) => {
+        if (searchTimerRef.current !== null) {
+          clearTimeout(searchTimerRef.current)
+          searchTimerRef.current = null
+        }
+        if (String(value || '').trim() === '') {
+          void runSearch('')
+          return
+        }
+        searchTimerRef.current = setTimeout(() => {
+          searchTimerRef.current = null
+          void runSearch(value)
+        }, 200)
       }
 
       // ── 移动（拖拽或按钮）──────────────────────────────────────────────────
@@ -4156,7 +4552,7 @@ function useScrollMemo(bucket, selector, ready) {
         const target = openedFile || selected
         if (!target) return
         /* 与文案区/写作区保持一致：恢复是不可撤销的覆盖，先问一句 */
-        if (!window.confirm(t('vaultSnapshotRestoreConfirm'))) return
+        if (!(await confirmDialog(t('vaultSnapshotRestoreConfirm'), { danger: true }))) return
         try {
           const saved = await vaultApiPost('/snapshot-restore', { path: target.path, name })
           const fresh = await vaultApiGet(`/file?path=${encodeURIComponent(target.path)}`)
@@ -4187,93 +4583,14 @@ function useScrollMemo(bucket, selector, ready) {
        * 不预先拆 <div> —— 这样 md 的空行、列表缩进、代码块缩进全部原样保留。
        * 浏览器在回车时可能插入 <br> 或 <div>，这里统一翻回 \n。
        */
-      const editorToText = (node) => {
-        if (!node) return ''
-        let out = ''
-        const walk = (parent) => {
-          for (const child of parent.childNodes) {
-            if (child.nodeType === 3) out += child.nodeValue
-            else if (child.nodeName === 'BR') out += '\n'
-            else if (child.nodeName === 'DIV' || child.nodeName === 'P') {
-              if (out !== '' && !out.endsWith('\n')) out += '\n'
-              walk(child)
-              if (!out.endsWith('\n')) out += '\n'
-            } else walk(child)
-          }
-        }
-        walk(node)
-        return out.replaceAll('\u00a0', ' ')
-      }
-
-      /* 图片行的地址解析（2026-11-24 粘贴图片）：把 ![](路径) 里的路径换成本地 /raw 地址。
-         传的是当前文档路径，相对路径按它所在目录解析；素材/文案/写作 开头的按库根算。 */
+      /* 图片行的地址解析（2026-11-24 粘贴图片）：把 ![](路径) 里的路径换成本地 /raw 地址。 */
       const docImageSrc = previewImageSrcOf(doc ? doc.path : '', imageTick)
-
-      /** md 原文 → contenteditable。真实 \n 靠 white-space: pre-wrap 显示成换行。 */
       const textToEditor = (node, text) => {
         if (!node) return
-        /* 预览模式下整块画成结构化的行；-1 表示「没有当前行」，全部收成预览。 */
         mdPaintEditor(node, String(text).replaceAll('\u00a0', ' '), -1, null, docImageSrc)
       }
-
-      /** 读 contenteditable 的纯文本选区，换算成 draft 里的 [start,end) 偏移。 */
-      const readSelection = () => {
-        const node = editorRef.current
-        if (!node) return null
-        /* 预览模式必须用 mdSelectionGlobal：它按「行宽 + 1」累加算全局偏移，
-           与 editorToText / draft 同源。用 Range.toString() 会少算每个 <br>，
-           于是加粗时把换行符包进 ** 里、直接写坏磁盘（评审 P0-1 实测）。 */
-        if (node.querySelector('.md-line') !== null) return mdSelectionGlobal(node)
-        /* 降级模式：保持改造前的扁平语义 */
-        const selection = typeof window !== 'undefined' ? window.getSelection() : null
-        if (!selection || selection.rangeCount === 0) return null
-        const range = selection.getRangeAt(0)
-        if (!node.contains(range.startContainer) || !node.contains(range.endContainer)) return null
-        const probe = document.createRange()
-        probe.setStart(node, 0)
-        probe.setEnd(range.startContainer, range.startOffset)
-        const start = probe.toString().replaceAll('\u00a0', ' ').length
-        probe.setEnd(range.endContainer, range.endOffset)
-        const end = probe.toString().replaceAll('\u00a0', ' ').length
-        return { start: Math.min(start, end), end: Math.max(start, end) }
-      }
-
-      /** 把光标放回 contenteditable 的某个纯文本偏移处。 */
-      const setCaret = (node, offset) => {
-        const selection = typeof window !== 'undefined' ? window.getSelection() : null
-        if (!selection || !node) return
-        /* 预览模式：必须走 mdPlaceCaret —— 它会跳过 display:none 的 .md-mark，
-           否则光标会停进隐藏的 ** 中间（评审 P0-2：在那儿打字，字进了符号里看不见）。 */
-        if (node.querySelector('.md-line') !== null) {
-          const spot = mdSpotOfGlobal(draft, offset)
-          mdPlaceCaret(node, spot.line, spot.offset)
-          return
-        }
-        /* 降级模式（超长文档退回纯文本）：保持改造前的行为 */
-        const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
-        let remaining = Math.max(0, offset)
-        let target = null
-        let cursor = 0
-        while (walker.nextNode()) {
-          const current = walker.currentNode
-          const length = current.nodeValue.replaceAll('\u00a0', ' ').length
-          if (remaining <= length) {
-            target = current
-            cursor = remaining
-            remaining = 0
-            break
-          }
-          remaining -= length
-        }
-        const range = document.createRange()
-        if (target) range.setStart(target, Math.min(cursor, target.nodeValue.length))
-        else {
-          range.selectNodeContents(node)
-          range.collapse(false)
-        }
-        selection.removeAllRanges()
-        selection.addRange(range)
-      }
+      const readSelection = () => readSelectionIn(editorRef.current)
+      const setCaret = (node, offset) => setCaretIn(node, offset, draft)
       
       /* 编辑态实时预览（2026-11-19 大王要求）：非当前行隐藏 md 符号但保留效果，
          当前行显示符号；删掉符号效果同步消失。三处编辑器共用同一个 hook。 */
@@ -5007,6 +5324,23 @@ function useScrollMemo(bucket, selector, ready) {
               type: 'button',
               className: 'vpb-pill vpb-ib vpb-ib-icon',
               disabled: !doc,
+              'data-active': allFolded ? 'true' : 'false',
+              title: allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
+              'aria-label': allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
+              onClick: (event) => {
+                const next = !allFolded
+                toggleAllHeadings(event.currentTarget.closest('.vp-doc'), next)
+                setAllFolded(next)
+              },
+            },
+            h(BoardIcon, { name: allFolded ? 'chevronsUpDown' : 'chevronsDownUp', className: 'wb-ic' }),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'vpb-pill vpb-ib vpb-ib-icon',
+              disabled: !doc,
               title: t('docFind'),
               'aria-label': t('docFind'),
               onClick: () => {
@@ -5221,7 +5555,7 @@ function useScrollMemo(bucket, selector, ready) {
                 null,
                 h(
                   'div',
-                  { className: 'vp-read' },
+                  { className: 'vp-read', onClick: onReadHeadingClick },
                   readNodes,
                 ),
               )
@@ -5236,44 +5570,15 @@ function useScrollMemo(bucket, selector, ready) {
                     // 变量靠外层继承，data-rt-* 也由外层提供，这里都不重复。
                     className: 'dn-edit',
                   },
-                  h('div', {
-                    // key 绑定 draft 的「外部来源」而非内容：切字体/字号/底色时
-                    // React 会重渲染这棵子树。加 key 保证节点身份稳定，
-                    // 真正的填充由下面 ref 回调 + 同步 effect 两处共同兜底。
+                  h(MdEditorSurface, {
                     key: 'dn-edit-surface',
-                    ref: (node) => {
-                      editorRef.current = node
-                      if (!node) return
-                      // 受控 contenteditable 的同步规则（自愈式）：
-                      //   ① 输入法组合期间一律不动 DOM，否则中文打字会被打断；
-                      //   ② 只在「DOM 实际内容 ≠ draft」时才重写。
-                      // 不能用 editorEcho 做闸门：切字体/切字号会让 React 重渲染，
-                      // 重渲染可能重建这个节点，新节点是空的，但 editorEcho 仍等于 draft，
-                      // 于是旧的「相等就跳过」逻辑会跳过填充 → 正文整块消失（用户实测 bug）。
-                      /* 组合中不动 DOM：读节点属性，不看 vaultComposing（那个 ref 从没被置 true）。 */
-                      if (node.getAttribute('data-composing') === 'true') return
-                      if (editorToText(node) === draft) {
-                        editorEcho.current = draft
-                        return
-                      }
-                      editorEcho.current = draft
-                      /* 走 sync：保住当前行与光标，不按 DOM 位置重推（2026-11-22） */
-                      mdPreview.sync()
-                    },
                     className: 'vp-editor-surface dn-edit-surface',
-                    contentEditable: true,
-                    suppressContentEditableWarning: true,
-                    spellCheck: false,
-                    role: 'textbox',
-                    'aria-multiline': true,
-                    'aria-label': t('modeEdit'),
-                    // 输入法组合期间不动 draft：否则每个拼音字母都重置防抖并触发保存。
-                    // 便签页当年有这层保护，笔记库一直没有，顺手补上。
-                    /* 实时预览的接管（2026-11-19）：Enter / 粘贴 / 跨行删 / 撤销
-                       全部走 mdKeyDown 系列，普通输入只重画本行。见 useMdPreview。 */
-                    ...mdPreview.props,
-                    onBlur: () => {
-                      mdPreview.props.onBlur()
+                    ariaLabel: t('modeEdit'),
+                    editorRef,
+                    echoRef: editorEcho,
+                    draft,
+                    mdPreview,
+                    onAfterBlur: () => {
                       if (doc && doc.dirty) void saveDoc()
                     },
                   }),
@@ -5427,7 +5732,7 @@ function useScrollMemo(bucket, selector, ready) {
                   placeholder: t('vaultSearch'),
                   onChange: (event) => {
                     setQuery(event.target.value)
-                    void runSearch(event.target.value)
+                    scheduleSearch(event.target.value)
                   },
                 }),
                 query !== ''
@@ -5436,7 +5741,7 @@ function useScrollMemo(bucket, selector, ready) {
                     className: 'wb-search-clear',
                     title: t('searchClear'),
                     'aria-label': t('searchClear'),
-                    onClick: () => { setQuery(''); void runSearch('') },
+                    onClick: () => { setQuery(''); scheduleSearch('') },
                   }, h(BoardIcon, { name: 'x', className: 'wb-ic-xs' }))
                   : null,
               ),
@@ -5900,6 +6205,8 @@ function useScrollMemo(bucket, selector, ready) {
         /** 初值 true：挂载即拉列表，首帧不该先闪一下「回收站是空的」。 */
         const [loading, setLoading] = useState(true)
         const [confirmClear, setConfirmClear] = useState(false)
+        /** 清空中：防连点，也用来把确认按钮换成「加载中…」 */
+        const [clearing, setClearing] = useState(false)
         /** 挂载时先拉一次，之后只在 refreshTick 真的变了才重拉。 */
         const seenTick = useRef(null)
 
@@ -5927,13 +6234,22 @@ function useScrollMemo(bucket, selector, ready) {
         }
 
         const clearAll = async () => {
+          if (clearing) return
+          setClearing(true)
           setError('')
           try {
-            await vaultApiPost('/trash-empty', {})
+            const res = await vaultApiPost('/trash-empty', {})
             setConfirmClear(false)
             await loadTrash()
+            /* 部分条目被占用 / 权限不足时单项失败，Host 会回 failed 明细，这里如实提示 */
+            if (res && Array.isArray(res.failed) && res.failed.length > 0) {
+              const names = res.failed.slice(0, 3).map((x) => x.name).join('、')
+              setError(`已清空 ${res.removed || 0} 项，另有 ${res.failed.length} 项因被占用或权限不足未能删除（${names}）`)
+            }
           } catch (err) {
             setError(messageOf(err))
+          } finally {
+            setClearing(false)
           }
         }
 
@@ -6008,9 +6324,10 @@ function useScrollMemo(bucket, selector, ready) {
                     {
                       type: 'button',
                       className: 'tb-btn tb-btn-danger',
+                      disabled: clearing,
                       onClick: () => void clearAll(),
                     },
-                    t('trashClearConfirm'),
+                    clearing ? t('loading') : t('trashClearConfirm'),
                   ),
                   h(
                     'button',
@@ -6188,6 +6505,16 @@ function useScrollMemo(bucket, selector, ready) {
           'M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
           'M21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
         ],
+        // Lucide chevrons-down-up —— 全部收起标题
+        chevronsDownUp: [
+          'm7 20 5-5 5 5',
+          'm7 4 5 5 5-5',
+        ],
+        // Lucide chevrons-up-down —— 全部展开标题
+        chevronsUpDown: [
+          'm7 15 5 5 5-5',
+          'm7 9 5-5 5 5',
+        ],
         // Lucide search —— 查找
         search: [
           'M10.5 3.5a7 7 0 1 0 .01 14.01A7 7 0 0 0 10.5 3.5Z',
@@ -6291,16 +6618,14 @@ function useScrollMemo(bucket, selector, ready) {
               type: 'button',
               className: 'wb-ws',
               'data-open': open,
-              title: t('wsPickTitle'),
+              title: root ? `${t('wsLabel')}：${root}\n${t('wsPickTitle')}` : t('wsPickTitle'),
               'aria-label': t('wsPickTitle'),
               'aria-expanded': open ? 'true' : 'false',
               onClick: () => props.onToggle(),
             },
             h('svg', { className: 'wb-ws-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' },
               h('path', { d: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z' })),
-            h('span', { className: 'wb-ws-k' }, t('wsLabel')),
-            h('b', { className: 'wb-ws-name' }, label || '—'),
-            root ? h('span', { className: 'wb-ws-path' }, root) : null,
+            h('span', { className: 'wb-ws-name' }, label || t('wsLabel')),
             h('svg', { className: 'wb-ws-caret', viewBox: '0 0 24 24', 'aria-hidden': 'true' },
               h('path', { d: 'm6 9 6 6 6-6' })),
           ),
@@ -6335,66 +6660,6 @@ function useScrollMemo(bucket, selector, ready) {
               ),
             )
             : null,
-        )
-      }
-
-      // 右栏第一个面板：章节。各板块共用同一套骨架，只是数据来源不同。
-      function ChapterPanel(props) {
-        const t = props.t
-        const items = props.items || []
-        return h(
-          'div',
-          { className: 'wb-aside-block' },
-          h(
-            'div',
-            { className: 'wb-aside-h' },
-            h('span', { className: 'wb-aside-t' }, t('asideChapter')),
-            h('span', { className: 'wb-aside-n' }, String(items.length)),
-          ),
-          h('div', { className: 'wb-outline' },
-            items.map((item, index) =>
-              h(
-                'div',
-                {
-                  key: index,
-                  className: 'wb-outline-row',
-                  'data-active': item.active === true,
-                  'data-indent': item.indent ? '1' : '0',
-                },
-                h('i', { className: 'wb-outline-dot' }),
-                h('span', { className: 'wb-outline-t' }, item.label),
-              ),
-            ),
-          ),
-        )
-      }
-
-      // 右栏第二个面板：工作台助手。工具是否可用由会话预设决定，
-      // 这里只呈现入口；没有工具时点击会提示去切预设。
-      function AssistantPanel(props) {
-        const t = props.t
-        return h(
-          'div',
-          { className: 'wb-aside-block wb-aside-grow' },
-          h(
-            'div',
-            { className: 'wb-aside-h' },
-            h('span', { className: 'wb-aside-t' }, t('asideAssistant')),
-            h('span', { className: 'wb-aside-n' }, t('asidePreset')),
-          ),
-          h('div', { className: 'wb-assistant-empty' },
-            h('span', null, t('assistantHint')),
-          ),
-        )
-      }
-
-      // 一个板块的右侧栏：章节 + 助手，顺序固定
-      function BoardAside(props) {
-        return h(
-          'aside',
-          { className: 'wb-aside' },
-          h(ChapterPanel, { t: props.t, items: props.chapters }),
-          h(AssistantPanel, { t: props.t }),
         )
       }
 
@@ -6908,6 +7173,8 @@ function useScrollMemo(bucket, selector, ready) {
          * 数据源是同一个接口 —— 保存前 Host 会自动把旧内容留一份（5 分钟内最多一份）。
          */
         const docPath = typeof props.docPath === 'string' ? props.docPath : ''
+        const [allFolded, setAllFolded] = useState(false)
+        useEffect(() => { setAllFolded(false) }, [docPath])
         const [snaps, setSnaps] = useState([])
         const [snapError, setSnapError] = useState('')
 
@@ -6935,7 +7202,7 @@ function useScrollMemo(bucket, selector, ready) {
         /* 用某一份快照覆盖当前文件；先确认，成功后让父组件重读正文 */
         const restoreSnap = async (name) => {
           if (docPath === '') return
-          if (!window.confirm(t('vaultSnapshotRestoreConfirm'))) return
+          if (!(await confirmDialog(t('vaultSnapshotRestoreConfirm'), { danger: true }))) return
           try {
             await vaultApiPost('/snapshot-restore', { path: docPath, name })
             if (typeof props.onRestored === 'function') await props.onRestored()
@@ -7058,6 +7325,23 @@ function useScrollMemo(bucket, selector, ready) {
           h(
             'div',
             { className: 'vpb-grp' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'vpb-pill vpb-ib vpb-ib-icon',
+                disabled: !hasDoc,
+                'data-active': allFolded ? 'true' : 'false',
+                title: allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
+                'aria-label': allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
+                onClick: (event) => {
+                  const next = !allFolded
+                  toggleAllHeadings(event.currentTarget.closest('.cb-doc, .wbg-doc, .vp-doc'), next)
+                  setAllFolded(next)
+                },
+              },
+              h(BoardIcon, { name: allFolded ? 'chevronsUpDown' : 'chevronsDownUp', className: 'wb-ic' }),
+            ),
             h(
               'button',
               {
@@ -7232,10 +7516,6 @@ function useScrollMemo(bucket, selector, ready) {
           }
         }, [])
 
-        // 文案台自带右栏（只有写作助手），不用章节面板
-        // 写作台的章节：卷 → 章 → 场景
-        const writeChapters = []
-
         return h(
           'div',
           { className: 'dn-root wb-root' },
@@ -7352,6 +7632,7 @@ function useScrollMemo(bucket, selector, ready) {
             mounted.copy ? h(CopyBoard, { t, ctx, root, hidden: tab !== 'copy' }) : null,
             mounted.write ? h(WritingBoard, { t, ctx, root, hidden: tab !== 'write' }) : null,
           ),
+          h(ConfirmModal, { t }),
         )
       }
 
@@ -7392,6 +7673,26 @@ function useScrollMemo(bucket, selector, ready) {
        *   · 绑定表存在 Host 侧（/studio-binding），刷新页面不会忘
        *   · 只在真要发消息时才建会话，光看着不点不会凭空多出一堆空会话
        */
+      /**
+       * 构造发给助手的正文片段（2026-11-27 规则）：
+       *   · 正文 <= 500 字：直接附带完整正文
+       *   · 正文 > 500 字：仅附带不超过 200 字的选区或光标/末尾片段
+       */
+      function buildContextExcerpt(text, selection, caret) {
+        const source = typeof text === 'string' ? text : ''
+        if (source.trim() === '') return { excerpt: '', excerptMode: 'empty' }
+        if (source.length <= 500) return { excerpt: source, excerptMode: 'full' }
+        if (selection && typeof selection.start === 'number' && typeof selection.end === 'number' && selection.end > selection.start) {
+          return { excerpt: source.slice(selection.start, selection.end).slice(0, 200), excerptMode: 'selection' }
+        }
+        if (typeof caret === 'number' && caret >= 0 && caret <= source.length) {
+          const from = Math.max(0, caret - 150)
+          const to = Math.min(source.length, from + 200)
+          return { excerpt: source.slice(from, to), excerptMode: 'cursor' }
+        }
+        return { excerpt: source.slice(-200), excerptMode: 'tail' }
+      }
+
       function assistantApi(ctx) {
         const sessionsOf = () => {
           try {
@@ -7434,8 +7735,21 @@ function useScrollMemo(bucket, selector, ready) {
         const boardOf = (key) => {
           if (typeof key !== 'string') return ''
           const at = key.indexOf('::')
-          return at < 0 ? '' : key.slice(at + 2)
+          if (at < 0) return ''
+          const rest = key.slice(at + 2)
+          const next = rest.indexOf('::')
+          return next < 0 ? rest : rest.slice(0, next)
         }
+
+        const joinBoardDir = (base, board) => {
+          if (typeof base !== 'string' || base === '') return ''
+          const sub = board === 'copy' ? '文案' : board === 'write' ? '写作' : ''
+          if (sub === '') return base
+          const sep = base.indexOf('\\') >= 0 && base.indexOf('/') < 0 ? '\\' : '/'
+          return base.replace(/[\\/]+$/, '') + sep + sub
+        }
+
+        const boardDirOf = (key) => joinBoardDir(unscope(key), boardOf(key))
 
         /**
          * 解析工作台会话该落在哪个工作区、用哪个预设。
@@ -7494,12 +7808,13 @@ function useScrollMemo(bucket, selector, ready) {
          * Host 侧调 ctx.sessionController.create() —— 建的是 DSH 持久化会话，
          * 天然出现在会话面板，重启后还在（R5 / R10）。
          */
-        const createWorkbenchSession = async (root, board) => {
+        const createWorkbenchSession = async (root, board, title) => {
           if (typeof root !== 'string' || root.trim() === '') throw new Error('no-workspace')
           const scope = await resolveScope(root, board)
           const data = await vaultApiPost('/studio-session-open', {
             root,
             preset: scope.preset !== null ? scope.preset : '',
+            ...(typeof title === 'string' && title.trim() !== '' ? { title: title.trim() } : {}),
           })
           if (!data || typeof data.sessionId !== 'string' || data.sessionId === '') {
             throw new Error('session-create-failed')
@@ -7615,10 +7930,26 @@ function useScrollMemo(bucket, selector, ready) {
               return ''
             }
           },
-          /** 写绑定。失败不抛给界面 —— 绑定丢了顶多下次重建，不该挡住发消息。 */
-          saveBinding: async (root, sessionId) => {
+          loadBindingInfo: async (root) => {
+            if (typeof root !== 'string' || root.trim() === '') return { sessionId: '', history: [] }
             try {
-              await vaultApiPost('/studio-binding', { root, sessionId })
+              const data = await vaultApiGet('/studio-binding?root=' + encodeURIComponent(root))
+              return {
+                sessionId: data && typeof data.sessionId === 'string' ? data.sessionId : '',
+                history: data && Array.isArray(data.history) ? data.history : [],
+              }
+            } catch {
+              return { sessionId: '', history: [] }
+            }
+          },
+          /** 写绑定。失败不抛给界面 —— 绑定丢了顶多下次重建，不该挡住发消息。 */
+          saveBinding: async (root, sessionId, title) => {
+            try {
+              await vaultApiPost('/studio-binding', {
+                root,
+                sessionId,
+                ...(typeof title === 'string' && title.trim() !== '' ? { title: title.trim() } : {}),
+              })
             } catch {
               /* 忽略：下次会重建 */
             }
@@ -7628,10 +7959,10 @@ function useScrollMemo(bucket, selector, ready) {
            *
            * 模型选择是 per-session 的，所以点模型按钮时也需要先有一个会话。
            */
-          ensureSession: async (root) => {
+          ensureSession: async (root, title) => {
             if (typeof root !== 'string' || root.trim() === '') throw new Error('no-workspace')
-            /* 建会话要用真实目录（剥掉板块后缀），绑定键仍用原值 */
-            const realRoot = unscope(root)
+            /* 建会话要用板块工作区目录（工作台/文案 或 工作台/写作），绑定键仍用原值 */
+            const realRoot = boardDirOf(root)
             const existing = await (async () => {
               try {
                 const data = await vaultApiGet('/studio-binding?root=' + encodeURIComponent(root))
@@ -7669,9 +8000,9 @@ function useScrollMemo(bucket, selector, ready) {
               if (actual === '' || actual === wanted) return existing
               /* 预设不符：重建（旧会话保留在 DSH 会话列表里，不删） */
               console.info('[dsh-doclib] 会话预设不符，重建：' + actual + ' -> ' + wanted)
-              return await createWorkbenchSession(realRoot, board)
+              return await createWorkbenchSession(realRoot, board, title)
             }
-            return await createWorkbenchSession(realRoot, boardOf(root))
+            return await createWorkbenchSession(realRoot, boardOf(root), title)
           },
 
           /**
@@ -7686,21 +8017,23 @@ function useScrollMemo(bucket, selector, ready) {
            * 客户端 sessions 服务没有 create()，scope(id) 又只能借用已 retained 的，
            * 所以消息发送必须在 Host 侧做 —— 那边的 handle.agent.followup() 才是正路。
            */
-          /** 发一条消息（Host 侧 sessionController.prompt）。 */
-          sendText: async (root, currentId, text) => {
+          /** 发一条消息（Host 侧 sessionController.prompt），附带板块与当前上下文。 */
+          sendText: async (root, currentId, text, extra) => {
             if (typeof root !== 'string' || root.trim() === '') throw new Error('no-workspace')
-            const realRoot = unscope(root)
+            const board = extra && typeof extra.board === 'string' ? extra.board : boardOf(root)
+            const realRoot = joinBoardDir(unscope(root), board)
+            const context = extra && extra.context ? extra.context : null
             let id = currentId
             if (!(typeof id === 'string' && id !== '')) {
-              id = await createWorkbenchSession(realRoot, boardOf(root))
+              id = await createWorkbenchSession(realRoot, board)
             }
             try {
-              await vaultApiPost('/studio-session-send', { sessionId: id, text })
+              await vaultApiPost('/studio-session-send', { sessionId: id, text, board, context })
             } catch (err) {
               /* 会话失效：重建一次再发 */
               if (messageOf(err).indexOf('session/not-found') >= 0) {
-                id = await createWorkbenchSession(realRoot, boardOf(root))
-                await vaultApiPost('/studio-session-send', { sessionId: id, text })
+                id = await createWorkbenchSession(realRoot, board)
+                await vaultApiPost('/studio-session-send', { sessionId: id, text, board, context })
               } else {
                 throw err
               }
@@ -7727,7 +8060,7 @@ function useScrollMemo(bucket, selector, ready) {
            */
           askOnce: async (root, currentId, text) => {
             if (typeof root !== 'string' || root.trim() === '') throw new Error('no-workspace')
-            const realRoot = unscope(root)
+            const realRoot = boardDirOf(root)
             let id = currentId
             if (!(typeof id === 'string' && id !== '')) {
               id = await createWorkbenchSession(realRoot, boardOf(root))
@@ -7768,6 +8101,11 @@ function useScrollMemo(bucket, selector, ready) {
             } catch {
               return false
             }
+          },
+          /** 中断当前正在运行的会话。 */
+          abortSession: async (id) => {
+            if (typeof id !== 'string' || id === '') return { ok: false }
+            return await vaultApiPost('/studio-session-abort', { sessionId: id })
           },
           /** 解绑：下次再发会新建一个会话。 */
           unbind: async (root) => {
@@ -7869,7 +8207,13 @@ function useScrollMemo(bucket, selector, ready) {
          * 于是各板块各自建会话、各自读历史，互不干扰。
          */
         const boardKey = typeof props.boardKey === 'string' && props.boardKey !== '' ? props.boardKey : 'main'
-        const scopeRoot = root === '' ? '' : root + '::' + boardKey
+        const scopeId = typeof props.scopeId === 'string' ? props.scopeId : ''
+        const requireScope = props.requireScope === true
+        const scopeBlocked = requireScope && scopeId === ''
+        const scopeRoot = root === '' || scopeBlocked
+          ? ''
+          : (scopeId !== '' ? root + '::' + boardKey + '::' + scopeId : root + '::' + boardKey)
+        const needScopeMsg = () => (root !== '' && scopeBlocked ? t('assistNeedProject') : t('assistNeedWorkspace'))
         const api = useMemo(() => assistantApi(ctx), [ctx])
         const [sessionId, setSessionId] = useState('')
         const [title, setTitle] = useState('')
@@ -7908,6 +8252,8 @@ function useScrollMemo(bucket, selector, ready) {
         const [skillPlace, setSkillPlace] = useState(null)
         const [skillOpen, setSkillOpen] = useState(false)
         const skillBoxRef = useRef(null)
+        const [toolOpen, setToolOpen] = useState(false)
+        const toolBoxRef = useRef(null)
         /*
          * 聊天记录（2026-11-18）：原来右栏只有输入框，看不到聊了什么。
          * 从 Host /ai-history 读整段历史，只读。
@@ -7915,9 +8261,25 @@ function useScrollMemo(bucket, selector, ready) {
         const [messages, setMessages] = useState([])
         const [historyLoading, setHistoryLoading] = useState(false)
         const [historyMore, setHistoryMore] = useState(false)
+        const [pendingInfo, setPendingInfo] = useState(null)
+        const [optimisticUser, setOptimisticUser] = useState(null)
+        const [aborting, setAborting] = useState(false)
+        const [presetFallback, setPresetFallback] = useState(false)
+        const [copiedIdx, setCopiedIdx] = useState(-1)
+        const abortReqRef = useRef(false)
         const msgListRef = useRef(null)
-        /* 会话预热只做一次（2026-11-18） */
-        const warmRef = useRef(false)
+        useEffect(() => {
+          let alive = true
+          if (boardKey !== 'write' && boardKey !== 'copy') return () => { alive = false }
+          vaultApiGet('/studio-preset?board=' + encodeURIComponent(boardKey))
+            .then((data) => {
+              if (alive && data && data.wanted && data.matched === false) setPresetFallback(true)
+            })
+            .catch(() => {})
+          return () => { alive = false }
+        }, [boardKey])
+        /* 按 scopeRoot 隔离会话预热（2026-11-27） */
+        const warmScopeRef = useRef('')
         /* 会话建立中（防连点，2026-11-18 会话区常驻配套） */
         const [sessionBusy, setSessionBusy] = useState(false)
         /*
@@ -7929,7 +8291,20 @@ function useScrollMemo(bucket, selector, ready) {
         const confirmTimer = useRef(null)
         /* 合并后的「会话 ▾」下拉开关（2026-11-26 方案 4A） */
         const [sessMenuOpen, setSessMenuOpen] = useState(false)
+        const [sessHistory, setSessHistory] = useState([])
         const sessBoxRef = useRef(null)
+        const desiredTitle = (index) => {
+          const base = typeof props.sessionTitle === 'string' ? props.sessionTitle.trim() : ''
+          if (base === '') return ''
+          return index > 1 ? `${base} #${index}` : base
+        }
+        const refreshBindingHistory = async (targetScope) => {
+          const key = typeof targetScope === 'string' ? targetScope : scopeRoot
+          if (key === '') { setSessHistory([]); return null }
+          const info = await api.loadBindingInfo(key)
+          setSessHistory(Array.isArray(info.history) ? info.history : [])
+          return info
+        }
         useEffect(() => {
           if (!sessMenuOpen) return undefined
           if (typeof document === 'undefined') return undefined
@@ -8013,31 +8388,52 @@ function useScrollMemo(bucket, selector, ready) {
          *   · 读失败 → 保留原值 + 显示错误，绝不清空
          */
         useEffect(() => {
+          abortReqRef.current = true
+          setSessionId('')
+          setTitle('')
+          setRunning(false)
+          setBusy(false)
+          setMessages([])
+          setHistoryMore(false)
+          setPendingInfo(null)
+          setOptimisticUser(null)
+          setError('')
+          setModelLabel('')
+        }, [scopeRoot])
+
+        useEffect(() => {
           let alive = true
-          if (scopeRoot === '') return () => { alive = false }
-          void api.loadBinding(scopeRoot).then((id) => {
+          if (scopeRoot === '') {
+            setSessHistory([])
+            return () => { alive = false }
+          }
+          void api.loadBindingInfo(scopeRoot).then((info) => {
             if (!alive) return
+            const hist = Array.isArray(info.history) ? info.history : []
+            setSessHistory(hist)
+            const id = info.sessionId
             if (typeof id === 'string' && id !== '') {
-              /* 有绑定：直接用 */
               setSessionId(id)
               return
             }
-            /* 没绑定：自动建一个并写回，用户不用手动选会话 */
+            /* 没绑定（或原会话已在 DSH 归档）：自动建一个带标题的新会话并写回 */
             void (async () => {
               try {
-                const realRoot = unscope(scopeRoot)
-                const created = await createWorkbenchSession(realRoot, boardOf(scopeRoot))
+                const board = boardOf(scopeRoot)
+                const realRoot = joinBoardDir(unscope(scopeRoot), board)
+                const nextTitle = desiredTitle(hist.length + 1)
+                const created = await createWorkbenchSession(realRoot, board, nextTitle)
                 if (!alive) return
-                await api.saveBinding(scopeRoot, created)
+                await api.saveBinding(scopeRoot, created, nextTitle)
                 if (!alive) return
                 setSessionId(created)
+                void refreshBindingHistory(scopeRoot)
               } catch (err) {
                 if (!alive) return
                 setError(messageOf(err))
               }
             })()
           }).catch((err) => {
-            /* 读绑定失败：保留现有 sessionId，只报错，不清空 */
             if (alive) setError(messageOf(err))
           })
           return () => {
@@ -8181,7 +8577,7 @@ function useScrollMemo(bucket, selector, ready) {
             return
           }
           if (scopeRoot === '') {
-            setError(t('assistNeedWorkspace'))
+            setError(needScopeMsg())
             return
           }
           setModelOpen(true)
@@ -8311,17 +8707,25 @@ function useScrollMemo(bucket, selector, ready) {
           : skills.filter((skill) => skill.name.toLowerCase().includes(skillNeedle)
               || String(skill.description).toLowerCase().includes(skillNeedle))
 
-        /* 点外面 / Esc 关闭面板 */
+        /* 点外面 / Esc 关闭技能/专属工具面板 */
         useEffect(() => {
-          if (!skillOpen) return undefined
+          if (!skillOpen && !toolOpen) return undefined
           const onDown = (event) => {
-            const box = skillBoxRef.current
             const node = event.target
-            if (box && node && typeof box.contains === 'function' && box.contains(node)) return
-            setSkillOpen(false)
+            if (skillOpen) {
+              const sbox = skillBoxRef.current
+              if (!sbox || !node || typeof sbox.contains !== 'function' || !sbox.contains(node)) setSkillOpen(false)
+            }
+            if (toolOpen) {
+              const tbox = toolBoxRef.current
+              if (!tbox || !node || typeof tbox.contains !== 'function' || !tbox.contains(node)) setToolOpen(false)
+            }
           }
           const onKey = (event) => {
-            if (event.key === 'Escape') setSkillOpen(false)
+            if (event.key === 'Escape') {
+              setSkillOpen(false)
+              setToolOpen(false)
+            }
           }
           document.addEventListener('mousedown', onDown)
           document.addEventListener('keydown', onKey)
@@ -8329,13 +8733,31 @@ function useScrollMemo(bucket, selector, ready) {
             document.removeEventListener('mousedown', onDown)
             document.removeEventListener('keydown', onKey)
           }
-        }, [skillOpen])
+        }, [skillOpen, toolOpen])
 
-        /** 拉一次聊天记录。会话没绑定时清空即可，不报错。 */
+        /** 选中专属工具项：只把指令模板填入输入框并聚焦，不自动发送。 */
+        const insertPresetPrompt = (promptText) => {
+          const text = typeof promptText === 'string' ? promptText.trim() : ''
+          if (text === '') return
+          setDraft((prev) => (prev.trim() === '' ? text : `${text}\n${prev}`))
+          setToolOpen(false)
+          requestAnimationFrame(() => {
+            const el = composerRef.current
+            if (!el) return
+            el.focus()
+            try {
+              const end = el.value.length
+              el.setSelectionRange(end, end)
+            } catch { /* ignore */ }
+          })
+        }
+
+        /** 拉一次聊天记录与运行中进度。 */
         const loadHistory = async (id) => {
           if (typeof id !== 'string' || id === '') {
             setMessages([])
             setHistoryMore(false)
+            setPendingInfo(null)
             return
           }
           setHistoryLoading(true)
@@ -8344,28 +8766,27 @@ function useScrollMemo(bucket, selector, ready) {
             const rows = Array.isArray(data.messages) ? data.messages : []
             setMessages(rows)
             setHistoryMore(data.more === true)
+            setPendingInfo(data && data.pending ? data.pending : null)
           } catch {
-            /* 读不到就当空，不打扰用户 */
             setMessages([])
             setHistoryMore(false)
+            setPendingInfo(null)
           } finally {
             setHistoryLoading(false)
           }
         }
 
-        /**
-         * 读一次聊天记录并**返回数组**（2026-11-18 加）。
-         *
-         * loadHistory 只 setState 不返回，轮询时无法比较「有没有新回复」，
-         * 所以这里补一个返回数组的版本。读失败返回空数组，不抛。
-         */
+        /** 读一次聊天记录并返回 { messages, pending }。 */
         const loadRows = async (id) => {
-          if (typeof id !== 'string' || id === '') return []
+          if (typeof id !== 'string' || id === '') return { messages: [], pending: null }
           try {
             const data = await vaultApiGet('/ai-history?session=' + encodeURIComponent(id) + '&limit=80')
-            return Array.isArray(data && data.messages) ? data.messages : []
+            return {
+              messages: Array.isArray(data && data.messages) ? data.messages : [],
+              pending: data && data.pending ? data.pending : null,
+            }
           } catch {
-            return []
+            return { messages: [], pending: null }
           }
         }
 
@@ -8381,10 +8802,10 @@ function useScrollMemo(bucket, selector, ready) {
          * 只建一次；失败就等用户操作时再试，不打扰。
          */
         useEffect(() => {
-          if (warmRef.current) return
           if (scopeRoot === '') return
-          if (sessionId !== '') { warmRef.current = true; return }
-          warmRef.current = true
+          if (warmScopeRef.current === scopeRoot) return
+          if (sessionId !== '') { warmScopeRef.current = scopeRoot; return }
+          warmScopeRef.current = scopeRoot
           void (async () => {
             try {
               const id = await api.ensureSession(scopeRoot)
@@ -8396,11 +8817,11 @@ function useScrollMemo(bucket, selector, ready) {
           })()
         }, [api, scopeRoot, sessionId])
 
-        /* 新消息进来滚到底 */
+        /* 新消息或思考状态变化时滚到底 */
         useEffect(() => {
           const node = msgListRef.current
           if (node) node.scrollTop = node.scrollHeight
-        }, [messages])
+        }, [messages, optimisticUser, pendingInfo, busy])
 
         /**
          * 发一条消息，并**自动等回复**（2026-11-18 修）。
@@ -8421,14 +8842,9 @@ function useScrollMemo(bucket, selector, ready) {
          * 大王反馈过：「每次都弹 sleepMs is not defined，但发送是成功的，也有回复」
          * —— 就是一段 try 把轮询里的代码 bug 误报成了发送失败。
          */
-        const send = async () => {
-          const raw = draft.trim()
-          /*
-           * 把开头的 /技能名 转成明确的加载指令（2026-11-18）。
-           * 本面板的输入框不是 DSH 对话输入框，斜杠命令不会自动解析，
-           * 所以在这里翻译成「先加载这些技能」交给模型调 skill 工具。
-           * 只认已加载的技能名，避免把正文里普通斜杠误当命令。
-           */
+        const send = async (overrideText) => {
+          const raw = (typeof overrideText === 'string' ? overrideText : draft).trim()
+          if (raw === '' || busy || scopeBlocked) return
           const knownNames = new Set(skills.map((skill) => skill.name))
           const usedSkills = []
           const bodyText = raw.replace(/(^|\s)\/([A-Za-z0-9][A-Za-z0-9._-]*)/g, (whole, lead, name) => {
@@ -8439,45 +8855,58 @@ function useScrollMemo(bucket, selector, ready) {
           const text = usedSkills.length === 0
             ? raw
             : '【先加载这些技能再回答：' + usedSkills.join('、') + '】\n' + bodyText
-          if (raw === '' || busy) return
+          const sendContext = typeof props.getContext === 'function' ? props.getContext() : null
+
+          abortReqRef.current = false
           setBusy(true)
           setError('')
+          setOptimisticUser({ role: 'user', text: raw })
+          setPendingInfo({ active: true, phase: 'thinking', toolName: '', reasoning: '' })
+          if (typeof overrideText !== 'string') setDraft('')
+
           let id = sessionId
           /* ── 第一段：发送（出错才算发送失败） ── */
           try {
             if (!api.hasSessionService()) throw new Error('no-session-service')
-            id = await api.sendText(scopeRoot, id, text)
+            id = await api.sendText(scopeRoot, id, text, { board: boardKey, context: sendContext })
             if (id !== sessionId) {
               setSessionId(id)
               await api.saveBinding(scopeRoot, id)
             }
-            setDraft('')
           } catch (err) {
-            const raw = messageOf(err)
-            setError(raw === 'no-workspace'
-              ? t('assistNeedWorkspace')
-              : raw === 'no-session-service' || raw === 'no-conversation-service'
+            const errMsg = messageOf(err)
+            setError(errMsg === 'no-workspace'
+              ? needScopeMsg()
+              : errMsg === 'no-session-service' || errMsg === 'no-conversation-service'
                 ? t('assistNoService')
-                : t('assistSendFailed') + raw)
+                : t('assistSendFailed') + errMsg)
+            setOptimisticUser(null)
+            setPendingInfo(null)
             setBusy(false)
             return
           }
-          /* ── 第二段：等回复（出错不谎报发送失败） ── */
+          /* ── 第二段：等回复 + 实时刷新思考/工具进度 ── */
           try {
-            const firstRows = await loadRows(id)
-            setMessages(firstRows)
-            const before = firstRows.filter((m) => m && m.role === 'assistant').length
+            const first = await loadRows(id)
+            setMessages(first.messages)
+            if (first.pending) setPendingInfo(first.pending)
+            const before = first.messages.filter((m) => m && m.role === 'assistant').length
             let waited = 0
-            const STEP = 1200
+            const STEP = 750
             const LIMIT = 180000
             while (waited < LIMIT) {
+              if (abortReqRef.current) break
               await sleepMs(STEP)
+              if (abortReqRef.current) break
               waited += STEP
-              const rows = await loadRows(id)
-              setMessages(rows)
-              const now = rows.filter((m) => m && m.role === 'assistant').length
-              if (now > before) break
-              if (now > 0) {
+              const got = await loadRows(id)
+              setMessages(got.messages)
+              setPendingInfo(got.pending)
+              const lastMsg = got.messages.length > 0 ? got.messages[got.messages.length - 1] : null
+              if (lastMsg && lastMsg.role === 'user' && lastMsg.text === raw) setOptimisticUser(null)
+              const now = got.messages.filter((m) => m && m.role === 'assistant').length
+              if (now > before && !got.pending) break
+              if (now > before) {
                 const st = await api.sessionState(id)
                 if (st && st.running !== true) break
               }
@@ -8485,8 +8914,11 @@ function useScrollMemo(bucket, selector, ready) {
           } catch {
             /* 消息已经发出去了；这里失败只是刷新不到，不影响发送结果 */
           } finally {
+            setOptimisticUser(null)
+            setPendingInfo(null)
             setBusy(false)
             if (id) void loadHistory(id)
+            if (typeof props.onTurnEnd === 'function') props.onTurnEnd()
           }
         }
 
@@ -8498,25 +8930,67 @@ function useScrollMemo(bucket, selector, ready) {
          *   · 有会话时点「换一个新会话」（先解绑再建）
          * 建完自动拉聊天记录。
          */
+        const abortCurrent = async () => {
+          if (aborting || sessionId === '') return
+          abortReqRef.current = true
+          setAborting(true)
+          setError('')
+          try {
+            await api.abortSession(sessionId)
+            setRunning(false)
+            setBusy(false)
+            setPendingInfo(null)
+            setOptimisticUser(null)
+            void loadHistory(sessionId)
+          } catch (err) {
+            setError(t('assistAbortFailed') + messageOf(err))
+          } finally {
+            setAborting(false)
+          }
+        }
+
         const ensureSessionNow = async () => {
           if (sessionBusy) return
           if (scopeRoot === '') {
-            setError(t('assistNeedWorkspace'))
+            setError(needScopeMsg())
             return
           }
           setSessionBusy(true)
           setError('')
           try {
-            /* 已有会话：先解绑，强制下面建新的 */
+            /* 已有会话：先解绑（历史仍保留，随时可切回），再建带标题的新会话 */
             if (sessionId !== '') await api.unbind(scopeRoot)
-            const id = await api.ensureSession(scopeRoot)
-            await api.saveBinding(scopeRoot, id)
+            const nextTitle = desiredTitle(sessHistory.length + 1)
+            const id = await api.ensureSession(scopeRoot, nextTitle)
+            await api.saveBinding(scopeRoot, id, nextTitle)
             setSessionId(id)
             setRunning(false)
+            void refreshBindingHistory(scopeRoot)
             await loadHistory(id)
           } catch (err) {
             const raw = messageOf(err)
             setError(raw === 'no-session-service' ? t('assistNoService') : t('assistSendFailed') + raw)
+          } finally {
+            setSessionBusy(false)
+          }
+        }
+
+        /** 切换并重新绑定到历史会话（找回旧会话）。 */
+        const switchToHistorySession = async (item) => {
+          if (!item || typeof item.sessionId !== 'string' || item.sessionId === '' || sessionBusy) return
+          if (item.sessionId === sessionId) { setSessMenuOpen(false); return }
+          setSessionBusy(true)
+          setSessMenuOpen(false)
+          setConfirmSess('')
+          setError('')
+          try {
+            await api.saveBinding(scopeRoot, item.sessionId, item.title || '')
+            setSessionId(item.sessionId)
+            setRunning(false)
+            void refreshBindingHistory(scopeRoot)
+            await loadHistory(item.sessionId)
+          } catch (err) {
+            setError(t('assistSendFailed') + messageOf(err))
           } finally {
             setSessionBusy(false)
           }
@@ -8613,7 +9087,7 @@ function useScrollMemo(bucket, selector, ready) {
         const asideHead = h('div', { className: 'cb-aside-h' },
           h('span', { className: 'cb-aside-ic' }, h(CbIcon, { name: 'sparkle', small: true })),
           h('span', null, t(props.titleKey)),
-          h('span', { className: 'cb-status' },
+          h('span', { className: 'cb-status', title: presetFallback ? t('assistPresetFallback') : undefined },
             h('i', { className: 'cb-status-dot', 'data-running': busy || running ? 'true' : 'false' }),
             statusText),
           /*
@@ -8631,7 +9105,18 @@ function useScrollMemo(bucket, selector, ready) {
               'aria-expanded': sessMenuOpen ? 'true' : 'false',
               onClick: () => {
                 setConfirmSess('')
-                setSessMenuOpen((open) => !open)
+                setSessMenuOpen((open) => {
+                  const next = !open
+                  if (next) {
+                    void refreshBindingHistory(scopeRoot).then((info) => {
+                      if (info && info.sessionId === '' && sessionId !== '') {
+                        setSessionId('')
+                        setMessages([])
+                      }
+                    })
+                  }
+                  return next
+                })
               },
             },
               h(BoardIcon, { name: 'chat', className: 'wb-ic-xs' }),
@@ -8670,6 +9155,41 @@ function useScrollMemo(bucket, selector, ready) {
                   h(BoardIcon, { name: 'plus', className: 'wb-ic-xs' }),
                   h('span', null, confirmSess === 'new' ? t('assistConfirmNew') : t('assistCreateSession')),
                 ),
+                (() => {
+                  const activeHistory = sessHistory.filter((item) => item && item.archived !== true)
+                  if (activeHistory.length === 0) return null
+                  const fmtTime = (ts) => {
+                    if (!ts) return ''
+                    const d = new Date(ts)
+                    const mm = String(d.getMonth() + 1).padStart(2, '0')
+                    const dd = String(d.getDate()).padStart(2, '0')
+                    const hh = String(d.getHours()).padStart(2, '0')
+                    const mi = String(d.getMinutes()).padStart(2, '0')
+                    return `${mm}-${dd} ${hh}:${mi}`
+                  }
+                  return h(Fragment, null,
+                    h('i', { className: 'vp-ctxmenu-sep' }),
+                    h('div', { className: 'cb-sess-sec' }, t('assistHistoryLabel')),
+                    h('div', { className: 'cb-sess-hlist' },
+                      activeHistory.map((item) => {
+                        const isCur = item.sessionId === sessionId
+                        const label = item.title || item.sessionId.slice(0, 8)
+                        const ts = fmtTime(item.lastUsedAt || item.createdAt)
+                        return h('button', {
+                          key: item.sessionId,
+                          type: 'button',
+                          role: 'menuitem',
+                          className: isCur ? 'cb-sess-mitem cb-sess-mitem-cur' : 'cb-sess-mitem',
+                          title: item.sessionId,
+                          onClick: () => void switchToHistorySession(item),
+                        },
+                          h('span', { className: 'cb-sess-htitle' }, label),
+                          h('span', { className: 'cb-sess-hmeta' }, isCur ? t('assistHistoryCurrent') : ts),
+                        )
+                      }),
+                    ),
+                  )
+                })(),
               )
               : null,
           ),
@@ -8757,37 +9277,116 @@ function useScrollMemo(bucket, selector, ready) {
            * 现在把 user / assistant 消息按时间铺出来，可滚动。
            */
           chatFolded ? null : h('div', { className: 'cb-chat', ref: msgListRef },
-            historyLoading && messages.length === 0
+            historyLoading && messages.length === 0 && !optimisticUser
               ? h('div', { className: 'cb-chat-hint' }, t('assistHistoryLoading'))
               : null,
-            !historyLoading && messages.length === 0
+            !historyLoading && messages.length === 0 && !optimisticUser && !(busy || running)
               ? h('div', { className: 'cb-chat-empty' },
                 h(CbIcon, { name: 'sparkle', small: true }),
-                h('span', null, t('assistHistoryEmpty')))
+                h('span', null, scopeBlocked ? t('assistNeedProject') : t('assistHistoryEmpty')))
               : null,
             historyMore ? h('div', { className: 'cb-chat-hint' }, t('assistHistoryMore')) : null,
             messages.map((msg, index) =>
               h(
                 'div',
                 {
-                  key: index,
+                  key: 'm-' + (msg.seq !== undefined ? msg.seq : index),
                   className: msg.role === 'user' ? 'cb-msg cb-msg-user' : 'cb-msg cb-msg-ai',
                 },
                 h('div', { className: 'cb-msg-who' }, msg.role === 'user' ? t('assistYou') : t('assistAi')),
                 msg.role === 'assistant'
                   ? h('div', { className: 'cb-msg-text cb-msg-md' }, renderVaultMarkdown(msg.text, () => null))
                   : h('div', { className: 'cb-msg-text' }, msg.text),
+                msg.role === 'assistant'
+                  ? h(
+                    'div',
+                    { className: 'cb-msg-actions' },
+                    typeof props.onApplyText === 'function'
+                      ? h('button', {
+                        key: 'app',
+                        type: 'button',
+                        className: 'cb-msg-act',
+                        disabled: props.canApply !== true,
+                        title: props.canApply === true ? t('assistApplyAppendTip') : t('assistApplyNoDocTip'),
+                        onClick: () => props.onApplyText('append', msg.text),
+                      }, t('assistApplyAppend'))
+                      : null,
+                    h('button', {
+                      key: 'cp',
+                      type: 'button',
+                      className: 'cb-msg-act',
+                      title: t('assistCopyTip'),
+                      onClick: () => {
+                        void writeClipboard(msg.text).then((ok) => {
+                          if (!ok) return
+                          setCopiedIdx(index)
+                          setTimeout(() => setCopiedIdx((cur) => (cur === index ? -1 : cur)), 1400)
+                        })
+                      },
+                    }, copiedIdx === index ? t('assistApplyCopied') : t('copy')),
+                  )
+                  : null,
               ),
             ),
+            optimisticUser
+              ? h('div', { className: 'cb-msg cb-msg-user cb-msg-opt' },
+                h('div', { className: 'cb-msg-who' }, t('assistYou')),
+                h('div', { className: 'cb-msg-text' }, optimisticUser.text))
+              : null,
+            (busy || running || (pendingInfo && pendingInfo.active))
+              ? h('div', { className: 'cb-msg cb-msg-ai cb-msg-thinking' },
+                h('div', { className: 'cb-msg-who' }, t('assistAi')),
+                h('div', { className: 'cb-msg-text cb-thinking-box' },
+                  h('div', { className: 'cb-thinking-row' },
+                    h('span', { className: 'cb-thinking-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
+                    h('span', { className: 'cb-thinking-label' },
+                      pendingInfo && pendingInfo.phase === 'tool' && pendingInfo.toolName
+                        ? t('assistToolRunning') + pendingInfo.toolName
+                        : pendingInfo && pendingInfo.phase === 'writing'
+                          ? t('assistWriting')
+                          : t('assistThinking')),
+                  ),
+                  pendingInfo && pendingInfo.reasoning
+                    ? h('div', { className: 'cb-thinking-reason' }, pendingInfo.reasoning)
+                    : null,
+                ))
+              : null,
           ),
+          chatFolded || props.activeRef === undefined
+            ? null
+            : (() => {
+              const refInfo = props.activeRef
+              const hasRef = refInfo && typeof refInfo.label === 'string' && refInfo.label !== ''
+              const prefix = refInfo && refInfo.projectOnly ? t('assistCtxProjectOnly') : t('assistCtxCurrent')
+              return h(
+                'div',
+                {
+                  className: 'cb-ctx-bar',
+                  'data-empty': hasRef ? 'false' : 'true',
+                  title: hasRef ? (refInfo.path || refInfo.label) : t('assistCtxNone'),
+                },
+                h(BoardIcon, { name: hasRef && refInfo.projectOnly ? 'bookOpen' : 'fileText', className: 'wb-ic-xs cb-ctx-ic' }),
+                hasRef
+                  ? h(
+                    'span',
+                    { className: 'cb-ctx-text' },
+                    prefix,
+                    refInfo.kind ? '[' + refInfo.kind + '] ' : '',
+                    h('b', null, refInfo.label),
+                    typeof refInfo.words === 'number' ? ' · ' + refInfo.words + '字' : '',
+                  )
+                  : h('span', { className: 'cb-ctx-text' }, t('assistCtxNone')),
+                hasRef && refInfo.dirty ? h('span', { className: 'cb-ctx-dirty' }, t('assistCtxDirty')) : null,
+              )
+            })(),
           chatFolded ? null : h('div', { className: 'cb-input' },
             h('textarea', {
               ref: composerRef,
               className: 'cb-input-area',
               rows: 2,
               value: draft,
-              placeholder: t(props.placeholderKey),
-              disabled: busy,
+              placeholder: scopeBlocked ? t('assistNeedProject') : t(props.placeholderKey),
+              disabled: busy || scopeBlocked,
               onChange: (event) => setDraft(event.target.value),
               onKeyDown: (event) => {
                 if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -8930,14 +9529,71 @@ function useScrollMemo(bucket, selector, ready) {
                     )
                     : null,
                 ),
+                Array.isArray(props.quickActions) && props.quickActions.length > 0
+                  ? h(
+                    'div',
+                    { className: 'cb-ptool', ref: toolBoxRef },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'cb-ptool-btn',
+                        title: t('assistPresetToolsHint'),
+                        'aria-label': t('assistPresetTools'),
+                        'aria-haspopup': 'menu',
+                        'aria-expanded': toolOpen ? 'true' : 'false',
+                        disabled: busy || scopeBlocked,
+                        onMouseDown: (event) => event.preventDefault(),
+                        onClick: () => {
+                          setSkillOpen(false)
+                          setToolOpen((open) => !open)
+                        },
+                      },
+                      h(CbIcon, { name: 'sparkle', small: true }),
+                      h('span', null, t('assistPresetTools')),
+                    ),
+                    toolOpen
+                      ? h(
+                        'div',
+                        { className: 'cb-ptool-menu', role: 'menu' },
+                        props.quickActions.map((act, idx) => h(
+                          'button',
+                          {
+                            key: idx,
+                            type: 'button',
+                            role: 'menuitem',
+                            className: 'cb-ptool-item',
+                            disabled: act.disabled === true,
+                            title: act.title || '',
+                            onClick: () => {
+                              if (act.disabled === true) return
+                              insertPresetPrompt(act.prompt)
+                            },
+                          },
+                          h('strong', null, act.label),
+                          h('small', null, act.desc || act.title || ''),
+                        )),
+                      )
+                      : null,
+                  )
+                  : null,
               ),
-              h('button', {
-                type: 'button',
-                className: 'cb-send',
-                title: t('assistSend'),
-                disabled: busy || draft.trim() === '',
-                onClick: () => void send(),
-              }, h(CbIcon, { name: 'arrowUp', small: true })),
+              (busy || running)
+                ? h('button', {
+                  type: 'button',
+                  className: 'cb-send cb-stop',
+                  title: t('assistAbort'),
+                  'aria-label': t('assistAbort'),
+                  disabled: aborting || sessionId === '',
+                  onClick: () => void abortCurrent(),
+                }, h('span', { className: 'cb-stop-sq', 'aria-hidden': 'true' }))
+                : h('button', {
+                  type: 'button',
+                  className: 'cb-send',
+                  title: t('assistSend'),
+                  disabled: scopeBlocked || draft.trim() === '',
+                  onClick: () => void send(),
+                }, h(CbIcon, { name: 'arrowUp', small: true })),
             ),
           ),
       )
@@ -9273,42 +9929,6 @@ function useScrollMemo(bucket, selector, ready) {
           }),
         )
       }
-      function CopyToolbar(props) {
-        const t = props.t
-        const disabled = props.disabled === true
-        const mode = props.mode
-        const onFormat = props.onFormat
-        const onAssist = props.onAssist
-        const onCopyMp = props.onCopyMp
-        /* AI 请求进行中：两个 AI 按钮禁用，避免连点把同一条请求发两次 */
-        const aiBusy = props.aiBusy === true
-        const fmt = (kind, label, icon) =>
-          h(
-            'button',
-            {
-              key: kind,
-              type: 'button',
-              className: 'cb-tb',
-              title: label,
-              'aria-label': label,
-              disabled: disabled || mode !== 'edit',
-              onClick: () => onFormat(kind),
-            },
-            icon ? h(CbIcon, { name: icon, small: true }) : label,
-          )
-        return h(
-          'div',
-          { className: 'cb-toolbar' },
-          fmt('bold', t('copyBold'), 'bold'),
-          fmt('h2', 'H2', null),
-          fmt('list', t('copyList'), 'list'),
-          fmt('quote', t('copyQuote'), 'quote'),
-          fmt('image', t('copyImage'), 'image'),
-          h('i', { className: 'cb-tb-sep' }),
-          /* AI 按钮（改写/压缩/复制公众号）已删：2026-11-18 大王要求完全照搬素材库 */
-        )
-      }
-
       function CopyDoc(props) {
         const t = props.t
         const doc = props.doc
@@ -9468,7 +10088,7 @@ function useScrollMemo(bucket, selector, ready) {
           mode === 'read'
             ? h(
                 'div',
-                { className: 'cb-prose' },
+                { className: 'cb-prose', onClick: onReadHeadingClick },
                 blocks.map((block, index) => {
                   if (/^h[1-6]$/.test(block.t)) return h(block.t, { key: index, className: 'md-read-' + block.t }, block.text)
                   if (block.t === 'quote') return h('p', { key: index, className: 'cb-quote' }, block.text)
@@ -9592,8 +10212,9 @@ function useScrollMemo(bucket, selector, ready) {
           vaultApiGet('/settings')
             .then((data) => {
               if (!alive || !data || !Array.isArray(data.copyRecent)) return
-              copyRecentRef.current = data.copyRecent
-              setCopyRecent(data.copyRecent)
+              const capped = data.copyRecent.slice(0, 5)
+              copyRecentRef.current = capped
+              setCopyRecent(capped)
             })
             .catch(() => {})
           return () => { alive = false }
@@ -9603,7 +10224,7 @@ function useScrollMemo(bucket, selector, ready) {
           const displayName = name || path.split('/').pop()
           const next = [{ path, name: displayName, at: Date.now() }]
             .concat(copyRecentRef.current.filter((row) => row.path !== path))
-            .slice(0, 12)
+            .slice(0, 5)
           copyRecentRef.current = next
           setCopyRecent(next)
           void vaultApiPost('/settings', { copyRecent: next }).catch(() => {})
@@ -9847,7 +10468,7 @@ function useScrollMemo(bucket, selector, ready) {
 
         const deleteNode = async (node) => {
           if (!node) return
-          if (!window.confirm(t('vaultDeleteConfirm') + node.name + '?')) return
+          if (!(await confirmDialog(t('vaultDeleteConfirm') + node.name + '？', { danger: true }))) return
           try {
             await vaultApiPost('/delete', { path: node.path })
             if (activePath === node.path) setActivePath('')
@@ -9921,89 +10542,12 @@ function useScrollMemo(bucket, selector, ready) {
           void save(true)
         })
 
-        // contenteditable ↔ draft：与素材库同一套（真实 \n + pre-wrap，不产生富文本节点）
-        const editorToText = (node) => {
-          if (!node) return ''
-          let out = ''
-          const walk = (parent) => {
-            for (const child of parent.childNodes) {
-              if (child.nodeType === 3) out += child.nodeValue
-              else if (child.nodeName === 'BR') out += '\n'
-              else if (child.nodeName === 'DIV' || child.nodeName === 'P') {
-                if (out !== '' && !out.endsWith('\n')) out += '\n'
-                walk(child)
-                if (!out.endsWith('\n')) out += '\n'
-              } else walk(child)
-            }
-          }
-          walk(node)
-          return out.replaceAll('\u00a0', ' ')
-        }
-
         const textToEditor = (node, text) => {
           if (!node) return
-          /* 预览模式下整块画成结构化的行；-1 表示「没有当前行」，全部收成预览。
-             imageSrc 让图片行画出缩略图（2026-11-24 粘贴图片）。 */
           mdPaintEditor(node, String(text).replaceAll('\u00a0', ' '), -1, null, docImageSrc)
         }
-
-        /** 读选区，换算成 draft 的 [start,end) 偏移。 */
-        const readSelection = () => {
-          const node = editorRef.current
-          if (!node) return null
-          /* 预览模式必须用 mdSelectionGlobal：它按「行宽 + 1」累加算全局偏移，
-             与 editorToText / draft 同源。用 Range.toString() 会少算每个 <br>，
-             于是加粗时把换行符包进 ** 里、直接写坏磁盘（评审 P0-1 实测）。 */
-          if (node.querySelector('.md-line') !== null) return mdSelectionGlobal(node)
-          /* 降级模式：保持改造前的扁平语义 */
-          const selection = typeof window !== 'undefined' ? window.getSelection() : null
-          if (!selection || selection.rangeCount === 0) return null
-          const range = selection.getRangeAt(0)
-          if (!node.contains(range.startContainer) || !node.contains(range.endContainer)) return null
-          const probe = document.createRange()
-          probe.setStart(node, 0)
-          probe.setEnd(range.startContainer, range.startOffset)
-          const start = probe.toString().replaceAll('\u00a0', ' ').length
-          probe.setEnd(range.endContainer, range.endOffset)
-          const end = probe.toString().replaceAll('\u00a0', ' ').length
-          return { start: Math.min(start, end), end: Math.max(start, end) }
-        }
-
-        const setCaret = (node, offset) => {
-          const selection = typeof window !== 'undefined' ? window.getSelection() : null
-          if (!selection || !node) return
-          /* 预览模式：必须走 mdPlaceCaret —— 它会跳过 display:none 的 .md-mark，
-             否则光标会停进隐藏的 ** 中间（评审 P0-2：在那儿打字，字进了符号里看不见）。 */
-          if (node.querySelector('.md-line') !== null) {
-            const spot = mdSpotOfGlobal(draft, offset)
-            mdPlaceCaret(node, spot.line, spot.offset)
-            return
-          }
-          /* 降级模式（超长文档退回纯文本）：保持改造前的行为 */
-          const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
-          let remaining = Math.max(0, offset)
-          let target = null
-          let cursor = 0
-          while (walker.nextNode()) {
-            const current = walker.currentNode
-            const length = current.nodeValue.replaceAll('\u00a0', ' ').length
-            if (remaining <= length) {
-              target = current
-              cursor = remaining
-              remaining = 0
-              break
-            }
-            remaining -= length
-          }
-          const range = document.createRange()
-          if (target) range.setStart(target, Math.min(cursor, target.nodeValue.length))
-          else {
-            range.selectNodeContents(node)
-            range.collapse(false)
-          }
-          selection.removeAllRanges()
-          selection.addRange(range)
-        }
+        const readSelection = () => readSelectionIn(editorRef.current)
+        const setCaret = (node, offset) => setCaretIn(node, offset, draft)
         
         /* 编辑态实时预览（2026-11-19 大王要求）：非当前行隐藏 md 符号但保留效果，
            当前行显示符号；删掉符号效果同步消失。三处编辑器共用同一个 hook。 */
@@ -10104,9 +10648,7 @@ function useScrollMemo(bucket, selector, ready) {
           }
           /* ② 整篇且很长：先确认，避免一次塞两万字进去 */
           if (!hasSelection && body.length > 3000) {
-            const ok = typeof window !== 'undefined' && typeof window.confirm === 'function'
-              ? window.confirm(t('copyConfirmWhole').replace('{n}', String(body.length)))
-              : true
+            const ok = await confirmDialog(t('copyConfirmWhole').replace('{n}', String(body.length)))
             if (!ok) return
           }
           const head = how === 'rewrite' ? t('copyRewritePrompt') : t('copyCompressPrompt')
@@ -10497,30 +11039,13 @@ function useScrollMemo(bucket, selector, ready) {
             onTitleCommit: commitTitleEdit,
             onTitleCancel: closeTitleEdit,
             /* 阅读态双击进编辑（2026-11-22 大王要求） */
-            editor: h('div', {
+            editor: h(MdEditorSurface, {
               key: 'cb-edit-surface',
-              ref: (node) => {
-                editorRef.current = node
-                if (!node) return
-                /* 组合中不动 DOM：读节点属性，不看 composing（那个 ref 从没被置 true）。 */
-                if (node.getAttribute('data-composing') === 'true') return
-                if (editorToText(node) === draft) return
-                /* 走 sync：保住当前行与光标，不按 DOM 位置重推（2026-11-22） */
-                mdPreview.sync()
-              },
               className: 'cb-editor-surface',
-              contentEditable: true,
-              suppressContentEditableWarning: true,
-              spellCheck: false,
-              role: 'textbox',
-              'aria-multiline': true,
-              /* 实时预览的接管（2026-11-19）：Enter / 粘贴 / 跨行删 / 撤销
-                 全部走 mdKeyDown 系列，普通输入只重画本行。见 useMdPreview。 */
-              ...mdPreview.props,
-              onBlur: () => {
-                      mdPreview.props.onBlur()
-                      void save(true)
-                    },
+              editorRef,
+              draft,
+              mdPreview,
+              onAfterBlur: () => { void save(true) },
             }),
           }),
           /* 正文 | 助手 分隔线（2026-11-18 可拖宽） */
@@ -10541,9 +11066,112 @@ function useScrollMemo(bucket, selector, ready) {
             root,
             /* 板块标记：让文案台用自己独立的会话（2026-11-18 隔离） */
             boardKey: 'copy',
+            sessionTitle: '文案助手',
             titleKey: 'copyAssistant',
             placeholderKey: 'copyAssistantInput',
             tasks: [],
+            getContext: () => {
+              if (!doc) return null
+              const sel = readSelection()
+              const ex = buildContextExcerpt(draft, sel, mdPreview.caretGlobal())
+              return {
+                docKind: '文案稿件',
+                fileTitle: doc.title || vaultTitleOf(doc.path),
+                filePath: doc.path,
+                status: meta ? meta.status : '草稿',
+                words: copyWordCount(draft),
+                dirty: doc.text !== draft,
+                ...ex,
+              }
+            },
+            canApply: !!doc && doc.readOnly !== true,
+            activeRef: doc
+              ? { kind: '文案', label: doc.title || vaultTitleOf(doc.path), path: doc.path, words: copyWordCount(draft), dirty: doc.text !== draft }
+              : null,
+            quickActions: [
+              {
+                label: t('copyQuickDeslop'),
+                disabled: !doc,
+                desc: doc ? '清除 AI 味与模板套话，保留原口吻' : '请先在左侧打开一篇文案稿件',
+                title: doc ? '调用 copy-deslop 技能，对《' + (doc.title || vaultTitleOf(doc.path)) + '》去 AI 味' : '请先在左侧打开一篇文案稿件',
+                prompt: doc ? '请使用 copy-deslop 技能，针对当前打开的文案《' + (doc.title || vaultTitleOf(doc.path)) + '》（路径：' + doc.path + '）去除 AI 味与书面套话，保留原作者语气，直接输出润色后的正文。补充要求：' : '',
+              },
+              {
+                label: t('copyQuickRewrite'),
+                disabled: !doc,
+                desc: doc ? '把当前段落改顺、更有画面感与感染力' : '请先在左侧打开一篇文案稿件',
+                title: doc ? '调用 copy-polish 技能，润色《' + (doc.title || vaultTitleOf(doc.path)) + '》' : '请先在左侧打开一篇文案稿件',
+                prompt: doc ? '请使用 copy-polish 技能，针对当前打开的文案《' + (doc.title || vaultTitleOf(doc.path)) + '》（路径：' + doc.path + '）进行改写润色，只输出可采纳正文。补充要求：' : '',
+              },
+              {
+                label: t('copyQuickCompress'),
+                disabled: !doc,
+                desc: doc ? '砍掉冗余铺垫，保留核心信息' : '请先在左侧打开一篇文案稿件',
+                title: doc ? '调用 copy-polish 技能，精简压缩《' + (doc.title || vaultTitleOf(doc.path)) + '》' : '请先在左侧打开一篇文案稿件',
+                prompt: doc ? '请使用 copy-polish 技能，精简压缩当前打开的文案《' + (doc.title || vaultTitleOf(doc.path)) + '》（路径：' + doc.path + '），保留核心观点并输出精简正文。补充要求：' : '',
+              },
+              {
+                label: t('copyQuickTitles'),
+                disabled: !doc,
+                desc: doc ? '生成多角度备选标题与开头钩子' : '请先在左侧打开一篇文案稿件',
+                title: doc ? '调用 copy-title 技能，为《' + (doc.title || vaultTitleOf(doc.path)) + '》起标题' : '请先在左侧打开一篇文案稿件',
+                prompt: doc ? '请使用 copy-title 技能，阅读当前打开的文案《' + (doc.title || vaultTitleOf(doc.path)) + '》（路径：' + doc.path + '），生成多角度备选标题与开头钩子。补充要求：' : '',
+              },
+              {
+                label: t('copyQuickWechat'),
+                disabled: !doc,
+                desc: doc ? '拆解逻辑结构、优化小标题与导语' : '请先在左侧打开一篇文案稿件',
+                title: doc ? '调用 copy-outline 技能，优化《' + (doc.title || vaultTitleOf(doc.path)) + '》结构' : '请先在左侧打开一篇文案稿件',
+                prompt: doc ? '请使用 copy-outline 技能，拆解当前打开的文案《' + (doc.title || vaultTitleOf(doc.path)) + '》（路径：' + doc.path + '）的逻辑结构并优化小标题与导语。补充要求：' : '',
+              },
+              {
+                label: t('copyQuickAnalyze'),
+                disabled: !doc,
+                desc: doc ? '拆解短篇结构与情绪反转，并在文案目录新建拆书报告' : '请先在文案目录打开要拆的短篇全文',
+                title: doc ? '调用 copy-short-analyze 技能，拆解《' + (doc.title || vaultTitleOf(doc.path)) + '》并新建拆书报告' : '请先在文案目录打开要拆的短篇全文',
+                prompt: doc ? '请使用 copy-short-analyze 技能，完整拆解当前打开的短篇《' + (doc.title || vaultTitleOf(doc.path)) + '》（路径：' + doc.path + '），直接在同一文案目录下新建拆书报告文件并给出核心摘要。补充要求：' : '',
+              },
+            ],
+            onApplyText: (applyMode, incoming) => {
+              if (!doc || doc.readOnly === true || typeof incoming !== 'string' || incoming.trim() === '') return false
+              const textToInsert = incoming.trim()
+              const source = draft
+              const sel = readSelection()
+              let next = source
+              let caret = source.length
+              if (applyMode === 'replace') {
+                if (!sel || sel.end <= sel.start) { flash(t('assistNeedSelection')); return false }
+                next = source.slice(0, sel.start) + textToInsert + source.slice(sel.end)
+                caret = sel.start + textToInsert.length
+              } else if (applyMode === 'insert') {
+                const at = sel ? sel.start : Math.max(0, Math.min(mdPreview.caretGlobal(), source.length))
+                next = source.slice(0, at) + textToInsert + source.slice(at)
+                caret = at + textToInsert.length
+              } else {
+                const sep = source.trimEnd() === '' ? '' : '\n\n'
+                next = source.trimEnd() + sep + textToInsert
+                caret = next.length
+              }
+              mdPreview.pushUndo()
+              setDraft(next)
+              requestAnimationFrame(() => {
+                if (editorRef.current) mdPreview.paint(next, caret)
+              })
+              flash(t('assistApplied'))
+              return true
+            },
+            onTurnEnd: () => {
+              void reload()
+              if (!doc) return
+              void vaultApiGet('/file?path=' + encodeURIComponent(doc.path)).then((fresh) => {
+                if (!fresh || fresh.mtime === doc.mtime) return
+                if (doc.text !== draft) return
+                const nextText = typeof fresh.text === 'string' ? fresh.text : ''
+                setDoc({ ...doc, text: nextText, mtime: fresh.mtime })
+                setDraft(nextText)
+                flash(t('assistDiskSynced'))
+              }).catch(() => {})
+            },
             /* 右栏上半区：当前稿件的标题大纲（点条目滚到那一段） */
             outline: (ctx) => h(BoardOutline, {
               t,
@@ -11518,41 +12146,6 @@ function useScrollMemo(bucket, selector, ready) {
         )
       }
 
-// 中栏：格式工具条 —— 7 个按钮全部接上
-      function WritingToolbar(props) {
-        const t = props.t
-        const edit = props.mode === 'edit'
-        const disabled = props.disabled === true
-        /* AI 请求进行中：续写/对白禁用，避免连点 */
-        const aiBusy = props.aiBusy === true
-        const btn = (key, label, icon, onClick, opts) =>
-          h(
-            'button',
-            {
-              key,
-              type: 'button',
-              className: 'wbg-tb',
-              'data-on': opts && opts.on === true ? 'true' : 'false',
-              title: label,
-              'aria-label': label,
-              disabled: opts && opts.needEdit === true ? !edit || disabled : (disabled || (opts && opts.disabled === true)),
-              onClick,
-            },
-            icon ? h(WbgIcon, { key: 'i', name: icon, small: true }) : null,
-            h('span', { key: 'l' }, label),
-          )
-        return h(
-          'div',
-          { className: 'wbg-toolbar', role: 'toolbar' },
-          // 格式组：只在编辑态可用（阅读态没有正文可改）
-          btn('body', t('writeTbBody'), 'pen', () => props.onFormat('body'), { on: true, needEdit: true }),
-          btn('h2', 'H2', null, () => props.onFormat('h2'), { needEdit: true }),
-          btn('quote', t('writeTbQuote'), 'quote', () => props.onFormat('quote'), { needEdit: true }),
-          h('i', { className: 'wbg-tb-sep' }),
-          /* AI 按钮（续写/对白润色/大纲表/时间线）已删：2026-11-18 大王要求完全照搬素材库 */
-        )
-      }
-
       // 中栏：标题 / 元信息 / 工具条 / 正文 / 底部状态
       function WritingDoc(props) {
         const t = props.t
@@ -11656,7 +12249,7 @@ function useScrollMemo(bucket, selector, ready) {
           props.mode === 'read'
             ? h(
                 'div',
-                { className: 'wbg-prose' },
+                { className: 'wbg-prose', onClick: onReadHeadingClick },
                 blocks.map((block, index) => {
                   if (block.t === 'sep') return h('div', { key: index, className: 'wbg-scene-sep' }, '◆')
                   if (/^h[1-6]$/.test(block.t)) return h(block.t, { key: index, className: 'md-read-' + block.t }, block.text)
@@ -11835,9 +12428,12 @@ function useScrollMemo(bucket, selector, ready) {
         const deleteProject = async (item) => {
           if (!item || typeof item.path !== 'string') return
           const name = item.name || item.path
-          if (!window.confirm(t('writeDeleteConfirm') + name + '？\n' + t('writeDeleteConfirmSub'))) return
+          if (!(await confirmDialog(t('writeDeleteConfirm') + name + '？\n' + t('writeDeleteConfirmSub'), { danger: true }))) return
           try {
             await vaultApiPost('/delete', { path: item.path })
+            if (root !== '' && item.path !== '') {
+              void vaultApiPost('/studio-binding', { root: root + '::write::' + item.path, sessionId: '' }).catch(() => {})
+            }
             /* 删的是当前打开的项目 → 清空右栏，别显示已删的内容 */
             if (project && project.path === item.path) {
               setProject(null)
@@ -11856,14 +12452,15 @@ function useScrollMemo(bucket, selector, ready) {
          * 删卷 / 删章（2026-11-18 大王要求：章上要有删除）。
          * 与删项目不同 —— 这里只从 项目.md 摘掉结构行，并把对应正文文件丢进回收站，
          * 不做整目录删除；走的是 Host 的 /write-del-volume 与 /write-del-chapter。
-         * 用 window.confirm 与删项目保持一致（工作台里其它危险操作都是这个做法）。
+         * 走统一确认弹层与删项目保持一致（工作台里其它危险操作都是这个做法）。
          */
         const deleteVolume = async (vi, title) => {
           if (!project || !Number.isInteger(vi)) return
           const name = title !== '' && title !== undefined ? title : t('writeUntitledVolume')
-          if (!window.confirm(
+          if (!(await confirmDialog(
             t('writeDeleteVolumeConfirm') + name + '？\n' + t('writeDeleteVolumeSub'),
-          )) return
+            { danger: true },
+          ))) return
           try {
             await vaultApiPost('/write-del-volume', { path: project.path, volumeIndex: vi })
             await loadProject(project.path)
@@ -11969,9 +12566,10 @@ function useScrollMemo(bucket, selector, ready) {
         const deleteChapter = async (vi, ci, title) => {
           if (!project || !Number.isInteger(vi) || !Number.isInteger(ci)) return
           const name = title !== '' && title !== undefined ? title : t('writeUntitledChapter')
-          if (!window.confirm(
+          if (!(await confirmDialog(
             t('writeDeleteChapterConfirm') + name + '？\n' + t('writeDeleteChapterSub'),
-          )) return
+            { danger: true },
+          ))) return
           try {
             await vaultApiPost('/write-del-chapter', {
               path: project.path,
@@ -11999,7 +12597,7 @@ function useScrollMemo(bucket, selector, ready) {
         const deleteCharacter = async (row) => {
           if (!project || !row || typeof row.name !== 'string' || row.name === '') return
           const shown = row.title !== '' ? row.title : row.name
-          if (!window.confirm(t('writeDeleteCharacterConfirm') + shown + '？\n' + t('writeDeleteCharacterSub'))) return
+          if (!(await confirmDialog(t('writeDeleteCharacterConfirm') + shown + '？\n' + t('writeDeleteCharacterSub'), { danger: true }))) return
           try {
             await vaultApiPost('/write-del-character', {
               path: project.path,
@@ -12019,7 +12617,7 @@ function useScrollMemo(bucket, selector, ready) {
         }
         const deleteSettingKind = async (kind) => {
           if (!project || kind === '') return
-          if (!window.confirm(t('writeDeleteSettingKindConfirm') + kind + '？\n' + t('writeDeleteSettingKindSub'))) return
+          if (!(await confirmDialog(t('writeDeleteSettingKindConfirm') + kind + '？\n' + t('writeDeleteSettingKindSub'), { danger: true }))) return
           try {
             await vaultApiPost('/write-del-setting-kind', { path: project.path, kind })
             /*
@@ -12376,88 +12974,12 @@ function useScrollMemo(bucket, selector, ready) {
           void save(true)
         })
 
-        // contenteditable ↔ draft（与素材库/文案台同一套）
-        const editorToText = (node) => {
-          if (!node) return ''
-          let out = ''
-          const walk = (parent) => {
-            for (const child of parent.childNodes) {
-              if (child.nodeType === 3) out += child.nodeValue
-              else if (child.nodeName === 'BR') out += '\n'
-              else if (child.nodeName === 'DIV' || child.nodeName === 'P') {
-                if (out !== '' && !out.endsWith('\n')) out += '\n'
-                walk(child)
-                if (!out.endsWith('\n')) out += '\n'
-              } else walk(child)
-            }
-          }
-          walk(node)
-          return out.replaceAll('\u00a0', ' ')
-        }
-
         const textToEditor = (node, text) => {
           if (!node) return
-          /* 预览模式下整块画成结构化的行；-1 表示「没有当前行」，全部收成预览。
-             imageSrc 让图片行画出缩略图（2026-11-24 粘贴图片）。 */
           mdPaintEditor(node, String(text).replaceAll('\u00a0', ' '), -1, null, docImageSrc)
         }
-
-        const readSelection = () => {
-          const node = editorRef.current
-          if (!node) return null
-          /* 预览模式必须用 mdSelectionGlobal：它按「行宽 + 1」累加算全局偏移，
-             与 editorToText / draft 同源。用 Range.toString() 会少算每个 <br>，
-             于是加粗时把换行符包进 ** 里、直接写坏磁盘（评审 P0-1 实测）。 */
-          if (node.querySelector('.md-line') !== null) return mdSelectionGlobal(node)
-          /* 降级模式：保持改造前的扁平语义 */
-          const selection = typeof window !== 'undefined' ? window.getSelection() : null
-          if (!selection || selection.rangeCount === 0) return null
-          const range = selection.getRangeAt(0)
-          if (!node.contains(range.startContainer) || !node.contains(range.endContainer)) return null
-          const probe = document.createRange()
-          probe.setStart(node, 0)
-          probe.setEnd(range.startContainer, range.startOffset)
-          const start = probe.toString().replaceAll('\u00a0', ' ').length
-          probe.setEnd(range.endContainer, range.endOffset)
-          const end = probe.toString().replaceAll('\u00a0', ' ').length
-          return { start: Math.min(start, end), end: Math.max(start, end) }
-        }
-
-        const setCaret = (node, offset) => {
-          const selection = typeof window !== 'undefined' ? window.getSelection() : null
-          if (!selection || !node) return
-          /* 预览模式：必须走 mdPlaceCaret —— 它会跳过 display:none 的 .md-mark，
-             否则光标会停进隐藏的 ** 中间（评审 P0-2：在那儿打字，字进了符号里看不见）。 */
-          if (node.querySelector('.md-line') !== null) {
-            const spot = mdSpotOfGlobal(draft, offset)
-            mdPlaceCaret(node, spot.line, spot.offset)
-            return
-          }
-          /* 降级模式（超长文档退回纯文本）：保持改造前的行为 */
-          const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
-          let remaining = Math.max(0, offset)
-          let target = null
-          let cursor = 0
-          while (walker.nextNode()) {
-            const current = walker.currentNode
-            const length = current.nodeValue.replaceAll('\u00a0', ' ').length
-            if (remaining <= length) {
-              target = current
-              cursor = remaining
-              remaining = 0
-              break
-            }
-            remaining -= length
-          }
-          const range = document.createRange()
-          if (target) range.setStart(target, Math.min(cursor, target.nodeValue.length))
-          else {
-            range.selectNodeContents(node)
-            range.collapse(false)
-          }
-          selection.removeAllRanges()
-          selection.addRange(range)
-        }
+        const readSelection = () => readSelectionIn(editorRef.current)
+        const setCaret = (node, offset) => setCaretIn(node, offset, draft)
         
         /* 编辑态实时预览（2026-11-19 大王要求）：非当前行隐藏 md 符号但保留效果，
            当前行显示符号；删掉符号效果同步消失。三处编辑器共用同一个 hook。 */
@@ -12586,11 +13108,9 @@ function useScrollMemo(bucket, selector, ready) {
             flash(t('writeNoBody'))
             return
           }
-          /* 整篇且很长时先确认（window.confirm 在 Electron 里可用，只有 prompt 被移除） */
+          /* 整篇且很长时先通过统一确认弹层二次确认 */
           if (!hasSelection && how === 'dialog' && body.length > 3000) {
-            const ok = typeof window !== 'undefined' && typeof window.confirm === 'function'
-              ? window.confirm(t('writeConfirmWhole').replace('{n}', String(body.length)))
-              : true
+            const ok = await confirmDialog(t('writeConfirmWhole').replace('{n}', String(body.length)))
             if (!ok) return
           }
           setAiBusy(true)
@@ -12969,30 +13489,13 @@ function useScrollMemo(bucket, selector, ready) {
             onTitleCommit: commitTitleEdit,
             onTitleCancel: closeTitleEdit,
             /* 阅读态双击进编辑（2026-11-22 大王要求） */
-            editor: h('div', {
+            editor: h(MdEditorSurface, {
               key: 'wbg-edit-surface',
-              ref: (node) => {
-                editorRef.current = node
-                if (!node) return
-                /* 组合中不动 DOM：读节点属性，不看 composing（那个 ref 从没被置 true）。 */
-                if (node.getAttribute('data-composing') === 'true') return
-                if (editorToText(node) === draft) return
-                /* 走 sync：保住当前行与光标，不按 DOM 位置重推（2026-11-22） */
-                mdPreview.sync()
-              },
               className: 'wbg-editor-surface',
-              contentEditable: true,
-              suppressContentEditableWarning: true,
-              spellCheck: false,
-              role: 'textbox',
-              'aria-multiline': true,
-              /* 实时预览的接管（2026-11-19）：Enter / 粘贴 / 跨行删 / 撤销
-                 全部走 mdKeyDown 系列，普通输入只重画本行。见 useMdPreview。 */
-              ...mdPreview.props,
-              onBlur: () => {
-                      mdPreview.props.onBlur()
-                      void save(true)
-                    },
+              editorRef,
+              draft,
+              mdPreview,
+              onAfterBlur: () => { void save(true) },
             }),
           }),
           /* 正文 | 助手 分隔线（2026-11-18 可拖宽） */
@@ -13012,11 +13515,130 @@ function useScrollMemo(bucket, selector, ready) {
             t,
             ctx: props.ctx,
             root,
-            /* 板块标记：让写作台用自己独立的会话（2026-11-18 隔离） */
+            /* 板块标记 + 项目隔离：每本书一个独立写作助手会话（2026-11-27） */
             boardKey: 'write',
+            scopeId: activeProject,
+            sessionTitle: project ? '写作 · ' + (project.title || project.name) : '',
+            requireScope: true,
             titleKey: 'writeAssistant',
             placeholderKey: 'writeInput',
             tasks: [],
+            getContext: () => {
+              if (!project && !file) return null
+              const sel = file ? readSelection() : null
+              const ex = file ? buildContextExcerpt(draft, sel, mdPreview.caretGlobal()) : { excerpt: '', excerptMode: 'empty' }
+              let docKind = ''
+              let volumeTitle = ''
+              if (file && typeof file.path === 'string') {
+                if (file.path.indexOf('/正文/') >= 0) {
+                  docKind = '正文章节'
+                  const parts = file.path.split('/正文/')[1] || ''
+                  if (parts.includes('/')) volumeTitle = parts.split('/')[0]
+                } else if (file.path.indexOf('/设定/') >= 0) {
+                  docKind = '设定'
+                } else if (file.path.indexOf('/人物/') >= 0) {
+                  docKind = '人物'
+                }
+              }
+              return {
+                projectTitle: project ? (project.title || project.name) : '',
+                projectPath: project ? project.path : '',
+                volumeTitle,
+                docKind,
+                fileTitle: file ? (file.title || file.name) : '',
+                filePath: file ? file.path : '',
+                words: file ? writeWordCount(draft) : 0,
+                dirty: !!file && file.text !== draft,
+                ...ex,
+              }
+            },
+            canApply: !!file && file.readOnly !== true,
+            activeRef: file
+              ? {
+                kind: file.path.indexOf('/正文/') >= 0 ? '正文章节' : (file.path.indexOf('/设定/') >= 0 ? '设定' : (file.path.indexOf('/人物/') >= 0 ? '人物' : '文件')),
+                label: file.title || file.name,
+                path: file.path,
+                words: writeWordCount(draft),
+                dirty: file.text !== draft,
+              }
+              : (project ? { projectOnly: true, label: project.title || project.name, path: project.path } : null),
+            quickActions: [
+              {
+                label: t('writeQuickContinue'),
+                disabled: !file,
+                desc: file ? '顺着当前章节语感与节奏自然续写' : '请先在左侧打开一个章节正文',
+                title: file ? '调用 write-continue 技能，续写《' + (file.title || file.name) + '》' : '请先在左侧打开一个章节正文',
+                prompt: file ? '请使用 write-continue 技能，基于当前项目《' + (project ? (project.title || project.name) : '') + '》中的「' + (file.title || file.name) + '」（路径：' + file.path + '）自然续写下一段，只输出可直接追加的正文。补充要求：' : '',
+              },
+              {
+                label: t('writeQuickDialog'),
+                disabled: !file,
+                desc: file ? '对照人物档案润色对白口吻与潜台词' : '请先在左侧打开一个章节正文',
+                title: file ? '调用 write-dialogue 技能，润色《' + (file.title || file.name) + '》对白' : '请先在左侧打开一个章节正文',
+                prompt: file ? '请使用 write-dialogue 技能，结合本项目人物档案润色「' + (file.title || file.name) + '」（路径：' + file.path + '）中的人物对白，只输出润色片段。补充要求：' : '',
+              },
+              {
+                label: t('writeQuickDeslop'),
+                disabled: !file,
+                desc: file ? '清除网文 AI 味与模板句，保留剧情与伏笔' : '请先在左侧打开一个章节正文',
+                title: file ? '调用 write-deslop 技能，对《' + (file.title || file.name) + '》去 AI 味' : '请先在左侧打开一个章节正文',
+                prompt: file ? '请使用 write-deslop 技能，去除「' + (file.title || file.name) + '」（路径：' + file.path + '）中的 AI 味与模板套词，保留全部剧情与伏笔。补充要求：' : '',
+              },
+              {
+                label: t('writeQuickSetting'),
+                disabled: !project,
+                desc: project ? '排查吃书、人物 OOC、时间线与节奏问题' : '请先在左侧选择一个写作项目',
+                title: project ? '调用 write-review 技能，核对项目《' + (project.title || project.name) + '》设定与审稿' : '请先在左侧选择一个写作项目',
+                prompt: project ? '请使用 write-review 技能，结合项目《' + (project.title || project.name) + '》（目录：' + project.path + '）的 设定/ 与 人物/ 档案' + (file ? '，重点审校当前打开的「' + (file.title || file.name) + '」（' + file.path + '）' : '') + '，列出设定冲突、人物 OOC 与节奏问题。补充要求：' : '',
+              },
+              {
+                label: t('writeQuickOutline'),
+                disabled: !project,
+                desc: project ? '梳理剧情节拍、冲突升级与伏笔回收' : '请先在左侧选择一个写作项目',
+                title: project ? '调用 write-outline 技能，梳理项目《' + (project.title || project.name) + '》章纲与细纲' : '请先在左侧选择一个写作项目',
+                prompt: project ? '请使用 write-outline 技能，结合项目《' + (project.title || project.name) + '》（目录：' + project.path + '）的设定与大纲' + (file ? '，梳理当前章节「' + (file.title || file.name) + '」（' + file.path + '）的剧情节拍与伏笔规划。' : '，梳理当前卷章结构与伏笔分布。') + '补充要求：' : '',
+              },
+            ],
+            onApplyText: (applyMode, incoming) => {
+              if (!file || file.readOnly === true || typeof incoming !== 'string' || incoming.trim() === '') return false
+              const textToInsert = incoming.trim()
+              const source = draft
+              const sel = readSelection()
+              let next = source
+              let caret = source.length
+              if (applyMode === 'replace') {
+                if (!sel || sel.end <= sel.start) { flash(t('assistNeedSelection')); return false }
+                next = source.slice(0, sel.start) + textToInsert + source.slice(sel.end)
+                caret = sel.start + textToInsert.length
+              } else if (applyMode === 'insert') {
+                const at = sel ? sel.start : Math.max(0, Math.min(mdPreview.caretGlobal(), source.length))
+                next = source.slice(0, at) + textToInsert + source.slice(at)
+                caret = at + textToInsert.length
+              } else {
+                const sep = source.trimEnd() === '' ? '' : '\n\n'
+                next = source.trimEnd() + sep + textToInsert
+                caret = next.length
+              }
+              mdPreview.pushUndo()
+              setDraft(next)
+              requestAnimationFrame(() => {
+                if (editorRef.current) mdPreview.paint(next, caret)
+              })
+              flash(t('assistApplied'))
+              return true
+            },
+            onTurnEnd: () => {
+              if (activeProject !== '') void loadProject(activeProject)
+              if (!file) return
+              void vaultApiGet('/file?path=' + encodeURIComponent(file.path)).then((fresh) => {
+                if (!fresh || fresh.mtime === file.mtime) return
+                if (file.text !== draft) return
+                const nextText = typeof fresh.text === 'string' ? fresh.text : ''
+                setFile({ ...file, text: nextText, mtime: fresh.mtime })
+                setDraft(nextText)
+                flash(t('assistDiskSynced'))
+              }).catch(() => {})
+            },
             /* 右栏上半区：当前正文的标题目录（点一条滚到那一行） */
             outline: (ctx) => h(BoardOutline, {
               t,
@@ -13048,7 +13670,7 @@ function useScrollMemo(bucket, selector, ready) {
 .dn-header { display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
 .dn-title { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 500; letter-spacing: .01em; }
 .dn-group-row-confirm .dn-confirm { width: 100%; justify-content: flex-end; }
-.dn-spacer { flex: 1; }
+
 .dn-confirm { display: flex; gap: 6px; }
 .dn-btn { border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
 .dn-btn:hover { background: var(--dsw-alias-bg-layer-2); }
@@ -13056,9 +13678,7 @@ function useScrollMemo(bucket, selector, ready) {
 .dn-btn-primary { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
 .dn-danger { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
 .dn-libheader { gap: 16px; }
-.wb-header { gap: 12px; padding: 8px 16px; flex: none; border-bottom: 1px solid var(--dsw-alias-border-l1);
-  /* 板块切换是 40px 圆+文字（较高），右侧动作是 32px；用 center 让右侧一排竖着对齐中线 */
-  align-items: center; }
+
 /*
  * 板块切换（2026-11-18 大王要求：做大 + 三个板块分色）。
  *
@@ -13067,7 +13687,7 @@ function useScrollMemo(bucket, selector, ready) {
  *   素材库 蓝（brand-primary）· 文案台 琥珀（warn）· 写作台 绿（success）
  * 未选中：彩色描边 + 淡彩图标；选中：实心 + 白图标。
  */
-.wb-switch { display: flex; align-items: flex-start; gap: 10px; flex: none; }
+
 .wb-sw {
   display: flex;
   flex-direction: column;
@@ -13085,7 +13705,6 @@ function useScrollMemo(bucket, selector, ready) {
   --wb-accent: var(--dsw-alias-brand-primary);
 }
 .wb-sw[data-board="copy"] { --wb-accent: var(--dsw-alias-state-warn-primary); }
-.wb-sw[data-board="write"] { --wb-accent: var(--dsw-alias-state-success-primary); }
 
 /* 图标圆：比原来大一圈（48），描边用板块色 */
 .wb-sw-icon {
@@ -13131,8 +13750,6 @@ function useScrollMemo(bucket, selector, ready) {
   color: var(--wb-accent);
   font-weight: 700;
 }
-.wb-sw:focus-visible { outline: none; }
-.wb-sw:focus-visible .wb-sw-icon { outline: 2px solid var(--wb-accent); outline-offset: 2px; }
 
 /* ── 顶栏动作按钮（打开文件夹 / 刷新 / 回收站）────────────────────────────
    照 .wb-sw 的规格：圆形 40px 图标 + 下方 10.5px 小字，
@@ -13178,27 +13795,25 @@ function useScrollMemo(bucket, selector, ready) {
  * 原来 margin-left: auto 靠右，改成两侧 auto 让它水平居中。
  */
 .wb-ws {
-  margin-left: auto;
-  margin-right: auto;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: var(--dsw-radius-sm, 8px);
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-layer-1);
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  font: inherit;
   font-size: 12px;
-  color: var(--dsw-alias-label-secondary);
-  max-width: 520px;
+  color: var(--dsw-alias-label-tertiary);
+  max-width: 180px;
   white-space: nowrap;
   overflow: hidden;
-  font: inherit;
   cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
 }
-.wb-ws { font: inherit; cursor: pointer; }
-.wb-ws:hover { background: var(--dsw-alias-interactive-bg-hover); }
-.wb-ws[data-open="true"] { border-color: var(--dsw-alias-brand-primary); }
+.wb-ws:hover { background: var(--dsw-alias-interactive-bg-hover); border-color: var(--dsw-alias-border-l3); color: var(--dsw-alias-label-primary); }
+.wb-ws[data-open="true"] { background: var(--dsw-alias-interactive-bg-hover); border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); }
 /* 弹出层：与文案台/素材库同样的面板观感（描边 + 浮起） */
 .wb-ws-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; width: 420px; max-width: 70vw; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--dsw-radius-sm, 8px); border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)); box-shadow: 0 10px 30px rgba(0, 0, 0, .28); }
 .wb-ws-pop-h { font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-secondary); }
@@ -13211,7 +13826,7 @@ function useScrollMemo(bucket, selector, ready) {
 .wb-ws-btn-primary { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
 .wb-ws-icon { width: 13px; height: 13px; flex: none; fill: none; stroke: var(--dsw-alias-label-tertiary); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .wb-ws-k { color: var(--dsw-alias-label-tertiary); flex: none; }
-.wb-ws-name { color: var(--dsw-alias-label-primary); font-weight: 600; flex: none; }
+.wb-ws-name { color: inherit; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wb-ws-path { flex: 0 1 auto; min-width: 0; max-width: 320px; font-family: "SF Mono", Consolas, monospace; font-size: 11px; color: var(--dsw-alias-label-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wb-ws-tag { font-size: 10px; color: var(--dsw-alias-brand-primary); border: 1px solid var(--dsw-alias-border-l3); border-radius: 4px; padding: 0 4px; flex: none; }
 .wb-ws-caret { width: 13px; height: 13px; flex: none; fill: none; stroke: var(--dsw-alias-label-tertiary); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -13275,10 +13890,9 @@ function useScrollMemo(bucket, selector, ready) {
 .vp-doctitle .vp-docname,
 .vp-doctitle-static .vp-docname { color: inherit; font: inherit; }
 .vp-doctitle-static { cursor: default; } .vp-doctitle:hover:not(.vp-doctitle-static) { background: var(--dsw-alias-bg-layer-2); }
-.vp-titleinput { flex: 0 1 70%; min-width: 140px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 22px; font-weight: 700; outline: none; }
+
 .vp-savestate { font-size: 12px; color: var(--dsw-alias-label-secondary); white-space: nowrap; margin-right: 4px; }
-.vp-body { flex: 1; min-height: 0; display: flex; gap: 16px; padding: 12px 16px 16px; }
-.vp-tree { flex: 0 0 auto; min-height: 0; overflow: auto; scrollbar-gutter: stable; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); padding: 8px 6px; }
+
 .vp-movebar { align-items: flex-start; position: relative; z-index: 31; background: var(--dsw-alias-bg-layer-1); }
 .vp-moveoverlay { position: fixed; inset: 0; z-index: 30; background: transparent; }
 .vp-movetitle { flex: 0 0 100%; margin-bottom: 2px; }
@@ -13319,7 +13933,6 @@ body.dsh-resizing, body.dsh-resizing * {
   cursor: col-resize !important;
 }
 
-.vp-splitter { flex: 0 0 6px; cursor: col-resize; border-radius: 4px; background: transparent; }
 /* hover 反馈挪到素材库那段的 .vp-splitter::before（2026-11-26）：
    以前 hover 整条填品牌色，和常显细线叠在一起会糊，改由那条细线自己变粗变亮。 */
 .vp-tree-row { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; transition: background-color .12s ease; }
@@ -13442,9 +14055,9 @@ body.dsh-resizing, body.dsh-resizing * {
 .cb-searchrow .cb-fold, .wbg-searchrow .cb-fold, .vp-searchrow .cb-fold { margin-left: 0; }
 .vp-tree .vp-searchrow .vp-search, .cb-searchrow .cb-search, .wbg-searchrow .wbg-search { margin: 0; flex: 1 1 auto; min-width: 0; }
 .vp-tree-empty { font-size: 12px; color: var(--dsw-alias-label-secondary); padding: 6px 8px; }
-.vp-editor { flex: 1; min-width: 0; min-height: 0; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); display: flex; flex-direction: column; }
+
 .vp-doc { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 12px 24px 16px; gap: 8px; }
-.vp-dochead { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
+
 /* 复制路径按钮已删（2026-11-22 大王要求）：入口改到左栏右键菜单 */
 .vp-read { flex: 1; min-height: 0; overflow-y: auto; font-size: 15px; line-height: 1.85; padding-right: 24px; }.vp-read .v-h { margin: 16px 0 8px; font-weight: 650; line-height: 1.35; color: var(--dsw-alias-brand-primary); }
 .vp-read .v-h:first-child { margin-top: 0; }
@@ -13490,14 +14103,12 @@ body.dsh-resizing, body.dsh-resizing * {
 .vp-pick-input { width: 100%; max-width: 460px; box-sizing: border-box; padding: 8px 8px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; outline: none; }
 .vp-pick-input:focus { border-color: var(--dsw-alias-brand-primary); }
 
-
 /* ══════════════════════════════════════════════════════════════════════════
    [t7 · 视觉主题] 阅读底色 + 磨砂玻璃　　请勿跨区修改
    前缀 .rt-；本块只新增，不修改上面任何一行。
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* 定位上下文：t5 的划线浮层需要它（队长指定由本块提供）。 */
-.dn-reader { position: relative; }
 
 /* ── 底色变量：唯一真相源 ─────────────────────────────────────────────────
    五个预设全部在这里定义，JS 只传 id（data-rt-bg 属性），不含任何颜色值。
@@ -13513,10 +14124,7 @@ body.dsh-resizing, body.dsh-resizing * {
      「不管当前主题是什么，白就是白、黑就是黑」且**不写死任何 hex** 的办法：
      Canvas 与 CanvasText 由 color-scheme 决定，配对由浏览器保证可读。 */
 .dn-reader {
-  /* 2026-11-18 大王要求：默认纸面与左右两栏一致。
-     原来取 bg-layer-1，亮色下是纯白 #ffffff，而侧栏是 bg-module-platform #f5f6f7，
-     中栏比侧栏亮一档，看着「差得太远」。改成和侧栏同一个令牌，
-     亮/深两套主题都由主题自己翻转，构造上必然一致。 */
+  position: relative;
   --dn-reader-paper: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1, #fff));
   --dn-reader-ink: var(--dsw-alias-label-primary, #1a1a1a);
   --dn-reader-accent: var(--dsw-alias-brand-primary, #4c8dff);
@@ -13545,7 +14153,6 @@ body.dsh-resizing, body.dsh-resizing * {
 .dn-reader[data-rt-bg="green"] { --dn-reader-tint: #cfe8d4; --dn-reader-tint-ratio: 22%; }
 
 /* 最终纸面 = 主题纸面 + 色偏 */
-.dn-reader { --dn-reader-surface: color-mix(in srgb, var(--dn-reader-tint) var(--dn-reader-tint-ratio), var(--dn-reader-paper)); }
 
 /* ★ 次要色从「纸面」推导，而不是直接取主题的 --dsw-alias-label-secondary。
    实测发现的坑：深色主题下选米黄/淡绿时，色偏把纸面提亮了（#f3e7cd 以 20%
@@ -13553,12 +14160,11 @@ body.dsh-resizing, body.dsh-resizing * {
    两者于是靠得太近 —— 实测只有 3.30~3.45:1，低于 WCAG AA 的 4.5:1。
    改成 mix(ink 75%, surface) 后，次要色与纸面永远保持固定距离：
    浅色约 7.4:1，深色最差 5.1:1，全部达标。 */
-.dn-reader { --dn-reader-muted: color-mix(in srgb, var(--dn-reader-ink) 75%, var(--dn-reader-surface)); }
 
 /* ── 纸面层（原磨砂层已按用户要求移除，只保留纯色纸面）───────────────
    ::before 画一张纸，isolation + z-index:-1 把纸压在内容之下。
    不使用 backdrop-filter：用户明确要求去掉磨砂。 */
-.dn-reader { isolation: isolate; }
+
 .dn-reader::before {
   content: "";
   position: absolute;
@@ -13572,7 +14178,7 @@ body.dsh-resizing, body.dsh-resizing * {
    只写 color / background，绝不写 font-size / font-family / line-height（那是 t4 的）。
    把 ink 落在 .dn-reader 本身是关键：编辑态的 textarea 是 color:inherit，
    不这么做的话选「夜间深色」时纸面变黑而文字仍继承主题的深色字 → 黑底黑字。 */
-.dn-reader { color: var(--dn-reader-ink); }
+
 .dn-reader .vp-read { color: var(--dn-reader-ink); background: transparent; }
 /* 编辑态：让纸面透上来（textarea 本身已是 transparent） */
 /* 编辑态（t10 的 contenteditable）：文字色跟随底色，背景保持透明以露出纸面。
@@ -13585,10 +14191,9 @@ body.dsh-resizing, body.dsh-resizing * {
 .dn-reader .vp-read .v-h { color: var(--dn-reader-accent); }
 .dn-reader .vp-read .v-h3,
 .dn-reader .vp-read .v-h4 { color: var(--dn-reader-ink); }
-.dn-reader .vp-read .v-h5,
-.dn-reader .vp-read .v-h6 { color: var(--dn-reader-muted); }
+
 .dn-reader .vp-read .v-quote { color: var(--dn-reader-muted); background: var(--dn-reader-soft); border-left-color: var(--dn-reader-accent); }
-.dn-reader .vp-read .v-pre { background: var(--dn-reader-soft); color: var(--dn-reader-ink); }
+
 .dn-reader .vp-read .v-code { background: var(--dn-reader-soft); color: var(--dn-reader-ink); }
 .dn-reader .vp-read .v-pre .v-code { background: none; }
 .dn-reader .vp-read .v-hr { border-top-color: color-mix(in srgb, var(--dn-reader-ink) 22%, transparent); }
@@ -13611,10 +14216,7 @@ body.dsh-resizing, body.dsh-resizing * {
 .dn-reader[data-rf-font="fang"] { --dn-reader-font: FangSong, "仿宋", serif; }
 
 /* 根节点承接字体与行距，字号由子层按 em 派生 */
-.dn-reader {
-  font-family: var(--dn-reader-font, inherit);
-  line-height: var(--dn-reader-line, 1.85);
-}
+
 /* 阅读区与编辑区共用同一套字号。两者都必须显式写，
    因为 .vp-read 自己有 font-size: 15px，不覆盖就继承不到。 */
 .dn-reader .vp-read,
@@ -13624,13 +14226,9 @@ body.dsh-resizing, body.dsh-resizing * {
   line-height: inherit;
 }
 /* 标题/代码用 em 相对父级：基准字号 14.5px 时的比例换算过来 */
-.dn-reader .vp-read .v-h1 { font-size: 1.66em; }
-.dn-reader .vp-read .v-h2 { font-size: 1.38em; }
-.dn-reader .vp-read .v-h3 { font-size: 1.17em; }
-.dn-reader .vp-read .v-h4 { font-size: 1.03em; }
-.dn-reader .vp-read .v-h5,
-.dn-reader .vp-read .v-h6 { font-size: 0.97em; }
-.dn-reader .vp-read .v-pre { font-size: 0.9em; }
+
+.dn-reader .vp-read .v-h5, .dn-reader .vp-read .v-h6 { color: var(--dn-reader-muted); font-size: 0.97em; }
+.dn-reader .vp-read .v-pre { background: var(--dn-reader-soft); color: var(--dn-reader-ink); font-size: 0.9em; }
 .dn-reader .vp-read .v-code { font-size: 0.9em; }
 
 /* ── 编辑态实时预览（2026-11-19 大王要求）────────────────────────────
@@ -13667,6 +14265,60 @@ body.dsh-resizing, body.dsh-resizing * {
 }
 
 /* 多级标题（2026-11-26 Obsidian 式：H1–H6 阶梯字号 + 每级独立语义色，全走主题变量） */
+[data-fold-hidden="true"] { display: none !important; }
+.vp-read .v-h,
+.cb-prose [class^="md-read-h"],
+.wbg-prose [class^="md-read-h"],
+.md-line[data-kind="h1"],
+.md-line[data-kind="h2"],
+.md-line[data-kind="h3"],
+.md-line[data-kind="h4"],
+.md-line[data-kind="h5"],
+.md-line[data-kind="h6"] {
+  position: relative;
+  padding-left: 20px;
+}
+.vp-read .v-h,
+.cb-prose [class^="md-read-h"],
+.wbg-prose [class^="md-read-h"] {
+  cursor: pointer;
+}
+.vp-read .v-h::before,
+.cb-prose [class^="md-read-h"]::before,
+.wbg-prose [class^="md-read-h"]::before,
+.md-line[data-kind^="h"]::before {
+  content: '▾';
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  line-height: 1;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  opacity: 0.65;
+  cursor: pointer;
+  user-select: none;
+  transition: opacity 0.14s ease, color 0.14s ease;
+}
+.vp-read .v-h:hover::before,
+.cb-prose [class^="md-read-h"]:hover::before,
+.wbg-prose [class^="md-read-h"]:hover::before,
+.md-line[data-kind^="h"]:hover::before {
+  opacity: 1;
+  color: var(--dsw-alias-brand-primary);
+}
+.vp-read .v-h[data-folded="true"]::before,
+.cb-prose [class^="md-read-h"][data-folded="true"]::before,
+.wbg-prose [class^="md-read-h"][data-folded="true"]::before,
+.md-line[data-kind^="h"][data-folded="true"]::before {
+  content: '▸';
+  opacity: 1;
+  color: var(--dsw-alias-brand-primary);
+}
+.vpb-pill[data-active="true"] {
+  color: var(--dsw-alias-brand-primary);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, var(--dsw-alias-border-l1));
+}
 .md-line[data-kind="h1"],
 .md-line[data-kind="h2"],
 .md-line[data-kind="h3"],
@@ -13682,10 +14334,10 @@ body.dsh-resizing, body.dsh-resizing * {
 .md-line[data-kind="h4"], .md-read-h4 { font-size: 1.12em; font-weight: 620; color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
 .md-line[data-kind="h5"], .md-read-h5 { font-size: 1.04em; font-weight: 600; color: color-mix(in srgb, var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)) 82%, var(--dsw-alias-label-primary)); }
 .md-line[data-kind="h6"], .md-read-h6 { font-size: 0.98em; font-weight: 600; color: color-mix(in srgb, var(--dsw-alias-brand-primary) 48%, var(--dsw-alias-label-secondary)); }
-.dn-reader .vp-read .v-h1 { color: var(--dsw-alias-brand-primary); }
-.dn-reader .vp-read .v-h2 { color: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)); }
-.dn-reader .vp-read .v-h3 { color: var(--dsw-alias-state-warn-primary, var(--dsw-alias-brand-primary)); }
-.dn-reader .vp-read .v-h4 { color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
+.dn-reader .vp-read .v-h1 { font-size: 1.66em; color: var(--dsw-alias-brand-primary); }
+.dn-reader .vp-read .v-h2 { font-size: 1.38em; color: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)); }
+.dn-reader .vp-read .v-h3 { font-size: 1.17em; color: var(--dsw-alias-state-warn-primary, var(--dsw-alias-brand-primary)); }
+.dn-reader .vp-read .v-h4 { font-size: 1.03em; color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
 .dn-reader .vp-read .v-h5 { color: color-mix(in srgb, var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)) 82%, var(--dsw-alias-label-primary)); }
 .dn-reader .vp-read .v-h6 { color: color-mix(in srgb, var(--dsw-alias-brand-primary) 48%, var(--dsw-alias-label-secondary)); }
 /* 编辑区右键菜单（2026-11-26：标题一排置顶 + 加粗紧跟其下，电子书只读区不显示） */
@@ -13767,7 +14419,19 @@ body.dsh-resizing, body.dsh-resizing * {
 .md-line[data-kind="img"][data-active="true"] .md-img { display: none; }
 
 /* 阅读面板本体：撑满并留出圆角，滚动条在 .vp-read 上（原有行为不变） */
-.dn-reader { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 8px; }
+.dn-reader {
+  --dn-reader-surface: color-mix(in srgb, var(--dn-reader-tint) var(--dn-reader-tint-ratio), var(--dn-reader-paper));
+  --dn-reader-muted: color-mix(in srgb, var(--dn-reader-ink) 75%, var(--dn-reader-surface));
+  isolation: isolate;
+  color: var(--dn-reader-ink);
+  font-family: var(--dn-reader-font, inherit);
+  line-height: var(--dn-reader-line, 1.85);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 8px;
+}
 /*
  * 内层 .dn-reader（素材库正文那层）不再画纸面：
  * 纸面已由外层 .vp-doccol.dn-reader 提供（2026-11-18）。
@@ -13820,7 +14484,6 @@ body.dsh-resizing, body.dsh-resizing * {
 /* 继承阅读区排版：字号/行高/字体跟着 .dn-reader 的同一套变量走，
    切换「阅读/编辑」时观感连续。--dn-reader-* 由 t4/t7 提供，这里只读。 */
 .dn-edit-surface { font-family: inherit; font-size: inherit; line-height: inherit; }
-
 
 /* ══ [t8 · 章节导航] 已整合至 .vp-toc ══ */
 
@@ -14014,21 +14677,7 @@ mark.df-hit[data-active="true"] {
  *   JS 量宽度要在 layout 之后，改 data 属性再触发重渲染，中间有一帧跳变；
  *   容器查询是渲染时同步算的，没有闪烁，也不用额外的 effect。
  */
-.vp-doccol {
-  flex: 1; min-width: 0; display: flex; flex-direction: column;
-  /*
-   * ★ 关键：裁掉一切越界内容。
-   *
-   * 2026-11-09 大王截图指出：保存 / 删除按钮被右侧章节栏盖住。
-   * 根因不是控件太多，而是**文档列里的工具条越界了** ——
-   * 溢出的部分正好落在大纲栏底下，看着像被它盖住。
-   *
-   * 加这行之后，即使将来某个控件还是放不下，也只会被裁在文档列里，
-   * 绝不会跨栏压到相邻栏。这是「两栏永不重叠」的硬保证。
-   */
-  overflow: hidden;
-  container-type: inline-size; container-name: doccol;
-}
+
 .vp-docbar {
   display: flex; align-items: center; gap: 8px;
   padding: 6px 12px;
@@ -14136,22 +14785,7 @@ mark.df-hit[data-active="true"] {
 .vp-savestate[data-state="saved"] { opacity: .55; }
 
 /* ── 大纲轨 ─────────────────────────────────────────────────────────────── */
-.vp-toc {
-  flex: 0 0 204px; width: 204px; display: flex; flex-direction: column;
-  border-left: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-layer-1);
-  overflow: hidden;
-}
-.vp-toc-head {
-  display: flex; align-items: center; gap: 4px;
-  padding: 12px 8px 8px; flex: 0 0 auto;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
-  margin-bottom: 6px;
-}
-.vp-toc-title {
-  flex: 1; font-size: 10px; letter-spacing: .08em;
-  color: var(--dsw-alias-label-tertiary);
-}
+
 .vp-toc-collapse {
   width: 20px; height: 20px; border: 0; border-radius: 4px;
   background: none; color: var(--dsw-alias-label-tertiary);
@@ -14311,7 +14945,7 @@ mark.df-hit[data-active="true"] {
 .cb-newbtn:hover { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l1); }
 .cb-newbtn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; }
 /* 素材库左栏收起态（2026-11-24 大王要求）：宽度由内联 style 压到 30px，这里把内边距与滚动条去掉，让竖排按钮铺满 */
-.vp-tree.vp-tree-fold { padding: 0; overflow: hidden; }
+
 /* 收起状态的左栏：整条只剩 30px 窄栏，一个按钮点回来（2026-11-24 大王要求） */
 /* 两条 .cb-list 规则同特异性、而 .cb-list 排在文件更后面，所以这里必须用复合选择器 .cb-list.cb-list-fold 提特异性，否则宽度压不过 240px */
 .cb-list.cb-list-fold { width: 30px; padding: 0; align-items: stretch; border-right: 1px solid var(--dsw-alias-border-l1); }
@@ -14332,16 +14966,15 @@ mark.df-hit[data-active="true"] {
 .cb-list-empty { padding: 24px 12px; text-align: center; }
 .cb-list-empty-t { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary); }
 .cb-list-empty-s { margin-top: 6px; font-size: 11px; line-height: 1.65; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
-.cb-list-item { cursor: pointer; }
+
 /* 列表项的小字一行放不下时省略，别把左边的图标挤歪 */
-.cb-list-t small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 中栏空状态 */
 .cb-empty { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 40px 24px; text-align: center; }
 .cb-recent { margin-top: 20px; }
 .cb-empty-icon { font-size: 22px; line-height: 1; opacity: .5; }
 .cb-empty-title { margin: 0; font-size: 15px; font-weight: 650; color: var(--dsw-alias-label-primary); }
-.cb-empty-sub { font-size: 12px; line-height: 1.7; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); max-width: 320px; }
+
 .cb-empty-btn { margin-top: 4px; height: 28px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; }
 .cb-empty-btn:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
 
@@ -14395,14 +15028,31 @@ mark.df-hit[data-active="true"] {
 .cb-ic-sm { width: 13px; height: 13px; }
 .cb-list { position: relative; width: 240px; flex: none; min-height: 0; display: flex; flex-direction: column; overflow: visible; border-right: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1)); }
 .cb-search { margin: 12px 12px 4px; height: 30px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: var(--dsw-radius-sm, 8px); border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); font-size: 12px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
-.cb-list-item { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: var(--dsw-radius-sm, 8px); font-size: 12px; line-height: 1.35; color: var(--dsw-alias-label-secondary); }
+.cb-list-item {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--dsw-radius-sm, 8px);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--dsw-alias-label-secondary);
+}
 .cb-list-item:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
 .cb-list-item[data-active="true"] { background: var(--dsw-alias-bg-layer-1); box-shadow: 0 1px 2px rgba(0, 0, 0, .05); }
-.cb-list-doc { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+
 .cb-list-t { flex: 1; min-width: 0; }
 .cb-list-t b { display: block; font-weight: 500; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-list-item[data-active="true"] .cb-list-t b { font-weight: 600; }
-.cb-list-t small { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.cb-list-t small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+}
 .cb-doc { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--dsw-alias-bg-base); /* 边距统一由容器给（照素材库 .vp-doc 的做法，2026-11-18） */ padding: 12px 24px 16px;
   /* 兜底：子元素不许伸出中栏（下拉菜单已改 fixed，不受此裁剪影响） */ overflow: hidden; }
 /* 标题栏做成带边框的卡片（2026-11-23 大王要求）：
@@ -14417,7 +15067,7 @@ mark.df-hit[data-active="true"] {
 .cb-doc-title, .wbg-doc-title { position: relative; display: flex; align-items: center; gap: 10px; margin: 0; font-size: 23px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; color: var(--dsw-alias-label-primary); transition: color .12s ease; }
 .cb-doc-title::before, .wbg-doc-title::before { content: ""; flex: none; width: 4px; height: 22px; border-radius: 4px; }
 .cb-doc-title::before { background: var(--dsw-alias-state-warn-primary, var(--dsw-alias-brand-primary)); }
-.wbg-doc-title::before { background: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)); }
+
 .cb-doc-title[data-renamable="true"], .wbg-doc-title[data-renamable="true"] { cursor: text; }
 .cb-doc-title[data-renamable="true"]:hover, .wbg-doc-title[data-renamable="true"]:hover { color: var(--dsw-alias-brand-primary); }
 .cb-doc-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; /* 元信息要读，用 secondary */ color: var(--dsw-alias-label-secondary); }
@@ -14457,16 +15107,7 @@ mark.df-hit[data-active="true"] {
 .cb-prose p { margin: 0 0 16px; }
 .cb-prose h2 { margin: 24px 0 8px; font-size: 15px; font-weight: 650; line-height: 1.5; }
 .cb-prose .cb-quote { padding-left: 12px; border-left: 2px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); }
-.cb-doc-foot {
-  /*
-   * 页脚（2026-11-18 修「已保存被挡住」）：
-   * 左右归零 —— 边距由容器 .cb-doc 的 padding 提供（照素材库）。
-   * 原来这里又加 0 40px，与容器叠加成 64px，窄窗口时把「已保存」挤出可视区。
-   */
-  flex: none; height: 38px; display: flex; align-items: center; gap: 16px;
-  padding: 0; min-width: 0; border-top: 1px solid var(--dsw-alias-border-l1);
-  font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
-}
+
 .cb-doc-foot b { font-weight: 600; color: var(--dsw-alias-label-secondary); }
 /* 右对齐组可收缩（2026-11-18）：窄窗口时优先保留「已保存」，不撑破容器 */
 .cb-foot-right { margin-left: auto; flex: none; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -14474,7 +15115,19 @@ mark.df-hit[data-active="true"] {
 /* 左侧统计可压缩：窄时先截断它，保住「已保存」（2026-11-18） */
 .cb-doc-foot > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 兜底：任何情况下页脚内容不得伸出容器（否则会压到助手栏下面） */
-.cb-doc-foot { overflow: hidden; }
+.cb-doc-foot {
+  flex: none;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0;
+  min-width: 0;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  overflow: hidden;
+}
 .cb-foot-right .cb-ic { color: var(--dsw-alias-state-success-primary); }
 .cb-aside {
   width: 268px; flex: none; min-height: 0;
@@ -14579,21 +15232,16 @@ mark.df-hit[data-active="true"] {
  * 上一版只把形状改成圆形，颜色还是品牌蓝 —— 大王指出来了。
  * 截图里是薄荷绿，改用主题的 success 色（亮暗主题都跟随）。
  */
-.cb-send {
-  width: 26px;
-  height: 26px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--dsw-alias-state-success-primary);
-  color: var(--dsw-alias-label-inverse, var(--dsw-alias-bg-base));
-  transition: opacity .15s, transform .1s;
-}
+
 /* ── 素材库：三栏外壳（与文案台同一套观感）──────────────────────────────── */
-.vp-body { gap: 0; padding: 0; }
-.vp-tree { flex: 0 0 auto; display: flex; flex-direction: column; /* 2026-11-18：原来 overflow:hidden 会把「新建」下拉裁掉（大王截图：被阅读栏遮住）。
-     树面板 radius 是 0 不需要裁剪，所以放开；树内容的滚动由 .vp-treelist 自己管。 */ overflow: visible; border: 0; border-right: 1px solid var(--dsw-alias-border-l1); border-radius: 0; background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1)); padding: 0; position: relative; }
+.vp-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 0;
+  padding: 0;
+}
+
 /* .vp-libhead / .vp-libmark / .vp-libname 已删：
    左栏那条「库 / 工作台」标题行已移除，现在搜索框直接打头，
    与文案台 .cb-search、写作台 .wbg-search 一致。 */
@@ -14611,7 +15259,13 @@ mark.df-hit[data-active="true"] {
 /* 左栏拖动条（2026-11-26 大王说「做成可以拖动宽度的」）：拖动逻辑其实早就有，
    只是这条 4px 是全透明的，不 hover 根本看不见，看着像不能拖。
    现在常显一根 1px 细线，hover 时变 2px 品牌色，一眼看得出这里能拖。 */
-.vp-splitter { flex: 0 0 6px; position: relative; background: transparent; }
+.vp-splitter {
+  cursor: col-resize;
+  border-radius: 4px;
+  flex: 0 0 6px;
+  position: relative;
+  background: transparent;
+}
 .vp-splitter::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%); background: var(--dsw-alias-border-l1); }
 .vp-splitter:hover::before { width: 2px; background: var(--dsw-alias-brand-primary); }
 /* 右栏目录拖动条（2026-11-26）：6px 透明热区，hover 出一条品牌色竖线。
@@ -14624,15 +15278,32 @@ mark.df-hit[data-active="true"] {
  * 背景透明（纸面由 .dn-reader::before 画），无圆角。
  * 原来是 bg-base，暗色下与正文纸面(35,35,36)深浅不同，看着是两块。
  */
-.vp-doccol { background: transparent; border-radius: 0; }
-.vp-editor { border: 0; border-radius: 0; background: transparent; }
+.vp-doccol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: doccol;
+  background: transparent;
+  border-radius: 0;
+}
+.vp-editor {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
 .vp-doc { /* 缩小四周留白，让编辑/阅读区变大（2026-11-18 大王要求） */ padding: 12px 24px 16px; box-sizing: border-box; overflow: hidden; }
-.vp-docfoot { box-sizing: border-box; }
-.vp-dochead { padding-bottom: 8px; border-bottom: 0; }
-.vp-doctitle { font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
-.vp-titleinput { font-size: 18px; font-weight: 650; }
+
 .vp-docbar { min-height: 0; height: auto; padding: 0; margin: 0 0 2px; border-bottom: 0; }
-.vp-docfoot { flex: none; height: 38px; display: flex; align-items: center; gap: 16px; padding: 0 40px; border-top: 1px solid var(--dsw-alias-border-l1); font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+
 .vp-docfoot b { font-weight: 600; color: var(--dsw-alias-label-secondary); }
 /*
  * 2026-11-25 大王要求「素材库的目录最底下和阅读区的最底下这条线做齐平」。
@@ -14647,9 +15318,17 @@ mark.df-hit[data-active="true"] {
 /* 目录栏色条（2026-11-26 大王纠偏：色条属于右栏目录栏，不属于左栏文件树）。
    画在栏的左边缘（与阅读区交界处），和文案台 .cb-aside[data-split="true"] 同一套做法。
    宽度已由 inline style 的 tocW 决定，这里的 268px 只是首帧兜底。 */
-.vp-toc { flex: 0 0 268px; width: 268px; background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1)); box-shadow: inset 2px 0 0 0 var(--dsw-alias-brand-primary); }
-.vp-toc-head { padding: 12px 12px 8px; margin-bottom: 4px; }
-.vp-toc-title { font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--dsw-alias-label-primary); }
+.vp-toc {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--dsw-alias-border-l1);
+  overflow: hidden;
+  flex: 0 0 268px;
+  width: 268px;
+  background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1));
+  box-shadow: inset 2px 0 0 0 var(--dsw-alias-brand-primary);
+}
+
 .vp-toc-item { font-size: 12px; }
 .vp-tocrail { background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1)); box-shadow: inset 2px 0 0 0 var(--dsw-alias-brand-primary); }
 /* ── 写作台（三栏占位排版）─────────────────────────────────────────────── */
@@ -14699,7 +15378,7 @@ mark.df-hit[data-active="true"] {
 .wbg-vol-caret { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 .wbg-vol-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wbg-vol-n { flex: none; font-size: 11px; font-weight: 400; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
-.wbg-ch { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: var(--dsw-radius-sm, 8px); font-size: 12px; line-height: 1.35; color: var(--dsw-alias-label-secondary); }
+
 .wbg-ch:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
 .wbg-ch[data-active="true"] { background: var(--dsw-alias-bg-layer-2); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
 .wbg-ch-n { flex: none; font-family: 'Consolas', monospace; font-size: 10px; font-variant-numeric: tabular-nums; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
@@ -14783,7 +15462,17 @@ mark.df-hit[data-active="true"] {
 
 /* 卷/章可点（设定项的可点样式在上面「设定区三层」里） */
 .wbg-vol { cursor: pointer; }
-.wbg-ch { cursor: pointer; }
+.wbg-ch {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--dsw-radius-sm, 8px);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
 /* 未写的章（没有正文文件）看着是灰的，但仍可点（只是点了没反应） */
 
 /* 中栏空状态 */
@@ -14883,7 +15572,6 @@ mark.df-hit[data-active="true"] {
 /* 轻提示 */
 .wbg-toast { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); z-index: 70; max-width: 70%; padding: 6px 12px; border-radius: 8px; background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)); border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); font-size: 12px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 8px 24px rgba(0, 0, 0, .3); pointer-events: none; }
 
-
 .wbg-tb { height: 26px; min-width: 26px; padding: 0 8px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .wbg-tb[data-on="true"] { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: 0 1px 2px rgba(0, 0, 0, .07); }
 .wbg-tb-sep { width: 1px; height: 14px; margin: 0 4px; background: var(--dsw-alias-border-l2); }
@@ -14896,7 +15584,7 @@ mark.df-hit[data-active="true"] {
 @keyframes wbg-blink { 0%, 66% { opacity: 1; } 66.01%, 100% { opacity: 0; } }
 .wbg-doc-foot { flex: none; height: 38px; display: flex; align-items: center; gap: 16px; padding: 0 40px; border-top: 1px solid var(--dsw-alias-border-l1); font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 .wbg-doc-foot b { font-weight: 600; color: var(--dsw-alias-label-secondary); }
-.wbg-foot-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+
 .wbg-foot-right .wbg-ic { color: var(--dsw-alias-state-success-primary); }
 /* 右栏 268 */
 .wbg-aside-h .wbg-ic { color: var(--dsw-alias-label-secondary); }
@@ -14923,11 +15611,9 @@ mark.df-hit[data-active="true"] {
 .wbg-doc-head, .wbg-prose, .wbg-doc-foot, .wbg-doc > .vpb-bar, .wbg-edit-wrap {
   width: 100%; max-width: 760px; margin-left: auto; margin-right: auto;
 }
-.cb-toolbar, .wbg-toolbar { box-sizing: border-box; }
+
 /* 3. 工具条：窄了就横向滚，绝不裁掉后半段 */
-.cb-toolbar, .wbg-toolbar {
-  overflow-x: auto; overflow-y: hidden;
-}
+.cb-toolbar, .wbg-toolbar { box-sizing: border-box; overflow-x: auto; overflow-y: hidden; }
 .cb-toolbar::-webkit-scrollbar, .wbg-toolbar::-webkit-scrollbar { height: 4px; }
 .cb-toolbar::-webkit-scrollbar-thumb, .wbg-toolbar::-webkit-scrollbar-thumb {
   background: var(--dsw-alias-border-l2); border-radius: 4px;
@@ -14960,7 +15646,7 @@ mark.df-hit[data-active="true"] {
 }
 /* 7. 列表图标与两行文字对齐（原来垂直居中，飘在两行之间的空隙里）
       .wbg-set-ic 2026-11-24 移出这条：设定区改版后每行是单行，不再需要往下压 2px */
-.cb-list-doc { align-self: flex-start; margin-top: 2px; }
+.cb-list-doc { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); align-self: flex-start; margin-top: 2px; }
 /* ── 回收站板块（2026-11-16）：顶栏 ⟳ + 第四板块 .tb-* ─────────────────── */
 /* 1. 顶栏刷新：紧挨工作区选择器左侧，只吃主题 token */
 /* 顶栏最右的回收站入口：与 ⟳ 同尺寸的方按钮，当前在回收站时点亮 */
@@ -15004,7 +15690,6 @@ mark.df-hit[data-active="true"] {
 .tb-restore { flex: none; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 11px; white-space: nowrap; cursor: pointer; }
 .tb-restore:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
 .tb-restore:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
-
 
 /* ── 文档工具条美化（2026-11-16）：对齐文案台 .cb-toolbar 观感 ─────────────── */
 /* 整条：圆角描边 pill 容器。宽度 fit-content，窄了横向滚；有下拉展开时 overflow 放开
@@ -15079,22 +15764,39 @@ mark.df-hit[data-active="true"] {
  * 字数与状态是可选的，控件组一定要看得见。
  * 这里用 scroll 容器 + 子项 flex-shrink 的自然行为，再给状态文字设上限。
  */
-.vpb-state { max-width: 56px; }
-.vpb-droplabel { max-width: 84px; }
+
 /* 字数/状态可收缩：窄窗口先省略这两个，控件组保持 */
 /* 2026-11-18：字数只在文档底部显示。工具条不传字数时 span 是空的，
    :empty 选中它就隐藏，紧跟的竖分隔线也一起隐藏，避免留下孤零零的线 */
 .vpb-info:empty { display: none; }
 .vpb-info:empty + .vpb-sep { display: none; }
 
-.vpb-info { flex: 0 0 auto; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vpb-state { flex: 0 0 auto; white-space: nowrap; }
 .vpb-bar::-webkit-scrollbar { height: 0; display: none; }
 .vpb-bar::-webkit-scrollbar-thumb { background: var(--dsw-alias-border-l2); border-radius: 4px; }
 .vpb-bar :focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -1px; }
 /* 组内每个控件是 pill：26px 高、8px 内边距、4px 圆角、12.5px 字号 */
-.vpb-pill { flex: 0 0 auto; height: 26px; min-width: 26px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 2px; border: 0; border-radius: 4px; background: none; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; line-height: 1; white-space: nowrap; cursor: pointer; box-sizing: border-box; }
-.vpb-pill { transition: background .12s, color .12s; }
+
+.vpb-pill {
+  flex: 0 0 auto;
+  height: 26px;
+  min-width: 26px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: background .12s, color .12s;
+}
 .vpb-pill:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .vpb-pill[data-on="true"], .vpb-pill[data-open="true"] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
 .vpb-pill:disabled { opacity: .35; cursor: default; }
@@ -15105,10 +15807,13 @@ mark.df-hit[data-active="true"] {
 .vpb-ib-danger:hover { color: var(--dsw-alias-state-error-primary); }
 /* 文件信息 / 分组 / 竖分隔条（对齐 .cb-tb-sep） */
 .vpb-info {
-  flex: 0 0 auto; padding: 0 6px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: 96px;
+  flex: 0 0 auto;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11px;
-  /* 承载信息，用 secondary（对比度 6.79 ≥ 4.5） */
   color: var(--dsw-alias-label-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -15154,7 +15859,17 @@ mark.df-hit[data-active="true"] {
 .vpb-menu-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .vpb-menu-check { flex: none; width: 10px; font-size: 11px; color: var(--dsw-alias-brand-primary); }
 /* 保存状态文字：同 pill 文字样式，失败转红 */
-.vpb-state { flex: 0 0 auto; height: 26px; padding: 0 6px; display: inline-flex; align-items: center; font-size: 11px; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
+.vpb-state {
+  max-width: 56px;
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+}
 .vpb-state[data-state="saved"] { opacity: .72; }
 .vpb-state[data-state="saving"] { color: var(--dsw-alias-label-tertiary); }
 .vpb-state[data-state="error"] { color: var(--dsw-alias-state-error-primary); }/* ── 文件树排序下拉（2026-11-17）────────────────────────────────────────── */
@@ -15323,7 +16038,6 @@ mark.df-hit[data-active="true"] {
 .cb-sess-mitem-confirm { color: var(--dsw-alias-brand-primary); font-weight: 600; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); }
 .cb-sess-mitem-confirm:hover:not(:disabled) { color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); }
 
-
 .cb-sess-btn:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
 .cb-aside-err { flex: none; font-size: 11px; line-height: 1.6; color: var(--dsw-alias-state-error-primary); }
 /*
@@ -15384,7 +16098,19 @@ mark.df-hit[data-active="true"] {
 .cb-input-field { flex: 1; min-width: 0; border: 0; background: none; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; outline: none; padding: 0; }
 .cb-input-field::placeholder { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 .cb-input-field:disabled { opacity: .6; }
-.cb-send { border: 0; cursor: pointer; }
+.cb-send {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--dsw-alias-state-success-primary);
+  color: var(--dsw-alias-label-inverse, var(--dsw-alias-bg-base));
+  transition: opacity .15s, transform .1s;
+  border: 0;
+  cursor: pointer;
+}
 .cb-send:disabled { opacity: .45; cursor: default; }
 /* 模型座位：贴输入行左侧，弹出层向上开（输入行在底部，向下会被裁） */
 /*
@@ -15512,8 +16238,6 @@ mark.df-hit[data-active="true"] {
 }
 .cb-skill-link:hover { text-decoration: underline; }
 
-
-
 .cb-model-menu { position: absolute; right: 0; left: auto; bottom: calc(100% + 8px); z-index: 60; width: 288px; max-height: 340px; overflow-y: auto; padding: 6px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)); box-shadow: 0 12px 34px rgba(0, 0, 0, .3); }
 .cb-model-menu::-webkit-scrollbar { width: 7px; }
 .cb-model-menu::-webkit-scrollbar-thumb { background: var(--dsw-alias-border-l2); border-radius: 4px; }
@@ -15613,8 +16337,16 @@ mark.df-hit[data-active="true"] {
 /* ══ [Round 3 · 2026-11-27] UI / 布局 / 样式精细优化 ═════════════════════ */
 
 /* 1. 顶栏紧凑横向胶囊（1B）：压缩高度至 ~50px，三区色相分明 */
-.wb-header { padding: 8px 16px; gap: 10px; min-height: 50px; box-sizing: border-box; }
-.wb-switch { align-items: center; gap: 6px; }
+.wb-header {
+  flex: none;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  align-items: center;
+  padding: 8px 16px;
+  gap: 10px;
+  min-height: 50px;
+  box-sizing: border-box;
+}
+.wb-switch { display: flex; flex: none; align-items: center; gap: 6px; }
 .wb-sw {
   flex-direction: row;
   align-items: center;
@@ -15627,9 +16359,7 @@ mark.df-hit[data-active="true"] {
   background: transparent;
   transition: background .14s ease, border-color .14s ease, color .14s ease;
 }
-.wb-sw[data-board="write"] {
-  --wb-accent: var(--dsw-alias-state-done-primary, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)));
-}
+.wb-sw[data-board="write"] { --wb-accent: var(--dsw-alias-state-done-primary, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary))); }
 .wb-sw-icon {
   width: 17px;
   height: 17px;
@@ -15672,12 +16402,10 @@ mark.df-hit[data-active="true"] {
   font-weight: 650;
 }
 .wb-sw:focus-visible { outline: 2px solid var(--wb-accent); outline-offset: 1px; }
-.wb-sw:focus-visible .wb-sw-icon { outline: none; }
+.wb-sw:focus-visible .wb-sw-icon { outline-offset: 2px; outline: none; }
 
 /* 写作区文档标题色标同步顶栏「写作区」语义色 */
-.wbg-doc-title::before {
-  background: var(--dsw-alias-state-done-primary, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)));
-}
+.wbg-doc-title::before { background: var(--dsw-alias-state-done-primary, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary))); }
 
 /* 2. 阅读工具条极简底线（2B）：无外框，左右两端分置，历史菜单右对齐防裁切 */
 .vpb-bar,
@@ -15697,9 +16425,29 @@ mark.df-hit[data-active="true"] {
 .vpb-drop[data-align="right"] .vpb-menu { left: auto; right: 0; }
 
 /* 3. 素材区视觉统一：去双竖线、标题升级 3C、底栏左对齐、目录头对齐 */
-.vp-tree { border-right: 0; }
-.vp-tree.vp-tree-fold { border-right: 1px solid var(--dsw-alias-border-l1); }
-.vp-dochead { padding: 4px 0 4px; gap: 10px; }
+.vp-tree {
+  min-height: 0;
+  scrollbar-gutter: stable;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1));
+  padding: 0;
+  position: relative;
+  border-right: 0;
+}
+.vp-tree.vp-tree-fold { padding: 0; overflow: hidden; border-right: 1px solid var(--dsw-alias-border-l1); }
+.vp-dochead {
+  display: flex;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 0;
+  padding: 4px 0 4px;
+  gap: 10px;
+}
 .vp-doctitle {
   display: inline-flex;
   align-items: center;
@@ -15719,6 +16467,11 @@ mark.df-hit[data-active="true"] {
   background: var(--dsw-alias-brand-primary);
 }
 .vp-titleinput {
+  flex: 0 1 70%;
+  min-width: 140px;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  outline: none;
   font-size: 23px;
   font-weight: 700;
   line-height: 1.35;
@@ -15728,9 +16481,36 @@ mark.df-hit[data-active="true"] {
   border-radius: 4px;
   background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 60%, transparent);
 }
-.vp-docfoot { padding: 0 24px; }
-.vp-toc-head { height: 32px; box-sizing: border-box; padding: 0 10px 0 12px; margin-bottom: 4px; gap: 6px; }
-.vp-toc-title { flex: 0 1 auto; }
+.vp-docfoot {
+  box-sizing: border-box;
+  flex: none;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  padding: 0 24px;
+}
+.vp-toc-head {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 10px 0 12px;
+  margin-bottom: 4px;
+  gap: 6px;
+}
+.vp-toc-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--dsw-alias-label-primary);
+  flex: 0 1 auto;
+}
 .vp-toc-collapse { margin-left: auto; }
 
 /* 4. 文案区 / 写作区正文右侧滚动条留白 + 空态宽容度 + 写作区底栏裁切修复 */
@@ -15741,10 +16521,17 @@ mark.df-hit[data-active="true"] {
   padding-right: 18px;
   box-sizing: border-box;
 }
-.cb-empty-sub { max-width: 380px; }
+.cb-empty-sub { font-size: 12px; line-height: 1.7; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); max-width: 380px; }
 .wbg-doc-foot { padding: 0; box-sizing: border-box; overflow: hidden; }
 .wbg-doc-foot > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wbg-foot-right { flex: none; white-space: nowrap; }
+.wbg-foot-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  white-space: nowrap;
+}
 
 /* 5. 左栏细节统一：写作区章缩进修正、去多余横线、搜索清除键、折叠按钮等高 */
 .wbg-ch { padding: 6px 8px 6px 26px; }
@@ -15917,6 +16704,147 @@ body.dsh-resizing-y * {
 .md-line[data-kind="h4"], .md-read-h4, .dn-reader .vp-read .v-h4, .md-ctx-hbtn[data-h="4"] {
   color: var(--dsw-alias-state-business-primary, var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)));
 }
+/* ── 助手增强样式（2026-11-27：思考气泡 / 快捷指令 / 一键回流 / @引用） ── */
+.cb-thinking-box { display: flex; flex-direction: column; gap: 5px; }
+.cb-thinking-row { display: flex; align-items: center; gap: 7px; }
+.cb-thinking-dots { display: inline-flex; align-items: center; gap: 3px; }
+.cb-thinking-dots i { display: block; width: 5px; height: 5px; border-radius: 50%; background: var(--dsw-alias-brand-primary); animation: cb-pulse 1.2s infinite ease-in-out; }
+.cb-thinking-dots i:nth-child(2) { animation-delay: .2s; }
+.cb-thinking-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes cb-pulse { 0%, 80%, 100% { opacity: .28; transform: scale(.85); } 40% { opacity: 1; transform: scale(1); } }
+.cb-thinking-label { font-size: 11.5px; color: var(--dsw-alias-label-secondary); }
+.cb-thinking-reason { font-size: 11px; line-height: 1.5; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); border-left: 2px solid var(--dsw-alias-border-l2); padding-left: 7px; max-height: 66px; overflow: hidden; }
+.cb-msg-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; opacity: .78; transition: opacity .12s ease; }
+.cb-msg:hover .cb-msg-actions { opacity: 1; }
+.cb-msg-act { height: 20px; padding: 0 6px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 4px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 10.5px; cursor: pointer; }
+.cb-msg-act:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
+.cb-ptool { position: static; display: inline-flex; flex: none; }
+.cb-ptool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cb-ptool-btn:hover:not(:disabled), .cb-ptool-btn[aria-expanded='true'] {
+  border-color: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.cb-ptool-btn:disabled { opacity: .45; cursor: default; }
+.cb-ptool-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 80;
+  max-width: 100%;
+  box-sizing: border-box;
+  max-height: min(300px, calc(100vh - 160px));
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: var(--dsw-radius-sm, 8px);
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .28);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cb-ptool-item {
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cb-ptool-item:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+.cb-ptool-item:disabled { opacity: .45; cursor: default; }
+.cb-ptool-item strong { font-size: 12.5px; font-weight: 500; }
+.cb-ptool-item small { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); line-height: 1.35; }
+.cb-sess-sec { padding: 4px 8px 2px; font-size: 10.5px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.cb-sess-hlist { max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
+.cb-sess-mitem-cur { color: var(--dsw-alias-brand-primary); font-weight: 500; }
+.cb-sess-htitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.cb-sess-hmeta { flex: none; font-size: 10.5px; opacity: .7; margin-left: 8px; }
+.cb-msg-act:disabled { opacity: .4; cursor: default; }
+.cb-msg-act:disabled:hover { border-color: var(--dsw-alias-border-l1); color: var(--dsw-alias-label-secondary); }
+.cb-ctx-bar { display: flex; align-items: center; gap: 6px; margin: 6px 11px 0; padding: 4px 8px; border-radius: 6px; background: var(--dsw-alias-bg-layer-2); font-size: 11px; color: var(--dsw-alias-label-secondary); min-width: 0; }
+.cb-aside[data-split="false"] .cb-ctx-bar { margin: 6px 0 0; }
+.cb-ctx-bar[data-empty="true"] { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.cb-ctx-ic { flex: none; color: var(--dsw-alias-brand-primary); }
+.cb-ctx-bar[data-empty="true"] .cb-ctx-ic { color: inherit; opacity: .7; }
+.cb-ctx-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-ctx-text b { font-weight: 600; color: var(--dsw-alias-label-primary); }
+.cb-ctx-dirty { flex: none; padding: 0 5px; border-radius: 4px; font-size: 10px; color: var(--dsw-alias-state-warn-primary); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent); }
+.cb-send.cb-stop { background: var(--dsw-alias-state-error-primary, #e5484d); }
+.cb-stop-sq { display: block; width: 9px; height: 9px; border-radius: 4px; background: currentColor; }
+/* ── 统一确认弹层 ────────────────────────────────────────────────────────── */
+.wb-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, .42);
+  backdrop-filter: blur(2px);
+}
+.wb-confirm-card {
+  width: min(380px, calc(100vw - 32px));
+  padding: 18px 20px 16px;
+  border-radius: var(--dsw-radius-sm, 8px);
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .36);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.wb-confirm-msg { display: flex; flex-direction: column; gap: 6px; }
+.wb-confirm-title { font-size: 13.5px; font-weight: 600; line-height: 1.5; color: var(--dsw-alias-label-primary); }
+.wb-confirm-sub { font-size: 12px; line-height: 1.55; color: var(--dsw-alias-label-secondary); }
+.wb-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.wb-confirm-btn {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.wb-confirm-btn:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.wb-confirm-btn-primary {
+  border-color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base));
+}
+.wb-confirm-btn-primary:hover { filter: brightness(1.08); background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base)); }
+.wb-confirm-btn-danger {
+  border-color: var(--dsw-alias-state-error-primary, #e5484d);
+  background: var(--dsw-alias-state-error-primary, #e5484d);
+  color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base));
+}
+.wb-confirm-btn-danger:hover { filter: brightness(1.08); background: var(--dsw-alias-state-error-primary, #e5484d); color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base)); }
+
 `
 
     const appliedContexts = typeof WeakSet === 'function' ? new WeakSet() : null
