@@ -3352,6 +3352,32 @@ function useScrollMemo(bucket, selector, ready) {
       const embedded = props.embedded === true
       const [root, setRoot] = useState(typeof props.root === 'string' ? props.root : undefined)
       const [rootDraft, setRootDraft] = useState('')
+      const vaultConsoleOpen = embedded && props.consoleOpen === true
+      const setVaultConsoleOpen = (v) => { if (typeof props.onSetConsoleOpen === 'function') props.onSetConsoleOpen(Boolean(v)) }
+      const vaultAssistRef = useRef(null)
+      const [vaultAssistStatus, setVaultAssistStatus] = useState({ sessionId: '', busy: false, running: false, pendingInfo: null })
+      const [vaultSubagents, setVaultSubagents] = useState({ lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] })
+      const refreshVaultSubagents = async (sid) => {
+        const id = typeof sid === 'string' ? sid : vaultAssistStatus.sessionId
+        if (!id) { setVaultSubagents({ lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] }); return }
+        try {
+          const res = await vaultApiGet('/studio-subagents?session=' + encodeURIComponent(id))
+          if (res && typeof res === 'object') setVaultSubagents(res)
+        } catch {}
+      }
+      useEffect(() => {
+        if (!vaultConsoleOpen) return undefined
+        void refreshVaultSubagents(vaultAssistStatus.sessionId)
+        if (!vaultAssistStatus.sessionId) return undefined
+        const timer = setInterval(() => { void refreshVaultSubagents(vaultAssistStatus.sessionId) }, vaultAssistStatus.busy ? 1500 : 5000)
+        return () => clearInterval(timer)
+      }, [vaultConsoleOpen, vaultAssistStatus.sessionId, vaultAssistStatus.busy])
+      const dispatchVault = (promptText) => {
+        if (!vaultAssistRef.current || typeof vaultAssistRef.current.send !== 'function') { setMessage('素材助手尚未就绪'); return }
+        if (vaultAssistRef.current.isBusy && vaultAssistRef.current.isBusy()) { setMessage('素材助手正在处理上一条任务，请稍候'); return }
+        setMessage('已派发给素材助手，可切回素材区查看回复')
+        void vaultAssistRef.current.send(promptText)
+      }
       const [asideW, setAsideW] = useState(() => {
         try {
           const raw = Number(window.localStorage.getItem('dsh-notes:vaultAsideW'))
@@ -5734,7 +5760,7 @@ function useScrollMemo(bucket, selector, ready) {
             'div',
             {
               className: treeHidden ? 'vp-tree vp-tree-fold' : 'vp-tree',
-              style: { width: `${treeHidden ? 30 : treeWidth}px` },
+              style: vaultConsoleOpen ? { display: 'none' } : { width: `${treeHidden ? 30 : treeWidth}px` },
             },
             /* 收起态（2026-11-24 大王要求）：整条缩成 30px 窄栏，只留一个展开按钮。
                照抄文案区 .cb-list-fold 的做法，左右两侧观感一致。 */
@@ -6052,7 +6078,7 @@ function useScrollMemo(bucket, selector, ready) {
           ),
 
           /* 左栏收起时不渲染分隔线（没有可拖的东西了） */
-          treeHidden ? null : h('div', {
+          (vaultConsoleOpen || treeHidden) ? null : h('div', {
             className: 'vp-splitter',
             title: '拖动调整宽度',
             onMouseDown: (event) => {
@@ -6071,10 +6097,49 @@ function useScrollMemo(bucket, selector, ready) {
               document.addEventListener('mouseup', onUp)
             },
           }),
+          vaultConsoleOpen
+            ? h(BoardConsole, {
+              actionRef: vaultAssistRef,
+              onStatusChange: setVaultAssistStatus,
+              boardKey: 'vault',
+              boardTitle: '素材控制台',
+              flowTitle: '素材处理流程',
+              backLabel: '切回素材库',
+              showProjects: false,
+              assistantStatus: vaultAssistStatus,
+              subagentData: vaultSubagents,
+              onRefreshSubagents: () => void refreshVaultSubagents(),
+              onDispatch: dispatchVault,
+              onBackToEditor: () => setVaultConsoleOpen(false),
+              flash: (msg) => setMessage(msg),
+              steps: [
+                {
+                  key: 'v1', num: '1', title: '网页与浏览器资料搜集', target: '落盘至 素材/笔记/',
+                  actions: [
+                    { label: '浏览器/联网搜集资料', prompt: '请调用浏览器或联网工具搜集资料，提炼重点后保存到「素材/笔记/」目录下。请先问我要查什么主题。' },
+                  ],
+                },
+                {
+                  key: 'v2', num: '2', title: '笔记归类与提炼', target: '整理 素材/笔记/',
+                  actions: [
+                    { label: '整理当前素材笔记', prompt: '请读取我当前选中的素材内容（或先列出 素材/笔记/ 目录），帮我提炼结构化要点并归档。' },
+                  ],
+                },
+                {
+                  key: 'v3', num: '3', title: '多模态素材生成', target: '素材/图片 · 视频 · 音频',
+                  actions: [
+                    { label: '生成配图到 素材/图片/', prompt: '请根据我接下来的描述生成配图，并保存到「素材/图片/」目录下。请先问我画面要求。' },
+                  ],
+                },
+              ],
+            })
+            : null,
           h(
             'div',
             {
               className: 'dn-reader vp-doccol',
+              hidden: vaultConsoleOpen,
+              style: vaultConsoleOpen ? { display: 'none' } : undefined,
               /*
                * 2026-11-18：纸面上移到整个文档列（包住工具条 + 正文）。
                * 原来 .dn-reader 只包正文，工具条和标题行露出 bg-base，
@@ -6192,7 +6257,7 @@ function useScrollMemo(bucket, selector, ready) {
                   : null,
               ))
             : null,
-          embedded
+          (embedded && !vaultConsoleOpen)
             ? h(Splitter, {
               className: 'cb-split',
               width: asideW,
@@ -6223,7 +6288,7 @@ function useScrollMemo(bucket, selector, ready) {
                 onToggle: outlineCtx.onToggle,
                 onPick: (item) => jumpToOutline(item),
               }),
-              style: { width: asideW + 'px' },
+              style: vaultConsoleOpen ? { display: 'none' } : { width: asideW + 'px' },
               getContext: () => {
                 if (doc && openedFile) {
                   const text = typeof draft === 'string' && draft !== '' ? draft : (doc.text || '')
@@ -6583,6 +6648,18 @@ function useScrollMemo(bucket, selector, ready) {
         // Lucide book —— 写作台
         book: [
           'M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20',
+        ],
+        // Lucide sliders-horizontal —— 创作控制台
+        console: [
+          'M21 4h-7',
+          'M10 4H3',
+          'M21 12h-9',
+          'M8 12H3',
+          'M21 20h-5',
+          'M12 20H3',
+          'M14 2v4',
+          'M8 10v4',
+          'M16 18v4',
         ],
         // Lucide trash-2 —— 删除动作（右键菜单里的「删除」用）
         trash: [
@@ -7725,7 +7802,7 @@ function useScrollMemo(bucket, selector, ready) {
         const [root, setRoot] = useState(null)
         /** 顶栏 ⟳ 的计数器：+1 时由当前板块自己决定刷新什么。 */
         const [refreshTick, setRefreshTick] = useState(0)
-        const [writeConsoleOpen, setWriteConsoleOpen] = useState(false)
+        const [boardConsoleOpen, setBoardConsoleOpen] = useState({ vault: false, copy: false, write: false })
         // ── 顶栏工作区选择器 ──
         const [wsOpen, setWsOpen] = useState(false)
         const [wsDraft, setWsDraft] = useState('')
@@ -7821,70 +7898,50 @@ function useScrollMemo(bucket, selector, ready) {
               'nav',
               { className: 'wb-switch', role: 'tablist', 'aria-label': t('panel') },
               WORKBENCH_TABS.map((item) => {
-                if (item.id === 'write') {
-                  return h(
-                    'div',
-                    { key: 'write-group', className: 'wb-tab-group', 'data-active': tab === 'write' ? 'true' : 'false' },
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        role: 'tab',
-                        'aria-selected': tab === 'write' && !writeConsoleOpen ? 'true' : 'false',
-                        'data-active': tab === 'write' && !writeConsoleOpen,
-                        'data-board': 'write',
-                        className: 'wb-sw',
-                        title: t(item.descKey),
-                        onClick: () => {
-                          setTab('write')
-                          setWriteConsoleOpen(false)
-                          setMounted((prev) => (prev.write === true ? prev : { ...prev, write: true }))
-                        },
-                      },
-                      h(BoardIcon, { name: item.icon }),
-                      h('span', { className: 'wb-sw-label' }, t(item.labelKey)),
-                    ),
-                    h('i', { className: 'wb-tab-group-sep' }),
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        role: 'tab',
-                        'aria-selected': tab === 'write' && writeConsoleOpen ? 'true' : 'false',
-                        'data-active': tab === 'write' && writeConsoleOpen,
-                        'data-board': 'write',
-                        className: 'wb-sw wb-sw-sub',
-                        title: '1 主控 + 4 子智能体创作控制台与五步流程',
-                        onClick: () => {
-                          setTab('write')
-                          setWriteConsoleOpen(true)
-                          setMounted((prev) => (prev.write === true ? prev : { ...prev, write: true }))
-                        },
-                      },
-                      h(BoardIcon, { name: 'sparkle' }),
-                      h('span', { className: 'wb-sw-label' }, '控制台'),
-                    ),
-                  )
-                }
+                const isThisTab = tab === item.id
+                const isConOpen = boardConsoleOpen[item.id] === true
                 return h(
-                  'button',
-                  {
-                    key: item.id,
-                    type: 'button',
-                    role: 'tab',
-                    'aria-selected': tab === item.id ? 'true' : 'false',
-                    'data-active': tab === item.id,
-                    'data-board': item.id,
-                    className: 'wb-sw',
-                    title: t(item.descKey),
-                    onClick: () => {
-                      setTab(item.id)
-                      /* 记下「这个板块访问过」：之后它就常驻挂载，切走再切回来状态还在 */
-                      setMounted((prev) => (prev[item.id] === true ? prev : { ...prev, [item.id]: true }))
+                  'div',
+                  { key: item.id + '-group', className: 'wb-tab-group', 'data-active': isThisTab ? 'true' : 'false' },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      role: 'tab',
+                      'aria-selected': isThisTab && !isConOpen ? 'true' : 'false',
+                      'data-active': isThisTab && !isConOpen,
+                      'data-board': item.id,
+                      className: 'wb-sw',
+                      title: t(item.descKey),
+                      onClick: () => {
+                        setTab(item.id)
+                        setBoardConsoleOpen((prev) => ({ ...prev, [item.id]: false }))
+                        setMounted((prev) => (prev[item.id] === true ? prev : { ...prev, [item.id]: true }))
+                      },
                     },
-                  },
-                  h(BoardIcon, { name: item.icon }),
-                  h('span', { className: 'wb-sw-label' }, t(item.labelKey)),
+                    h(BoardIcon, { name: item.icon }),
+                    h('span', { className: 'wb-sw-label' }, t(item.labelKey)),
+                  ),
+                  h('i', { className: 'wb-tab-group-sep' }),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      role: 'tab',
+                      'aria-selected': isThisTab && isConOpen ? 'true' : 'false',
+                      'data-active': isThisTab && isConOpen,
+                      'data-board': item.id,
+                      className: 'wb-sw wb-sw-sub',
+                      title: t(item.labelKey) + ' · Agent 网络、流程与配置控制台',
+                      onClick: () => {
+                        setTab(item.id)
+                        setBoardConsoleOpen((prev) => ({ ...prev, [item.id]: true }))
+                        setMounted((prev) => (prev[item.id] === true ? prev : { ...prev, [item.id]: true }))
+                      },
+                    },
+                    h(BoardIcon, { name: 'console' }),
+                    h('span', { className: 'wb-sw-label' }, '控制台'),
+                  ),
                 )
               }),
             ),
@@ -7954,7 +8011,7 @@ function useScrollMemo(bucket, selector, ready) {
             h(
               'div',
               { className: 'wb-pane', hidden: tab !== 'vault' },
-              h(VaultPage, { t, ctx, embedded: true, root, refreshTick, onOpenTrash: () => setTab('trash') }),
+              h(VaultPage, { t, ctx, embedded: true, root, refreshTick, onOpenTrash: () => setTab('trash'), consoleOpen: boardConsoleOpen.vault, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, vault: Boolean(v) })) }),
             ),
             tab === 'trash' ? h(TrashBoard, { t, root, refreshTick }) : null,
             /*
@@ -7963,8 +8020,8 @@ function useScrollMemo(bucket, selector, ready) {
              * 打开的稿件、草稿、阅读/编辑模式、写作项目与章节全丢，只剩一个路径空壳。
              * 现在首次访问后不再卸载，只用 hidden 切显隐（素材区一直这么做）。
              */
-            mounted.copy ? h(CopyBoard, { t, ctx, root, refreshTick, hidden: tab !== 'copy' }) : null,
-            mounted.write ? h(WritingBoard, { t, ctx, root, refreshTick, hidden: tab !== 'write', consoleOpen: writeConsoleOpen, onSetConsoleOpen: setWriteConsoleOpen }) : null,
+            mounted.copy ? h(CopyBoard, { t, ctx, root, refreshTick, hidden: tab !== 'copy', consoleOpen: boardConsoleOpen.copy, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, copy: Boolean(v) })) }) : null,
+            mounted.write ? h(WritingBoard, { t, ctx, root, refreshTick, hidden: tab !== 'write', consoleOpen: boardConsoleOpen.write, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, write: Boolean(v) })) }) : null,
           ),
           h(ConfirmModal, { t }),
         )
@@ -8502,6 +8559,490 @@ function useScrollMemo(bucket, selector, ready) {
               },
               h('span', { className: 'cb-outline-t' }, item.label),
               item.meta ? h('span', { className: 'cb-outline-m' }, item.meta) : null)),
+          ),
+      )
+    }
+
+    /**
+     * 通用板块控制台（素材区 / 文案区 / 写作区共用）：
+     *   · 顶栏：创作控制台 | AGENT配置 | （写作区可选项目下拉） | 助手状态
+     *   · 总览：Agent 网络 + 创作流程（含切回编辑按钮） + 跨 Agent 协作事件
+     *   · AGENT配置：左栏 Agent 列表 + 右栏基础信息/预设提示词/挂载技能（含内容预览）/主控工具
+     */
+    function BoardConsole(props) {
+      const boardKey = props.boardKey || 'write'
+      const boardTitle = props.boardTitle || '创作控制台'
+      const backLabel = props.backLabel || '切回正文'
+      const showProjects = props.showProjects === true
+      const projects = Array.isArray(props.projects) ? props.projects : []
+      const activeProject = typeof props.activeProject === 'string' ? props.activeProject : ''
+      const projectLabel = props.projectLabel || ''
+      const steps = Array.isArray(props.steps) ? props.steps : []
+      const assistantStatus = props.assistantStatus || { sessionId: '', busy: false, running: false, pendingInfo: null }
+      const subagentData = props.subagentData || { lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] }
+      const [view, setView] = useState('overview')
+      const [eventFilter, setEventFilter] = useState('all')
+      const [expertsData, setExpertsData] = useState({ experts: [], availableSkills: [], availableTools: [] })
+      const [activeExpertId, setActiveExpertId] = useState('lead')
+      const [expertDraft, setExpertDraft] = useState(null)
+      const [expertSaving, setExpertSaving] = useState(false)
+      const [previewSkill, setPreviewSkill] = useState(null)
+
+      const loadExperts = async (preferId) => {
+        try {
+          const res = await vaultApiGet('/studio-experts?board=' + encodeURIComponent(boardKey))
+          if (!res || !Array.isArray(res.experts)) return
+          setExpertsData({
+            experts: res.experts,
+            availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : [],
+            availableTools: Array.isArray(res.availableTools) ? res.availableTools : [],
+          })
+          const targetId = preferId || activeExpertId || 'lead'
+          const found = res.experts.find((e) => e.id === targetId) || res.experts[0] || null
+          if (found) {
+            setActiveExpertId(found.id)
+            setExpertDraft({
+              ...found,
+              skills: Array.isArray(found.skills) ? [...found.skills] : [],
+              tools: Array.isArray(found.tools) ? [...found.tools] : [],
+              isNew: false,
+            })
+          }
+        } catch {}
+      }
+
+      useEffect(() => {
+        void loadExperts()
+      }, [boardKey])
+
+      const leadExpert = (expertsData.experts || []).find((e) => e && e.kind === 'lead')
+      const subExperts = (expertsData.experts || []).filter((e) => e && e.kind !== 'lead')
+      const liveByName = Object.fromEntries((subagentData.agents || []).map((a) => [a.name, a]))
+      const roster = subExperts.map((e) => {
+        const live = liveByName[e.id]
+        return {
+          id: e.id,
+          label: e.name,
+          role: e.role || e.id,
+          status: live ? live.status : 'unstarted',
+          lastSummary: live ? (live.lastSummary || '') : '',
+        }
+      })
+      const leadRunning = assistantStatus.busy || (subagentData.lead && subagentData.lead.active)
+      const runningCount = (leadRunning ? 1 : 0) + roster.filter((r) => r.status === 'running').length
+      const activeCount = (assistantStatus.sessionId ? 1 : 0) + roster.filter((r) => r.status !== 'unstarted').length
+      const statusTextOf = (st) => st === 'running' ? '运行中' : st === 'done' ? '已回报' : st === 'idle' ? '空闲' : '待命'
+      const allEvents = Array.isArray(subagentData.events) ? subagentData.events : []
+      const filteredEvents = eventFilter === 'all' ? allEvents : allEvents.filter((ev) => ev.kind === eventFilter)
+
+      const renderExpertsPanel = () => {
+        const list = expertsData.experts || []
+        const avail = expertsData.availableSkills || []
+        const availTools = expertsData.availableTools || []
+        const cur = expertDraft || (list[0] ? {
+          ...list[0],
+          skills: Array.isArray(list[0].skills) ? [...list[0].skills] : [],
+          tools: Array.isArray(list[0].tools) ? [...list[0].tools] : [],
+          isNew: false,
+        } : null)
+
+        const selectExpert = (exp) => {
+          setActiveExpertId(exp.id)
+          setPreviewSkill(null)
+          setExpertDraft({
+            ...exp,
+            skills: Array.isArray(exp.skills) ? [...exp.skills] : [],
+            tools: Array.isArray(exp.tools) ? [...exp.tools] : [],
+            isNew: false,
+          })
+        }
+        const startNewExpert = () => {
+          const newId = 'agent-' + boardKey + '-' + String(Date.now()).slice(-4)
+          setActiveExpertId(newId)
+          setPreviewSkill(null)
+          setExpertDraft({
+            id: newId,
+            name: '新建 Agent',
+            kind: 'subagent',
+            builtin: false,
+            role: '自定义专业子智能体',
+            persona: '你是「新建 Agent」（' + newId + '），由当前板块主控派发唤醒，只向主控汇报、不直接写盘。\n请在这里写明你的角色定位、思考原则与回报格式。',
+            skills: [],
+            tools: [],
+            isNew: true,
+          })
+        }
+        const toggleSkill = (skillName) => {
+          if (!cur) return
+          const has = (cur.skills || []).includes(skillName)
+          const nextSkills = has
+            ? cur.skills.filter((s) => s !== skillName)
+            : [...(cur.skills || []), skillName]
+          setExpertDraft({ ...cur, skills: nextSkills })
+        }
+        const toggleTool = (toolId) => {
+          if (!cur) return
+          const has = (cur.tools || []).includes(toolId)
+          const nextTools = has
+            ? cur.tools.filter((tId) => tId !== toolId)
+            : [...(cur.tools || []), toolId]
+          setExpertDraft({ ...cur, tools: nextTools })
+        }
+        const doSaveExpert = async () => {
+          if (!cur || expertSaving) return
+          setExpertSaving(true)
+          try {
+            const res = await vaultApiPost('/studio-experts', {
+              board: boardKey,
+              id: cur.id,
+              name: cur.name,
+              role: cur.role,
+              persona: cur.persona || '',
+              skills: cur.skills || [],
+              tools: cur.kind === 'lead' ? (cur.tools || []) : undefined,
+            })
+            if (res && Array.isArray(res.experts)) {
+              setExpertsData({
+                experts: res.experts,
+                availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
+                availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
+              })
+              const saved = res.expert || res.experts.find((e) => e.id === cur.id)
+              if (saved) {
+                setActiveExpertId(saved.id)
+                setExpertDraft({
+                  ...saved,
+                  skills: Array.isArray(saved.skills) ? [...saved.skills] : [],
+                  tools: Array.isArray(saved.tools) ? [...saved.tools] : [],
+                  isNew: false,
+                })
+              }
+            }
+            if (typeof props.flash === 'function') {
+              props.flash(cur.kind === 'lead' ? '主控预设已保存（增减工具需重启 DSH 生效）' : 'Agent 配置已保存，下一轮派发立即生效')
+            }
+          } catch (err) {
+            if (typeof props.flash === 'function') props.flash('保存失败：' + messageOf(err))
+          } finally {
+            setExpertSaving(false)
+          }
+        }
+        const doDeleteExpert = async () => {
+          if (!cur || cur.builtin || expertSaving) return
+          const ok = await confirmDialog('确定删除自定义 Agent「' + cur.name + '」？')
+          if (!ok) return
+          setExpertSaving(true)
+          try {
+            const res = await vaultApiPost('/studio-experts-delete', { board: boardKey, id: cur.id })
+            if (res && Array.isArray(res.experts)) {
+              setExpertsData({
+                experts: res.experts,
+                availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
+                availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
+              })
+              const first = res.experts[0] || null
+              setActiveExpertId(first ? first.id : '')
+              setExpertDraft(first ? {
+                ...first,
+                skills: Array.isArray(first.skills) ? [...first.skills] : [],
+                tools: Array.isArray(first.tools) ? [...first.tools] : [],
+                isNew: false,
+              } : null)
+            }
+            if (typeof props.flash === 'function') props.flash('已删除自定义 Agent')
+          } catch (err) {
+            if (typeof props.flash === 'function') props.flash('删除失败：' + messageOf(err))
+          } finally {
+            setExpertSaving(false)
+          }
+        }
+
+        const skillGroups = []
+        const seenGroups = new Map()
+        for (const sk of avail) {
+          const g = sk.group || '可用技能'
+          if (!seenGroups.has(g)) {
+            const arr = []
+            seenGroups.set(g, arr)
+            skillGroups.push([g, arr])
+          }
+          seenGroups.get(g).push(sk)
+        }
+
+        return h('div', { className: 'wbg-exp-wrap' },
+          h('aside', { className: 'wbg-exp-list' },
+            h('div', { className: 'wbg-exp-list-h' },
+              h('span', null, 'AGENT 列表'),
+              h('button', { type: 'button', className: 'wbg-crefresh', onClick: startNewExpert }, '+ 新建 Agent'),
+            ),
+            h('div', { className: 'wbg-exp-items' },
+              list.map((exp) => h('button', {
+                key: exp.id,
+                type: 'button',
+                className: 'wbg-exp-item',
+                'data-active': cur && cur.id === exp.id ? 'true' : 'false',
+                onClick: () => selectExpert(exp),
+              },
+                h('div', { className: 'wbg-exp-item-top' },
+                  h('strong', null, exp.name),
+                  h('span', { className: exp.kind === 'lead' ? 'wbg-exp-kind is-lead' : 'wbg-exp-kind' }, exp.kind === 'lead' ? '主控预设' : (exp.builtin ? '子智能体' : '自定义')),
+                ),
+                h('div', { className: 'wbg-exp-item-role' }, exp.role || exp.id),
+              )),
+            ),
+          ),
+          h('section', { className: 'wbg-exp-detail' },
+            !cur
+              ? h('div', { className: 'wbg-console-empty' }, '请从左侧选择一个 Agent 进行配置')
+              : h(Fragment, null,
+                h('div', { className: 'wbg-exp-sec' },
+                  h('div', { className: 'wbg-exp-sec-h' }, '基础信息'),
+                  h('div', { className: 'wbg-exp-form-row' },
+                    h('label', { className: 'wbg-exp-field' },
+                      h('span', null, 'Agent 名称'),
+                      h('input', {
+                        type: 'text',
+                        className: 'wbg-exp-input',
+                        value: cur.name || '',
+                        onChange: (e) => setExpertDraft({ ...cur, name: e.target.value }),
+                      }),
+                    ),
+                    h('label', { className: 'wbg-exp-field' },
+                      h('span', null, cur.isNew ? 'Agent ID（英文标识）' : 'Agent ID'),
+                      cur.isNew
+                        ? h('input', {
+                          type: 'text',
+                          className: 'wbg-exp-input',
+                          value: cur.id || '',
+                          onChange: (e) => setExpertDraft({ ...cur, id: e.target.value }),
+                        })
+                        : h('code', { className: 'wbg-exp-path' }, cur.id || ''),
+                    ),
+                  ),
+                  h('label', { className: 'wbg-exp-field' },
+                    h('span', null, '职责简介'),
+                    h('input', {
+                      type: 'text',
+                      className: 'wbg-exp-input',
+                      value: cur.role || '',
+                      placeholder: '一句话描述这个 Agent 负责什么工作',
+                      onChange: (e) => setExpertDraft({ ...cur, role: e.target.value }),
+                    }),
+                  ),
+                ),
+                h('div', { className: 'wbg-exp-sec' },
+                  h('div', { className: 'wbg-exp-sec-h' },
+                    h('span', null, cur.kind === 'lead' ? '预设提示词（主控 persona.prefix）' : '预设提示词（主控派发时注入）'),
+                    h('span', { className: 'wbg-exp-muted' }, cur.kind === 'lead' ? '写回 cordis.patch.yml' : '与技能分离，保存后下轮派发立即生效'),
+                  ),
+                  h('textarea', {
+                    className: 'wbg-exp-textarea',
+                    value: cur.persona || '',
+                    placeholder: '在这里配置该 Agent 的角色人设、边界与汇报格式…',
+                    onChange: (e) => setExpertDraft({ ...cur, persona: e.target.value }),
+                  }),
+                ),
+                h('div', { className: 'wbg-exp-sec' },
+                  h('div', { className: 'wbg-exp-sec-h' },
+                    h('span', null, '挂载技能（Skills）'),
+                    h('span', { className: 'wbg-exp-muted' }, '已挂载 ' + (cur.skills || []).length + ' 项 · 点击技能勾选，点「预览」查看正文'),
+                  ),
+                  skillGroups.length === 0
+                    ? h('div', { className: 'wbg-exp-muted' }, '当前板块暂无可用技能')
+                    : h('div', { className: 'wbg-exp-groups' },
+                      skillGroups.map(([gName, items]) => h('div', { key: gName, className: 'wbg-exp-group' },
+                        h('div', { className: 'wbg-exp-group-t' }, gName),
+                        h('div', { className: 'wbg-exp-avail' },
+                          items.map((sk) => {
+                            const on = (cur.skills || []).includes(sk.name)
+                            const isPrev = previewSkill && previewSkill.name === sk.name
+                            return h('div', { key: gName + ':' + sk.name, className: on ? 'wbg-skill-chip is-on' : 'wbg-skill-chip' },
+                              h('button', {
+                                type: 'button',
+                                className: 'wbg-skill-chip-main',
+                                title: sk.description || sk.path || sk.name,
+                                onClick: () => toggleSkill(sk.name),
+                              }, (on ? '✓ ' : '+ ') + sk.name),
+                              h('button', {
+                                type: 'button',
+                                className: isPrev ? 'wbg-skill-chip-prev is-open' : 'wbg-skill-chip-prev',
+                                title: '预览技能内容',
+                                onClick: () => setPreviewSkill(isPrev ? null : sk),
+                              }, isPrev ? '收起' : '预览'),
+                            )
+                          }),
+                        ),
+                      )),
+                    ),
+                  previewSkill
+                    ? h('div', { className: 'wbg-skill-preview' },
+                      h('div', { className: 'wbg-skill-preview-h' },
+                        h('strong', null, previewSkill.name),
+                        previewSkill.path ? h('code', null, previewSkill.path) : null,
+                        h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setPreviewSkill(null) }, '关闭预览'),
+                      ),
+                      h('pre', { className: 'wbg-skill-preview-body' }, previewSkill.content || previewSkill.description || '（无正文内容）'),
+                    )
+                    : null,
+                ),
+                cur.kind === 'lead'
+                  ? h('div', { className: 'wbg-exp-sec' },
+                    h('div', { className: 'wbg-exp-sec-h' },
+                      h('span', null, '挂载工具（Tools · 写入 cordis.patch.yml）'),
+                      h('span', { className: 'wbg-exp-muted' }, '增减工具后需重启 DSH 生效'),
+                    ),
+                    h('div', { className: 'wbg-exp-tools-grid' },
+                      availTools.map((tl) => {
+                        const checked = (cur.tools || []).includes(tl.id)
+                        return h('label', { key: tl.id, className: checked ? 'wbg-exp-tool is-on' : 'wbg-exp-tool' },
+                          h('input', {
+                            type: 'checkbox',
+                            checked,
+                            onChange: () => toggleTool(tl.id),
+                          }),
+                          h('div', { className: 'wbg-exp-tool-info' },
+                            h('strong', null, tl.label),
+                            h('span', null, tl.desc),
+                          ),
+                        )
+                      }),
+                    ),
+                  )
+                  : null,
+                h('div', { className: 'wbg-exp-foot' },
+                  h('button', {
+                    type: 'button',
+                    className: 'dn-btn dn-btn-primary',
+                    disabled: expertSaving,
+                    onClick: () => void doSaveExpert(),
+                  }, expertSaving ? '保存中…' : '保存配置'),
+                  !cur.builtin && !cur.isNew
+                    ? h('button', {
+                      type: 'button',
+                      className: 'dn-btn wbg-exp-del',
+                      disabled: expertSaving,
+                      onClick: () => void doDeleteExpert(),
+                    }, '删除 Agent')
+                    : null,
+                ),
+              ),
+          ),
+        )
+      }
+
+      return h('div', { className: 'wbg-console' },
+        h('div', { className: 'wbg-console-topbar' },
+          h('div', { className: 'wbg-console-top-l' },
+            h('button', {
+              type: 'button',
+              className: view === 'overview' ? 'wbg-console-top-title-btn is-active' : 'wbg-console-top-title-btn',
+              onClick: () => setView('overview'),
+            }, boardTitle),
+            h('button', {
+              type: 'button',
+              className: view === 'experts' ? 'wbg-console-navbtn is-active' : 'wbg-console-navbtn',
+              onClick: () => {
+                const next = view === 'experts' ? 'overview' : 'experts'
+                setView(next)
+                if (next === 'experts') void loadExperts()
+              },
+            }, 'AGENT配置'),
+            showProjects && projects.length > 0
+              ? h('select', {
+                className: 'wbg-console-select',
+                value: activeProject,
+                onChange: (event) => { if (typeof props.onSelectProject === 'function') props.onSelectProject(event.target.value) },
+              }, projects.map((item) => h('option', { key: item.path, value: item.path }, item.name)))
+              : null,
+          ),
+          h('div', { className: 'wbg-console-top-r' },
+            h('span', { className: leadRunning ? 'wbg-cpill is-run' : 'wbg-cpill' }, leadRunning ? '助手运行中…' : '助手空闲'),
+          ),
+        ),
+        view === 'experts'
+          ? renderExpertsPanel()
+          : h(Fragment, null,
+            h('div', { className: 'wbg-console-grid' },
+              h('section', { className: 'wbg-cpanel' },
+                h('div', { className: 'wbg-cpanel-h' },
+                  h('div', { className: 'wbg-cpanel-title' }, 'Agent 网络'),
+                  h('div', { className: 'wbg-cpanel-badges' },
+                    h('span', { className: 'wbg-cpill' }, '已激活 ' + activeCount),
+                    h('span', { className: runningCount > 0 ? 'wbg-cpill is-run' : 'wbg-cpill' }, '运行中 ' + runningCount),
+                    h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => { if (typeof props.onRefreshSubagents === 'function') props.onRefreshSubagents() } }, '刷新'),
+                  ),
+                ),
+                h('div', { className: 'wbg-net-lead', 'data-run': leadRunning ? 'true' : 'false' },
+                  h('div', { className: 'wbg-net-row' },
+                    h('span', { className: 'wbg-net-dot' }),
+                    h('strong', null, (leadExpert ? leadExpert.name : '主控助手') + (projectLabel ? ' · ' + projectLabel : '')),
+                    h('span', { className: 'wbg-net-tag' }, leadRunning ? (assistantStatus.pendingInfo && assistantStatus.pendingInfo.toolName ? '调用 ' + assistantStatus.pendingInfo.toolName : '运行中') : (assistantStatus.sessionId ? '空闲' : '未建会话')),
+                  ),
+                  h('div', { className: 'wbg-net-meta' }, assistantStatus.sessionId ? ('会话：' + assistantStatus.sessionId.slice(0, 12) + '… · ' + (leadExpert ? leadExpert.role : '')) : '点击右侧步骤按钮或发消息后自动绑定当前板块会话'),
+                ),
+                roster.length === 0
+                  ? h('div', { className: 'wbg-cevents-empty' }, '暂无自定义子智能体 —— 点击上方「AGENT配置」→「+ 新建 Agent」即可添加专属专家。')
+                  : h('div', { className: 'wbg-net-children' },
+                    roster.map((ag) => h('div', { key: ag.id, className: 'wbg-net-node', 'data-status': ag.status },
+                      h('div', { className: 'wbg-net-row' },
+                        h('span', { className: 'wbg-net-dot' }),
+                        h('strong', null, ag.label),
+                        h('span', { className: 'wbg-net-tag' }, statusTextOf(ag.status)),
+                      ),
+                      h('div', { className: 'wbg-net-meta' }, ag.lastSummary || ag.role),
+                    )),
+                  ),
+              ),
+              h('section', { className: 'wbg-cpanel' },
+                h('div', { className: 'wbg-cpanel-h' },
+                  h('div', { className: 'wbg-cpanel-title' }, props.flowTitle || '创作流程'),
+                  h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => { if (typeof props.onBackToEditor === 'function') props.onBackToEditor() } }, backLabel),
+                ),
+                h('div', { className: 'wbg-console-list' },
+                  steps.map((st) => h('div', { key: st.key, className: 'wbg-step-card' },
+                    h('div', { className: 'wbg-step-top' },
+                      h('span', { className: 'wbg-step-num' }, 'Step ' + st.num),
+                      h('strong', { className: 'wbg-step-name' }, st.title),
+                      st.target ? h('span', { className: 'wbg-step-target' }, st.target) : null,
+                      st.exists !== undefined
+                        ? (st.exists ? h('span', { className: 'wbg-step-badge' }, '已有') : h('span', { className: 'wbg-step-badge wbg-step-badge-empty' }, '待建'))
+                        : null,
+                    ),
+                    h('div', { className: 'wbg-step-actions' },
+                      (st.actions || []).map((act, idx) => h('button', {
+                        key: idx,
+                        type: 'button',
+                        className: 'dn-btn dn-btn-primary wbg-step-btn',
+                        disabled: assistantStatus.busy,
+                        onClick: () => { if (typeof props.onDispatch === 'function') props.onDispatch(act.prompt) },
+                      }, act.label)),
+                    ),
+                  )),
+                ),
+              ),
+            ),
+            h('section', { className: 'wbg-cpanel wbg-cevents' },
+              h('div', { className: 'wbg-cpanel-h' },
+                h('div', { className: 'wbg-cpanel-title' }, '跨 Agent 协作事件'),
+                h('div', { className: 'wbg-cpanel-badges' },
+                  [['all', '全部'], ['delegate', '委派'], ['message', '消息'], ['report', '回报']].map(([k, lbl]) => h('button', {
+                    key: k,
+                    type: 'button',
+                    className: eventFilter === k ? 'wbg-cpill is-run' : 'wbg-cpill',
+                    onClick: () => setEventFilter(k),
+                  }, lbl)),
+                ),
+              ),
+              filteredEvents.length === 0
+                ? h('div', { className: 'wbg-cevents-empty' }, '还没有跨 Agent 协作事件 —— 点击上方流程按钮派发任务后，主控与子智能体的委派/回报记录会实时显示在这里。')
+                : h('div', { className: 'wbg-cevents-list' },
+                  filteredEvents.map((ev, i) => h('div', { key: String(ev.seq) + '-' + i, className: 'wbg-cevent-row', 'data-kind': ev.kind },
+                    h('span', { className: 'wbg-cevent-kind' }, ev.kind === 'delegate' ? '委派' : ev.kind === 'message' ? '消息' : '回报'),
+                    h('strong', { className: 'wbg-cevent-agent' }, ev.agent),
+                    h('span', { className: 'wbg-cevent-txt' }, ev.text),
+                  )),
+                ),
+            ),
           ),
       )
     }
@@ -10481,6 +11022,32 @@ function useScrollMemo(bucket, selector, ready) {
         const [readerCfg, setReaderCfg] = useState({ fontSize: 14, font: '', line: 1.85, bg: '' })
         /* 排序 + 展开收起（2026-11-18） */
         const [copySort, setCopySort] = useState('name')
+        const copyConsoleOpen = props.consoleOpen === true
+        const setCopyConsoleOpen = (v) => { if (typeof props.onSetConsoleOpen === 'function') props.onSetConsoleOpen(Boolean(v)) }
+        const copyAssistRef = useRef(null)
+        const [copyAssistStatus, setCopyAssistStatus] = useState({ sessionId: '', busy: false, running: false, pendingInfo: null })
+        const [copySubagents, setCopySubagents] = useState({ lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] })
+        const refreshCopySubagents = async (sid) => {
+          const id = typeof sid === 'string' ? sid : copyAssistStatus.sessionId
+          if (!id) { setCopySubagents({ lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] }); return }
+          try {
+            const res = await vaultApiGet('/studio-subagents?session=' + encodeURIComponent(id))
+            if (res && typeof res === 'object') setCopySubagents(res)
+          } catch {}
+        }
+        useEffect(() => {
+          if (!copyConsoleOpen) return undefined
+          void refreshCopySubagents(copyAssistStatus.sessionId)
+          if (!copyAssistStatus.sessionId) return undefined
+          const timer = setInterval(() => { void refreshCopySubagents(copyAssistStatus.sessionId) }, copyAssistStatus.busy ? 1500 : 5000)
+          return () => clearInterval(timer)
+        }, [copyConsoleOpen, copyAssistStatus.sessionId, copyAssistStatus.busy])
+        const dispatchCopy = (promptText) => {
+          if (!copyAssistRef.current || typeof copyAssistRef.current.send !== 'function') { flash('文案助手尚未就绪'); return }
+          if (copyAssistRef.current.isBusy && copyAssistRef.current.isBusy()) { flash('文案助手正在处理上一条任务，请稍候'); return }
+          flash('已派发给文案助手，可切回文案区查看回复')
+          void copyAssistRef.current.send(promptText)
+        }
         /* 需求4：初始 n=1 触发一次全展开 —— 否则按钮显示「全部收起」但树是收起的 */
         const [expandSignal, setExpandSignal] = useState({ n: 0, mode: 'none' })
         /*
@@ -11328,12 +11895,12 @@ function useScrollMemo(bucket, selector, ready) {
             /* 命名行落点 + 点空白取消选中（2026-11-26） */
             rootPath: '文案',
             onClearPick: clearPick,
-            style: { width: (panelHidden ? 30 : listW) + 'px' },
+            style: copyConsoleOpen ? { display: 'none' } : { width: (panelHidden ? 30 : listW) + 'px' },
             panelHidden,
             onTogglePanel: () => setPanelHidden((hidden) => !hidden),
           }),
-          /* 左栏收起时不渲染分隔线（没有可拖的东西了） */
-          panelHidden ? null : h(Splitter, {
+          /* 左栏收起或控制台开启时不渲染分隔线 */
+          (copyConsoleOpen || panelHidden) ? null : h(Splitter, {
             className: 'cb-split',
             width: listW,
             applyWidth: setListW,
@@ -11373,7 +11940,42 @@ function useScrollMemo(bucket, selector, ready) {
                 }, '✕'),
               )
               : null,
-          h(CopyDoc, {
+          copyConsoleOpen
+            ? h(BoardConsole, {
+              boardKey: 'copy',
+              boardTitle: '文案控制台',
+              flowTitle: '文案创作流程',
+              backLabel: '切回正文',
+              showProjects: false,
+              assistantStatus: copyAssistStatus,
+              subagentData: copySubagents,
+              onRefreshSubagents: () => void refreshCopySubagents(),
+              onDispatch: dispatchCopy,
+              onBackToEditor: () => setCopyConsoleOpen(false),
+              flash,
+              steps: [
+                {
+                  key: 'c1', num: '1', title: '拆解与选题结构', target: doc ? doc.path : '文案/',
+                  actions: [
+                    { label: '短篇拆书分析', prompt: '请使用 copy-short-analyze 技能，拆解当前文案' + (doc ? '《' + (doc.title || vaultTitleOf(doc.path)) + '》（' + doc.path + '）' : '') + '的结构与情绪反转并输出拆书报告。' },
+                    { label: '优化文章结构', prompt: '请使用 copy-outline 技能，拆解当前文案' + (doc ? '《' + (doc.title || vaultTitleOf(doc.path)) + '》（' + doc.path + '）' : '') + '的逻辑结构并优化小标题与导语。' },
+                  ],
+                },
+                {
+                  key: 'c2', num: '2', title: '标题与开头钩子', target: '多角度备选标题',
+                  actions: [
+                    { label: '生成备选标题', prompt: '请使用 copy-title 技能，为当前文案' + (doc ? '《' + (doc.title || vaultTitleOf(doc.path)) + '》（' + doc.path + '）' : '') + '生成多角度备选标题与开头钩子。' },
+                  ],
+                },
+                {
+                  key: 'c3', num: '3', title: '润色与精简打磨', target: '保留原口吻精修',
+                  actions: [
+                    { label: '润色当前文案', prompt: '请使用 copy-polish 技能，润色当前文案' + (doc ? '《' + (doc.title || vaultTitleOf(doc.path)) + '》（' + doc.path + '）' : '') + '，直接输出可采纳正文。' },
+                  ],
+                },
+              ],
+            })
+            : h(CopyDoc, {
             t,
             reader: readerCfg,
             /* 阅读设置回调（2026-11-18）：交给 ReaderBar，往上反映到 readerCfg */
@@ -11427,8 +12029,8 @@ function useScrollMemo(bucket, selector, ready) {
               onAfterBlur: () => { void save(true) },
             }),
           }),
-          /* 正文 | 助手 分隔线（2026-11-18 可拖宽） */
-          h(Splitter, {
+          /* 正文 | 助手 分隔线（控制台单面板模式下隐藏） */
+          copyConsoleOpen ? null : h(Splitter, {
             className: 'cb-split',
             width: asideW,
             applyWidth: setAsideW,
@@ -11444,6 +12046,8 @@ function useScrollMemo(bucket, selector, ready) {
             ctx: props.ctx,
             root,
             /* 板块标记：让文案台用自己独立的会话（2026-11-18 隔离） */
+            actionRef: copyAssistRef,
+            onStatusChange: setCopyAssistStatus,
             boardKey: 'copy',
             titleKey: 'copyAssistant',
             placeholderKey: 'copyAssistantInput',
@@ -11566,7 +12170,7 @@ function useScrollMemo(bucket, selector, ready) {
                 if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' })
               },
             }),
-            style: { width: asideW + 'px' },
+            style: copyConsoleOpen ? { display: 'none' } : { width: asideW + 'px' },
           }),
         )
       }
@@ -13971,485 +14575,79 @@ function useScrollMemo(bucket, selector, ready) {
             dir: 'right',
           }),
           consoleOpen
-            ? (() => {
-              if (!project) {
-                return h('div', { className: 'wbg-console' },
-                  h('div', { className: 'wbg-console-empty' },
-                    h('div', null, '当前还没有选中的写作项目。'),
-                    projects.length > 0
-                      ? h('div', { style: { marginTop: '12px', display: 'inline-flex', gap: '8px', alignItems: 'center' } },
-                        projects.map((item) => h('button', {
-                          key: item.path,
-                          type: 'button',
-                          className: 'dn-btn dn-btn-primary',
-                          onClick: () => void loadProject(item.path),
-                        }, '打开《' + item.name + '》')),
-                      )
-                      : h('button', { type: 'button', className: 'dn-btn', style: { marginTop: '12px' }, onClick: () => setConsoleOpen(false) }, '返回写作区新建项目'),
-                  ),
-                )
-              }
-              const pName = project.title || project.name
-              const pDir = project.path
-              const settingsList = Array.isArray(project.settings) ? project.settings : []
-              const charsList = Array.isArray(project.characters) ? project.characters : []
-              const volsList = Array.isArray(project.volumes) ? project.volumes : []
-              const totalChapters = volsList.reduce((acc, v) => acc + (Array.isArray(v.chapters) ? v.chapters.length : 0), 0)
-              const hasSettingPrefix = (prefix) => settingsList.some((s) => typeof s.name === 'string' && s.name.startsWith(prefix))
-              const confirmed = pipelineState && pipelineState.confirmed ? pipelineState.confirmed : {}
-              const toggleConfirm = async (stepKey) => {
-                const next = { confirmed: { ...confirmed, [stepKey]: !confirmed[stepKey] } }
-                setPipelineState(next)
-                const progPath = pDir.replace(/[\\/]+$/, '') + '/设定/00-创作进度.json'
-                try {
-                  await vaultApiPost('/file', { path: progPath, content: JSON.stringify(next, null, 2) })
-                } catch {}
-              }
-              const liveByName = Object.fromEntries((subagentData.agents || []).map((a) => [a.name, a]))
-              const subExperts = (expertsData.experts || []).filter((e) => e && e.kind !== 'lead')
-              const rosterBase = subExperts.length > 0
-                ? subExperts.map((e) => ({ id: e.id, label: e.name, role: e.role || e.id }))
-                : [
-                  { id: 'agent-outline', label: '大纲/设定官', role: '立意·总纲·卷章纲·设定审稿' },
-                  { id: 'agent-character', label: '人物官', role: '人物档案·OOC与对白审稿' },
-                  { id: 'agent-writer', label: '主笔', role: '单章正文初稿与局部精修' },
-                  { id: 'agent-critic', label: '技巧审稿官', role: '冲突·悬念钩子·逻辑质检' },
-                ]
-              const roster = rosterBase.map((item) => {
-                const live = liveByName[item.id]
-                return {
-                  ...item,
-                  status: live ? live.status : 'unstarted',
-                  calls: live ? (live.calls || 0) : 0,
-                  lastSummary: live ? (live.lastSummary || '') : '',
-                }
-              })
-              const leadRunning = assistantStatus.busy || (subagentData.lead && subagentData.lead.active)
-              const runningCount = (leadRunning ? 1 : 0) + roster.filter((r) => r.status === 'running').length
-              const activeCount = (assistantStatus.sessionId ? 1 : 0) + roster.filter((r) => r.status !== 'unstarted').length
-              const statusTextOf = (st) => st === 'running' ? '运行中' : st === 'done' ? '已回报' : st === 'idle' ? '空闲' : '待命'
-              const allEvents = Array.isArray(subagentData.events) ? subagentData.events : []
-              const filteredEvents = eventFilter === 'all' ? allEvents : allEvents.filter((ev) => ev.kind === eventFilter)
-              const steps = [
-                {
-                  key: 'step1', num: '1', title: '立意与定位', target: '设定/00-立意与定位.md',
-                  exists: hasSettingPrefix('00-立意'),
-                  actions: [{ label: '派设定官起草立意', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第1步：立意与定位】。请在当前会话内通过 subagent 派发命名为 agent-outline 的子智能体（让其先读取 skills/write-agents/agent-outline/SKILL.md）起草立意与定位，等它回报后由你汇总给我确认，确认前不要写盘。' }],
-                },
-                {
-                  key: 'step2', num: '2', title: '一句话故事 + 总纲与人物', target: '设定/01-总纲.md + 人物/',
-                  exists: hasSettingPrefix('01-总纲') || charsList.length > 0,
-                  actions: [{ label: '派设定官+人物官出总纲与人设', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第2步：一句话故事 + 总纲与核心人物】。请在当前会话内并行派发 agent-outline（开头必含一句话故事）和 agent-character 子智能体，等两者回报后汇总给我确认，确认前不要写盘。' }],
-                },
-                {
-                  key: 'step3', num: '3', title: '单卷卷纲（每次 1 卷）', target: '设定/02-卷纲-*.md',
-                  exists: hasSettingPrefix('02-卷纲'),
-                  actions: [{ label: '派设定官出本卷卷纲', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第3步：单卷卷纲】。请在当前会话内派发 agent-outline 只起草当前这一卷的卷纲（只出1卷），回报后由你汇总给我确认后再落盘。' }],
-                },
-                {
-                  key: 'step4', num: '4', title: '滚动章纲（每次 5 章）', target: '设定/03-章纲-*.md',
-                  exists: hasSettingPrefix('03-章纲'),
-                  actions: [{ label: '派设定官+技巧官出 5 章细纲', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第4步：滚动章纲】。请先派发 agent-outline 一次只出接下来 5 章细纲，再派发 agent-critic 检查冲突与钩子，汇总给我确认后再落盘。' }],
-                },
-                {
-                  key: 'step5', num: '5', title: '单章正文与三方会审', target: volsList.length + ' 卷 / ' + totalChapters + ' 章',
-                  exists: totalChapters > 0,
-                  actions: [
-                    { label: '派主笔写 1 章 + 三方会审', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第5步：单章正文】。先读齐总纲、本卷卷纲、对应章纲、出场人物卡与 设定/99-前情与伏笔.md，派发 agent-writer 写 1 章初稿，随后并行派发 agent-outline、agent-character、agent-critic 三方只读审稿，把初稿与《三方会诊单》汇总给我确认。' },
-                    { label: '三方会审当前章', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》当前章节' + (file ? '「' + (file.title || file.name) + '」（' + file.path + '）' : '') + '，并行派发 agent-outline、agent-character、agent-critic 只读审稿，汇总《三方会诊单》给我，不要直接修改文件。' },
-                    { label: '定稿更新前情', prompt: '请加载 write-pipeline 技能，确认项目《' + pName + '》当前章节定稿，并行派发 agent-outline 与 agent-character 提取本章摘要、伏笔与人物状态变化，回报后由你用 doclib_write 更新 设定/99-前情与伏笔.md 与相关人物卡。' },
-                  ],
-                },
-              ]
-              return h('div', { className: 'wbg-console' },
-                h('div', { className: 'wbg-console-topbar' },
-                  h('div', { className: 'wbg-console-top-l' },
-                    h('button', {
-                      type: 'button',
-                      className: consoleView === 'overview' ? 'wbg-console-top-title-btn is-active' : 'wbg-console-top-title-btn',
-                      onClick: () => setConsoleView('overview'),
-                    }, '创作控制台'),
-                    h('button', {
-                      type: 'button',
-                      className: consoleView === 'experts' ? 'wbg-console-navbtn is-active' : 'wbg-console-navbtn',
-                      onClick: () => {
-                        const next = consoleView === 'experts' ? 'overview' : 'experts'
-                        setConsoleView(next)
-                        if (next === 'experts') void loadExperts()
-                      },
-                    }, 'AGENT配置'),
-                    projects.length > 0
-                      ? h('select', {
-                        className: 'wbg-console-select',
-                        value: activeProject,
-                        onChange: (event) => void loadProject(event.target.value),
-                      }, projects.map((item) => h('option', { key: item.path, value: item.path }, item.name)))
-                      : null,
-                  ),
-                  h('div', { className: 'wbg-console-top-r' },
-                    h('span', { className: leadRunning ? 'wbg-cpill is-run' : 'wbg-cpill' }, leadRunning ? '助手运行中…' : '助手空闲'),
-                  ),
-                ),
-                consoleView === 'experts'
-                  ? (() => {
-                    const list = expertsData.experts || []
-                    const avail = expertsData.availableSkills || []
-                    const availTools = expertsData.availableTools || []
-                    const cur = expertDraft || (list[0] ? {
-                      ...list[0],
-                      skills: Array.isArray(list[0].skills) ? [...list[0].skills] : [],
-                      tools: Array.isArray(list[0].tools) ? [...list[0].tools] : [],
-                      isNew: false,
-                    } : null)
-                    const selectExpert = (exp) => {
-                      setActiveExpertId(exp.id)
-                      setExpertDraft({
-                        ...exp,
-                        skills: Array.isArray(exp.skills) ? [...exp.skills] : [],
-                        tools: Array.isArray(exp.tools) ? [...exp.tools] : [],
-                        isNew: false,
-                      })
-                    }
-                    const startNewExpert = () => {
-                      const newId = 'agent-custom-' + String(Date.now()).slice(-4)
-                      setActiveExpertId(newId)
-                      setExpertDraft({
-                        id: newId,
-                        name: '新建 Agent',
-                        kind: 'subagent',
-                        builtin: false,
-                        role: '自定义专业子智能体',
-                        persona: '你是「新建 Agent」（' + newId + '），由写作台主控派发唤醒，只向主控汇报、不直接写盘。\n请在这里写明你的角色定位、思考原则与回报格式。',
-                        skills: [],
-                        tools: [],
-                        isNew: true,
-                      })
-                    }
-                    const toggleSkill = (skillName) => {
-                      if (!cur) return
-                      const has = (cur.skills || []).includes(skillName)
-                      const nextSkills = has
-                        ? cur.skills.filter((s) => s !== skillName)
-                        : [...(cur.skills || []), skillName]
-                      setExpertDraft({ ...cur, skills: nextSkills })
-                    }
-                    const toggleTool = (toolId) => {
-                      if (!cur) return
-                      const has = (cur.tools || []).includes(toolId)
-                      const nextTools = has
-                        ? cur.tools.filter((tId) => tId !== toolId)
-                        : [...(cur.tools || []), toolId]
-                      setExpertDraft({ ...cur, tools: nextTools })
-                    }
-                    const doSaveExpert = async () => {
-                      if (!cur || expertSaving) return
-                      setExpertSaving(true)
-                      try {
-                        const res = await vaultApiPost('/studio-experts', {
-                          id: cur.id,
-                          name: cur.name,
-                          role: cur.role,
-                          persona: cur.persona || '',
-                          skills: cur.skills || [],
-                          tools: cur.kind === 'lead' ? (cur.tools || []) : undefined,
-                        })
-                        if (res && Array.isArray(res.experts)) {
-                          setExpertsData({
-                            experts: res.experts,
-                            availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
-                            availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
-                          })
-                          const saved = res.expert || res.experts.find((e) => e.id === cur.id)
-                          if (saved) {
-                            setActiveExpertId(saved.id)
-                            setExpertDraft({
-                              ...saved,
-                              skills: Array.isArray(saved.skills) ? [...saved.skills] : [],
-                              tools: Array.isArray(saved.tools) ? [...saved.tools] : [],
-                              isNew: false,
-                            })
-                          }
-                        }
-                        flash(cur.kind === 'lead' ? '主控预设已保存（增减工具需重启 DSH 生效）' : 'Agent 配置已保存，下一轮派发立即生效')
-                      } catch (err) {
-                        flash('保存失败：' + messageOf(err))
-                      } finally {
-                        setExpertSaving(false)
-                      }
-                    }
-                    const doDeleteExpert = async () => {
-                      if (!cur || cur.builtin || expertSaving) return
-                      const ok = await confirmDialog('确定删除自定义 Agent「' + cur.name + '」？')
-                      if (!ok) return
-                      setExpertSaving(true)
-                      try {
-                        const res = await vaultApiPost('/studio-experts-delete', { id: cur.id })
-                        if (res && Array.isArray(res.experts)) {
-                          setExpertsData({
-                            experts: res.experts,
-                            availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
-                            availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
-                          })
-                          const first = res.experts[0] || null
-                          setActiveExpertId(first ? first.id : '')
-                          setExpertDraft(first ? {
-                            ...first,
-                            skills: Array.isArray(first.skills) ? [...first.skills] : [],
-                            tools: Array.isArray(first.tools) ? [...first.tools] : [],
-                            isNew: false,
-                          } : null)
-                        }
-                        flash('已删除自定义 Agent')
-                      } catch (err) {
-                        flash('删除失败：' + messageOf(err))
-                      } finally {
-                        setExpertSaving(false)
-                      }
-                    }
-                    const skillGroups = []
-                    const seenGroups = new Map()
-                    for (const sk of avail) {
-                      const g = sk.group || '可用技能'
-                      if (!seenGroups.has(g)) {
-                        const arr = []
-                        seenGroups.set(g, arr)
-                        skillGroups.push([g, arr])
-                      }
-                      seenGroups.get(g).push(sk)
-                    }
-                    return h('div', { className: 'wbg-exp-wrap' },
-                      /* 左栏：AGENT 列表 */
-                      h('aside', { className: 'wbg-exp-list' },
-                        h('div', { className: 'wbg-exp-list-h' },
-                          h('span', null, 'AGENT 列表'),
-                          h('button', { type: 'button', className: 'wbg-crefresh', onClick: startNewExpert }, '+ 新建 Agent'),
-                        ),
-                        h('div', { className: 'wbg-exp-items' },
-                          list.map((exp) => h('button', {
-                            key: exp.id,
-                            type: 'button',
-                            className: 'wbg-exp-item',
-                            'data-active': cur && cur.id === exp.id ? 'true' : 'false',
-                            onClick: () => selectExpert(exp),
-                          },
-                            h('div', { className: 'wbg-exp-item-top' },
-                              h('strong', null, exp.name),
-                              h('span', { className: exp.kind === 'lead' ? 'wbg-exp-kind is-lead' : 'wbg-exp-kind' }, exp.kind === 'lead' ? '主控预设' : (exp.builtin ? '子智能体' : '自定义')),
-                            ),
-                            h('div', { className: 'wbg-exp-item-role' }, exp.role || exp.id),
-                          )),
-                        ),
-                      ),
-                      /* 右栏：预设提示词、挂载技能、主控工具（独立分区） */
-                      h('section', { className: 'wbg-exp-detail' },
-                        !cur
-                          ? h('div', { className: 'wbg-console-empty' }, '请从左侧选择一个 Agent 进行配置')
-                          : h(Fragment, null,
-                            /* 区块 1：基础信息 */
-                            h('div', { className: 'wbg-exp-sec' },
-                              h('div', { className: 'wbg-exp-sec-h' }, '基础信息'),
-                              h('div', { className: 'wbg-exp-form-row' },
-                                h('label', { className: 'wbg-exp-field' },
-                                  h('span', null, 'Agent 名称'),
-                                  h('input', {
-                                    type: 'text',
-                                    className: 'wbg-exp-input',
-                                    value: cur.name || '',
-                                    onChange: (e) => setExpertDraft({ ...cur, name: e.target.value }),
-                                  }),
-                                ),
-                                h('label', { className: 'wbg-exp-field' },
-                                  h('span', null, cur.isNew ? 'Agent ID（英文标识）' : 'Agent ID'),
-                                  cur.isNew
-                                    ? h('input', {
-                                      type: 'text',
-                                      className: 'wbg-exp-input',
-                                      value: cur.id || '',
-                                      onChange: (e) => setExpertDraft({ ...cur, id: e.target.value }),
-                                    })
-                                    : h('code', { className: 'wbg-exp-path' }, cur.id || ''),
-                                ),
-                              ),
-                              h('label', { className: 'wbg-exp-field' },
-                                h('span', null, '职责简介'),
-                                h('input', {
-                                  type: 'text',
-                                  className: 'wbg-exp-input',
-                                  value: cur.role || '',
-                                  placeholder: '一句话描述这个 Agent 负责什么工作',
-                                  onChange: (e) => setExpertDraft({ ...cur, role: e.target.value }),
-                                }),
-                              ),
-                            ),
-                            /* 区块 2：预设提示词（Persona） */
-                            h('div', { className: 'wbg-exp-sec' },
-                              h('div', { className: 'wbg-exp-sec-h' },
-                                h('span', null, cur.kind === 'lead' ? '预设提示词（write-assistant persona.prefix）' : '预设提示词（主控派发时注入）'),
-                                h('span', { className: 'wbg-exp-muted' }, cur.kind === 'lead' ? '写回 cordis.patch.yml' : '与技能分离，保存后下轮派发立即生效'),
-                              ),
-                              h('textarea', {
-                                className: 'wbg-exp-textarea',
-                                value: cur.persona || '',
-                                placeholder: '在这里配置该 Agent 的角色人设、边界与汇报格式…',
-                                onChange: (e) => setExpertDraft({ ...cur, persona: e.target.value }),
-                              }),
-                            ),
-                            /* 区块 3：挂载技能（直接从已有可用技能勾选） */
-                            h('div', { className: 'wbg-exp-sec' },
-                              h('div', { className: 'wbg-exp-sec-h' },
-                                h('span', null, '挂载技能（Skills）'),
-                                h('span', { className: 'wbg-exp-muted' }, '已挂载 ' + (cur.skills || []).length + ' 项 · 直接点击下方已有技能即可挂载/取消'),
-                              ),
-                              skillGroups.length === 0
-                                ? h('div', { className: 'wbg-exp-muted' }, '未扫描到可用技能')
-                                : h('div', { className: 'wbg-exp-groups' },
-                                  skillGroups.map(([gName, items]) => h('div', { key: gName, className: 'wbg-exp-group' },
-                                    h('div', { className: 'wbg-exp-group-t' }, gName),
-                                    h('div', { className: 'wbg-exp-avail' },
-                                      items.map((sk) => {
-                                        const on = (cur.skills || []).includes(sk.name)
-                                        return h('button', {
-                                          key: gName + ':' + sk.name,
-                                          type: 'button',
-                                          className: on ? 'wbg-cpill is-run' : 'wbg-cpill',
-                                          title: sk.description || sk.path || sk.name,
-                                          onClick: () => toggleSkill(sk.name),
-                                        }, (on ? '✓ ' : '+ ') + sk.name)
-                                      }),
-                                    ),
-                                  )),
-                                ),
-                            ),
-                            /* 区块 4（仅主控预设）：挂载工具 */
-                            cur.kind === 'lead'
-                              ? h('div', { className: 'wbg-exp-sec' },
-                                h('div', { className: 'wbg-exp-sec-h' },
-                                  h('span', null, '挂载工具（Tools · 写入 cordis.patch.yml）'),
-                                  h('span', { className: 'wbg-exp-muted' }, '增减工具后需重启 DSH 生效'),
-                                ),
-                                h('div', { className: 'wbg-exp-tools-grid' },
-                                  availTools.map((tl) => {
-                                    const checked = (cur.tools || []).includes(tl.id)
-                                    return h('label', { key: tl.id, className: checked ? 'wbg-exp-tool is-on' : 'wbg-exp-tool' },
-                                      h('input', {
-                                        type: 'checkbox',
-                                        checked,
-                                        onChange: () => toggleTool(tl.id),
-                                      }),
-                                      h('div', { className: 'wbg-exp-tool-info' },
-                                        h('strong', null, tl.label),
-                                        h('span', null, tl.desc),
-                                      ),
-                                    )
-                                  }),
-                                ),
-                              )
-                              : null,
-                            h('div', { className: 'wbg-exp-foot' },
-                              h('button', {
-                                type: 'button',
-                                className: 'dn-btn dn-btn-primary',
-                                disabled: expertSaving,
-                                onClick: () => void doSaveExpert(),
-                              }, expertSaving ? '保存中…' : '保存配置'),
-                              !cur.builtin && !cur.isNew
-                                ? h('button', {
-                                  type: 'button',
-                                  className: 'dn-btn wbg-exp-del',
-                                  disabled: expertSaving,
-                                  onClick: () => void doDeleteExpert(),
-                                }, '删除 Agent')
-                                : null,
-                            ),
-                          ),
-                      ),
-                    )
-                  })()
-                  : h(Fragment, null,
-                    h('div', { className: 'wbg-console-grid' },
-                  /* 左上：Agent 网络（参考监控卡片） */
-                  h('section', { className: 'wbg-cpanel' },
-                    h('div', { className: 'wbg-cpanel-h' },
-                      h('div', { className: 'wbg-cpanel-title' }, 'Agent 网络'),
-                      h('div', { className: 'wbg-cpanel-badges' },
-                        h('span', { className: 'wbg-cpill' }, '已激活 ' + activeCount),
-                        h('span', { className: runningCount > 0 ? 'wbg-cpill is-run' : 'wbg-cpill' }, '运行中 ' + runningCount),
-                        h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => void refreshSubagents() }, '刷新'),
-                      ),
-                    ),
-                    h('div', { className: 'wbg-net-lead', 'data-run': leadRunning ? 'true' : 'false' },
-                      h('div', { className: 'wbg-net-row' },
-                        h('span', { className: 'wbg-net-dot' }),
-                        h('strong', null, '写作助手（主控） · ' + pName),
-                        h('span', { className: 'wbg-net-tag' }, leadRunning ? (assistantStatus.pendingInfo && assistantStatus.pendingInfo.toolName ? '调用 ' + assistantStatus.pendingInfo.toolName : '运行中') : (assistantStatus.sessionId ? '空闲' : '未建会话')),
-                      ),
-                      h('div', { className: 'wbg-net-meta' }, assistantStatus.sessionId ? ('会话：' + assistantStatus.sessionId.slice(0, 12) + '… · 唯一写盘与汇总') : '点击右侧步骤按钮或发消息后自动绑定当前项目会话'),
-                    ),
-                    h('div', { className: 'wbg-net-children' },
-                      roster.map((ag) => h('div', { key: ag.id, className: 'wbg-net-node', 'data-status': ag.status },
-                        h('div', { className: 'wbg-net-row' },
-                          h('span', { className: 'wbg-net-dot' }),
-                          h('strong', null, ag.label),
-                          h('span', { className: 'wbg-net-tag' }, statusTextOf(ag.status)),
-                        ),
-                        h('div', { className: 'wbg-net-meta' }, ag.lastSummary || ag.role),
-                      )),
-                    ),
-                  ),
-                  /* 右上：五步流程推进 */
-                  h('section', { className: 'wbg-cpanel' },
-                    h('div', { className: 'wbg-cpanel-h' },
-                      h('div', { className: 'wbg-cpanel-title' }, '五步创作流程'),
-                      h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setConsoleOpen(false) }, '切回正文'),
-                    ),
-                    h('div', { className: 'wbg-console-list' },
-                      steps.map((st) => h('div', { key: st.key, className: 'wbg-step-card', 'data-done': confirmed[st.key] ? 'true' : 'false' },
-                        h('div', { className: 'wbg-step-top' },
-                          h('span', { className: 'wbg-step-num' }, 'Step ' + st.num),
-                          h('strong', { className: 'wbg-step-name' }, st.title),
-                          h('span', { className: 'wbg-step-target' }, st.target),
-                          st.exists ? h('span', { className: 'wbg-step-badge' }, '已有') : h('span', { className: 'wbg-step-badge wbg-step-badge-empty' }, '待建'),
-
-                        ),
-                        h('div', { className: 'wbg-step-actions' },
-                          st.actions.map((act, idx) => h('button', {
-                            key: idx,
-                            type: 'button',
-                            className: 'dn-btn dn-btn-primary wbg-step-btn',
-                            disabled: assistantStatus.busy,
-                            onClick: () => dispatchToAssistant(act.prompt),
-                          }, act.label)),
-                        ),
-                      )),
-                    ),
-                  ),
-                ),
-                /* 底部：跨 Agent 协作事件 */
-                h('section', { className: 'wbg-cpanel wbg-cevents' },
-                  h('div', { className: 'wbg-cpanel-h' },
-                    h('div', { className: 'wbg-cpanel-title' }, '跨 Agent 协作事件'),
-                    h('div', { className: 'wbg-cpanel-badges' },
-                      [['all', '全部'], ['delegate', '委派'], ['message', '消息'], ['report', '回报']].map(([k, lbl]) => h('button', {
-                        key: k,
+            ? (!project
+              ? h('div', { className: 'wbg-console' },
+                h('div', { className: 'wbg-console-empty' },
+                  h('div', null, '当前还没有选中的写作项目。'),
+                  projects.length > 0
+                    ? h('div', { style: { marginTop: '12px', display: 'inline-flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' } },
+                      projects.map((item) => h('button', {
+                        key: item.path,
                         type: 'button',
-                        className: eventFilter === k ? 'wbg-cpill is-run' : 'wbg-cpill',
-                        onClick: () => setEventFilter(k),
-                      }, lbl)),
-                    ),
-                  ),
-                  filteredEvents.length === 0
-                    ? h('div', { className: 'wbg-cevents-empty' }, '还没有跨 Agent 协作事件 —— 点击上方流程按钮派发任务后，主控与子智能体的委派/回报记录会实时显示在这里。')
-                    : h('div', { className: 'wbg-cevents-list' },
-                      filteredEvents.map((ev, i) => h('div', { key: String(ev.seq) + '-' + i, className: 'wbg-cevent-row', 'data-kind': ev.kind },
-                        h('span', { className: 'wbg-cevent-kind' }, ev.kind === 'delegate' ? '委派' : ev.kind === 'message' ? '消息' : '回报'),
-                        h('strong', { className: 'wbg-cevent-agent' }, ev.agent),
-                        h('span', { className: 'wbg-cevent-txt' }, ev.text),
-                      )),
-                    ),
+                        className: 'dn-btn dn-btn-primary',
+                        onClick: () => void loadProject(item.path),
+                      }, '打开《' + item.name + '》')),
+                    )
+                    : h('button', { type: 'button', className: 'dn-btn', style: { marginTop: '12px' }, onClick: () => setConsoleOpen(false) }, '切回正文新建项目'),
                 ),
-                  ),
               )
-            })()
+              : (() => {
+                const pName = project.title || project.name
+                const pDir = project.path
+                const settingsList = Array.isArray(project.settings) ? project.settings : []
+                const charsList = Array.isArray(project.characters) ? project.characters : []
+                const volsList = Array.isArray(project.volumes) ? project.volumes : []
+                const totalChapters = volsList.reduce((acc, v) => acc + (Array.isArray(v.chapters) ? v.chapters.length : 0), 0)
+                const hasSettingPrefix = (prefix) => settingsList.some((s) => typeof s.name === 'string' && s.name.startsWith(prefix))
+                return h(BoardConsole, {
+                  boardKey: 'write',
+                  boardTitle: '创作控制台',
+                  flowTitle: '五步创作流程',
+                  backLabel: '切回正文',
+                  showProjects: true,
+                  projects,
+                  activeProject,
+                  projectLabel: pName,
+                  onSelectProject: (p) => void loadProject(p),
+                  assistantStatus,
+                  subagentData,
+                  onRefreshSubagents: () => void refreshSubagents(),
+                  onDispatch: dispatchToAssistant,
+                  onBackToEditor: () => setConsoleOpen(false),
+                  flash,
+                  steps: [
+                    {
+                      key: 'step1', num: '1', title: '立意与定位', target: '设定/00-立意与定位.md',
+                      exists: hasSettingPrefix('00-立意'),
+                      actions: [{ label: '派设定官起草立意', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第1步：立意与定位】。请在当前会话内通过 subagent 派发命名为 agent-outline 的子智能体起草立意与定位，等它回报后由你汇总给我确认，确认前不要写盘。' }],
+                    },
+                    {
+                      key: 'step2', num: '2', title: '一句话故事 + 总纲与人物', target: '设定/01-总纲.md + 人物/',
+                      exists: hasSettingPrefix('01-总纲') || charsList.length > 0,
+                      actions: [{ label: '派设定官+人物官出总纲与人设', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第2步：一句话故事 + 总纲与核心人物】。请在当前会话内并行派发 agent-outline（开头必含一句话故事）和 agent-character 子智能体，等两者回报后汇总给我确认，确认前不要写盘。' }],
+                    },
+                    {
+                      key: 'step3', num: '3', title: '单卷卷纲（每次 1 卷）', target: '设定/02-卷纲-*.md',
+                      exists: hasSettingPrefix('02-卷纲'),
+                      actions: [{ label: '派设定官出本卷卷纲', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第3步：单卷卷纲】。请在当前会话内派发 agent-outline 只起草当前这一卷的卷纲（只出1卷），回报后由你汇总给我确认后再落盘。' }],
+                    },
+                    {
+                      key: 'step4', num: '4', title: '滚动章纲（每次 5 章）', target: '设定/03-章纲-*.md',
+                      exists: hasSettingPrefix('03-章纲'),
+                      actions: [{ label: '派设定官+技巧官出 5 章细纲', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第4步：滚动章纲】。请先派发 agent-outline 一次只出接下来 5 章细纲，再派发 agent-critic 检查冲突与钩子，汇总给我确认后再落盘。' }],
+                    },
+                    {
+                      key: 'step5', num: '5', title: '单章正文与三方会审', target: volsList.length + ' 卷 / ' + totalChapters + ' 章',
+                      exists: totalChapters > 0,
+                      actions: [
+                        { label: '派主笔写 1 章 + 三方会审', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第5步：单章正文】。先读齐总纲、本卷卷纲、对应章纲、出场人物卡与 设定/99-前情与伏笔.md，派发 agent-writer 写 1 章初稿，随后并行派发 agent-outline、agent-character、agent-critic 三方只读审稿，把初稿与《三方会诊单》汇总给我确认。' },
+                        { label: '三方会审当前章', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》当前章节' + (file ? '「' + (file.title || file.name) + '」（' + file.path + '）' : '') + '，并行派发 agent-outline、agent-character、agent-critic 只读审稿，汇总《三方会诊单》给我，不要直接修改文件。' },
+                        { label: '定稿更新前情', prompt: '请加载 write-pipeline 技能，确认项目《' + pName + '》当前章节定稿，并行派发 agent-outline 与 agent-character 提取本章摘要、伏笔与人物状态变化，回报后由你用 doclib_write 更新 设定/99-前情与伏笔.md 与相关人物卡。' },
+                      ],
+                    },
+                  ],
+                })
+              })())
             : h(WritingDoc, {
             t,
             reader: readerCfg,
@@ -17267,7 +17465,17 @@ mark.df-hit[data-active="true"] {
 .wbg-cpanel-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wbg-cpanel-title { font-size: 13px; font-weight: 700; }
 .wbg-cpanel-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.wbg-cpill { font-size: 11px; padding: 2px 8px; border-radius: 50%; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
+.wbg-cpill { font-size: 11px; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
+.wbg-skill-chip { display: inline-flex; align-items: stretch; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; overflow: hidden; }
+.wbg-skill-chip.is-on { border-color: var(--dsw-alias-state-success-primary); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 10%, transparent); }
+.wbg-skill-chip-main { border: none; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 12px; padding: 4px 9px; cursor: pointer; }
+.wbg-skill-chip.is-on .wbg-skill-chip-main { color: var(--dsw-alias-state-success-primary); font-weight: 600; }
+.wbg-skill-chip-prev { border: none; border-left: 1px solid var(--dsw-alias-border-l2); background: color-mix(in srgb, var(--dsw-alias-label-secondary) 8%, transparent); color: var(--dsw-alias-label-secondary); font-size: 11px; padding: 4px 7px; cursor: pointer; }
+.wbg-skill-chip-prev:hover, .wbg-skill-chip-prev.is-open { color: var(--dsw-alias-label-primary); background: color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent); }
+.wbg-skill-preview { border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; background: var(--dsw-alias-bg-layer-2); overflow: hidden; margin-top: 4px; }
+.wbg-skill-preview-h { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--dsw-alias-border-l2); font-size: 12px; }
+.wbg-skill-preview-h code { font-size: 11px; color: var(--dsw-alias-label-secondary); margin-right: auto; }
+.wbg-skill-preview-body { margin: 0; padding: 10px 12px; max-height: 220px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.55; color: var(--dsw-alias-label-primary); }
 .wbg-cpill.is-run { border-color: var(--dsw-alias-state-success-primary); color: var(--dsw-alias-state-success-primary); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent); }
 .wbg-crefresh { font-size: 11px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 .wbg-crefresh:hover { color: var(--dsw-alias-label-primary); }

@@ -835,8 +835,19 @@ export async function listWriteProjects(root) {
       scenes += rows.length
       words += rows.reduce((sum, row2) => sum + row2.words, 0)
     }
+    let displayName = item.name
+    if (hasProjectFile) {
+      try {
+        const pText = await readProjectFile(absolute)
+        const pMeta = splitFrontMatter(pText).meta
+        if (typeof pMeta['书名'] === 'string' && pMeta['书名'].trim() !== '') {
+          displayName = pMeta['书名'].trim()
+        }
+      } catch {}
+    }
     projects.push({
-      name: item.name,
+      name: displayName,
+      folderName: item.name,
       path: `${WRITE_DIR}/${item.name}`,
       hasProjectFile,
       scenes,

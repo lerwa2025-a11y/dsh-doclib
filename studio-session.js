@@ -208,8 +208,8 @@ export async function sendToSession(ctx, options) {
   if (sessionId === '') throw new Error('no-session')
   if (text.trim() === '') throw new Error('empty-text')
   let header = buildContextHeader(board, context)
-  if (board === 'write') {
-    const agentBlock = await getWriteDispatchContext().catch(() => '')
+  if (board === 'write' || board === 'copy' || board === 'vault') {
+    const agentBlock = await getWriteDispatchContext(board).catch(() => '')
     if (agentBlock) {
       if (header.includes('<!-- dsh-ctx:end -->')) {
         header = header.replace('<!-- dsh-ctx:end -->', agentBlock + '\n<!-- dsh-ctx:end -->', 1)

@@ -880,36 +880,45 @@ export function apply(ctx) {
                 return
               }
 
-              /* 创作控制台：AGENT 配置（主控与子智能体的预设提示词、挂载技能与主控工具） */
+              /* 创作控制台：AGENT 配置（按板块隔离：write / copy / vault） */
               if (route === '/studio-experts' || route === '/studio-experts-delete') {
+                const body = req.method === 'POST' ? JSON.parse(await readBody(req, BODY_LIMIT)) : null
+                const board = (body && typeof body.board === 'string' && body.board) || query.get('board') || 'write'
                 let workshopSkills = []
-                try {
-                  const host = req.headers && typeof req.headers.host === 'string' ? req.headers.host : ''
-                  if (host !== '') {
-                    const upstream = await fetch('http://' + host + '/skill-workshop/catalog', {
-                      headers: { accept: 'application/json' },
-                    })
-                    if (upstream.ok) {
-                      const shaped = shapeCatalog(await upstream.json())
-                      const flat = Array.isArray(shaped && shaped.flat) ? shaped.flat : []
-                      workshopSkills = flat
-                        .filter((s) => s && typeof s.name === 'string' && s.name.trim() !== '')
-                        .map((s) => ({ name: s.name.trim(), group: '全局可用技能', description: s.description || '' }))
+                if (board === 'vault') {
+                  try {
+                    const host = req.headers && typeof req.headers.host === 'string' ? req.headers.host : ''
+                    if (host !== '') {
+                      const upstream = await fetch('http://' + host + '/skill-workshop/catalog', {
+                        headers: { accept: 'application/json' },
+                      })
+                      if (upstream.ok) {
+                        const rawCat = await upstream.json()
+                        const shaped = shapeCatalog(rawCat)
+                        const flat = Array.isArray(shaped && shaped.flat) ? shaped.flat : []
+                        workshopSkills = flat
+                          .filter((s) => s && typeof s.name === 'string' && s.name.trim() !== '')
+                          .map((s) => ({
+                            name: s.name.trim(),
+                            group: '全局可用技能',
+                            description: s.description || '',
+                            path: s.path || '',
+                            content: typeof s.body === 'string' ? s.body : (s.description ? `# ${s.name}\n\n${s.description}` : ''),
+                          }))
+                      }
                     }
-                  }
-                } catch {}
+                  } catch {}
+                }
                 if (route === '/studio-experts' && req.method === 'GET') {
-                  sendJson(res, 200, await listExperts(workshopSkills))
+                  sendJson(res, 200, await listExperts(board, workshopSkills))
                   return
                 }
                 if (route === '/studio-experts' && req.method === 'POST') {
-                  const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                  sendJson(res, 200, await saveExpert(body, workshopSkills))
+                  sendJson(res, 200, await saveExpert({ ...body, board }, workshopSkills))
                   return
                 }
                 if (route === '/studio-experts-delete' && req.method === 'POST') {
-                  const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                  sendJson(res, 200, await deleteExpert(body && body.id, workshopSkills))
+                  sendJson(res, 200, await deleteExpert(body && body.id, board, workshopSkills))
                   return
                 }
               }
