@@ -180,3 +180,132 @@ export async function readHistory(ctx, options) {
 
   return { messages, more, pending }
 }
+
+
+/**
+ * 读取当前主控会话的子智能体状态与跨 Agent 协作事件（用于创作控制台实时展示）。
+ */
+export async function readSubagentActivity(ctx, options) {
+  const service = queryOf(ctx)
+  const sessionId = options && options.sessionId
+  if (typeof sessionId !== 'string' || sessionId === '') {
+    return { lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] }
+  }
+
+  const snapshot = await service.readSession(sessionId)
+  const events = Array.isArray(snapshot && snapshot.events) ? snapshot.events : []
+  const pending = extractPending(events)
+
+  const agentsMap = new Map()
+  const callToAgent = new Map()
+  const collabEvents = []
+
+  const safeParse = (val) => {
+    if (val && typeof val === 'object') return val
+    if (typeof val !== 'string') return {}
+    try { return JSON.parse(val) } catch { return {} }
+  }
+
+  const upsertAgent = (name, patch) => {
+    if (!name || typeof name !== 'string') return
+    const prev = agentsMap.get(name) || { name, status: 'idle', lastSummary: '', calls: 0 }
+    agentsMap.set(name, { ...prev, ...patch })
+  }
+
+  const sorted = events
+    .filter((ev) => ev && typeof ev.seq === 'number')
+    .sort((a, b) => a.seq - b.seq)
+
+  for (const ev of sorted) {
+    if (ev.type === 'subagent/start') {
+      const d = ev.data || {}
+      const name = String(d.name || d.agent || d.sessionId || '').trim()
+      if (name) {
+        upsertAgent(name, { status: 'running', lastSeq: ev.seq })
+        collabEvents.push({ seq: ev.seq, kind: 'delegate', agent: name, text: '已拉起子智能体 ' + name })
+      }
+      continue
+    }
+    if (ev.type === 'subagent/end') {
+      const d = ev.data || {}
+      const name = String(d.name || d.agent || d.sessionId || '').trim()
+      if (name) {
+        upsertAgent(name, { status: 'done', lastSeq: ev.seq })
+        collabEvents.push({ seq: ev.seq, kind: 'report', agent: name, text: name + ' 已完成并回报主控' })
+      }
+      continue
+    }
+    if (ev.type === 'tool/call') {
+      const d = ev.data || {}
+      const toolName = String(d.name || d.toolName || '')
+      const callId = String(d.id || d.callId || '')
+      const args = safeParse(d.arguments || d.input)
+      if (toolName === 'subagent' || toolName === 'subagent_fork') {
+        const name = String(args.name || args.agent || args.role || 'subagent').trim()
+        const task = String(args.task || args.prompt || args.message || '').trim()
+        const brief = task.length > 90 ? task.slice(0, 90) + '…' : task
+        upsertAgent(name, { status: 'running', lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
+        if (callId) callToAgent.set(callId, { name, kind: 'delegate' })
+        collabEvents.push({ seq: ev.seq, kind: 'delegate', agent: name, text: brief || ('委派任务给 ' + name) })
+      } else if (toolName === 'send_message') {
+        const name = String(args.agent || args.agent_id || '').trim()
+        const msg = String(args.message || '').trim()
+        const brief = msg.length > 90 ? msg.slice(0, 90) + '…' : msg
+        if (name) {
+          upsertAgent(name, { status: 'running', lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
+          if (callId) callToAgent.set(callId, { name, kind: 'message' })
+          collabEvents.push({ seq: ev.seq, kind: 'message', agent: name, text: brief || ('向 ' + name + ' 发送消息') })
+        }
+      }
+      continue
+    }
+    if (ev.type === 'tool/result') {
+      const d = ev.data || {}
+      const callId = String(d.id || d.callId || d.toolCallId || '')
+      const mapped = callId ? callToAgent.get(callId) : undefined
+      if (mapped && mapped.name) {
+        const rawText = typeof d.content === 'string' ? d.content : textOfContent(d.content)
+        const brief = rawText.length > 100 ? rawText.slice(0, 100) + '…' : rawText
+        upsertAgent(mapped.name, { status: 'done', lastSummary: brief || (agentsMap.get(mapped.name) && agentsMap.get(mapped.name).lastSummary) || '', lastSeq: ev.seq })
+        collabEvents.push({ seq: ev.seq, kind: 'report', agent: mapped.name, text: brief || (mapped.name + ' 返回结果') })
+      }
+      continue
+    }
+    if (ev.type === 'assistant/message') {
+      const content = ev.data && ev.data.message ? ev.data.message.content : (ev.data && ev.data.content)
+      if (!Array.isArray(content)) continue
+      for (const block of content) {
+        if (!block || block.type !== 'tool-call') continue
+        const toolName = String(block.name || '')
+        const callId = String(block.id || '')
+        if (callId && callToAgent.has(callId)) continue
+        const args = safeParse(block.arguments || block.input)
+        if (toolName === 'subagent' || toolName === 'subagent_fork') {
+          const name = String(args.name || args.agent || args.role || 'subagent').trim()
+          const task = String(args.task || args.prompt || args.message || '').trim()
+          const brief = task.length > 90 ? task.slice(0, 90) + '…' : task
+          upsertAgent(name, { status: pending ? 'running' : 'done', lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
+          if (callId) callToAgent.set(callId, { name, kind: 'delegate' })
+          collabEvents.push({ seq: ev.seq, kind: 'delegate', agent: name, text: brief || ('委派任务给 ' + name) })
+        } else if (toolName === 'send_message') {
+          const name = String(args.agent || args.agent_id || '').trim()
+          const msg = String(args.message || '').trim()
+          const brief = msg.length > 90 ? msg.slice(0, 90) + '…' : msg
+          if (name) {
+            upsertAgent(name, { status: pending ? 'running' : 'done', lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
+            if (callId) callToAgent.set(callId, { name, kind: 'message' })
+            collabEvents.push({ seq: ev.seq, kind: 'message', agent: name, text: brief || ('向 ' + name + ' 发送消息') })
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    lead: pending
+      ? { active: true, phase: pending.phase, toolName: pending.toolName || '' }
+      : { active: false, phase: 'idle', toolName: '' },
+    agents: Array.from(agentsMap.values()),
+    events: collabEvents.slice(-40).reverse(),
+  }
+}

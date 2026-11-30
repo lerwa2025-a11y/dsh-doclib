@@ -280,6 +280,8 @@ window.__ModuleLoader__.load({
         copySavedAt: '自动保存于 ',
         copyAssistant: '文案助手',
         copyAssistantInput: '说点什么，或者贴一段稿子过来…',
+        vaultAssistant: '素材助手',
+        vaultAssistantInput: '生图/生视频/配音/查资料或整理素材…',
         // ── [文案台 · 接真实数据] ──
         copyEmptyDir: '库里还没有「文案」文件夹',
         copyEmptyDirSub: '新建一篇稿件，或在库根建一个「文案」文件夹放 .md 稿件',
@@ -719,6 +721,8 @@ window.__ModuleLoader__.load({
         copySavedAt: 'Autosaved at ',
         copyAssistant: 'Copy assistant',
         copyAssistantInput: 'Say something, or paste a draft…',
+        vaultAssistant: 'Material assistant',
+        vaultAssistantInput: 'Generate assets, search web/browser, or organize materials…',
         copyEmptyDir: 'No "文案" folder in this library yet',
         copyEmptyDirSub: 'Create a draft, or add a "文案" folder with .md files to the library root',
         copyEmptyList: 'No drafts found',
@@ -3348,6 +3352,17 @@ function useScrollMemo(bucket, selector, ready) {
       const embedded = props.embedded === true
       const [root, setRoot] = useState(typeof props.root === 'string' ? props.root : undefined)
       const [rootDraft, setRootDraft] = useState('')
+      const [asideW, setAsideW] = useState(() => {
+        try {
+          const raw = Number(window.localStorage.getItem('dsh-notes:vaultAsideW'))
+          return Number.isFinite(raw) && raw >= 200 && raw <= 640 ? raw : 300
+        } catch {
+          return 300
+        }
+      })
+      useEffect(() => {
+        try { window.localStorage.setItem('dsh-notes:vaultAsideW', String(asideW)) } catch {}
+      }, [asideW])
       const [rootError, setRootError] = useState('')
 
       const [tree, setTree] = useState([])
@@ -5350,7 +5365,45 @@ function useScrollMemo(bucket, selector, ready) {
             },
             h(BoardIcon, { name: 'search', className: 'wb-ic' }),
           ),
-          h(
+          mode === 'edit' && doc && doc.readOnly !== true
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'vpb-pill vpb-ib vpb-ib-icon',
+                  title: '插入图片（默认打开素材/图片）',
+                  'aria-label': '插入图片',
+                  onMouseDown: (event) => event.preventDefault(),
+                  onClick: () => {
+                    const sel = editorRef.current ? readSelectionIn(editorRef.current) : null
+                    void pickImageFromVault((rel, name) => {
+                      const alt = String(name || 'image').replace(/\.[^.]+$/, '')
+                      const snippet = `![${alt}](${rel})`
+                      setDraft((prev) => insertImageSnippet(prev, snippet, sel))
+                      setDoc((prev) => (prev ? { ...prev, dirty: true } : prev))
+                    }, (err) => setError(messageOf(err)))
+                  },
+                },
+                h(BoardIcon, { name: 'image', className: 'wb-ic' }),
+              )
+            : null,
+          mode === 'edit' && doc && doc.readOnly !== true
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'vpb-pill vpb-ib vpb-ib-icon',
+                  title: '自动排版（段首加两空格）',
+                  'aria-label': '自动排版',
+                  onClick: () => {
+                    setDraft((prev) => autoFormatMarkdown(prev))
+                    setDoc((prev) => (prev ? { ...prev, dirty: true } : prev))
+                  },
+                },
+                h(BoardIcon, { name: 'sparkles', className: 'wb-ic' }),
+              )
+            : null,
+                    h(
             'button',
             {
               type: 'button',
@@ -6075,69 +6128,150 @@ function useScrollMemo(bucket, selector, ready) {
            *   · Markdown → 扫描标题行（buildDocOutline）
            * 位置挪到最右侧独立一栏，可收起成窄条。
            */
-          /* 右栏目录拖动条（2026-11-26）：收起成窄条时没有可拖的东西，不渲染。 */
-          outlineCollapsed
-            ? null
-            : h(Splitter, {
-              className: 'vp-toc-split',
-              width: tocW,
-              applyWidth: setTocW,
-              min: 200,
-              max: 520,
-              dir: 'left',
-            }),
-          outlineCollapsed
-            ? h(
-              'button',
-              { type: 'button', className: 'vp-tocrail', onClick: () => setOutlineCollapsedByUser(false), title: t('tocPanel') },
-              h('span', { className: 'vp-tocrail-txt' }, t('tocPanel')),
-              h('span', { className: 'vp-tocrail-ic' }, '‹'),
-            )
-            : h(
-              'div',
-              /* 宽度走 tocW（2026-11-26 可拖）——flex-basis 也要一起写，
-                 否则 CSS 里 flex: 0 0 268px 会盖掉 inline 的 width。 */
-              { className: 'vp-toc', style: { width: tocW + 'px', flex: '0 0 ' + tocW + 'px' } },
-              h(
+          !embedded
+            ? (outlineCollapsed
+              ? null
+              : h(Splitter, {
+                className: 'vp-toc-split',
+                width: tocW,
+                applyWidth: setTocW,
+                min: 200,
+                max: 520,
+                dir: 'left',
+              }))
+            : null,
+          !embedded
+            ? (outlineCollapsed
+              ? h(
+                'button',
+                { type: 'button', className: 'vp-tocrail', onClick: () => setOutlineCollapsedByUser(false), title: t('tocPanel') },
+                h('span', { className: 'vp-tocrail-txt' }, t('tocPanel')),
+                h('span', { className: 'vp-tocrail-ic' }, '‹'),
+              )
+              : h(
                 'div',
-                { className: 'vp-toc-head' },
-                h('span', { className: 'vp-toc-title' }, t('tocPanel')),
-                outline.length > 0 ? h('span', { className: 'cb-outline-n' }, String(outline.length)) : null,
-                h('button', { type: 'button', className: 'vp-toc-collapse', onClick: () => setOutlineCollapsedByUser(true), title: t('tocCollapse') }, '›'),
-              ),
-              outline.length > 0
-                ? h(
+                { className: 'vp-toc', style: { width: tocW + 'px', flex: '0 0 ' + tocW + 'px' } },
+                h(
                   'div',
-                  { className: 'vp-toc-list' },
-                  outline.map((node, index) => h(
-                    'button',
-                    {
-                      key: node.id || ('toc-' + index),
-                      type: 'button',
-                      className: 'vp-toc-item',
-                      'data-active': tocActive === node.id ? 'true' : 'false',
-                      'data-level': String(node.level || 1),
-                      style: { paddingLeft: (9 + ((node.level || 1) - 1) * 11) + 'px' },
-                      onClick: () => jumpToOutline(node),
-                      title: node.title,
-                    },
-                    node.title,
-                  )),
-                )
-                : h('div', { className: 'vp-toc-empty' }, doc ? t('tocEmpty') : t('tocEmptyNoDoc')),
-              outline.length > 0
-                ? h(
-                  'div',
-                  { className: 'vp-toc-foot' },
-                  h('span', null, (activeIndex + 1) + ' / ' + outline.length),
-                  h(
+                  { className: 'vp-toc-head' },
+                  h('span', { className: 'vp-toc-title' }, t('tocPanel')),
+                  outline.length > 0 ? h('span', { className: 'cb-outline-n' }, String(outline.length)) : null,
+                  h('button', { type: 'button', className: 'vp-toc-collapse', onClick: () => setOutlineCollapsedByUser(true), title: t('tocCollapse') }, '›'),
+                ),
+                outline.length > 0
+                  ? h(
                     'div',
-                    { className: 'vp-toc-progress' },
-                    h('i', { style: { width: Math.round(((activeIndex + 1) / outline.length) * 100) + '%' } }),
-                  ),
-                )
-                : null,
-            ),
+                    { className: 'vp-toc-list' },
+                    outline.map((node, index) => h(
+                      'button',
+                      {
+                        key: node.id || ('toc-' + index),
+                        type: 'button',
+                        className: 'vp-toc-item',
+                        'data-active': tocActive === node.id ? 'true' : 'false',
+                        'data-level': String(node.level || 1),
+                        style: { paddingLeft: (9 + ((node.level || 1) - 1) * 11) + 'px' },
+                        onClick: () => jumpToOutline(node),
+                        title: node.title,
+                      },
+                      node.title,
+                    )),
+                  )
+                  : h('div', { className: 'vp-toc-empty' }, doc ? t('tocEmpty') : t('tocEmptyNoDoc')),
+                outline.length > 0
+                  ? h(
+                    'div',
+                    { className: 'vp-toc-foot' },
+                    h('span', null, (activeIndex + 1) + ' / ' + outline.length),
+                    h(
+                      'div',
+                      { className: 'vp-toc-progress' },
+                      h('i', { style: { width: Math.round(((activeIndex + 1) / outline.length) * 100) + '%' } }),
+                    ),
+                  )
+                  : null,
+              ))
+            : null,
+          embedded
+            ? h(Splitter, {
+              className: 'cb-split',
+              width: asideW,
+              applyWidth: setAsideW,
+              min: 200,
+              max: 640,
+              dir: 'left',
+            })
+            : null,
+          embedded
+            ? h(BoardAssistant, {
+              t,
+              ctx,
+              root: typeof root === 'string' ? root : '',
+              boardKey: 'vault',
+              titleKey: 'vaultAssistant',
+              placeholderKey: 'vaultAssistantInput',
+              tasks: [],
+              outline: (outlineCtx) => h(BoardOutline, {
+                t,
+                titleKey: 'tocPanel',
+                emptyKey: doc === null ? 'tocEmptyNoDoc' : 'tocEmpty',
+                items: outline.map((node) => ({ ...node, label: node.title })),
+                activeId: tocActive,
+                fold: outlineCtx.fold,
+                folded: outlineCtx.folded,
+                height: outlineCtx.height,
+                onToggle: outlineCtx.onToggle,
+                onPick: (item) => jumpToOutline(item),
+              }),
+              style: { width: asideW + 'px' },
+              getContext: () => {
+                if (doc && openedFile) {
+                  const text = typeof draft === 'string' && draft !== '' ? draft : (doc.text || '')
+                  const ex = buildContextExcerpt(text, '', 0)
+                  return {
+                    docKind: '素材资料',
+                    fileTitle: doc.title || vaultTitleOf(openedFile.path),
+                    filePath: openedFile.path,
+                    words: text.length,
+                    ...ex,
+                  }
+                }
+                const item = openedFile || selected
+                if (item && typeof item.path === 'string') {
+                  return {
+                    docKind: item.type === 'dir' ? '素材目录' : '素材文件',
+                    fileTitle: item.name || vaultTitleOf(item.path),
+                    filePath: item.path,
+                  }
+                }
+                return null
+              },
+              canApply: false,
+              activeRef: openedFile
+                ? { kind: '素材', label: openedFile.name || vaultTitleOf(openedFile.path), path: openedFile.path }
+                : (selected ? { kind: '素材目录', label: selected.name, path: selected.path } : null),
+              quickActions: [
+                {
+                  label: '生图/配图',
+                  desc: '生成图片并保存到 素材/图片/',
+                  title: '生成配图并保存到 素材/图片/',
+                  prompt: '请根据以下描述生成图片，并保存到「素材/图片/」目录下：',
+                },
+                {
+                  label: '整理笔记',
+                  desc: '提炼当前资料并保存到 素材/笔记/',
+                  title: '整理当前素材笔记到 素材/笔记/',
+                  prompt: '请帮我整理当前选中的素材内容，提炼要点并保存到「素材/笔记/」目录下。要求：',
+                },
+                {
+                  label: '浏览器搜集',
+                  desc: '调用浏览器/联网查资料并归档到 素材/笔记/',
+                  title: '调用浏览器或联网搜集资料到 素材/笔记/',
+                  prompt: '请调用浏览器或联网工具搜集以下资料，并将整理结果保存到「素材/笔记/」目录下：',
+                },
+              ],
+            })
+            : null,
         ),
       )
     }
@@ -6541,6 +6675,10 @@ function useScrollMemo(bucket, selector, ready) {
           'M15.697 14h5.606',
           'm2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16',
           'M3.304 13h6.392',
+        ],
+        // Lucide sparkles —— 自动排版
+        sparkles: [
+          'M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z',
         ],
         // Lucide x —— 关闭
         x: ['M18 6 6 18', 'm6 6 12 12'],
@@ -7354,7 +7492,36 @@ function useScrollMemo(bucket, selector, ready) {
               },
               h(BoardIcon, { name: 'search', className: 'wb-ic' }),
             ),
-            h(
+            typeof props.onInsertImage === 'function'
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'vpb-pill vpb-ib vpb-ib-icon',
+                    disabled: !hasDoc,
+                    title: '插入图片（默认打开素材/图片）',
+                    'aria-label': '插入图片',
+                    onMouseDown: (event) => event.preventDefault(),
+                    onClick: () => props.onInsertImage(),
+                  },
+                  h(BoardIcon, { name: 'image', className: 'wb-ic' }),
+                )
+              : null,
+            typeof props.onAutoFormat === 'function'
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'vpb-pill vpb-ib vpb-ib-icon',
+                    disabled: !hasDoc,
+                    title: '自动排版（段首加两空格）',
+                    'aria-label': '自动排版',
+                    onClick: () => props.onAutoFormat(),
+                  },
+                  h(BoardIcon, { name: 'sparkles', className: 'wb-ic' }),
+                )
+              : null,
+                        h(
               'button',
               {
                 type: 'button',
@@ -7417,6 +7584,126 @@ function useScrollMemo(bucket, selector, ready) {
         if (left + width > window.innerWidth - margin) left = window.innerWidth - margin - width
         return { left: Math.round(left), top: Math.round(rect.bottom + 4) }
       }
+      function unscope(key) {
+        if (typeof key !== 'string') return ''
+        const at = key.indexOf('::')
+        return at < 0 ? key : key.slice(0, at)
+      }
+
+      function boardOf(key) {
+        if (typeof key !== 'string') return ''
+        const at = key.indexOf('::')
+        if (at < 0) return ''
+        const rest = key.slice(at + 2)
+        const next = rest.indexOf('::')
+        return next < 0 ? rest : rest.slice(0, next)
+      }
+
+      function joinBoardDir(base, board) {
+        if (typeof base !== 'string' || base === '') return ''
+        const sub = board === 'copy' ? '文案' : board === 'write' ? '写作' : board === 'vault' ? '素材' : ''
+        if (sub === '') return base
+        const sep = base.indexOf('\\') >= 0 && base.indexOf('/') < 0 ? '\\' : '/'
+        return base.replace(/[\\/]+$/, '') + sep + sub
+      }
+
+      function boardDirOf(key) {
+        return joinBoardDir(unscope(key), boardOf(key))
+      }
+
+      /** 自动排版：清理多余空行与行尾空格，并在普通正文段落首行加两个全角空格（跳过标题/列表/引用/代码块/表格等块级格式）。 */
+      function autoFormatMarkdown(text) {
+        if (typeof text !== 'string' || text === '') return text
+        const lines = text.replace(/\r\n/g, '\n').split('\n')
+        const out = []
+        let inFrontMatter = false
+        let inCode = false
+        let blankRun = 0
+        for (let i = 0; i < lines.length; i += 1) {
+          const raw = lines[i]
+          if (i === 0 && raw.trim() === '---') {
+            inFrontMatter = true
+            out.push(raw)
+            continue
+          }
+          if (inFrontMatter) {
+            out.push(raw)
+            if (raw.trim() === '---') inFrontMatter = false
+            continue
+          }
+          if (/^\s*(?:```|~~~)/.test(raw)) {
+            inCode = !inCode
+            blankRun = 0
+            out.push(raw.replace(/[ \t]+$/g, ''))
+            continue
+          }
+          if (inCode) {
+            out.push(raw)
+            continue
+          }
+          const trimmedRight = raw.replace(/[ \t]+$/g, '')
+          if (trimmedRight.trim() === '') {
+            blankRun += 1
+            if (blankRun <= 1 && out.length > 0) out.push('')
+            continue
+          }
+          blankRun = 0
+          const isBlock = /^\s*(?:#{1,6}\s|>\s?|[-*+]\s|\d+\.\s|[-*_]{3,}\s*$|\||!\[|<)/.test(trimmedRight)
+          if (isBlock) {
+            out.push(trimmedRight)
+          } else {
+            const body = trimmedRight.replace(/^[\u3000 \t]+/g, '')
+            out.push('\u3000\u3000' + body)
+          }
+        }
+        while (out.length > 0 && out[out.length - 1] === '') out.pop()
+        return out.join('\n') + (text.endsWith('\n') ? '\n' : '')
+      }
+
+      function insertImageSnippet(prev, snippet, sel) {
+        const source = String(prev || '')
+        if (sel && typeof sel.start === 'number' && typeof sel.end === 'number') {
+          const from = Math.max(0, Math.min(sel.start, source.length))
+          const to = Math.max(from, Math.min(sel.end, source.length))
+          const before = source.slice(0, from)
+          const after = source.slice(to)
+          const lead = before === '' || before.endsWith('\n') ? '' : '\n'
+          const tail = after === '' || after.startsWith('\n') ? '' : '\n'
+          return before + lead + snippet + tail + after
+        }
+        return source === '' || source.endsWith('\n') ? source + snippet + '\n' : source + '\n' + snippet + '\n'
+      }
+
+      /** 打开系统图片选择器（默认定位到当前库根 素材/图片）；无原生选择器时退回浏览器文件选择。 */
+      async function pickImageFromVault(onPicked, onError) {
+        try {
+          const res = await vaultApiPost('/pick-image', {})
+          if (res && res.cancelled) return
+          if (res && typeof res.path === 'string' && res.path !== '') {
+            onPicked(res.path, res.name || 'image')
+            return
+          }
+          if (res && res.unsupported) {
+            const input = document.createElement('input')
+            input.type = 'file'
+            input.accept = 'image/*'
+            input.onchange = async () => {
+              const file = input.files && input.files[0]
+              if (!file) return
+              try {
+                const rel = await uploadPastedImage(file)
+                onPicked(rel, file.name || 'image')
+              } catch (err) {
+                if (typeof onError === 'function') onError(err)
+              }
+            }
+            input.click()
+          }
+        } catch (err) {
+          if (typeof onError === 'function') onError(err)
+        }
+      }
+
       function WorkbenchPage(props) {
         const t = props.t
         const ctx = props.ctx
@@ -7438,6 +7725,7 @@ function useScrollMemo(bucket, selector, ready) {
         const [root, setRoot] = useState(null)
         /** 顶栏 ⟳ 的计数器：+1 时由当前板块自己决定刷新什么。 */
         const [refreshTick, setRefreshTick] = useState(0)
+        const [writeConsoleOpen, setWriteConsoleOpen] = useState(false)
         // ── 顶栏工作区选择器 ──
         const [wsOpen, setWsOpen] = useState(false)
         const [wsDraft, setWsDraft] = useState('')
@@ -7449,6 +7737,13 @@ function useScrollMemo(bucket, selector, ready) {
           if (next === '') {
             setWsError(t('vaultSwitchEmpty'))
             return
+          }
+          if (typeof root === 'string' && root !== '' && next !== root) {
+            const ok = await confirmDialog('更换工作区域将断开当前面板的会话绑定（原会话仍保留在 DSH 左侧会话列表中），确定切换到新目录吗？', {
+              confirmLabel: '确定切换',
+              cancelLabel: '取消',
+            })
+            if (!ok) return
           }
           try {
             const saved = await vaultApiPost('', { root: next })
@@ -7525,8 +7820,53 @@ function useScrollMemo(bucket, selector, ready) {
             h(
               'nav',
               { className: 'wb-switch', role: 'tablist', 'aria-label': t('panel') },
-              WORKBENCH_TABS.map((item) =>
-                h(
+              WORKBENCH_TABS.map((item) => {
+                if (item.id === 'write') {
+                  return h(
+                    'div',
+                    { key: 'write-group', className: 'wb-tab-group', 'data-active': tab === 'write' ? 'true' : 'false' },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        role: 'tab',
+                        'aria-selected': tab === 'write' && !writeConsoleOpen ? 'true' : 'false',
+                        'data-active': tab === 'write' && !writeConsoleOpen,
+                        'data-board': 'write',
+                        className: 'wb-sw',
+                        title: t(item.descKey),
+                        onClick: () => {
+                          setTab('write')
+                          setWriteConsoleOpen(false)
+                          setMounted((prev) => (prev.write === true ? prev : { ...prev, write: true }))
+                        },
+                      },
+                      h(BoardIcon, { name: item.icon }),
+                      h('span', { className: 'wb-sw-label' }, t(item.labelKey)),
+                    ),
+                    h('i', { className: 'wb-tab-group-sep' }),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        role: 'tab',
+                        'aria-selected': tab === 'write' && writeConsoleOpen ? 'true' : 'false',
+                        'data-active': tab === 'write' && writeConsoleOpen,
+                        'data-board': 'write',
+                        className: 'wb-sw wb-sw-sub',
+                        title: '1 主控 + 4 子智能体创作控制台与五步流程',
+                        onClick: () => {
+                          setTab('write')
+                          setWriteConsoleOpen(true)
+                          setMounted((prev) => (prev.write === true ? prev : { ...prev, write: true }))
+                        },
+                      },
+                      h(BoardIcon, { name: 'sparkle' }),
+                      h('span', { className: 'wb-sw-label' }, '控制台'),
+                    ),
+                  )
+                }
+                return h(
                   'button',
                   {
                     key: item.id,
@@ -7545,8 +7885,8 @@ function useScrollMemo(bucket, selector, ready) {
                   },
                   h(BoardIcon, { name: item.icon }),
                   h('span', { className: 'wb-sw-label' }, t(item.labelKey)),
-                ),
-              ),
+                )
+              }),
             ),
             /*
              * 顶栏排法（2026-11-18 重排，按 shadcn 的分组 + 统一高度）：
@@ -7562,23 +7902,6 @@ function useScrollMemo(bucket, selector, ready) {
              *   · 工作区选择器是「当前上下文」，和次要动作同组
              *   · 回收站是「去处」不是板块，单独靠右，和前面用竖线隔开
              */
-            h('i', { className: 'wb-hsep' }),
-            /* 次要动作组：刷新（32px 紧凑图标，与选择器同高）。打开文件夹已挪进左栏右键菜单（2026-11-24） */
-            h(
-              'div',
-              { className: 'wb-actions' },
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'wb-iconbtn',
-                  title: t('vaultReload'),
-                  'aria-label': t('vaultReload'),
-                  onClick: () => setRefreshTick((tick) => tick + 1),
-                },
-                h(BoardIcon, { name: 'refresh', className: 'wb-ic-lg' }),
-              ),
-            ),
             h('span', { className: 'dn-spacer' }),
             h(WorkspacePicker, {
               t,
@@ -7599,6 +7922,17 @@ function useScrollMemo(bucket, selector, ready) {
               onApply: () => void applyRoot(),
               onPick: () => void pickRoot(),
             }),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'wb-iconbtn',
+                title: t('vaultReload'),
+                'aria-label': t('vaultReload'),
+                onClick: () => setRefreshTick((tick) => tick + 1),
+              },
+              h(BoardIcon, { name: 'refresh', className: 'wb-ic' }),
+            ),
             /* 回收站：「去处」不是板块，竖线隔开、单独靠右 */
             h('i', { className: 'wb-hsep' }),
             h(
@@ -7611,7 +7945,7 @@ function useScrollMemo(bucket, selector, ready) {
                 'aria-label': t('tabTrash'),
                 onClick: () => setTab(tab === 'trash' ? 'vault' : 'trash'),
               },
-              h(BoardIcon, { name: 'history', className: 'wb-ic-lg' }),
+              h(BoardIcon, { name: 'trash', className: 'wb-ic' }),
             ),
           ),
           h(
@@ -7629,8 +7963,8 @@ function useScrollMemo(bucket, selector, ready) {
              * 打开的稿件、草稿、阅读/编辑模式、写作项目与章节全丢，只剩一个路径空壳。
              * 现在首次访问后不再卸载，只用 hidden 切显隐（素材区一直这么做）。
              */
-            mounted.copy ? h(CopyBoard, { t, ctx, root, hidden: tab !== 'copy' }) : null,
-            mounted.write ? h(WritingBoard, { t, ctx, root, hidden: tab !== 'write' }) : null,
+            mounted.copy ? h(CopyBoard, { t, ctx, root, refreshTick, hidden: tab !== 'copy' }) : null,
+            mounted.write ? h(WritingBoard, { t, ctx, root, refreshTick, hidden: tab !== 'write', consoleOpen: writeConsoleOpen, onSetConsoleOpen: setWriteConsoleOpen }) : null,
           ),
           h(ConfirmModal, { t }),
         )
@@ -7725,31 +8059,7 @@ function useScrollMemo(bucket, selector, ready) {
          * 但真正建会话时 DSH 要的是**真实目录**，后缀必须剥掉。
          * 会话隔离靠绑定键区分，不靠假路径。
          */
-        const unscope = (key) => {
-          if (typeof key !== 'string') return ''
-          const at = key.indexOf('::')
-          return at < 0 ? key : key.slice(0, at)
-        }
 
-        /** 取板块标记（copy / write），没有就空串。用来挑对应预设。 */
-        const boardOf = (key) => {
-          if (typeof key !== 'string') return ''
-          const at = key.indexOf('::')
-          if (at < 0) return ''
-          const rest = key.slice(at + 2)
-          const next = rest.indexOf('::')
-          return next < 0 ? rest : rest.slice(0, next)
-        }
-
-        const joinBoardDir = (base, board) => {
-          if (typeof base !== 'string' || base === '') return ''
-          const sub = board === 'copy' ? '文案' : board === 'write' ? '写作' : ''
-          if (sub === '') return base
-          const sep = base.indexOf('\\') >= 0 && base.indexOf('/') < 0 ? '\\' : '/'
-          return base.replace(/[\\/]+$/, '') + sep + sub
-        }
-
-        const boardDirOf = (key) => joinBoardDir(unscope(key), boardOf(key))
 
         /**
          * 解析工作台会话该落在哪个工作区、用哪个预设。
@@ -8270,7 +8580,7 @@ function useScrollMemo(bucket, selector, ready) {
         const msgListRef = useRef(null)
         useEffect(() => {
           let alive = true
-          if (boardKey !== 'write' && boardKey !== 'copy') return () => { alive = false }
+          if (boardKey !== 'write' && boardKey !== 'copy' && boardKey !== 'vault') return () => { alive = false }
           vaultApiGet('/studio-preset?board=' + encodeURIComponent(boardKey))
             .then((data) => {
               if (alive && data && data.wanted && data.matched === false) setPresetFallback(true)
@@ -8293,11 +8603,7 @@ function useScrollMemo(bucket, selector, ready) {
         const [sessMenuOpen, setSessMenuOpen] = useState(false)
         const [sessHistory, setSessHistory] = useState([])
         const sessBoxRef = useRef(null)
-        const desiredTitle = (index) => {
-          const base = typeof props.sessionTitle === 'string' ? props.sessionTitle.trim() : ''
-          if (base === '') return ''
-          return index > 1 ? `${base} #${index}` : base
-        }
+
         const refreshBindingHistory = async (targetScope) => {
           const key = typeof targetScope === 'string' ? targetScope : scopeRoot
           if (key === '') { setSessHistory([]); return null }
@@ -8421,10 +8727,9 @@ function useScrollMemo(bucket, selector, ready) {
               try {
                 const board = boardOf(scopeRoot)
                 const realRoot = joinBoardDir(unscope(scopeRoot), board)
-                const nextTitle = desiredTitle(hist.length + 1)
-                const created = await createWorkbenchSession(realRoot, board, nextTitle)
+                const created = await createWorkbenchSession(realRoot, board)
                 if (!alive) return
-                await api.saveBinding(scopeRoot, created, nextTitle)
+                await api.saveBinding(scopeRoot, created)
                 if (!alive) return
                 setSessionId(created)
                 void refreshBindingHistory(scopeRoot)
@@ -8930,6 +9235,21 @@ function useScrollMemo(bucket, selector, ready) {
          *   · 有会话时点「换一个新会话」（先解绑再建）
          * 建完自动拉聊天记录。
          */
+        useEffect(() => {
+          if (props.actionRef && typeof props.actionRef === 'object') {
+            props.actionRef.current = {
+              send: (overrideText) => send(overrideText),
+              getSessionId: () => sessionId,
+              isBusy: () => busy,
+            }
+          }
+        })
+        useEffect(() => {
+          if (typeof props.onStatusChange === 'function') {
+            props.onStatusChange({ sessionId, busy, running, pendingInfo })
+          }
+        }, [sessionId, busy, running, pendingInfo])
+
         const abortCurrent = async () => {
           if (aborting || sessionId === '') return
           abortReqRef.current = true
@@ -8960,9 +9280,8 @@ function useScrollMemo(bucket, selector, ready) {
           try {
             /* 已有会话：先解绑（历史仍保留，随时可切回），再建带标题的新会话 */
             if (sessionId !== '') await api.unbind(scopeRoot)
-            const nextTitle = desiredTitle(sessHistory.length + 1)
-            const id = await api.ensureSession(scopeRoot, nextTitle)
-            await api.saveBinding(scopeRoot, id, nextTitle)
+            const id = await api.ensureSession(scopeRoot)
+            await api.saveBinding(scopeRoot, id)
             setSessionId(id)
             setRunning(false)
             void refreshBindingHistory(scopeRoot)
@@ -9441,7 +9760,8 @@ function useScrollMemo(bucket, selector, ready) {
                     )
                     : null,
                 ),
-                h(
+                (boardKey !== 'copy' && boardKey !== 'write' && props.hideSkillPicker !== true)
+                  ? h(
                   'div',
                   { className: 'cb-skill', ref: skillBoxRef },
                   h(
@@ -9528,7 +9848,8 @@ function useScrollMemo(bucket, selector, ready) {
                       ),
                     )
                     : null,
-                ),
+                )
+                  : null,
                 Array.isArray(props.quickActions) && props.quickActions.length > 0
                   ? h(
                     'div',
@@ -10084,6 +10405,8 @@ function useScrollMemo(bucket, selector, ready) {
             /* 历史版本（2026-11-19）：按当前稿件路径取快照列表 */
             docPath: doc.path,
             onRestored: () => props.onReloadDoc(doc.path),
+            onInsertImage: doc.readOnly === true ? undefined : () => props.onInsertImage?.(),
+            onAutoFormat: doc.readOnly === true ? undefined : () => props.onAutoFormat?.(),
           }),
           mode === 'read'
             ? h(
@@ -10139,7 +10462,7 @@ function useScrollMemo(bucket, selector, ready) {
         /* 排序 + 展开收起（2026-11-18） */
         const [copySort, setCopySort] = useState('name')
         /* 需求4：初始 n=1 触发一次全展开 —— 否则按钮显示「全部收起」但树是收起的 */
-        const [expandSignal, setExpandSignal] = useState({ n: 1, mode: 'all' })
+        const [expandSignal, setExpandSignal] = useState({ n: 0, mode: 'none' })
         /*
          * 树的实际展开状态（2026-11-18）。
          *
@@ -10301,6 +10624,29 @@ function useScrollMemo(bucket, selector, ready) {
           void reload()
           // eslint-disable-next-line react-hooks/exhaustive-deps
         }, [root])
+
+        const seenCopyTick = useRef(props.refreshTick === undefined ? 0 : props.refreshTick)
+        useEffect(() => {
+          const tick = props.refreshTick === undefined ? 0 : props.refreshTick
+          if (tick === seenCopyTick.current) return
+          seenCopyTick.current = tick
+          void reload()
+          // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [props.refreshTick])
+
+        const lastCopyFocusRef = useRef(0)
+        useEffect(() => {
+          const onFocus = () => {
+            if (props.hidden === true) return
+            const now = Date.now()
+            if (now - lastCopyFocusRef.current < 3000) return
+            lastCopyFocusRef.current = now
+            void reload()
+          }
+          window.addEventListener('focus', onFocus)
+          return () => window.removeEventListener('focus', onFocus)
+          // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [props.hidden, root])
 
         /*
          * 切到工作台外再切回来：重新打开上次那篇稿件（2026-11-19 大王要求）。
@@ -11030,6 +11376,19 @@ function useScrollMemo(bucket, selector, ready) {
             /* ReaderBar 的三个回调（2026-11-18） */
             onCopyAll: () => void copyAll(),
             onFind: openFind,
+            onInsertImage: () => {
+              const sel = editorRef.current ? readSelectionIn(editorRef.current) : null
+              void pickImageFromVault((rel, name) => {
+                const alt = String(name || 'image').replace(/\.[^.]+$/, '')
+                const snippet = `![${alt}](${rel})`
+                setDraft((prev) => insertImageSnippet(prev, snippet, sel))
+                setDoc((prev) => (prev ? { ...prev, dirty: true } : prev))
+              }, (err) => setError(messageOf(err)))
+            },
+            onAutoFormat: () => {
+              setDraft((prev) => autoFormatMarkdown(prev))
+              setDoc((prev) => (prev ? { ...prev, dirty: true } : prev))
+            },
             /* 历史版本恢复后重读正文（2026-11-19）：不进 pick 以免重置 mode */
             onReloadDoc: (path) => void reloadDoc(path),
             /* 标题原地改名（2026-11-19）：编辑模式下点标题变输入框 */
@@ -11066,7 +11425,6 @@ function useScrollMemo(bucket, selector, ready) {
             root,
             /* 板块标记：让文案台用自己独立的会话（2026-11-18 隔离） */
             boardKey: 'copy',
-            sessionTitle: '文案助手',
             titleKey: 'copyAssistant',
             placeholderKey: 'copyAssistantInput',
             tasks: [],
@@ -11089,13 +11447,6 @@ function useScrollMemo(bucket, selector, ready) {
               ? { kind: '文案', label: doc.title || vaultTitleOf(doc.path), path: doc.path, words: copyWordCount(draft), dirty: doc.text !== draft }
               : null,
             quickActions: [
-              {
-                label: t('copyQuickDeslop'),
-                disabled: !doc,
-                desc: doc ? '清除 AI 味与模板套话，保留原口吻' : '请先在左侧打开一篇文案稿件',
-                title: doc ? '调用 copy-deslop 技能，对《' + (doc.title || vaultTitleOf(doc.path)) + '》去 AI 味' : '请先在左侧打开一篇文案稿件',
-                prompt: doc ? '请使用 copy-deslop 技能，针对当前打开的文案《' + (doc.title || vaultTitleOf(doc.path)) + '》（路径：' + doc.path + '）去除 AI 味与书面套话，保留原作者语气，直接输出润色后的正文。补充要求：' : '',
-              },
               {
                 label: t('copyQuickRewrite'),
                 disabled: !doc,
@@ -11302,12 +11653,10 @@ function useScrollMemo(bucket, selector, ready) {
          * 合成一个 state 反而要塞 kind 分支到处判断。
          */
         const [nodeMenu, setNodeMenu] = useState(null)
-        /* 正文分组的展开态（2026-11-18 大王要求：卷上面加「正文」标题，可展开收起） */
-        const [bodyOpen, setBodyOpen] = useState(true)
-        /* 设定分组的展开态（2026-11-18：与正文分组保持一致，都可收起） */
-        const [settingOpen, setSettingOpen] = useState(true)
-        /* 人物分组的展开态（2026-11-24 新增板块） */
-        const [charactersOpen, setCharactersOpen] = useState(true)
+        /* 正文、设定、人物默认全部收起 */
+        const [bodyOpen, setBodyOpen] = useState(false)
+        const [settingOpen, setSettingOpen] = useState(false)
+        const [charactersOpen, setCharactersOpen] = useState(false)
 
         /* 点外面 / 按 Esc 关项目右键菜单 */
         useEffect(() => {
@@ -11459,6 +11808,20 @@ function useScrollMemo(bucket, selector, ready) {
           /* 标题行「项目」+ 新建加号（2026-11-18：加号从浮动挪进来，与素材库同构） */
           h('div', { className: 'wbg-head' },
             h('span', { className: 'wbg-head-title' }, t('writeProjects')),
+            project
+              ? h('button', {
+                type: 'button',
+                className: 'wbg-expand-all',
+                onClick: () => {
+                  const allOpen = bodyOpen && settingOpen && charactersOpen && volumes.every((_v, idx) => openVolumes[idx] === true)
+                  const nextOpen = !allOpen
+                  setBodyOpen(nextOpen)
+                  setSettingOpen(nextOpen)
+                  setCharactersOpen(nextOpen)
+                  if (typeof props.onSetAllVolumes === 'function') props.onSetAllVolumes(nextOpen)
+                },
+              }, (bodyOpen && settingOpen && charactersOpen && volumes.every((_v, idx) => openVolumes[idx] === true)) ? t('vaultCollapseAll') : t('vaultExpandAll'))
+              : null,
             h('button', {
               type: 'button',
               className: 'vp-newbtn-round',
@@ -11776,7 +12139,7 @@ function useScrollMemo(bucket, selector, ready) {
             /* 新建卷：输入行接在「正文」标题行下面 */
             createRowFor('volume', -1, true),
             bodyOpen ? volumes.map((vol, vi) => {
-              const open = openVolumes[vi] !== false
+              const open = openVolumes[vi] === true
               /* 原地改卷名（2026-11-19）：正在改的这一卷把标题换成输入框 */
               const volRenaming = props.editProj
                 && props.editProj.kind === 'rename-volume'
@@ -12245,6 +12608,8 @@ function useScrollMemo(bucket, selector, ready) {
             /* 历史版本（2026-11-19）：按当前正文路径取快照列表 */
             docPath: file.path,
             onRestored: () => props.onReloadDoc(file.path),
+            onInsertImage: file.readOnly === true ? undefined : () => props.onInsertImage?.(),
+            onAutoFormat: file.readOnly === true ? undefined : () => props.onAutoFormat?.(),
           }),
           props.mode === 'read'
             ? h(
@@ -12299,6 +12664,24 @@ function useScrollMemo(bucket, selector, ready) {
         useEffect(() => {
           BOARD_MEMO.write.activeProject = activeProject
         }, [activeProject])
+        useEffect(() => {
+          let alive = true
+          if (!project || typeof project.path !== 'string' || project.path === '') {
+            setPipelineState({ confirmed: {} })
+            return () => { alive = false }
+          }
+          const progPath = project.path.replace(/[\\/]+$/, '') + '/设定/00-创作进度.json'
+          void vaultApiGet('/file?path=' + encodeURIComponent(progPath)).then((res) => {
+            if (!alive || !res || typeof res.text !== 'string') return
+            try {
+              const parsed = JSON.parse(res.text)
+              if (parsed && typeof parsed === 'object') setPipelineState({ confirmed: parsed.confirmed && typeof parsed.confirmed === 'object' ? parsed.confirmed : {} })
+            } catch {}
+          }).catch(() => {
+            if (alive) setPipelineState({ confirmed: {} })
+          })
+          return () => { alive = false }
+        }, [project && project.path])
         const [file, setFile] = useState(null)
         /* 目录里当前高亮的那一条（2026-11-25：与文案区同构，点目录时点亮） */
         const [outlineActive, setOutlineActive] = useState('')
@@ -12315,6 +12698,48 @@ function useScrollMemo(bucket, selector, ready) {
         const [error, setError] = useState('')
         const [notice, setNotice] = useState('')
         const [openVolumes, setOpenVolumes] = useState({})
+        const [localConsoleOpen, setLocalConsoleOpen] = useState(false)
+        const consoleOpen = typeof props.consoleOpen === 'boolean' ? props.consoleOpen : localConsoleOpen
+        const setConsoleOpen = (next) => {
+          const resolved = typeof next === 'function' ? next(consoleOpen) : Boolean(next)
+          if (typeof props.onSetConsoleOpen === 'function') props.onSetConsoleOpen(resolved)
+          else setLocalConsoleOpen(resolved)
+        }
+        const [pipelineState, setPipelineState] = useState({ confirmed: {} })
+        const assistantRef = useRef(null)
+        const [assistantStatus, setAssistantStatus] = useState({ sessionId: '', busy: false, running: false, pendingInfo: null })
+        const [subagentData, setSubagentData] = useState({ lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] })
+        const [eventFilter, setEventFilter] = useState('all')
+        const dispatchToAssistant = (promptText) => {
+          if (!assistantRef.current || typeof assistantRef.current.send !== 'function') {
+            flash('写作助手尚未就绪，请先选中一个项目')
+            return
+          }
+          if (assistantRef.current.isBusy && assistantRef.current.isBusy()) {
+            flash('写作助手正在处理上一条任务，请稍候')
+            return
+          }
+          flash('已派发给写作助手，请在右侧查看进度')
+          void assistantRef.current.send(promptText)
+        }
+        const refreshSubagents = async (sid) => {
+          const id = typeof sid === 'string' ? sid : assistantStatus.sessionId
+          if (!id) {
+            setSubagentData({ lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] })
+            return
+          }
+          try {
+            const res = await vaultApiGet('/studio-subagents?session=' + encodeURIComponent(id))
+            if (res && typeof res === 'object') setSubagentData(res)
+          } catch {}
+        }
+        useEffect(() => {
+          if (!consoleOpen) return undefined
+          void refreshSubagents(assistantStatus.sessionId)
+          if (!assistantStatus.sessionId) return undefined
+          const timer = setInterval(() => { void refreshSubagents(assistantStatus.sessionId) }, assistantStatus.busy ? 1500 : 5000)
+          return () => clearInterval(timer)
+        }, [consoleOpen, assistantStatus.sessionId, assistantStatus.busy])
         /*
          * 设定（2026-11-24 重做）已改成平铺单文件，不再需要「分类展开态」。
          */
@@ -12392,6 +12817,29 @@ function useScrollMemo(bucket, selector, ready) {
           const ok = await writeClipboard(absolutePathOf(root, relPath))
           if (ok) flash(t('vaultPathCopied'))
         }
+
+        const seenWriteTick = useRef(props.refreshTick === undefined ? 0 : props.refreshTick)
+        useEffect(() => {
+          const tick = props.refreshTick === undefined ? 0 : props.refreshTick
+          if (tick === seenWriteTick.current) return
+          seenWriteTick.current = tick
+          void reloadProjects()
+          // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [props.refreshTick])
+
+        const lastWriteFocusRef = useRef(0)
+        useEffect(() => {
+          const onFocus = () => {
+            if (props.hidden === true) return
+            const now = Date.now()
+            if (now - lastWriteFocusRef.current < 3000) return
+            lastWriteFocusRef.current = now
+            void reloadProjects()
+          }
+          window.addEventListener('focus', onFocus)
+          return () => window.removeEventListener('focus', onFocus)
+          // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [props.hidden, root])
 
         // 项目清单
         const reloadProjects = async () => {
@@ -13365,17 +13813,25 @@ function useScrollMemo(bucket, selector, ready) {
             openVolumes,
             onQuery: setQuery,
             onProject: (path) => void loadProject(path),
-            onOpenChapter: (ch, vi, ci) => void openChapter(ch, vi, ci),
+            consoleOpen,
+            onOpenConsole: () => setConsoleOpen((v) => !v),
+            onSetAllVolumes: (nextOpen) => {
+              const map = {}
+              const vols = project && Array.isArray(project.volumes) ? project.volumes : []
+              for (let i = 0; i < vols.length; i += 1) map[i] = nextOpen
+              setOpenVolumes(map)
+            },
+            onOpenChapter: (ch, vi, ci) => { setConsoleOpen(false); void openChapter(ch, vi, ci) },
             /*
              * 设定（2026-11-24 重做）：平铺单文件，一行一篇，点开就写。
              * 新建分类 / 新建人物也是「先摆输入行、确认才落盘」—— 与卷章保持一致手感。
              */
-            onOpenSetting: (row) => void openSetting(row),
+            onOpenSetting: (row) => { setConsoleOpen(false); void openSetting(row) },
             onAddSettingKind: () => openCreateSetting(),
             onRenameSettingKind: (kind) => openEdit('rename-setting-kind', { settingKind: kind }, kind),
             onDeleteSettingKind: (kind) => void deleteSettingKind(kind),
             /* 人物板块（2026-11-24 新增）：一人一篇，点开就写，右键改名/删除 */
-            onOpenCharacter: (row) => void openCharacter(row),
+            onOpenCharacter: (row) => { setConsoleOpen(false); void openCharacter(row) },
             onAddCharacter: () => openCreateCharacter(),
             onRenameCharacter: (row) => openEdit(
               'rename-character',
@@ -13383,7 +13839,7 @@ function useScrollMemo(bucket, selector, ready) {
               row.title !== '' ? row.title : row.name,
             ),
             onDeleteCharacter: (row) => void deleteCharacter(row),
-            onToggleVolume: (vi) => setOpenVolumes((next) => ({ ...next, [vi]: next[vi] === false })),
+            onToggleVolume: (vi) => setOpenVolumes((next) => ({ ...next, [vi]: next[vi] !== true })),
             onCreate: () => openNewProject(),
             /* 右键删除项目（2026-11-18） */
             onDeleteProject: (item) => void deleteProject(item),
@@ -13463,7 +13919,170 @@ function useScrollMemo(bucket, selector, ready) {
             max: 460,
             dir: 'right',
           }),
-          h(WritingDoc, {
+          consoleOpen
+            ? (() => {
+              if (!project) {
+                return h('div', { className: 'wbg-console' },
+                  h('div', { className: 'wbg-console-empty' }, '请先在左侧选择一个写作项目，即可在此查看 Agent 状态与五步创作流程。'),
+                )
+              }
+              const pName = project.title || project.name
+              const pDir = project.path
+              const settingsList = Array.isArray(project.settings) ? project.settings : []
+              const charsList = Array.isArray(project.characters) ? project.characters : []
+              const volsList = Array.isArray(project.volumes) ? project.volumes : []
+              const totalChapters = volsList.reduce((acc, v) => acc + (Array.isArray(v.chapters) ? v.chapters.length : 0), 0)
+              const hasSettingPrefix = (prefix) => settingsList.some((s) => typeof s.name === 'string' && s.name.startsWith(prefix))
+              const confirmed = pipelineState && pipelineState.confirmed ? pipelineState.confirmed : {}
+              const toggleConfirm = async (stepKey) => {
+                const next = { confirmed: { ...confirmed, [stepKey]: !confirmed[stepKey] } }
+                setPipelineState(next)
+                const progPath = pDir.replace(/[\\/]+$/, '') + '/设定/00-创作进度.json'
+                try {
+                  await vaultApiPost('/file', { path: progPath, content: JSON.stringify(next, null, 2) })
+                } catch {}
+              }
+              const liveByName = Object.fromEntries((subagentData.agents || []).map((a) => [a.name, a]))
+              const roster = [
+                { id: 'agent-outline', label: '大纲/设定官', role: '立意·总纲·卷章纲·设定审稿' },
+                { id: 'agent-character', label: '人物官', role: '人物档案·OOC与对白审稿' },
+                { id: 'agent-writer', label: '主笔', role: '单章正文初稿与局部精修' },
+                { id: 'agent-critic', label: '技巧审稿官', role: '冲突·悬念钩子·逻辑质检' },
+              ].map((item) => {
+                const live = liveByName[item.id]
+                return {
+                  ...item,
+                  status: live ? live.status : 'unstarted',
+                  calls: live ? (live.calls || 0) : 0,
+                  lastSummary: live ? (live.lastSummary || '') : '',
+                }
+              })
+              const leadRunning = assistantStatus.busy || (subagentData.lead && subagentData.lead.active)
+              const runningCount = (leadRunning ? 1 : 0) + roster.filter((r) => r.status === 'running').length
+              const activeCount = (assistantStatus.sessionId ? 1 : 0) + roster.filter((r) => r.status !== 'unstarted').length
+              const statusTextOf = (st) => st === 'running' ? '运行中' : st === 'done' ? '已回报' : st === 'idle' ? '空闲' : '待命'
+              const allEvents = Array.isArray(subagentData.events) ? subagentData.events : []
+              const filteredEvents = eventFilter === 'all' ? allEvents : allEvents.filter((ev) => ev.kind === eventFilter)
+              const steps = [
+                {
+                  key: 'step1', num: '1', title: '立意与定位', target: '设定/00-立意与定位.md',
+                  exists: hasSettingPrefix('00-立意'),
+                  actions: [{ label: '派设定官起草立意', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第1步：立意与定位】。请在当前会话内通过 subagent 派发命名为 agent-outline 的子智能体（让其先读取 skills/write-agents/agent-outline/SKILL.md）起草立意与定位，等它回报后由你汇总给我确认，确认前不要写盘。' }],
+                },
+                {
+                  key: 'step2', num: '2', title: '一句话故事 + 总纲与人物', target: '设定/01-总纲.md + 人物/',
+                  exists: hasSettingPrefix('01-总纲') || charsList.length > 0,
+                  actions: [{ label: '派设定官+人物官出总纲与人设', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第2步：一句话故事 + 总纲与核心人物】。请在当前会话内并行派发 agent-outline（开头必含一句话故事）和 agent-character 子智能体，等两者回报后汇总给我确认，确认前不要写盘。' }],
+                },
+                {
+                  key: 'step3', num: '3', title: '单卷卷纲（每次 1 卷）', target: '设定/02-卷纲-*.md',
+                  exists: hasSettingPrefix('02-卷纲'),
+                  actions: [{ label: '派设定官出本卷卷纲', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第3步：单卷卷纲】。请在当前会话内派发 agent-outline 只起草当前这一卷的卷纲（只出1卷），回报后由你汇总给我确认后再落盘。' }],
+                },
+                {
+                  key: 'step4', num: '4', title: '滚动章纲（每次 5 章）', target: '设定/03-章纲-*.md',
+                  exists: hasSettingPrefix('03-章纲'),
+                  actions: [{ label: '派设定官+技巧官出 5 章细纲', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第4步：滚动章纲】。请先派发 agent-outline 一次只出接下来 5 章细纲，再派发 agent-critic 检查冲突与钩子，汇总给我确认后再落盘。' }],
+                },
+                {
+                  key: 'step5', num: '5', title: '单章正文与三方会审', target: volsList.length + ' 卷 / ' + totalChapters + ' 章',
+                  exists: totalChapters > 0,
+                  actions: [
+                    { label: '派主笔写 1 章 + 三方会审', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第5步：单章正文】。先读齐总纲、本卷卷纲、对应章纲、出场人物卡与 设定/99-前情与伏笔.md，派发 agent-writer 写 1 章初稿，随后并行派发 agent-outline、agent-character、agent-critic 三方只读审稿，把初稿与《三方会诊单》汇总给我确认。' },
+                    { label: '三方会审当前章', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》当前章节' + (file ? '「' + (file.title || file.name) + '」（' + file.path + '）' : '') + '，并行派发 agent-outline、agent-character、agent-critic 只读审稿，汇总《三方会诊单》给我，不要直接修改文件。' },
+                    { label: '定稿更新前情', prompt: '请加载 write-pipeline 技能，确认项目《' + pName + '》当前章节定稿，并行派发 agent-outline 与 agent-character 提取本章摘要、伏笔与人物状态变化，回报后由你用 doclib_write 更新 设定/99-前情与伏笔.md 与相关人物卡。' },
+                  ],
+                },
+              ]
+              return h('div', { className: 'wbg-console' },
+                h('div', { className: 'wbg-console-grid' },
+                  /* 左上：Agent 网络（参考监控卡片） */
+                  h('section', { className: 'wbg-cpanel' },
+                    h('div', { className: 'wbg-cpanel-h' },
+                      h('div', { className: 'wbg-cpanel-title' }, 'Agent 网络'),
+                      h('div', { className: 'wbg-cpanel-badges' },
+                        h('span', { className: 'wbg-cpill' }, '已激活 ' + activeCount),
+                        h('span', { className: runningCount > 0 ? 'wbg-cpill is-run' : 'wbg-cpill' }, '运行中 ' + runningCount),
+                        h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => void refreshSubagents() }, '刷新'),
+                      ),
+                    ),
+                    h('div', { className: 'wbg-net-lead', 'data-run': leadRunning ? 'true' : 'false' },
+                      h('div', { className: 'wbg-net-row' },
+                        h('span', { className: 'wbg-net-dot' }),
+                        h('strong', null, '写作助手（主控） · ' + pName),
+                        h('span', { className: 'wbg-net-tag' }, leadRunning ? (assistantStatus.pendingInfo && assistantStatus.pendingInfo.toolName ? '调用 ' + assistantStatus.pendingInfo.toolName : '运行中') : (assistantStatus.sessionId ? '空闲' : '未建会话')),
+                      ),
+                      h('div', { className: 'wbg-net-meta' }, assistantStatus.sessionId ? ('会话：' + assistantStatus.sessionId.slice(0, 12) + '… · 唯一写盘与汇总') : '点击右侧步骤按钮或发消息后自动绑定当前项目会话'),
+                    ),
+                    h('div', { className: 'wbg-net-children' },
+                      roster.map((ag) => h('div', { key: ag.id, className: 'wbg-net-node', 'data-status': ag.status },
+                        h('div', { className: 'wbg-net-row' },
+                          h('span', { className: 'wbg-net-dot' }),
+                          h('strong', null, ag.label),
+                          h('span', { className: 'wbg-net-tag' }, statusTextOf(ag.status)),
+                        ),
+                        h('div', { className: 'wbg-net-meta' }, ag.lastSummary || ag.role),
+                      )),
+                    ),
+                  ),
+                  /* 右上：五步流程推进 */
+                  h('section', { className: 'wbg-cpanel' },
+                    h('div', { className: 'wbg-cpanel-h' },
+                      h('div', { className: 'wbg-cpanel-title' }, '五步创作流程'),
+                      h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setConsoleOpen(false) }, '切回正文'),
+                    ),
+                    h('div', { className: 'wbg-console-list' },
+                      steps.map((st) => h('div', { key: st.key, className: 'wbg-step-card', 'data-done': confirmed[st.key] ? 'true' : 'false' },
+                        h('div', { className: 'wbg-step-top' },
+                          h('span', { className: 'wbg-step-num' }, 'Step ' + st.num),
+                          h('strong', { className: 'wbg-step-name' }, st.title),
+                          h('span', { className: 'wbg-step-target' }, st.target),
+                          st.exists ? h('span', { className: 'wbg-step-badge' }, '已有') : h('span', { className: 'wbg-step-badge wbg-step-badge-empty' }, '待建'),
+                          h('button', {
+                            type: 'button',
+                            className: confirmed[st.key] ? 'wbg-step-confirm is-on' : 'wbg-step-confirm',
+                            onClick: () => void toggleConfirm(st.key),
+                          }, confirmed[st.key] ? '✓ 已确认' : '确认'),
+                        ),
+                        h('div', { className: 'wbg-step-actions' },
+                          st.actions.map((act, idx) => h('button', {
+                            key: idx,
+                            type: 'button',
+                            className: 'dn-btn dn-btn-primary wbg-step-btn',
+                            disabled: assistantStatus.busy,
+                            onClick: () => dispatchToAssistant(act.prompt),
+                          }, act.label)),
+                        ),
+                      )),
+                    ),
+                  ),
+                ),
+                /* 底部：跨 Agent 协作事件 */
+                h('section', { className: 'wbg-cpanel wbg-cevents' },
+                  h('div', { className: 'wbg-cpanel-h' },
+                    h('div', { className: 'wbg-cpanel-title' }, '跨 Agent 协作事件'),
+                    h('div', { className: 'wbg-cpanel-badges' },
+                      [['all', '全部'], ['delegate', '委派'], ['message', '消息'], ['report', '回报']].map(([k, lbl]) => h('button', {
+                        key: k,
+                        type: 'button',
+                        className: eventFilter === k ? 'wbg-cpill is-run' : 'wbg-cpill',
+                        onClick: () => setEventFilter(k),
+                      }, lbl)),
+                    ),
+                  ),
+                  filteredEvents.length === 0
+                    ? h('div', { className: 'wbg-cevents-empty' }, '还没有跨 Agent 协作事件 —— 点击上方流程按钮派发任务后，主控与子智能体的委派/回报记录会实时显示在这里。')
+                    : h('div', { className: 'wbg-cevents-list' },
+                      filteredEvents.map((ev, i) => h('div', { key: String(ev.seq) + '-' + i, className: 'wbg-cevent-row', 'data-kind': ev.kind },
+                        h('span', { className: 'wbg-cevent-kind' }, ev.kind === 'delegate' ? '委派' : ev.kind === 'message' ? '消息' : '回报'),
+                        h('strong', { className: 'wbg-cevent-agent' }, ev.agent),
+                        h('span', { className: 'wbg-cevent-txt' }, ev.text),
+                      )),
+                    ),
+                ),
+              )
+            })()
+            : h(WritingDoc, {
             t,
             reader: readerCfg,
             /* 阅读设置回调（同上） */
@@ -13480,6 +14099,17 @@ function useScrollMemo(bucket, selector, ready) {
             /* ReaderBar 的三个回调（2026-11-18） */
             onCopyAll: () => void copyAll(),
             onFind: openFind,
+            onInsertImage: () => {
+              const sel = editorRef.current ? readSelectionIn(editorRef.current) : null
+              void pickImageFromVault((rel, name) => {
+                const alt = String(name || 'image').replace(/\.[^.]+$/, '')
+                const snippet = `![${alt}](${rel})`
+                setDraft((prev) => insertImageSnippet(prev, snippet, sel))
+              }, (err) => setError(messageOf(err)))
+            },
+            onAutoFormat: () => {
+              setDraft((prev) => autoFormatMarkdown(prev))
+            },
             /* 历史版本恢复后重读正文（2026-11-19） */
             onReloadDoc: (path) => void reloadDoc(path),
             /* 标题原地改名（2026-11-19）：编辑模式下点标题变输入框 */
@@ -13516,9 +14146,10 @@ function useScrollMemo(bucket, selector, ready) {
             ctx: props.ctx,
             root,
             /* 板块标记 + 项目隔离：每本书一个独立写作助手会话（2026-11-27） */
+            actionRef: assistantRef,
+            onStatusChange: setAssistantStatus,
             boardKey: 'write',
             scopeId: activeProject,
-            sessionTitle: project ? '写作 · ' + (project.title || project.name) : '',
             requireScope: true,
             titleKey: 'writeAssistant',
             placeholderKey: 'writeInput',
@@ -13564,39 +14195,18 @@ function useScrollMemo(bucket, selector, ready) {
               : (project ? { projectOnly: true, label: project.title || project.name, path: project.path } : null),
             quickActions: [
               {
-                label: t('writeQuickContinue'),
+                label: '总结本页',
                 disabled: !file,
-                desc: file ? '顺着当前章节语感与节奏自然续写' : '请先在左侧打开一个章节正文',
-                title: file ? '调用 write-continue 技能，续写《' + (file.title || file.name) + '》' : '请先在左侧打开一个章节正文',
-                prompt: file ? '请使用 write-continue 技能，基于当前项目《' + (project ? (project.title || project.name) : '') + '》中的「' + (file.title || file.name) + '」（路径：' + file.path + '）自然续写下一段，只输出可直接追加的正文。补充要求：' : '',
+                desc: file ? '提炼当前打开文件的核心要点与信息摘要' : '请先在左侧打开任意文件',
+                title: file ? '总结《' + (file.title || file.name) + '》要点' : '请先在左侧打开任意文件',
+                prompt: file ? '请帮我总结当前打开的文件「' + (file.title || file.name) + '」（路径：' + file.path + '）的核心要点，列出关键信息即可。' : '',
               },
               {
-                label: t('writeQuickDialog'),
+                label: '错字与语病纠错',
                 disabled: !file,
-                desc: file ? '对照人物档案润色对白口吻与潜台词' : '请先在左侧打开一个章节正文',
-                title: file ? '调用 write-dialogue 技能，润色《' + (file.title || file.name) + '》对白' : '请先在左侧打开一个章节正文',
-                prompt: file ? '请使用 write-dialogue 技能，结合本项目人物档案润色「' + (file.title || file.name) + '」（路径：' + file.path + '）中的人物对白，只输出润色片段。补充要求：' : '',
-              },
-              {
-                label: t('writeQuickDeslop'),
-                disabled: !file,
-                desc: file ? '清除网文 AI 味与模板句，保留剧情与伏笔' : '请先在左侧打开一个章节正文',
-                title: file ? '调用 write-deslop 技能，对《' + (file.title || file.name) + '》去 AI 味' : '请先在左侧打开一个章节正文',
-                prompt: file ? '请使用 write-deslop 技能，去除「' + (file.title || file.name) + '」（路径：' + file.path + '）中的 AI 味与模板套词，保留全部剧情与伏笔。补充要求：' : '',
-              },
-              {
-                label: t('writeQuickSetting'),
-                disabled: !project,
-                desc: project ? '排查吃书、人物 OOC、时间线与节奏问题' : '请先在左侧选择一个写作项目',
-                title: project ? '调用 write-review 技能，核对项目《' + (project.title || project.name) + '》设定与审稿' : '请先在左侧选择一个写作项目',
-                prompt: project ? '请使用 write-review 技能，结合项目《' + (project.title || project.name) + '》（目录：' + project.path + '）的 设定/ 与 人物/ 档案' + (file ? '，重点审校当前打开的「' + (file.title || file.name) + '」（' + file.path + '）' : '') + '，列出设定冲突、人物 OOC 与节奏问题。补充要求：' : '',
-              },
-              {
-                label: t('writeQuickOutline'),
-                disabled: !project,
-                desc: project ? '梳理剧情节拍、冲突升级与伏笔回收' : '请先在左侧选择一个写作项目',
-                title: project ? '调用 write-outline 技能，梳理项目《' + (project.title || project.name) + '》章纲与细纲' : '请先在左侧选择一个写作项目',
-                prompt: project ? '请使用 write-outline 技能，结合项目《' + (project.title || project.name) + '》（目录：' + project.path + '）的设定与大纲' + (file ? '，梳理当前章节「' + (file.title || file.name) + '」（' + file.path + '）的剧情节拍与伏笔规划。' : '，梳理当前卷章结构与伏笔分布。') + '补充要求：' : '',
+                desc: file ? '仅检查错别字、标点与明显语病，不改剧情与风格' : '请先在左侧打开任意文件',
+                title: file ? '检查《' + (file.title || file.name) + '》错别字与语病' : '请先在左侧打开任意文件',
+                prompt: file ? '请只检查「' + (file.title || file.name) + '」（路径：' + file.path + '）中的错别字、标点错误与明显语病，列出修改前后对照，不要改动剧情和原有文风。' : '',
               },
             ],
             onApplyText: (applyMode, incoming) => {
@@ -13762,8 +14372,8 @@ function useScrollMemo(bucket, selector, ready) {
 /* 顶栏图标按钮（2026-11-18 需求8）：去掉边框，只留 hover 底色 */
 .wb-iconbtn {
   flex: 0 0 auto;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
   border-radius: 8px;
@@ -16224,6 +16834,66 @@ mark.df-hit[data-active="true"] {
   line-height: 18px;
   text-align: center;
 }
+.wbg-expand-all { margin-left: auto; margin-right: 6px; padding: 2px 7px; font-size: 11px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-default); background: transparent; color: var(--dsw-alias-text-secondary); cursor: pointer; }
+.wbg-expand-all:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-text-primary); }
+.wbg-console-entry { display: flex; align-items: center; gap: 6px; width: calc(100% - 12px); margin: 4px 6px 8px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-default); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-text-primary); cursor: pointer; font-size: 12px; font-weight: 600; text-align: left; }
+.wbg-console-entry:hover, .wbg-console-entry[data-active='true'] { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-hover); }
+.wbg-console-entry-t { flex: 1; }
+.wbg-console-entry-s { font-size: 11px; font-weight: 400; color: var(--dsw-alias-text-secondary); }
+.wb-tab-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-default); background: var(--dsw-alias-bg-layer-2); }
+.wb-tab-group[data-active='true'] { border-color: var(--dsw-alias-brand-primary); }
+.wb-tab-group .wb-sw { border: none; }
+.wb-tab-group-sep { width: 1px; height: 16px; background: var(--dsw-alias-border-default); opacity: .7; }
+.wbg-console-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }
+@media (max-width: 980px) { .wbg-console-grid { grid-template-columns: 1fr; } }
+.wbg-cpanel { border: 1px solid var(--dsw-alias-border-default); border-radius: 8px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; gap: 10px; }
+.wbg-cpanel-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wbg-cpanel-title { font-size: 13px; font-weight: 700; }
+.wbg-cpanel-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wbg-cpill { font-size: 11px; padding: 2px 8px; border-radius: 50%; border: 1px solid var(--dsw-alias-border-default); background: transparent; color: var(--dsw-alias-text-secondary); cursor: pointer; }
+.wbg-cpill.is-run { border-color: var(--dsw-alias-state-success-primary); color: var(--dsw-alias-state-success-primary); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent); }
+.wbg-crefresh { font-size: 11px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-default); background: transparent; color: var(--dsw-alias-text-secondary); cursor: pointer; }
+.wbg-crefresh:hover { color: var(--dsw-alias-text-primary); }
+.wbg-net-lead { border: 1px solid var(--dsw-alias-border-default); border-radius: 8px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.15)); display: flex; flex-direction: column; gap: 4px; }
+.wbg-net-lead[data-run='true'] { border-color: var(--dsw-alias-state-success-primary); }
+.wbg-net-children { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wbg-net-node { border: 1px solid var(--dsw-alias-border-default); border-radius: 8px; padding: 8px 10px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.12)); display: flex; flex-direction: column; gap: 4px; }
+.wbg-net-node[data-status='running'] { border-color: var(--dsw-alias-state-success-primary); }
+.wbg-net-node[data-status='done'] { border-color: var(--dsw-alias-brand-primary); }
+.wbg-net-row { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.wbg-net-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-text-secondary); flex: 0 0 auto; }
+.wbg-net-lead[data-run='true'] .wbg-net-dot, .wbg-net-node[data-status='running'] .wbg-net-dot { background: var(--dsw-alias-state-success-primary); }
+.wbg-net-node[data-status='done'] .wbg-net-dot { background: var(--dsw-alias-brand-primary); }
+.wbg-net-tag { margin-left: auto; font-size: 10px; padding: 1px 6px; border-radius: 4px; background: rgba(127,127,127,.15); color: var(--dsw-alias-text-secondary); }
+.wbg-net-meta { font-size: 11px; color: var(--dsw-alias-text-secondary); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wbg-cevents { min-height: 140px; }
+.wbg-cevents-empty { font-size: 12px; color: var(--dsw-alias-text-secondary); text-align: center; padding: 24px 12px; }
+.wbg-cevents-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+.wbg-cevent-row { display: flex; align-items: baseline; gap: 8px; font-size: 12px; padding: 6px 8px; border-radius: 6px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.12)); }
+.wbg-cevent-kind { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(127,127,127,.18); flex: 0 0 auto; }
+.wbg-cevent-row[data-kind='delegate'] .wbg-cevent-kind { color: var(--dsw-alias-brand-primary); }
+.wbg-cevent-row[data-kind='report'] .wbg-cevent-kind { color: var(--dsw-alias-state-success-primary); }
+.wbg-cevent-agent { font-size: 12px; flex: 0 0 auto; }
+.wbg-cevent-txt { color: var(--dsw-alias-text-secondary); word-break: break-word; }
+.wbg-console-empty { padding: 48px 20px; text-align: center; color: var(--dsw-alias-text-secondary); font-size: 13px; }
+.wbg-console { flex: 1; min-width: 0; overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; }
+.wbg-console-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--dsw-alias-border-default); }
+.wbg-console-title { margin: 0 0 4px; font-size: 17px; }
+.wbg-console-sub { margin: 0; font-size: 12px; color: var(--dsw-alias-text-secondary); }
+.wbg-console-list { display: flex; flex-direction: column; gap: 10px; }
+.wbg-step-card { border: 1px solid var(--dsw-alias-border-default); border-radius: 8px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; gap: 8px; }
+.wbg-step-card[data-done='true'] { border-color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
+.wbg-step-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wbg-step-num { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: var(--dsw-alias-bg-layer-3, rgba(127,127,127,.15)); }
+.wbg-step-name { font-size: 14px; }
+.wbg-step-target { font-size: 11px; color: var(--dsw-alias-text-secondary); font-family: monospace; }
+.wbg-step-badge { margin-left: auto; font-size: 11px; padding: 2px 6px; border-radius: 4px; background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 15%, transparent); color: var(--dsw-alias-state-success-primary); }
+.wbg-step-badge-empty { background: rgba(127,127,127,.15); color: var(--dsw-alias-text-secondary); }
+.wbg-step-confirm { font-size: 11px; padding: 2px 8px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-default); background: transparent; color: var(--dsw-alias-text-secondary); cursor: pointer; }
+.wbg-step-confirm.is-on { border-color: var(--dsw-alias-state-success-primary); color: var(--dsw-alias-state-success-primary); }
+.wbg-step-desc { margin: 0; font-size: 12px; color: var(--dsw-alias-text-secondary); }
+.wbg-step-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wbg-step-btn { font-size: 12px; padding: 5px 10px; }
 .cb-skill-foot { flex: none; padding: 6px 10px; border-top: .5px solid var(--dsw-alias-border-l2); }
 .cb-skill-link {
   border: 0;

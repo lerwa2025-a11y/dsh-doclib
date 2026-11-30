@@ -6,7 +6,9 @@
  *
  * ⚠️ 便签数据路由（/dsh-notes/data）与 store.js 已于 2026-11-04 整体移除。
  */
-import { readFile } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
+import { copyFile, mkdir, readFile } from 'node:fs/promises'
+import { basename, extname, join, resolve, sep } from 'node:path'
 import { mergeSettings, readSettings } from './reader-settings.js'
 import { cleanTempFiles } from './store.js'
 import { parseBook, readEbookAsText, isEbookName, ebookAssetPath } from './ebook.js'
@@ -32,7 +34,7 @@ import {
   renameWriteVolume,
 } from './write-desk.js'
 import { readTail, waitReply } from './ai-edit.js'
-import { readHistory } from './history.js'
+import { readHistory, readSubagentActivity } from './history.js'
 import { abortSession, awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, isSessionArchived, startArchiveWatcher, warmSession } from './studio-session.js'
 import { ensureLibraries, insideLibraries, listLibraries, requireInside, treeOf } from './libraries.js'
 import { MATERIAL_GROUPS, MATERIAL_NOTE_GROUP, ensureMaterialGroups, groupOfName, isMaterialGroupName, migrateMaterialGroups } from './material-groups.js'
@@ -245,11 +247,7 @@ export function apply(ctx) {
                    * 绑定表按绝对路径当 key，不清就只增不减；换回旧目录时沉睡的绑定
                    * 还会突然对号入座，接上早已断掉的会话。
                    */
-                  try {
-                    await pruneBindingsTo(nextRoot)
-                  } catch {
-                    /* 清残留是顺手的事，失败不能挡住换根本身 */
-                  }
+                  /* 保留各工作区各自的绑定与历史桶，方便切回同一工作区时找回原有会话 */
                   /* recent / copyRecent 记的是相对路径，换库后点开就是 404，一并清掉 */
                   try {
                     await mergeSettings({ recent: [], copyRecent: [] })
@@ -297,6 +295,7 @@ export function apply(ctx) {
                 const BOARD_PRESET = {
                   copy: 'copy-assistant',
                   write: 'write-assistant',
+                  vault: 'material-assistant',
                 }
                 const board = typeof query.get === 'function' ? (query.get('board') || '') : ''
                 const wanted = typeof board === 'string' && BOARD_PRESET[board] ? BOARD_PRESET[board] : ''
@@ -394,17 +393,90 @@ export function apply(ctx) {
                * 复用素材库那套 treeOf，只把扫描范围换成「文案」一个库。
                * 返回结构与 /tree 完全一致，前端可以共用渲染逻辑。
                */
+              if (route === '/pick-image' && req.method === 'POST') {
+                const imgDir = join(resolve(root), '素材', '图片')
+                await mkdir(imgDir, { recursive: true })
+                const runPicker = () => new Promise((resolvePick, rejectPick) => {
+                  if (process.platform === 'win32') {
+                    const ps = [
+                      '[Console]::InputEncoding = [System.Text.Encoding]::UTF8',
+                      '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+                      'Add-Type -AssemblyName System.Windows.Forms',
+                      '$d = New-Object System.Windows.Forms.OpenFileDialog',
+                      'if ($env:DSH_PICK_DIR) { $d.InitialDirectory = $env:DSH_PICK_DIR }',
+                      "$d.Filter = 'Images|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.svg;*.avif|All|*.*'",
+                      'if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.FileName) }',
+                    ].join('; ')
+                    const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], {
+                      windowsHide: true,
+                      env: { ...process.env, DSH_PICK_DIR: imgDir },
+                    })
+                    const chunks = []
+                    child.stdout.on('data', (chunk) => { chunks.push(chunk) })
+                    child.on('error', rejectPick)
+                    child.on('close', () => resolvePick(Buffer.concat(chunks).toString('utf8').trim()))
+                    return
+                  }
+                  if (process.platform === 'darwin') {
+                    const escaped = imgDir.replace(/"/g, '\"')
+                    const script = `POSIX path of (choose file with prompt "选择图片" default location (POSIX file "${escaped}") of type {"public.image"})`
+                    const child = spawn('osascript', ['-e', script])
+                    let out = ''
+                    child.stdout.on('data', (chunk) => { out += String(chunk) })
+                    child.on('error', rejectPick)
+                    child.on('close', (code) => resolvePick(code === 0 ? out.trim() : ''))
+                    return
+                  }
+                  resolvePick(null)
+                })
+                const picked = await runPicker()
+                if (picked === null) {
+                  sendJson(res, 200, { unsupported: true })
+                  return
+                }
+                if (picked === '') {
+                  sendJson(res, 200, { cancelled: true })
+                  return
+                }
+                const absPicked = resolve(picked)
+                const matRoot = join(resolve(root), '素材')
+                if (absPicked.startsWith(matRoot + sep)) {
+                  const rel = absPicked.slice(resolve(root).length + 1).split(sep).join('/')
+                  sendJson(res, 200, { path: rel, name: basename(absPicked) })
+                  return
+                }
+                const ext = extname(absPicked) || '.png'
+                const base = basename(absPicked, ext) || 'image'
+                let destName = base + ext
+                let idx = 1
+                while (true) {
+                  try {
+                    await readFile(join(imgDir, destName))
+                    destName = `${base}-${idx++}${ext}`
+                  } catch {
+                    break
+                  }
+                }
+                await copyFile(absPicked, join(imgDir, destName))
+                sendJson(res, 200, { path: `素材/图片/${destName}`, name: destName })
+                return
+              }
+
               if (route === '/copy-tree' && req.method === 'GET') {
                 const explicit = query.get('sortBy') || ''
                 const sortBy = explicit !== '' ? explicit : (await readSettings()).sortBy
                 sendJson(res, 200, await treeOf(root, async (absolute, name) => {
                   const listed = await listTree(absolute, sortBy, name)
+                  const FIXED_MATERIAL = new Set(['笔记', '电子书', '图片', '视频', '音频'])
+                  const filtered = name === '素材' && Array.isArray(listed.tree)
+                    ? listed.tree.filter((node) => node && node.type === 'dir' && FIXED_MATERIAL.has(node.name))
+                    : listed.tree
                   const prefix = (nodes) => (Array.isArray(nodes) ? nodes.map((node) => ({
                     ...node,
                     path: name + '/' + node.path,
                     children: node.type === 'dir' ? prefix(node.children) : node.children,
                   })) : [])
-                  return { tree: prefix(listed.tree), truncated: listed.truncated === true }
+                  return { tree: prefix(filtered), truncated: listed.truncated === true }
                 }, '文案'))
                 return
               }
@@ -798,6 +870,12 @@ export function apply(ctx) {
               /* 会话状态：运行中/空闲 */
               if (route === '/studio-session-state' && req.method === 'GET') {
                 sendJson(res, 200, await sessionState(webCtx, { sessionId: query.get('session') || '' }))
+                return
+              }
+
+              /* 子智能体实时状态与跨 Agent 协作事件 */
+              if (route === '/studio-subagents' && req.method === 'GET') {
+                sendJson(res, 200, await readSubagentActivity(webCtx, { sessionId: query.get('session') || '' }))
                 return
               }
 

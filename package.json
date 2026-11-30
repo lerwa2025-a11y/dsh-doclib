@@ -1,12 +1,13 @@
 {
   "name": "dsh-doclib",
-  "version": "0.4.1",
+  "version": "0.5.1",
   "description": "资料库：一个插件、一个页面——笔记库（递归文件夹读写 md/文本/图片/电子书，Obsidian 式实时预览编辑与电子书阅读，带自动快照与板块隔离助手）。",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
   "exports": {
     ".": "./index.js",
+    "./tools": "./tools.js",
     "./client": "./client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
@@ -17,6 +18,8 @@
   },
   "files": [
     "index.js",
+    "tools.js",
+    "tools-core.js",
     "store.js",
     "studio-binding.js",
     "copy-desk.js",
@@ -74,5 +77,8 @@
   "license": "MIT",
   "dependencies": {
     "@lingo-reader/mobi-parser": "^0.4.6"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "*"
   }
 }

@@ -23,8 +23,20 @@ DeepSeek Harness（DSH）本地知识与创作工作台插件，直接读写磁�
 - **用户内容**：保存在顶栏选定的工作台目录下（`素材/`、`文案/`、`写作/`），由用户完全掌控。
 - **插件状态**：保存在 `$DSH_HOME/dsh-notes/`（`vault.json`、`reader-settings.json`、`order.json`、`studio-binding.json`、`ebook-cache/`），升级插件不丢失配置。
 
-## 预设专属技能包（`skills/`）
+## 三个助手预设
 
-* **文案助手（`skills/copy/`）**：`copy-deslop`（去 AI 味）、`copy-polish`（改写润色/压缩）、`copy-title`（多角度起标题）、`copy-outline`（结构拆解）、`copy-short-analyze`（短篇拆书并直接落盘至文案目录）。
-* **写作助手（`skills/write/`）**：`write-continue`（续写本章）、`write-dialogue`（润色对白）、`write-deslop`（网文去 AI 味）、`write-review`（核对设定/审稿诊断）、`write-outline`（梳理章纲/细纲规划）。
-* 输入框左下角提供独立「预设工具」菜单（与全局星标技能分离），选中后仅填入可编辑指令模板，不自动发送。
+插件通过 `cordis.patch.yml` 注册三个助手预设，各自挂一套专属技能与工具：
+
+- **文案助手（`preset-copy-assistant`，`skills/copy/`）**：`copy-polish`（改写润色 / 压缩）、`copy-title`（多角度起标题）、`copy-outline`（结构拆解）、`copy-short-analyze`（短篇拆书并直接落盘至文案目录）。
+- **写作助手（`preset-write-assistant`，`skills/write/` + `skills/write-agents/`）**：`write-pipeline`（五步流程主控），派发 4 个子智能体 —— `agent-outline`（规划）、`agent-writer`（正文）、`agent-character`（人物）、`agent-critic`（审稿）。
+- **素材助手（`preset-material-assistant`）**：保留完整通用工具权限与全局技能，负责素材整理、生图 / 生视频 / 生音乐配音、调浏览器搜集资料。
+
+输入框左下角提供独立「预设工具」菜单（与全局星标技能分离），选中后仅填入可编辑指令模板，不自动发送。
+
+## 文件工具（`doclib_*`）
+
+三个助手都挂载 `dsh-doclib/tools` 子插件（`tools.js` + `tools-core.js`），用 9 个专用工具替代通用文件读写：
+
+`doclib_list`、`doclib_search`、`doclib_read`、`doclib_write`、`doclib_mkdir`、`doclib_rename`、`doclib_delete`、`doclib_snapshots`、`doclib_snapshot_restore`
+
+每个助手用 `writeAreas` 限定可写板块（文案 / 写作 / 素材），越界写入被拒绝；每次写盘前自动拍快照，可用 `doclib_snapshot_restore` 回滚。

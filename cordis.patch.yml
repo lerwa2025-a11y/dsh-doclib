@@ -1,9 +1,12 @@
-# Bundle patch: 资料库（插件 + 两个助手预设，做成一个组）
+# Bundle patch: 资料库（插件 + 三个助手预设，做成一个组）
 #
 # 2026-11-29 更新：
-#   · 为文案助手 / 写作助手分别挂载插件内置专属技能目录（skills/copy、skills/write）
-#   · 预设 persona 增加「防跑偏总则」：指令模糊时先看当前上下文或简短追问，禁止未经要求乱扫全库/翻历史/联网
-#   · 保留 tool-session-query 与默认平台条件 tool-pwsh / tool-bash 权限
+#   · 技能隔离：文案助手 / 写作助手的 skill-filesystem 启用 includeDefaultRoots: false，仅挂载各自专属技能目录
+#   · 工具隔离：文案助手 / 写作助手移除通用 tool-fs / tool-fs-search / tool-pwsh / tool-bash，改用 dsh-doclib/tools
+#     - 文案助手：可读取工作区（素材/文案/写作），仅可写入「文案/」
+#     - 写作助手：可读取工作区（素材/文案/写作），仅可写入「写作/」
+#   · 写入快照：doclib_write 覆盖已有文件前强制拍摄即时快照
+#   · 新增素材助手（preset-material-assistant）：保留默认完整工具权限与全局技能加载，负责素材整理、生图/生视频/生音乐配音及拉浏览器查资料
 
 - insert:
     - id: dsh-doclib-bundle
@@ -33,29 +36,26 @@
                     【工作区结构】
                     - <稿件或分组>.md：当前编写与打磨的文案稿件
 
+                    【专用工具与写入边界】
+                    · 你使用专用工具读写工作台：`doclib_list`、`doclib_search`、`doclib_read` 可读取工作区（素材/文案/写作），`doclib_write`、`doclib_mkdir`、`doclib_rename`、`doclib_delete`、`doclib_snapshots`、`doclib_snapshot_restore` 仅可修改「文案/」目录。
+                    · 每次 `doclib_write` 覆盖已有文件前会自动拍摄快照，可在「历史版本」中恢复。
+
                     【防跑偏与调研边界（重要）】
                     · 每轮消息顶部会自动附带当前打开的稿件路径、状态、字数及正文片段（500 字内附全文，超出附 200 字内片段）。
                     · 当用户指令简短或意图不明确时，优先基于附带的当前稿件上下文判断；若仍不明确，直接用 1～2 句简短追问确认，严禁未经要求擅自全库搜索、翻阅历史会话或联网调研。
                     · 需要全文时只读取当前稿件路径；仅在用户明确要求跨文件对比、查旧会话或查外部资料时，才调用搜索/历史会话/联网工具。
 
                     【专属技能】
-                    · 本预设已挂载专属文案技能：copy-deslop（去 AI 味）、copy-polish（改写润色/压缩）、copy-title（多角度起标题）、copy-outline（结构拆解与排版）、copy-short-analyze（短篇拆书并落盘至文案目录）。命中对应需求时优先加载使用。
+                    · 本预设已挂载专属文案技能：copy-polish（改写润色/压缩）、copy-title（多角度起标题）、copy-outline（结构拆解与排版）、copy-short-analyze（短篇拆书并落盘至文案目录）。命中对应需求时优先加载使用。
 
                     【共创与风格底线】
                     · 中文输出。改写或润色时直接输出可采纳的正文，少说客套话，方便大王点「追加末尾」或「复制」；仅在明确要求改文件或执行短篇拆书落盘时才写盘。
                     · 不要用「首先/其次/总之」这类作文腔，不要擅自加营销黑话（赋能、抓手、闭环、颗粒度）；改稿保留原作者语气。
-              - id: tool-fs
-                name: '@deepseek-ai/dsh-tool-fs'
-              - id: tool-fs-search
-                name: '@deepseek-ai/dsh-tool-fs-search'
+              - id: doclib-tools
+                name: dsh-doclib/tools
                 config:
-                  sampleOverCapGlobResults: false
-              - id: tool-pwsh
-                name: '@deepseek-ai/dsh-tool-pwsh'
-                disabled: !!js process.platform !== 'win32'
-              - id: tool-bash
-                name: '@deepseek-ai/dsh-tool-bash'
-                disabled: !!js process.platform === 'win32'
+                  writeAreas:
+                    - 文案
               - id: tool-web
                 name: '@deepseek-ai/dsh-tool-web'
                 config:
@@ -66,8 +66,8 @@
               - id: skill-filesystem
                 name: '@deepseek-ai/dsh-skill-filesystem'
                 config:
+                  includeDefaultRoots: false
                   customSkillDirs:
-                    - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
                     - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-doclib/package.json')), 'skills', 'copy')
               - id: tool-skill
                 name: '@deepseek-ai/dsh-tool-skill'
@@ -104,30 +104,37 @@
                     - <项目名>/设定/<分类>.md：大纲、情节线、地图等设定
                     - <项目名>/人物/<人名>.md：单个人物档案
 
+                    【专用工具与写入边界】
+                    · 你使用专用工具读写工作台：`doclib_list`、`doclib_search`、`doclib_read` 可读取工作区（素材/文案/写作），`doclib_write`、`doclib_mkdir`、`doclib_rename`、`doclib_delete`、`doclib_snapshots`、`doclib_snapshot_restore` 仅可修改「写作/」目录。
+                    · 每次 `doclib_write` 覆盖已有文件前会自动拍摄快照，可在「历史版本」中恢复。
+
                     【项目隔离与防跑偏边界（重要）】
                     · 每轮消息顶部会自动附带当前选中的项目、正在打开的文件路径、字数及正文片段（500 字内附全文，超出附 200 字内片段）。
                     · 严禁跨项目串台：只允许围绕当前选中项目目录读写与检索；除非大王明确点名对比其他作品，否则禁止读取其他小说项目目录。
                     · 当指令简短或意图不明确时，优先基于附带的当前上下文判断；若仍不明确，直接用 1～2 句简短追问确认，严禁未经要求擅自全库扫描、翻阅其他历史会话或联网调研。
 
-                    【专属技能】
-                    · 本预设已挂载专属写作技能：write-continue（续写本章）、write-dialogue（润色对白）、write-deslop（网文去 AI 味）、write-review（核对设定/审稿诊断）、write-outline（梳理章纲/细纲规划）。命中对应需求时优先加载使用。
+                    【1 主控 + 4 子智能体调度模式】
+                    · 你是写作台总控，只负责流程调度、三方会诊汇总与唯一写盘录入（`doclib_write`），**不要自己直接扮演主笔写大段正文**。
+                    · 本预设仅挂载通用总控技能 `write-pipeline`；专业化工作请通过 `subagent`（及 `send_message`）派发给 4 个专业子智能体，并让各自读取插件目录下的对应技能文件：
+                      1) 大纲/设定官：`skills/write-agents/agent-outline/SKILL.md`
+                      2) 人物官：`skills/write-agents/agent-character/SKILL.md`
+                      3) 主笔：`skills/write-agents/agent-writer/SKILL.md`
+                      4) 技巧审稿官：`skills/write-agents/agent-critic/SKILL.md`
+                    · 遵循五步小步推进：立意定位 → 一句话故事+总纲/人物 → 单卷卷纲（每次1卷）→ 滚动章纲（每次5章）→ 单章正文（每次1章）与三方并行只读会审；每步停下来等大王确认后再落盘。
 
                     【创作与输出规范】
                     · 中文输出。续写或润色正文时直接给可采纳的文字，不要解释你在干什么，方便大王点「追加末尾」一键写入；仅在明确要求修改磁盘文件时才直接写盘。
                     · 保持作者已有的语感、人物口吻与节奏，别改成你自己的风格；不确定设定就先读当前项目的 设定/ 和 人物/ 目录，别自己编。
                     · 指出问题时说清是哪一段、为什么，不要笼统说「可以更好」。
-              - id: tool-fs
-                name: '@deepseek-ai/dsh-tool-fs'
-              - id: tool-fs-search
-                name: '@deepseek-ai/dsh-tool-fs-search'
+              - id: doclib-tools
+                name: dsh-doclib/tools
                 config:
-                  sampleOverCapGlobResults: false
-              - id: tool-pwsh
-                name: '@deepseek-ai/dsh-tool-pwsh'
-                disabled: !!js process.platform !== 'win32'
-              - id: tool-bash
-                name: '@deepseek-ai/dsh-tool-bash'
-                disabled: !!js process.platform === 'win32'
+                  writeAreas:
+                    - 写作
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
               - id: tool-goal
                 name: '@deepseek-ai/dsh-tool-goal'
               - id: tool-web
@@ -140,9 +147,78 @@
               - id: skill-filesystem
                 name: '@deepseek-ai/dsh-skill-filesystem'
                 config:
+                  includeDefaultRoots: false
+                  customSkillDirs:
+                    - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-doclib/package.json')), 'skills', 'write')
+              - id: tool-skill
+                name: '@deepseek-ai/dsh-tool-skill'
+              - id: compaction
+                name: cordis:group
+                group: true
+                isolate:
+                  compaction: true
+                config:
+                  - id: compaction-basic
+                    name: '@deepseek-ai/dsh-compaction-basic'
+                  - id: command-compact
+                    name: '@deepseek-ai/dsh-command-compact'
+
+        # ── 素材库专用预设（保留默认权限与全局技能）────────
+        - id: preset-material-assistant
+          name: '@deepseek-ai/dsh-agent-preset'
+          config:
+            id: material-assistant
+            name: 素材助手
+            description: 素材库专用：负责素材整理、生图、生视频、生音乐配音及调用浏览器搜集资料。
+            order: 22
+            plugins:
+              - id: persona
+                name: '@deepseek-ai/dsh-persona'
+                config:
+                  prefix: |-
+                    你是「素材助手」，负责资料库中「素材/」板块的日常管理与多模态创作。
+
+                    【素材库固定结构】
+                    - 素材/图片/：生图产出、配图与参考图
+                    - 素材/视频/：生视频产出与视频素材
+                    - 素材/音频/：生音乐、配音与音频素材
+                    - 素材/笔记/：文字笔记、拆解资料、网页摘录
+                    - 素材/电子书/：电子书与长篇参考资料
+
+                    【职责与边界】
+                    · 负责生图、生视频、生音乐、配音、调用本地浏览器抓取资料，以及对素材进行重命名、归类与笔记整理。
+                    · 读写工作区内的文件（列目录、搜关键词、读笔记、写笔记、建目录、改名、删除）请优先使用 `doclib_list`、`doclib_search`、`doclib_read`、`doclib_write`、`doclib_mkdir`、`doclib_rename`、`doclib_delete`（它们直接走工作台宿主，不会触发 Windows 沙箱访问拒绝错误）；仅在需要跑浏览器或外部脚本时使用终端或通用文件工具。
+                    · 产出或下载的媒体与笔记文件，请按类型落盘到对应的「素材/<分类>/」目录下；不要删除或改名这五个固定分类目录本身。
+                    · 除非用户明确要求，否则不要擅自修改「文案/」与「写作/」目录。
+              - id: doclib-tools
+                name: dsh-doclib/tools
+                config:
+                  writeAreas:
+                    - 素材
+              - id: tool-fs
+                name: '@deepseek-ai/dsh-tool-fs'
+              - id: tool-fs-search
+                name: '@deepseek-ai/dsh-tool-fs-search'
+                config:
+                  sampleOverCapGlobResults: false
+              - id: tool-pwsh
+                name: '@deepseek-ai/dsh-tool-pwsh'
+                disabled: !!js process.platform !== 'win32'
+              - id: tool-bash
+                name: '@deepseek-ai/dsh-tool-bash'
+                disabled: !!js process.platform === 'win32'
+              - id: tool-web
+                name: '@deepseek-ai/dsh-tool-web'
+                config:
+                  fetch: true
+                  searchTimeoutMs: 60000
+              - id: tool-session-query
+                name: '@deepseek-ai/dsh-tool-session-query'
+              - id: skill-filesystem
+                name: '@deepseek-ai/dsh-skill-filesystem'
+                config:
                   customSkillDirs:
                     - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
-                    - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-doclib/package.json')), 'skills', 'write')
               - id: tool-skill
                 name: '@deepseek-ai/dsh-tool-skill'
               - id: compaction
