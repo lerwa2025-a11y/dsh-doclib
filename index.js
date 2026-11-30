@@ -35,8 +35,8 @@ import {
 } from './write-desk.js'
 import { readTail, waitReply } from './ai-edit.js'
 import { readHistory, readSubagentActivity } from './history.js'
-import { deleteExpert, listExperts, saveExpert } from './write-experts.js'
-import { abortSession, awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, isSessionArchived, startArchiveWatcher, warmSession } from './studio-session.js'
+import { deleteExpert, listExperts, resolveWorkshopSkills, saveExpert } from './write-experts.js'
+import { abortSession, awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, isSessionActivated, isSessionArchived, startArchiveWatcher, warmSession } from './studio-session.js'
 import { ensureLibraries, insideLibraries, listLibraries, requireInside, treeOf } from './libraries.js'
 import { MATERIAL_GROUPS, MATERIAL_NOTE_GROUP, ensureMaterialGroups, groupOfName, isMaterialGroupName, migrateMaterialGroups } from './material-groups.js'
 import { shapeCatalog } from './skills-list.js'
@@ -888,7 +888,15 @@ export function apply(ctx) {
 
               /* 子智能体实时状态与跨 Agent 协作事件 */
               if (route === '/studio-subagents' && req.method === 'GET') {
-                sendJson(res, 200, await readSubagentActivity(webCtx, { sessionId: query.get('session') || '' }))
+                const sid = query.get('session') || ''
+                let leadActivated = isSessionActivated(sid)
+                if (!leadActivated && sid !== '') {
+                  try {
+                    const st = await sessionState(webCtx, { sessionId: sid })
+                    if (st && st.active) leadActivated = true
+                  } catch {}
+                }
+                sendJson(res, 200, await readSubagentActivity(webCtx, { sessionId: sid, leadActivated }))
                 return
               }
 
@@ -906,17 +914,7 @@ export function apply(ctx) {
                       })
                       if (upstream.ok) {
                         const rawCat = await upstream.json()
-                        const shaped = shapeCatalog(rawCat)
-                        const flat = Array.isArray(shaped && shaped.flat) ? shaped.flat : []
-                        workshopSkills = flat
-                          .filter((s) => s && typeof s.name === 'string' && s.name.trim() !== '')
-                          .map((s) => ({
-                            name: s.name.trim(),
-                            group: '全局可用技能',
-                            description: s.description || '',
-                            path: s.path || '',
-                            content: typeof s.body === 'string' ? s.body : (s.description ? `# ${s.name}\n\n${s.description}` : ''),
-                          }))
+                        workshopSkills = await resolveWorkshopSkills(rawCat)
                       }
                     }
                   } catch {}

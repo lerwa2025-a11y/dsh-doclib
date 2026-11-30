@@ -11,17 +11,18 @@
  *      · 各板块主控（lead）的预设提示词与挂载工具直接读写 cordis.patch.yml 对应预设；
  *      · 子智能体的预设提示词与挂载技能保存在 dataDir()/write-experts.json，下轮派发即时生效。
  */
+import { readFileSync } from 'node:fs'
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { createRequire } from 'node:module'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dataDir } from './store.js'
+import { shapeCatalog } from './skills-list.js'
 
 const PLUGIN_ROOT = dirname(fileURLToPath(import.meta.url))
 const META_FILE = 'write-experts.json'
 const PATCH_FILE = join(PLUGIN_ROOT, 'cordis.patch.yml')
-
-/** 仅存于当前进程内存：修改 cordis.patch.yml 后置为 true，重启 DSH 后自动归零。 */
-let restartPending = false
+const requireFromHere = createRequire(import.meta.url)
 
 const VALID_BOARDS = new Set(['write', 'copy', 'vault'])
 
@@ -39,7 +40,7 @@ export const BOARD_TOOL_CATALOG = [
   { id: 'tool-session-query', label: '会话历史查询 (session-query)', desc: '查阅工作台历史会话记录' },
   { id: 'tool-fs', label: '通用文件读写 (tool-fs)', desc: '通用磁盘读写（素材区默认开启）' },
   { id: 'tool-fs-search', label: '通用文件搜索 (tool-fs-search)', desc: '通用文件搜索（素材区默认开启）' },
-  { id: 'tool-pwsh', label: 'Windows 终端 (tool-pwsh)', desc: '可执行本机命令或拉起浏览器（素材区默认开启）' },
+  { id: 'tool-pwsh', label: '本机终端 (tool-pwsh / tool-bash)', desc: '可执行本机命令或拉起浏览器（素材区默认开启）' },
 ]
 
 function toolYamlSnippetsFor(board) {
@@ -86,19 +87,16 @@ const BOARD_LEAD_META = {
     presetId: 'preset-write-assistant',
     defaultName: '写作助手（主控）',
     defaultRole: '总调度 · 审核汇总 · 唯一写盘（DSH 预设）',
-    defaultSkills: ['write-pipeline', 'write-inspiration'],
   },
   copy: {
     presetId: 'preset-copy-assistant',
     defaultName: '文案助手（主控）',
     defaultRole: '文案撰写 · 拆书 · 润色与起标题（DSH 预设）',
-    defaultSkills: ['copy-polish', 'copy-title', 'copy-outline', 'copy-short-analyze'],
   },
   vault: {
     presetId: 'preset-material-assistant',
     defaultName: '素材助手（主控）',
     defaultRole: '素材归档 · 多模态生成 · 浏览器搜集（DSH 预设）',
-    defaultSkills: [],
   },
 }
 
@@ -220,99 +218,180 @@ function extractPresetRange(yml, presetId) {
   return { sIdx, eIdx }
 }
 
-async function readPresetFromPatch(board) {
+function parsePresetBlock(ymlRaw, board) {
   const leadMeta = BOARD_LEAD_META[board]
+  const yml = String(ymlRaw || '').replace(/\r\n/g, '\n')
+  const range = extractPresetRange(yml, leadMeta.presetId)
+  if (!range) return { persona: '', tools: [], includeDefaultRoots: false }
+  const block = yml.slice(range.sIdx, range.eIdx)
+  let persona = ''
+  const pStart = block.indexOf('                  prefix: |-')
+  if (pStart >= 0) {
+    const afterPrefix = block.indexOf('\n', pStart) + 1
+    const pEnd = block.indexOf('\n              - id: ', afterPrefix)
+    const rawLines = (pEnd >= 0 ? block.slice(afterPrefix, pEnd) : block.slice(afterPrefix)).split('\n')
+    persona = rawLines.map((line) => (line.startsWith('                    ') ? line.slice(20) : line.trimEnd())).join('\n').trim()
+  }
+  const tools = []
+  for (const item of BOARD_TOOL_CATALOG) {
+    if (block.includes('              - id: ' + item.id + '\n')) tools.push(item.id)
+  }
+  const includeDefaultRoots = !/includeDefaultRoots:\s*false/.test(block)
+  return { persona, tools, includeDefaultRoots }
+}
+
+const STARTUP_PRESETS = (() => {
+  const out = {}
+  let yml = ''
+  try { yml = readFileSync(PATCH_FILE, 'utf8') } catch {}
+  for (const b of VALID_BOARDS) out[b] = parsePresetBlock(yml, b)
+  return out
+})()
+
+async function readPresetFromPatch(board) {
+  try { return parsePresetBlock(await readFile(PATCH_FILE, 'utf8'), board) }
+  catch { return { persona: '', tools: [], includeDefaultRoots: false } }
+}
+
+function isPatchRestartPending(board, current) {
+  const base = STARTUP_PRESETS[board]
+  if (!base) return false
+  if (current.persona !== base.persona || current.tools.length !== base.tools.length) return true
+  return current.tools.some((id, idx) => id !== base.tools[idx])
+}
+
+async function anyBoardRestartPending() {
   try {
     const yml = await readFile(PATCH_FILE, 'utf8')
-    const range = extractPresetRange(yml, leadMeta.presetId)
-    if (!range) return { persona: '', tools: [] }
-    const block = yml.slice(range.sIdx, range.eIdx)
-
-    let persona = ''
-    const pStart = block.indexOf('                  prefix: |-')
-    if (pStart >= 0) {
-      const afterPrefix = block.indexOf('\n', pStart) + 1
-      const pEnd = block.indexOf('\n              - id: ', afterPrefix)
-      const rawLines = (pEnd >= 0 ? block.slice(afterPrefix, pEnd) : block.slice(afterPrefix)).split('\n')
-      persona = rawLines.map((line) => (line.startsWith('                    ') ? line.slice(20) : line.trimEnd())).join('\n').trim()
-    }
-
-    const tools = []
-    for (const item of BOARD_TOOL_CATALOG) {
-      if (block.includes(`              - id: ${item.id}\n`) || block.includes(`              - id: ${item.id}\r\n`)) {
-        tools.push(item.id)
-      }
-    }
-    return { persona, tools }
-  } catch {
-    return { persona: '', tools: [] }
-  }
+    for (const b of VALID_BOARDS) { if (isPatchRestartPending(b, parsePresetBlock(yml, b))) return true }
+  } catch {}
+  return false
 }
 
 async function writePresetToPatch(board, { persona, tools }) {
   const leadMeta = BOARD_LEAD_META[board]
-  const yml = await readFile(PATCH_FILE, 'utf8')
+  const rawYml = await readFile(PATCH_FILE, 'utf8')
+  const eol = rawYml.includes('\r\n') ? '\r\n' : '\n'
+  const yml = rawYml.replace(/\r\n/g, '\n')
   const range = extractPresetRange(yml, leadMeta.presetId)
-  if (!range) throw new Error(`cordis.patch.yml 中未找到 ${leadMeta.presetId} 节点`)
+  if (!range) throw new Error('cordis.patch.yml 中未找到 ' + leadMeta.presetId + ' 节点')
   const block = yml.slice(range.sIdx, range.eIdx)
-
   const pStart = block.indexOf('                  prefix: |-')
   const pEnd = pStart >= 0 ? block.indexOf('\n              - id: ', pStart) : -1
-  if (pStart < 0 || pEnd < 0) throw new Error(`cordis.patch.yml 中未找到 ${leadMeta.presetId} 的 prefix 段落`)
-
+  if (pStart < 0 || pEnd < 0) throw new Error('cordis.patch.yml 中未找到 ' + leadMeta.presetId + ' 的 prefix 段落')
   const skStart = block.indexOf('              - id: skill-filesystem')
-  if (skStart < 0) throw new Error(`cordis.patch.yml 中未找到 ${leadMeta.presetId} 的 skill-filesystem 段落`)
-
+  if (skStart < 0) throw new Error('cordis.patch.yml 中未找到 ' + leadMeta.presetId + ' 的 skill-filesystem 段落')
   const cleanLines = String(persona || '').replace(/\r\n/g, '\n').split('\n').map((l) => (l === '' ? '' : '                    ' + l))
   const nextPersonaBlock = '                  prefix: |-\n' + cleanLines.join('\n')
-
+  const existingParsed = parsePresetBlock(yml, board)
+  const effectiveTools = Array.isArray(tools) ? tools : existingParsed.tools
   const snippets = toolYamlSnippetsFor(board)
   const orderedIds = BOARD_TOOL_CATALOG.map((t) => t.id)
-  const chosenSet = new Set(Array.isArray(tools) ? tools : [])
+  const chosenSet = new Set(effectiveTools)
   const selectedIds = orderedIds.filter((id) => chosenSet.has(id) && Boolean(snippets[id]))
-  if (selectedIds.includes('tool-pwsh')) {
-    const idx = selectedIds.indexOf('tool-pwsh')
-    selectedIds.splice(idx + 1, 0, 'tool-bash')
-  }
+  if (selectedIds.includes('tool-pwsh')) { selectedIds.splice(selectedIds.indexOf('tool-pwsh') + 1, 0, 'tool-bash') }
   const toolsYaml = selectedIds.map((id) => snippets[id]).join('\n')
-
-  const nextBlock =
-    block.slice(0, pStart) +
-    nextPersonaBlock +
-    '\n' +
-    (toolsYaml ? toolsYaml + '\n' : '') +
-    block.slice(skStart)
-
+  const nextBlock = block.slice(0, pStart) + nextPersonaBlock + '\n' + (toolsYaml ? toolsYaml + '\n' : '') + block.slice(skStart)
   const nextYml = yml.slice(0, range.sIdx) + nextBlock + yml.slice(range.eIdx)
-  await writeFile(PATCH_FILE, nextYml, 'utf8')
-  restartPending = true
+  if (nextYml !== yml) {
+    await writeFile(PATCH_FILE, eol === '\r\n' ? nextYml.replace(/\n/g, '\r\n') : nextYml, 'utf8')
+  }
 }
 
-async function scanSkillDir(relDir, groupLabel) {
+async function scanSkillDir(relOrAbsDir, groupLabel, opts = {}) {
   const out = []
+  const absDir = opts.isAbsolute ? relOrAbsDir : join(PLUGIN_ROOT, relOrAbsDir)
   try {
-    const entries = await readdir(join(PLUGIN_ROOT, relDir), { withFileTypes: true })
+    const entries = await readdir(absDir, { withFileTypes: true })
     for (const ent of entries) {
       if (!ent.isDirectory() || ent.name.startsWith('.')) continue
-      const skillFile = join(PLUGIN_ROOT, relDir, ent.name, 'SKILL.md')
+      const skillFile = join(absDir, ent.name, 'SKILL.md')
       let text = ''
-      try {
-        text = await readFile(skillFile, 'utf8')
-      } catch {
-        continue
-      }
+      try { text = await readFile(skillFile, 'utf8') } catch { continue }
       let desc = ''
       const m = text.match(/^description:\s*(.+)$/m)
       if (m) desc = m[1].trim()
       out.push({
-        name: ent.name,
-        group: groupLabel,
-        description: desc,
-        path: `${relDir}/${ent.name}/SKILL.md`,
-        content: text,
+        name: ent.name, group: groupLabel, description: desc,
+        path: opts.isAbsolute ? skillFile : relOrAbsDir + '/' + ent.name + '/SKILL.md',
+        content: text, presetInjected: opts.presetInjected === true,
       })
     }
   } catch {}
+  return out
+}
+
+async function indexSkillFilesOnDisk(roots) {
+  const byFolder = new Map()
+  const byFrontName = new Map()
+  const walk = async (dir, depth) => {
+    if (depth > 3) return
+    let entries = []
+    try { entries = await readdir(dir, { withFileTypes: true }) } catch { return }
+    for (const ent of entries) {
+      if (ent.name === 'node_modules' || ent.name === '.git') continue
+      const full = join(dir, ent.name)
+      if (ent.isDirectory()) await walk(full, depth + 1)
+      else if (ent.isFile() && ent.name.toUpperCase() === 'SKILL.MD') {
+        try {
+          const text = await readFile(full, 'utf8')
+          byFolder.set(basename(dir).toLowerCase(), { path: full, content: text })
+          const m = text.match(/^name:\s*(.+)$/m)
+          if (m && m[1].trim() !== '') byFrontName.set(m[1].trim().toLowerCase(), { path: full, content: text })
+        } catch {}
+      }
+    }
+  }
+  for (const r of roots) { if (typeof r === 'string' && r.trim() !== '') await walk(r.trim(), 0) }
+  return { byFolder, byFrontName }
+}
+
+export async function resolveWorkshopSkills(rawCat) {
+  const shaped = shapeCatalog(rawCat)
+  const flat = Array.isArray(shaped && shaped.flat) ? shaped.flat : []
+  const rawRoots = Array.isArray(rawCat && rawCat.roots) ? rawCat.roots : []
+  const rootPaths = rawRoots
+    .map((r) => (typeof r === 'string' ? r : (r && (r.path || r.dir || r.root || r.rootPath)) || ''))
+    .filter((p) => typeof p === 'string' && p.trim() !== '')
+  let presetSkillDir = ''
+  try {
+    presetSkillDir = join(dirname(requireFromHere.resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+    if (!rootPaths.includes(presetSkillDir)) rootPaths.push(presetSkillDir)
+  } catch {}
+  const diskIndex = await indexSkillFilesOnDisk(rootPaths)
+  const out = []
+  for (const s of flat) {
+    if (!s || typeof s.name !== 'string' || s.name.trim() === '') continue
+    const name = s.name.trim()
+    let resolvedPath = s.path || ''
+    let fullContent = typeof s.body === 'string' ? s.body : ''
+    if (!fullContent && resolvedPath) {
+      const candidates = resolvedPath.toLowerCase().endsWith('.md') ? [resolvedPath] : [join(resolvedPath, 'SKILL.md'), resolvedPath]
+      for (const fp of candidates) { try { fullContent = await readFile(fp, 'utf8'); resolvedPath = fp; break } catch {} }
+    }
+    if (!fullContent && s.root && s.relativePath) {
+      const candidates = [join(s.root, s.relativePath, 'SKILL.md'), join(s.root, s.relativePath)]
+      for (const fp of candidates) { try { fullContent = await readFile(fp, 'utf8'); resolvedPath = fp; break } catch {} }
+    }
+    if (!fullContent) {
+      const keyTail = typeof s.key === 'string' ? s.key.split(/[:/\\]/).pop().toLowerCase() : ''
+      const hit = diskIndex.byFrontName.get(name.toLowerCase()) || diskIndex.byFolder.get(name.toLowerCase()) || (keyTail ? diskIndex.byFolder.get(keyTail) : undefined)
+      if (hit) { fullContent = hit.content; if (!resolvedPath) resolvedPath = hit.path }
+    }
+    const activeInContext = !s.groupOff && s.enabled !== false && s.modelInvocable === true
+    out.push({
+      name,
+      group: activeInContext ? '全局可用技能（默认注入）' : '全局技能（未自动注入）',
+      workshopGroup: s.groupName || '', description: s.description || '', path: resolvedPath,
+      content: fullContent || (s.description ? '# ' + name + '\n\n' + s.description : ''),
+      presetInjected: activeInContext, groupOff: s.groupOff === true, modelInvocable: s.modelInvocable === true, userInvocable: s.userInvocable === true,
+      inactiveReason: !activeInContext ? (s.groupOff || s.enabled === false ? '在技能工坊中已停用' : '仅限用户 /斜杠 调用，未启用模型自动注入') : '',
+    })
+  }
+  if (presetSkillDir !== '') {
+    const presetBuiltins = await scanSkillDir(presetSkillDir, '全局可用技能（默认注入）', { isAbsolute: true, presetInjected: true })
+    for (const ps of presetBuiltins) out.push(ps)
+  }
   return out
 }
 
@@ -326,87 +405,81 @@ export async function listAvailableSkills(boardInput = 'write', workshopSkills =
     if (seen.has(key)) return
     seen.add(key)
     merged.push({
-      name: key,
-      group: item.group || '可用技能',
-      description: item.description || '',
-      path: item.path || '',
+      name: key, group: item.group || '可用技能', workshopGroup: item.workshopGroup || '',
+      description: item.description || '', path: item.path || '',
       content: typeof item.content === 'string' ? item.content : '',
+      presetInjected: item.presetInjected === true, inactiveReason: item.inactiveReason || '',
     })
   }
-
   if (board === 'write') {
-    const [writeCommon, writeAgents] = await Promise.all([
-      scanSkillDir('skills/write', '写作主控'),
-      scanSkillDir('skills/write-agents', '子智能体技能'),
-    ])
-    for (const s of [...writeCommon, ...writeAgents]) push(s)
+    const [wc, wa] = await Promise.all([scanSkillDir('skills/write', '写作主控（预设注入）', { presetInjected: true }), scanSkillDir('skills/write-agents', '子智能体技能', { presetInjected: false })])
+    for (const s of [...wc, ...wa]) push(s)
   } else if (board === 'copy') {
-    const [copySkills, copyAgents] = await Promise.all([
-      scanSkillDir('skills/copy', '文案技能'),
-      scanSkillDir('skills/copy-agents', '文案子智能体'),
-    ])
-    for (const s of [...copySkills, ...copyAgents]) push(s)
+    const [cc, ca] = await Promise.all([scanSkillDir('skills/copy', '文案技能（预设注入）', { presetInjected: true }), scanSkillDir('skills/copy-agents', '文案子智能体', { presetInjected: false })])
+    for (const s of [...cc, ...ca]) push(s)
   } else {
-    const vaultAgents = await scanSkillDir('skills/vault-agents', '素材子智能体')
-    for (const s of vaultAgents) push(s)
+    for (const s of await scanSkillDir('skills/vault-agents', '素材子智能体', { presetInjected: false })) push(s)
     for (const s of workshopSkills) push(s)
   }
-
   return merged
+}
+
+function resolveLeadSkills(board, leadOv, availableSkills, includeDefaultRoots) {
+  const presetSkills = availableSkills.filter((s) => s.presetInjected && (board !== 'vault' || includeDefaultRoots)).map((s) => s.name)
+  const presetSet = new Set(presetSkills)
+  const ov = leadOv && typeof leadOv === 'object' ? leadOv : {}
+  let disabledSkills = []
+  let extraSkills = []
+  if (ov.hasSkillOverrides === true) {
+    disabledSkills = Array.isArray(ov.disabledSkills) ? ov.disabledSkills.filter((n) => typeof n === 'string' && presetSet.has(n)) : []
+    extraSkills = Array.isArray(ov.extraSkills) ? ov.extraSkills.filter((n) => typeof n === 'string' && n.trim() !== '' && !presetSet.has(n)) : []
+  } else if (Array.isArray(ov.skills)) {
+    const legacySet = new Set(ov.skills.filter((n) => typeof n === 'string' && n.trim() !== ''))
+    if (board === 'vault') { disabledSkills = []; extraSkills = [...legacySet].filter((n) => !presetSet.has(n)) }
+    else { disabledSkills = presetSkills.filter((n) => !legacySet.has(n)); extraSkills = [...legacySet].filter((n) => !presetSet.has(n)) }
+  }
+  const disabledSet = new Set(disabledSkills)
+  return { effective: [...presetSkills.filter((n) => !disabledSet.has(n)), ...extraSkills], presetSkills, disabledSkills, extraSkills }
 }
 
 export async function listExperts(boardInput = 'write', workshopSkills = []) {
   const board = normBoard(boardInput)
-  const [allMeta, leadPreset, availableSkills] = await Promise.all([
-    readAllMeta(),
-    readPresetFromPatch(board),
-    listAvailableSkills(board, workshopSkills),
-  ])
+  const [allMeta, leadPreset, availableSkills, restartPending] = await Promise.all([readAllMeta(), readPresetFromPatch(board), listAvailableSkills(board, workshopSkills), anyBoardRestartPending()])
   const bm = boardMetaOf(allMeta, board)
   const leadMeta = BOARD_LEAD_META[board]
   const builtinSubs = BUILTIN_SUBAGENTS_BY_BOARD[board] || []
-
+  const startupLead = STARTUP_PRESETS[board] || { tools: [] }
   const experts = []
   const leadOv = bm.overrides.lead || {}
+  const leadSkillState = resolveLeadSkills(board, leadOv, availableSkills, leadPreset.includeDefaultRoots)
   experts.push({
-    id: 'lead',
+    id: 'lead', kind: 'lead', builtin: true,
     name: typeof leadOv.name === 'string' && leadOv.name.trim() !== '' ? leadOv.name.trim() : leadMeta.defaultName,
-    kind: 'lead',
-    builtin: true,
     role: typeof leadOv.role === 'string' && leadOv.role.trim() !== '' ? leadOv.role.trim() : leadMeta.defaultRole,
-    persona: leadPreset.persona,
-    skills: Array.isArray(leadOv.skills) ? leadOv.skills.filter((s) => typeof s === 'string' && s.trim() !== '') : [...leadMeta.defaultSkills],
-    tools: leadPreset.tools,
+    persona: leadPreset.persona, skills: leadSkillState.effective, presetSkills: leadSkillState.presetSkills,
+    disabledSkills: leadSkillState.disabledSkills, extraSkills: leadSkillState.extraSkills,
+    tools: leadPreset.tools, activeTools: startupLead.tools,
   })
-
   for (const base of builtinSubs) {
     const ov = bm.overrides[base.id] || {}
     experts.push({
-      id: base.id,
+      id: base.id, kind: 'subagent', builtin: true, tools: [],
       name: typeof ov.name === 'string' && ov.name.trim() !== '' ? ov.name.trim() : base.name,
-      kind: 'subagent',
-      builtin: true,
       role: typeof ov.role === 'string' && ov.role.trim() !== '' ? ov.role.trim() : base.role,
       persona: typeof ov.persona === 'string' ? ov.persona : base.persona,
       skills: Array.isArray(ov.skills) ? ov.skills.filter((s) => typeof s === 'string' && s.trim() !== '') : [...base.skills],
-      tools: [],
     })
   }
-
   for (const item of bm.custom) {
     if (!item || typeof item.id !== 'string') continue
     experts.push({
-      id: item.id,
+      id: item.id, kind: 'subagent', builtin: false, tools: [],
       name: typeof item.name === 'string' && item.name.trim() !== '' ? item.name.trim() : item.id,
-      kind: 'subagent',
-      builtin: false,
       role: typeof item.role === 'string' ? item.role : '',
       persona: typeof item.persona === 'string' ? item.persona : '',
       skills: Array.isArray(item.skills) ? item.skills.filter((s) => typeof s === 'string' && s.trim() !== '') : [],
-      tools: [],
     })
   }
-
   return { board, experts, availableSkills, availableTools: BOARD_TOOL_CATALOG, restartPending }
 }
 
@@ -417,18 +490,18 @@ export async function saveExpert(payload, workshopSkills = []) {
   const name = typeof payload.name === 'string' && payload.name.trim() !== '' ? payload.name.trim() : id
   const role = typeof payload.role === 'string' ? payload.role.trim() : ''
   const persona = typeof payload.persona === 'string' ? payload.persona : ''
-  const skills = Array.isArray(payload.skills)
-    ? [...new Set(payload.skills.map((s) => String(s || '').trim()).filter(Boolean))]
-    : []
-
+  const skills = Array.isArray(payload.skills) ? [...new Set(payload.skills.map((s) => String(s || '').trim()).filter(Boolean))] : []
   const allMeta = await readAllMeta()
   const bm = boardMetaOf(allMeta, board)
   const builtinSubs = BUILTIN_SUBAGENTS_BY_BOARD[board] || []
-
   if (id === 'lead') {
     const tools = Array.isArray(payload.tools) ? payload.tools : undefined
     await writePresetToPatch(board, { persona, tools })
-    bm.overrides.lead = { name, role, skills }
+    const [leadPreset, availableSkills] = await Promise.all([readPresetFromPatch(board), listAvailableSkills(board, workshopSkills)])
+    const presetSkills = availableSkills.filter((s) => s.presetInjected && (board !== 'vault' || leadPreset.includeDefaultRoots)).map((s) => s.name)
+    const presetSet = new Set(presetSkills)
+    const selectedSet = new Set(skills)
+    bm.overrides.lead = { name, role, hasSkillOverrides: true, disabledSkills: presetSkills.filter((n) => !selectedSet.has(n)), extraSkills: skills.filter((n) => !presetSet.has(n)) }
   } else if (builtinSubs.some((b) => b.id === id)) {
     bm.overrides[id] = { name, role, persona, skills }
   } else {
@@ -437,11 +510,9 @@ export async function saveExpert(payload, workshopSkills = []) {
     if (idx >= 0) bm.custom[idx] = entry
     else bm.custom.push(entry)
   }
-
   await writeAllMeta(allMeta)
   const state = await listExperts(board, workshopSkills)
-  const expert = state.experts.find((e) => e.id === id) || null
-  return { ok: true, expert, ...state }
+  return { ok: true, expert: state.experts.find((e) => e.id === id) || null, ...state }
 }
 
 export async function deleteExpert(rawId, boardInput = 'write', workshopSkills = []) {
@@ -462,21 +533,24 @@ export async function deleteExpert(rawId, boardInput = 'write', workshopSkills =
 /**
  * 供 studio-session.js 在发送消息时按板块注入实时 AGENT 配置。
  */
-export async function getWriteDispatchContext(boardInput = 'write') {
+export async function getWriteDispatchContext(boardInput = 'write', workshopSkills = []) {
   const board = normBoard(boardInput)
-  const { experts } = await listExperts(board)
+  const { experts, availableSkills } = await listExperts(board, workshopSkills)
   const lead = experts.find((e) => e.id === 'lead')
   const subs = experts.filter((e) => e.kind === 'subagent')
-  if (subs.length === 0 && (!lead || !Array.isArray(lead.skills) || lead.skills.length === 0)) return ''
-  const lines = ['[当前 AGENT 配置（改后即时生效；派发子智能体时请注入对应预设提示词并要求其加载对应技能）]']
-  if (lead && Array.isArray(lead.skills) && lead.skills.length > 0) {
-    lines.push(`- 主控(${lead.name}) 挂载技能: ${lead.skills.join('、')}`)
-  }
+  const skillPathMap = new Map(availableSkills.map((s) => [s.name, s.path]))
+  const formatSkillRef = (sName) => { const p = skillPathMap.get(sName); return p ? sName + '(' + p + ')' : sName }
+  const extraLead = lead && Array.isArray(lead.extraSkills) ? lead.extraSkills : []
+  const disabledLead = lead && Array.isArray(lead.disabledSkills) ? lead.disabledSkills : []
+  if (subs.length === 0 && extraLead.length === 0 && disabledLead.length === 0) return ''
+  const lines = ['[当前 AGENT 配置（改后即时生效；派发子智能体时请注入对应预设提示词并要求其读取对应技能）]']
+  if (lead && extraLead.length > 0) lines.push('- 主控(' + lead.name + ') 额外挂载技能（请按需读取对应路径）: ' + extraLead.map(formatSkillRef).join('、'))
+  if (lead && disabledLead.length > 0) lines.push('- 主控(' + lead.name + ') 已停用技能（即使系统目录可见也禁止自动调用）: ' + disabledLead.join('、'))
   for (const sub of subs) {
-    const sk = Array.isArray(sub.skills) && sub.skills.length > 0 ? sub.skills.join('、') : '无'
+    const sk = Array.isArray(sub.skills) && sub.skills.length > 0 ? sub.skills.map(formatSkillRef).join('、') : '无'
     const p = String(sub.persona || '').replace(/\s+/g, ' ').trim()
-    const brief = p.length > 260 ? p.slice(0, 260) + '…' : p
-    lines.push(`- ${sub.id} (${sub.name} | 职责: ${sub.role || '无'} | 挂载技能: ${sk}): ${brief}`)
+    const fullPersona = p.length > 2400 ? p.slice(0, 2400) + '…' : p
+    lines.push('- ' + sub.id + ' (' + sub.name + ' | 职责: ' + (sub.role || '无') + ' | 挂载技能: ' + sk + '): ' + fullPersona)
   }
   return lines.join('\n')
 }

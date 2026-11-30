@@ -188,49 +188,42 @@ export async function readHistory(ctx, options) {
 export async function readSubagentActivity(ctx, options) {
   const service = queryOf(ctx)
   const sessionId = options && options.sessionId
+  const leadActivated = Boolean(options && options.leadActivated)
   if (typeof sessionId !== 'string' || sessionId === '') {
-    return { lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] }
+    return { lead: { created: false, activated: false, active: false, phase: 'idle', toolName: '' }, agents: [], events: [] }
   }
-
   const snapshot = await service.readSession(sessionId)
   const events = Array.isArray(snapshot && snapshot.events) ? snapshot.events : []
   const pending = extractPending(events)
-
+  let lastTurnStartSeq = -1
+  for (const ev of events) { if (ev && typeof ev.seq === 'number' && ev.type === 'turn/start' && ev.seq > lastTurnStartSeq) lastTurnStartSeq = ev.seq }
   const agentsMap = new Map()
   const callToAgent = new Map()
+  const agentAliases = new Map()
   const collabEvents = []
-
-  const safeParse = (val) => {
-    if (val && typeof val === 'object') return val
-    if (typeof val !== 'string') return {}
-    try { return JSON.parse(val) } catch { return {} }
-  }
-
+  const safeParse = (val) => { if (val && typeof val === 'object') return val; if (typeof val !== 'string') return {}; try { return JSON.parse(val) } catch { return {} } }
+  const resolveAlias = (rawName) => { const k = String(rawName || '').trim(); return agentAliases.get(k) || k }
   const upsertAgent = (name, patch) => {
     if (!name || typeof name !== 'string') return
-    const prev = agentsMap.get(name) || { name, status: 'idle', lastSummary: '', calls: 0 }
-    agentsMap.set(name, { ...prev, ...patch })
+    const prev = agentsMap.get(name) || { name, status: 'done', created: true, communicating: false, commKind: '', reportedInActiveTurn: false, lastSummary: '', calls: 0 }
+    agentsMap.set(name, { ...prev, ...patch, created: true })
   }
-
-  const sorted = events
-    .filter((ev) => ev && typeof ev.seq === 'number')
-    .sort((a, b) => a.seq - b.seq)
-
+  const sorted = events.filter((ev) => ev && typeof ev.seq === 'number').sort((a, b) => a.seq - b.seq)
   for (const ev of sorted) {
+    if (ev.type === 'turn/end') {
+      for (const [k, ag] of agentsMap.entries()) { if (ag.status === 'running' || ag.communicating || ag.reportedInActiveTurn) agentsMap.set(k, { ...ag, status: 'done', communicating: false, commKind: '', reportedInActiveTurn: false }) }
+      continue
+    }
     if (ev.type === 'subagent/start') {
-      const d = ev.data || {}
-      const name = String(d.name || d.agent || d.sessionId || '').trim()
-      if (name) {
-        upsertAgent(name, { status: 'running', lastSeq: ev.seq })
-        collabEvents.push({ seq: ev.seq, kind: 'delegate', agent: name, text: '已拉起子智能体 ' + name })
-      }
+      const name = resolveAlias((ev.data && (ev.data.name || ev.data.agent || ev.data.sessionId)) || '')
+      if (name) { upsertAgent(name, { status: 'running', communicating: true, commKind: 'delegate', lastSeq: ev.seq }); collabEvents.push({ seq: ev.seq, kind: 'delegate', agent: name, text: '已拉起子智能体 ' + name }) }
       continue
     }
     if (ev.type === 'subagent/end') {
-      const d = ev.data || {}
-      const name = String(d.name || d.agent || d.sessionId || '').trim()
+      const name = resolveAlias((ev.data && (ev.data.name || ev.data.agent || ev.data.sessionId)) || '')
       if (name) {
-        upsertAgent(name, { status: 'done', lastSeq: ev.seq })
+        const inCurTurn = Boolean(pending && ev.seq > lastTurnStartSeq)
+        upsertAgent(name, { status: 'done', communicating: false, commKind: inCurTurn ? 'report' : '', reportedInActiveTurn: inCurTurn, lastSeq: ev.seq })
         collabEvents.push({ seq: ev.seq, kind: 'report', agent: name, text: name + ' 已完成并回报主控' })
       }
       continue
@@ -242,18 +235,18 @@ export async function readSubagentActivity(ctx, options) {
       if (callId && callToAgent.has(callId)) continue
       const args = safeParse(d.arguments || d.input)
       if (toolName === 'subagent' || toolName === 'subagent_fork') {
-        const name = String(args.name || args.agent || args.role || 'subagent').trim()
+        const name = resolveAlias(args.name || args.agent || args.role || 'subagent')
         const task = String(args.task || args.prompt || args.message || '').trim()
         const brief = task.length > 90 ? task.slice(0, 90) + '…' : task
-        upsertAgent(name, { status: 'running', lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
+        upsertAgent(name, { status: 'running', communicating: true, commKind: 'delegate', reportedInActiveTurn: false, lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
         if (callId) callToAgent.set(callId, { name, kind: 'delegate' })
         collabEvents.push({ seq: ev.seq, kind: 'delegate', agent: name, text: brief || ('委派任务给 ' + name) })
       } else if (toolName === 'send_message') {
-        const name = String(args.agent || args.agent_id || '').trim()
+        const name = resolveAlias(args.agent || args.agent_id || '')
         const msg = String(args.message || '').trim()
         const brief = msg.length > 90 ? msg.slice(0, 90) + '…' : msg
         if (name) {
-          upsertAgent(name, { status: 'running', lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
+          upsertAgent(name, { status: 'running', communicating: true, commKind: 'message', reportedInActiveTurn: false, lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
           if (callId) callToAgent.set(callId, { name, kind: 'message' })
           collabEvents.push({ seq: ev.seq, kind: 'message', agent: name, text: brief || ('向 ' + name + ' 发送消息') })
         }
@@ -266,8 +259,12 @@ export async function readSubagentActivity(ctx, options) {
       const mapped = callId ? callToAgent.get(callId) : undefined
       if (mapped && mapped.name) {
         const rawText = typeof d.content === 'string' ? d.content : textOfContent(d.content)
+        const parsedRes = safeParse(rawText)
+        const spawnedId = parsedRes && (parsedRes.agent_id || parsedRes.agentId || parsedRes.id)
+        if (typeof spawnedId === 'string' && spawnedId.trim() !== '') agentAliases.set(spawnedId.trim(), mapped.name)
         const brief = rawText.length > 100 ? rawText.slice(0, 100) + '…' : rawText
-        upsertAgent(mapped.name, { status: 'done', lastSummary: brief || (agentsMap.get(mapped.name) && agentsMap.get(mapped.name).lastSummary) || '', lastSeq: ev.seq })
+        const inCurTurn = Boolean(pending && ev.seq > lastTurnStartSeq)
+        upsertAgent(mapped.name, { status: 'done', communicating: false, commKind: inCurTurn ? 'report' : '', reportedInActiveTurn: inCurTurn, lastSummary: brief || (agentsMap.get(mapped.name) && agentsMap.get(mapped.name).lastSummary) || '', lastSeq: ev.seq })
         collabEvents.push({ seq: ev.seq, kind: 'report', agent: mapped.name, text: brief || (mapped.name + ' 返回结果') })
       }
       continue
@@ -282,18 +279,20 @@ export async function readSubagentActivity(ctx, options) {
         if (callId && callToAgent.has(callId)) continue
         const args = safeParse(block.arguments || block.input)
         if (toolName === 'subagent' || toolName === 'subagent_fork') {
-          const name = String(args.name || args.agent || args.role || 'subagent').trim()
+          const name = resolveAlias(args.name || args.agent || args.role || 'subagent')
           const task = String(args.task || args.prompt || args.message || '').trim()
           const brief = task.length > 90 ? task.slice(0, 90) + '…' : task
-          upsertAgent(name, { status: pending ? 'running' : 'done', lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
+          const isRun = Boolean(pending)
+          upsertAgent(name, { status: isRun ? 'running' : 'done', communicating: isRun, commKind: isRun ? 'delegate' : '', lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
           if (callId) callToAgent.set(callId, { name, kind: 'delegate' })
           collabEvents.push({ seq: ev.seq, kind: 'delegate', agent: name, text: brief || ('委派任务给 ' + name) })
         } else if (toolName === 'send_message') {
-          const name = String(args.agent || args.agent_id || '').trim()
+          const name = resolveAlias(args.agent || args.agent_id || '')
           const msg = String(args.message || '').trim()
           const brief = msg.length > 90 ? msg.slice(0, 90) + '…' : msg
           if (name) {
-            upsertAgent(name, { status: pending ? 'running' : 'done', lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
+            const isRun = Boolean(pending)
+            upsertAgent(name, { status: isRun ? 'running' : 'done', communicating: isRun, commKind: isRun ? 'message' : '', lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
             if (callId) callToAgent.set(callId, { name, kind: 'message' })
             collabEvents.push({ seq: ev.seq, kind: 'message', agent: name, text: brief || ('向 ' + name + ' 发送消息') })
           }
@@ -301,20 +300,23 @@ export async function readSubagentActivity(ctx, options) {
       }
     }
   }
-
+  if (!pending) {
+    for (const [k, ag] of agentsMap.entries()) {
+      if (ag.status === 'running' || ag.communicating || ag.reportedInActiveTurn) {
+        agentsMap.set(k, { ...ag, status: 'done', communicating: false, commKind: '', reportedInActiveTurn: false })
+      }
+    }
+  }
   const dedupEvents = []
   for (const ev of collabEvents) {
     const prev = dedupEvents.length > 0 ? dedupEvents[dedupEvents.length - 1] : null
-    if (prev && prev.kind === ev.kind && prev.agent === ev.agent && prev.text === ev.text && Math.abs((ev.seq || 0) - (prev.seq || 0)) <= 4) {
-      continue
-    }
+    if (prev && prev.kind === ev.kind && prev.agent === ev.agent && prev.text === ev.text && Math.abs((ev.seq || 0) - (prev.seq || 0)) <= 4) continue
     dedupEvents.push(ev)
   }
-
   return {
     lead: pending
-      ? { active: true, phase: pending.phase, toolName: pending.toolName || '' }
-      : { active: false, phase: 'idle', toolName: '' },
+      ? { created: true, activated: true, active: true, phase: pending.phase, toolName: pending.toolName || '' }
+      : { created: true, activated: leadActivated, active: false, phase: 'idle', toolName: '' },
     agents: Array.from(agentsMap.values()),
     events: dedupEvents.slice(-40).reverse(),
   }

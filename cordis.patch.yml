@@ -189,6 +189,15 @@
                 config:
                   writeAreas:
                     - 素材
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+              - id: tool-goal
+                name: '@deepseek-ai/dsh-tool-goal'
               - id: tool-fs
                 name: '@deepseek-ai/dsh-tool-fs'
               - id: tool-fs-search

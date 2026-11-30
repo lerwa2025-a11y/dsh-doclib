@@ -8262,12 +8262,12 @@ function useScrollMemo(bucket, selector, ready) {
           },
           /** 会话状态：running */
           sessionState: async (id) => {
-            if (typeof id !== 'string' || id === '') return { running: false }
+            if (typeof id !== 'string' || id === '') return { running: false, active: false }
             try {
               const data = await vaultApiGet('/studio-session-state?session=' + encodeURIComponent(id))
-              return { running: !!(data && data.running) }
+              return { running: !!(data && data.running), active: !!(data && data.active) }
             } catch {
-              return { running: false }
+              return { running: false, active: false }
             }
           },
           /** 选模型（会话级） */
@@ -8588,6 +8588,11 @@ function useScrollMemo(bucket, selector, ready) {
       const [expertDraft, setExpertDraft] = useState(null)
       const [expertSaving, setExpertSaving] = useState(false)
       const [previewSkill, setPreviewSkill] = useState(null)
+      const netCanvasRef = useRef(null)
+      const leadNodeRef = useRef(null)
+      const subNodeRefs = useRef({})
+      const prevNetLinesJsonRef = useRef('')
+      const [netLines, setNetLines] = useState([])
 
       const loadExperts = async (preferId) => {
         try {
@@ -8620,20 +8625,58 @@ function useScrollMemo(bucket, selector, ready) {
       const leadExpert = (expertsData.experts || []).find((e) => e && e.kind === 'lead')
       const subExperts = (expertsData.experts || []).filter((e) => e && e.kind !== 'lead')
       const liveByName = Object.fromEntries((subagentData.agents || []).map((a) => [a.name, a]))
+      const matchedLiveNames = new Set()
       const roster = subExperts.map((e) => {
-        const live = liveByName[e.id]
+        const live = liveByName[e.id] || liveByName[e.name]
+        if (live) matchedLiveNames.add(live.name)
         return {
-          id: e.id,
-          label: e.name,
-          role: e.role || e.id,
-          status: live ? live.status : 'unstarted',
-          lastSummary: live ? (live.lastSummary || '') : '',
+          id: e.id, label: e.name, role: e.role || e.id, status: live ? live.status : 'unstarted',
+          created: Boolean(live), communicating: Boolean(live && live.communicating), commKind: live ? (live.commKind || '') : '',
+          reportedInActiveTurn: Boolean(live && live.reportedInActiveTurn), lastSummary: live ? (live.lastSummary || '') : '',
         }
       })
-      const leadRunning = assistantStatus.busy || (subagentData.lead && subagentData.lead.active)
+      for (const live of (subagentData.agents || [])) {
+        if (!live || !live.name || matchedLiveNames.has(live.name)) continue
+        roster.push({
+          id: live.name, label: live.name, role: '会话动态拉起的子智能体', status: live.status || 'done',
+          created: true, communicating: Boolean(live.communicating), commKind: live.commKind || '',
+          reportedInActiveTurn: Boolean(live.reportedInActiveTurn), lastSummary: live.lastSummary || '',
+        })
+      }
+      const leadCreated = Boolean(assistantStatus.sessionId)
+      const leadRunning = Boolean(assistantStatus.busy || assistantStatus.running || (subagentData.lead && subagentData.lead.active))
+      const leadActivated = Boolean(leadRunning || assistantStatus.activated || (subagentData.lead && subagentData.lead.activated))
       const runningCount = (leadRunning ? 1 : 0) + roster.filter((r) => r.status === 'running').length
-      const activeCount = (assistantStatus.sessionId ? 1 : 0) + roster.filter((r) => r.status !== 'unstarted').length
-      const statusTextOf = (st) => st === 'running' ? '运行中' : st === 'done' ? '已回报' : st === 'idle' ? '空闲' : '待命'
+      const activeCount = (leadActivated ? 1 : 0) + roster.filter((r) => r.status !== 'unstarted').length
+      const commTargets = roster.filter((r) => r.communicating || r.reportedInActiveTurn)
+      const statusTextOf = (ag) => ag.status === 'running' ? '运行中' : ag.reportedInActiveTurn ? '刚回报' : (ag.status === 'done' || ag.status === 'idle') ? '已创建 · 空闲' : '未创建'
+      const leadStatusText = !leadCreated ? '未创建' : leadRunning ? (assistantStatus.pendingInfo && assistantStatus.pendingInfo.toolName ? '调用 ' + assistantStatus.pendingInfo.toolName : '运行中') : leadActivated ? '已激活' : '未激活'
+      const netSig = view + '|' + (leadCreated ? 1 : 0) + '|' + (leadActivated ? 1 : 0) + '|' + (leadRunning ? 1 : 0) + '|' + roster.map((r) => r.id + ':' + r.status + ':' + (r.communicating ? 1 : 0) + ':' + (r.reportedInActiveTurn ? 1 : 0)).join(',')
+      useLayoutEffect(() => {
+        if (view !== 'overview') { if (prevNetLinesJsonRef.current !== '[]') { prevNetLinesJsonRef.current = '[]'; setNetLines([]) } return undefined }
+        const measure = () => {
+          const canvas = netCanvasRef.current; const leadEl = leadNodeRef.current
+          if (!canvas || !leadEl || typeof canvas.getBoundingClientRect !== 'function') return
+          const cRect = canvas.getBoundingClientRect(); const lRect = leadEl.getBoundingClientRect()
+          if (cRect.width === 0 || lRect.width === 0) return
+          const x1 = lRect.left - cRect.left + lRect.width / 2; const y1 = lRect.bottom - cRect.top
+          const next = []
+          for (const ag of roster) {
+            const subEl = subNodeRefs.current[ag.id]
+            if (!subEl || typeof subEl.getBoundingClientRect !== 'function') continue
+            const sRect = subEl.getBoundingClientRect(); if (sRect.width === 0) continue
+            const x2 = sRect.left - cRect.left + sRect.width / 2; const y2 = sRect.top - cRect.top; const midY = y1 + (y2 - y1) * 0.5
+            const d = 'M ' + Math.round(x1) + ' ' + Math.round(y1) + ' C ' + Math.round(x1) + ' ' + Math.round(midY) + ', ' + Math.round(x2) + ' ' + Math.round(midY) + ', ' + Math.round(x2) + ' ' + Math.round(y2)
+            next.push({ id: ag.id, d, x1: Math.round(x1), y1: Math.round(y1), x2: Math.round(x2), y2: Math.round(y2), mx: Math.round((x1 + x2) / 2), my: Math.round(midY), active: ag.communicating === true || ag.reportedInActiveTurn === true, commKind: ag.commKind || (ag.reportedInActiveTurn ? 'report' : ''), created: ag.status !== 'unstarted' })
+          }
+          const json = JSON.stringify(next)
+          if (json !== prevNetLinesJsonRef.current) { prevNetLinesJsonRef.current = json; setNetLines(next) }
+        }
+        measure()
+        let ro; if (typeof ResizeObserver === 'function' && netCanvasRef.current) { ro = new ResizeObserver(measure); ro.observe(netCanvasRef.current) }
+        window.addEventListener('resize', measure)
+        return () => { if (ro) ro.disconnect(); window.removeEventListener('resize', measure) }
+      }, [netSig])
       const allEvents = Array.isArray(subagentData.events) ? subagentData.events : []
       const filteredEvents = eventFilter === 'all' ? allEvents : allEvents.filter((ev) => ev.kind === eventFilter)
 
@@ -8861,19 +8904,14 @@ function useScrollMemo(bucket, selector, ready) {
                           items.map((sk) => {
                             const on = (cur.skills || []).includes(sk.name)
                             const isPrev = previewSkill && previewSkill.name === sk.name
+                            const tipParts = []
+                            if (sk.workshopGroup) tipParts.push('工坊分组: ' + sk.workshopGroup)
+                            if (sk.presetInjected && cur.kind === 'lead') tipParts.push(on ? 'DSH 预设自动注入系统上下文' : '预设目录包含此技能；当前已通过上下文指令禁用')
+                            else if (sk.inactiveReason) tipParts.push(sk.inactiveReason)
+                            if (sk.description) tipParts.push(sk.description); else if (sk.path) tipParts.push(sk.path)
                             return h('div', { key: gName + ':' + sk.name, className: on ? 'wbg-skill-chip is-on' : 'wbg-skill-chip' },
-                              h('button', {
-                                type: 'button',
-                                className: 'wbg-skill-chip-main',
-                                title: sk.description || sk.path || sk.name,
-                                onClick: () => toggleSkill(sk.name),
-                              }, (on ? '✓ ' : '+ ') + sk.name),
-                              h('button', {
-                                type: 'button',
-                                className: isPrev ? 'wbg-skill-chip-prev is-open' : 'wbg-skill-chip-prev',
-                                title: '预览技能内容',
-                                onClick: () => setPreviewSkill(isPrev ? null : sk),
-                              }, isPrev ? '收起' : '预览'),
+                              h('button', { type: 'button', className: 'wbg-skill-chip-main', title: tipParts.join('\n') || sk.name, onClick: () => toggleSkill(sk.name) }, (on ? '✓ ' : '+ ') + sk.name),
+                              h('button', { type: 'button', className: isPrev ? 'wbg-skill-chip-prev is-open' : 'wbg-skill-chip-prev', title: '预览技能全文', onClick: () => setPreviewSkill(isPrev ? null : sk) }, isPrev ? '收起' : '预览'),
                             )
                           }),
                         ),
@@ -8899,14 +8937,12 @@ function useScrollMemo(bucket, selector, ready) {
                     h('div', { className: 'wbg-exp-tools-grid' },
                       availTools.map((tl) => {
                         const checked = (cur.tools || []).includes(tl.id)
+                        const activeList = Array.isArray(cur.activeTools) ? cur.activeTools : null
+                        const pendingRestart = activeList !== null && checked !== activeList.includes(tl.id)
                         return h('label', { key: tl.id, className: checked ? 'wbg-exp-tool is-on' : 'wbg-exp-tool' },
-                          h('input', {
-                            type: 'checkbox',
-                            checked,
-                            onChange: () => toggleTool(tl.id),
-                          }),
+                          h('input', { type: 'checkbox', checked, onChange: () => toggleTool(tl.id) }),
                           h('div', { className: 'wbg-exp-tool-info' },
-                            h('strong', null, tl.label),
+                            h('div', { className: 'wbg-exp-tool-top' }, h('strong', null, tl.label), pendingRestart ? h('span', { className: 'wbg-exp-pending' }, '待重启') : null),
                             h('span', null, tl.desc),
                           ),
                         )
@@ -8978,31 +9014,35 @@ function useScrollMemo(bucket, selector, ready) {
                 h('div', { className: 'wbg-cpanel-h' },
                   h('div', { className: 'wbg-cpanel-title' }, 'Agent 网络'),
                   h('div', { className: 'wbg-cpanel-badges' },
-                    h('span', { className: 'wbg-cpill' }, '已激活 ' + activeCount),
+                    commTargets.length > 0 ? h('span', { className: 'wbg-cpill is-run' }, '通讯中: ' + commTargets.map((c) => c.label).join('、')) : null,
+                    h('span', { className: activeCount > 0 ? 'wbg-cpill is-active' : 'wbg-cpill' }, '已激活 ' + activeCount),
                     h('span', { className: runningCount > 0 ? 'wbg-cpill is-run' : 'wbg-cpill' }, '运行中 ' + runningCount),
                     h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => { if (typeof props.onRefreshSubagents === 'function') props.onRefreshSubagents() } }, '刷新'),
                   ),
                 ),
-                h('div', { className: 'wbg-net-lead', 'data-run': leadRunning ? 'true' : 'false' },
-                  h('div', { className: 'wbg-net-row' },
-                    h('span', { className: 'wbg-net-dot' }),
-                    h('strong', null, (leadExpert ? leadExpert.name : '主控助手') + (projectLabel ? ' · ' + projectLabel : '')),
-                    h('span', { className: 'wbg-net-tag' }, leadRunning ? (assistantStatus.pendingInfo && assistantStatus.pendingInfo.toolName ? '调用 ' + assistantStatus.pendingInfo.toolName : '运行中') : (assistantStatus.sessionId ? '空闲' : '未建会话')),
+                h('div', { className: 'wbg-net-canvas', ref: netCanvasRef },
+                  netLines.length > 0 ? h(Fragment, null,
+                    h('svg', { className: 'wbg-net-svg', 'aria-hidden': 'true' },
+                      netLines.filter((ln) => ln.created || ln.active).map((ln) => h(Fragment, { key: ln.id },
+                        h('path', { className: ln.active ? 'wbg-net-link is-active' : 'wbg-net-link is-idle', d: ln.d }),
+                        ln.active ? h(Fragment, null, h('circle', { className: 'wbg-net-link-dot', cx: ln.x1, cy: ln.y1, r: 3 }), h('circle', { className: 'wbg-net-link-dot', cx: ln.x2, cy: ln.y2, r: 3 })) : null,
+                      )),
+                    ),
+                    netLines.filter((ln) => ln.active).map((ln) => h('span', { key: 'tag-' + ln.id, className: 'wbg-net-link-tag', style: { left: ln.mx + 'px', top: ln.my + 'px' } }, ln.commKind === 'report' ? '回报中' : ln.commKind === 'message' ? '对话中' : '委派中')),
+                  ) : null,
+                  h('div', { ref: leadNodeRef, className: 'wbg-net-lead', 'data-created': leadCreated ? 'true' : 'false', 'data-activated': leadActivated ? 'true' : 'false', 'data-run': leadRunning ? 'true' : 'false' },
+                    h('div', { className: 'wbg-net-row' }, h('span', { className: 'wbg-net-dot' }), h('strong', null, (leadExpert ? leadExpert.name : '主控助手') + (projectLabel ? ' · ' + projectLabel : '')), h('span', { className: 'wbg-net-tag' }, leadStatusText)),
+                    h('div', { className: 'wbg-net-meta' }, leadCreated ? ('会话：' + assistantStatus.sessionId.slice(0, 12) + '… · ' + (leadExpert ? leadExpert.role : '')) : '点击右侧步骤按钮或发消息后自动创建主控会话'),
                   ),
-                  h('div', { className: 'wbg-net-meta' }, assistantStatus.sessionId ? ('会话：' + assistantStatus.sessionId.slice(0, 12) + '… · ' + (leadExpert ? leadExpert.role : '')) : '点击右侧步骤按钮或发消息后自动绑定当前板块会话'),
+                  roster.length === 0
+                    ? h('div', { className: 'wbg-cevents-empty' }, '暂无子智能体 —— 点击上方「AGENT配置」→「+ 新建 Agent」即可添加专属专家。')
+                    : h('div', { className: 'wbg-net-children' },
+                      roster.map((ag) => h('div', { key: ag.id, ref: (el) => { if (el) subNodeRefs.current[ag.id] = el; else delete subNodeRefs.current[ag.id] }, className: 'wbg-net-node', 'data-status': ag.status, 'data-activated': ag.status !== 'unstarted' ? 'true' : 'false', 'data-comm': (ag.communicating || ag.reportedInActiveTurn) ? 'true' : 'false' },
+                        h('div', { className: 'wbg-net-row' }, h('span', { className: 'wbg-net-dot' }), h('strong', null, ag.label), h('span', { className: 'wbg-net-tag' }, statusTextOf(ag))),
+                        h('div', { className: 'wbg-net-meta' }, ag.lastSummary || (ag.status === 'unstarted' ? '尚未拉起 · ' + ag.role : ag.role)),
+                      )),
+                    ),
                 ),
-                roster.length === 0
-                  ? h('div', { className: 'wbg-cevents-empty' }, '暂无自定义子智能体 —— 点击上方「AGENT配置」→「+ 新建 Agent」即可添加专属专家。')
-                  : h('div', { className: 'wbg-net-children' },
-                    roster.map((ag) => h('div', { key: ag.id, className: 'wbg-net-node', 'data-status': ag.status },
-                      h('div', { className: 'wbg-net-row' },
-                        h('span', { className: 'wbg-net-dot' }),
-                        h('strong', null, ag.label),
-                        h('span', { className: 'wbg-net-tag' }, statusTextOf(ag.status)),
-                      ),
-                      h('div', { className: 'wbg-net-meta' }, ag.lastSummary || ag.role),
-                    )),
-                  ),
               ),
               h('section', { className: 'wbg-cpanel' },
                 h('div', { className: 'wbg-cpanel-h' },
@@ -9080,6 +9120,7 @@ function useScrollMemo(bucket, selector, ready) {
         const [sessionId, setSessionId] = useState('')
         const [title, setTitle] = useState('')
         const [running, setRunning] = useState(false)
+        const [activated, setActivated] = useState(false)
         const [draft, setDraft] = useState('')
         const [busy, setBusy] = useState(false)
         const [error, setError] = useState('')
@@ -9251,6 +9292,7 @@ function useScrollMemo(bucket, selector, ready) {
           setSessionId('')
           setTitle('')
           setRunning(false)
+          setActivated(false)
           setBusy(false)
           setMessages([])
           setHistoryMore(false)
@@ -9315,7 +9357,7 @@ function useScrollMemo(bucket, selector, ready) {
           void api.warmSession(sessionId).then((value) => {
             if (!alive) return
             /* 激活成功后再拉一次历史，确保记录是最新的 */
-            if (value && value.activated === true) void loadHistory(sessionId)
+            if (value && value.activated === true) { setActivated(true); void loadHistory(sessionId) }
           })
           return () => { alive = false }
         }, [api, sessionId])
@@ -9719,6 +9761,7 @@ function useScrollMemo(bucket, selector, ready) {
           const myPollToken = ++pollTokenRef.current
           setBusy(true)
           setError('')
+          setActivated(true)
           setOptimisticUser({ role: 'user', text: raw })
           setPendingInfo({ active: true, phase: 'thinking', toolName: '', reasoning: '' })
           if (typeof overrideText !== 'string') setDraft('')
@@ -9768,6 +9811,7 @@ function useScrollMemo(bucket, selector, ready) {
               if (now > before && !got.pending) break
               if (now > before) {
                 const st = await api.sessionState(id)
+                if (st && (st.active || st.running)) setActivated(true)
                 if (st && st.running !== true) break
               }
             }
@@ -9803,9 +9847,9 @@ function useScrollMemo(bucket, selector, ready) {
         })
         useEffect(() => {
           if (typeof props.onStatusChange === 'function') {
-            props.onStatusChange({ sessionId, busy, running, pendingInfo })
+            props.onStatusChange({ sessionId, busy, running, activated, pendingInfo })
           }
-        }, [sessionId, busy, running, pendingInfo])
+        }, [sessionId, busy, running, activated, pendingInfo])
 
         const abortCurrent = async () => {
           if (aborting || sessionId === '') return
@@ -9922,6 +9966,7 @@ function useScrollMemo(bucket, selector, ready) {
           setSessionId('')
           setTitle('')
           setRunning(false)
+          setActivated(false)
           setMessages([])
           setHistoryMore(false)
           setModelLabel('')
@@ -17495,22 +17540,40 @@ mark.df-hit[data-active="true"] {
 .wbg-skill-preview { border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; background: var(--dsw-alias-bg-layer-2); overflow: hidden; margin-top: 4px; }
 .wbg-skill-preview-h { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--dsw-alias-border-l2); font-size: 12px; }
 .wbg-skill-preview-h code { font-size: 11px; color: var(--dsw-alias-label-secondary); margin-right: auto; }
-.wbg-skill-preview-body { margin: 0; padding: 10px 12px; max-height: 220px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.55; color: var(--dsw-alias-label-primary); }
+.wbg-exp-tool-top { display: flex; align-items: center; gap: 6px; }
+.wbg-exp-pending { margin-left: auto; flex: none; font-size: 10px; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 16%, transparent); color: var(--dsw-alias-state-warn-primary); }
+.wbg-skill-preview-body { margin: 0; padding: 12px 14px; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.65; color: var(--dsw-alias-label-primary); }
+.wbg-cpill.is-active { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); }
 .wbg-cpill.is-run { border-color: var(--dsw-alias-state-success-primary); color: var(--dsw-alias-state-success-primary); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent); }
 .wbg-crefresh { font-size: 11px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 .wbg-crefresh:hover { color: var(--dsw-alias-label-primary); }
-.wbg-net-lead { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.15)); display: flex; flex-direction: column; gap: 4px; }
-.wbg-net-lead[data-run='true'] { border-color: var(--dsw-alias-state-success-primary); }
-.wbg-net-children { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.wbg-net-node { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 8px 10px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.12)); display: flex; flex-direction: column; gap: 4px; }
-.wbg-net-node[data-status='running'] { border-color: var(--dsw-alias-state-success-primary); }
-.wbg-net-node[data-status='done'] { border-color: var(--dsw-alias-brand-primary); }
+.wbg-net-canvas { position: relative; display: flex; flex-direction: column; gap: 26px; }
+.wbg-net-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
+.wbg-net-link { fill: none; stroke-linecap: round; }
+.wbg-net-link.is-idle { stroke: color-mix(in srgb, var(--dsw-alias-brand-primary) 35%, transparent); stroke-width: 1.5; }
+.wbg-net-link.is-active { stroke: var(--dsw-alias-state-success-primary); stroke-width: 2.2; stroke-dasharray: 6 5; animation: wbg-link-flow 1s linear infinite; }
+.wbg-net-link-dot { fill: var(--dsw-alias-state-success-primary); }
+.wbg-net-link-tag { position: absolute; transform: translate(-50%, -50%); z-index: 3; pointer-events: none; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-state-success-primary); color: var(--dsw-alias-state-success-primary); white-space: nowrap; }
+.wbg-net-lead { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.15)); display: flex; flex-direction: column; gap: 4px; position: relative; z-index: 2; overflow: hidden; transition: border-color .18s ease, box-shadow .18s ease, background .18s ease, opacity .18s ease; }
+.wbg-net-children { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; position: relative; z-index: 2; }
+.wbg-net-node { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 8px 10px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.12)); display: flex; flex-direction: column; gap: 4px; position: relative; z-index: 2; overflow: hidden; transition: border-color .18s ease, box-shadow .18s ease, background .18s ease, opacity .18s ease; }
 .wbg-net-row { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .wbg-net-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-label-secondary); flex: 0 0 auto; }
-.wbg-net-lead[data-run='true'] .wbg-net-dot, .wbg-net-node[data-status='running'] .wbg-net-dot { background: var(--dsw-alias-state-success-primary); }
-.wbg-net-node[data-status='done'] .wbg-net-dot { background: var(--dsw-alias-brand-primary); }
 .wbg-net-tag { margin-left: auto; font-size: 10px; padding: 1px 6px; border-radius: 4px; background: rgba(127,127,127,.15); color: var(--dsw-alias-label-secondary); }
 .wbg-net-meta { font-size: 11px; color: var(--dsw-alias-label-secondary); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wbg-net-lead[data-created='false'], .wbg-net-node[data-status='unstarted'] { opacity: .68; border-style: dashed; }
+.wbg-net-lead[data-activated='true'] { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 72%, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-layer-1)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent), 0 4px 14px color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); }
+.wbg-net-node[data-activated='true'] { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, var(--dsw-alias-bg-layer-1)); }
+.wbg-net-node[data-comm='true'] { border-color: var(--dsw-alias-state-success-primary); box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-success-primary) 28%, transparent); }
+.wbg-net-lead[data-activated='true'] .wbg-net-dot, .wbg-net-node[data-activated='true'] .wbg-net-dot { background: var(--dsw-alias-brand-primary); box-shadow: 0 0 6px color-mix(in srgb, var(--dsw-alias-brand-primary) 65%, transparent); }
+.wbg-net-lead[data-activated='true'] .wbg-net-tag, .wbg-net-node[data-activated='true'] .wbg-net-tag { color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); }
+.wbg-net-lead[data-run='true'], .wbg-net-node[data-status='running'] { border-color: var(--dsw-alias-state-success-primary); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 10%, var(--dsw-alias-bg-layer-1)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-success-primary) 32%, transparent); }
+.wbg-net-lead[data-run='true']::after, .wbg-net-node[data-status='running']::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 20%, color-mix(in srgb, var(--dsw-alias-state-success-primary) 22%, transparent) 48%, transparent 76%); background-size: 220% 100%; animation: wbg-flow 1.6s linear infinite; }
+.wbg-net-lead[data-run='true'] .wbg-net-dot, .wbg-net-node[data-status='running'] .wbg-net-dot { background: var(--dsw-alias-state-success-primary); box-shadow: 0 0 8px var(--dsw-alias-state-success-primary); }
+.wbg-net-lead[data-run='true'] .wbg-net-tag, .wbg-net-node[data-status='running'] .wbg-net-tag { color: var(--dsw-alias-state-success-primary); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 16%, transparent); }
+@keyframes wbg-flow { 0% { background-position: 180% 0; } 100% { background-position: -80% 0; } }
+@keyframes wbg-link-flow { 0% { stroke-dashoffset: 22; } 100% { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .wbg-net-lead[data-run='true']::after, .wbg-net-node[data-status='running']::after, .wbg-net-link.is-active { animation: none; } }
 .wbg-cevents { min-height: 140px; }
 .wbg-cevents-empty { font-size: 12px; color: var(--dsw-alias-label-secondary); text-align: center; padding: 24px 12px; }
 .wbg-cevents-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }

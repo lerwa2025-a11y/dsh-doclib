@@ -82,6 +82,13 @@ async function activateSession(ctx, sessionId) {
   return { agent, reused: false }
 }
 
+export function isSessionActivated(sessionId) {
+  if (typeof sessionId !== 'string' || sessionId === '') return false
+  const cached = liveAgents.get(sessionId)
+  const alive = cached && typeof cached.deref === 'function' ? cached.deref() : undefined
+  return Boolean(alive)
+}
+
 /**
  * 建一个工作台会话。
  *
@@ -431,7 +438,7 @@ export async function sessionState(ctx, options) {
   const value = await ctrl.state({ sessionId }, AbortSignal.timeout(15000))
   return {
     running: value ? value.running === true : false,
-    active: value ? value.active === true : false,
+    active: (value ? value.active === true : false) || isSessionActivated(sessionId),
     queue: Array.isArray(value && value.queue) ? value.queue.length : 0,
   }
 }

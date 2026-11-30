@@ -38,13 +38,20 @@ export function shapeCatalog(data) {
     const key = typeof s.key === 'string' ? s.key : ''
     if (key === '') continue
     const inv = s.invocation && typeof s.invocation === 'object' ? s.invocation : {}
+    const pathCandidates = [s.skillFile, s.filePath, s.path, s.dir, s.location, s.sourcePath]
+    const rawPath = pathCandidates.find((p) => typeof p === 'string' && p.trim() !== '') || ''
+    const rawBody = [s.body, s.content, s.markdown, s.raw, s.text].find((v) => typeof v === 'string' && v !== '') || ''
     byKey.set(key, {
       key,
       name: typeof s.name === 'string' && s.name !== '' ? s.name : key,
       description: typeof s.description === 'string' ? s.description : '',
-      /* 两个开关分开：模型能不能自己加载 / 用户能不能主动用 */
       modelInvocable: inv.modelInvocable === true,
       userInvocable: inv.userInvocable === true,
+      enabled: s.enabled !== false && s.status !== 'off',
+      path: rawPath,
+      relativePath: typeof s.relativePath === 'string' ? s.relativePath : '',
+      root: typeof s.root === 'string' ? s.root : (typeof s.rootPath === 'string' ? s.rootPath : ''),
+      body: rawBody,
     })
   }
 
@@ -98,7 +105,9 @@ export function shapeCatalog(data) {
   }
 
   const flat = []
-  for (const g of groups) for (const s of g.skills) flat.push(s)
+  for (const g of groups) {
+    for (const s of g.skills) flat.push({ ...s, groupName: g.name, groupOff: g.off === true })
+  }
 
   return { groups, flat }
 }
