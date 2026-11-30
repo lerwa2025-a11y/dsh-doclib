@@ -239,6 +239,7 @@ export async function readSubagentActivity(ctx, options) {
       const d = ev.data || {}
       const toolName = String(d.name || d.toolName || '')
       const callId = String(d.id || d.callId || '')
+      if (callId && callToAgent.has(callId)) continue
       const args = safeParse(d.arguments || d.input)
       if (toolName === 'subagent' || toolName === 'subagent_fork') {
         const name = String(args.name || args.agent || args.role || 'subagent').trim()
@@ -301,11 +302,20 @@ export async function readSubagentActivity(ctx, options) {
     }
   }
 
+  const dedupEvents = []
+  for (const ev of collabEvents) {
+    const prev = dedupEvents.length > 0 ? dedupEvents[dedupEvents.length - 1] : null
+    if (prev && prev.kind === ev.kind && prev.agent === ev.agent && prev.text === ev.text && Math.abs((ev.seq || 0) - (prev.seq || 0)) <= 4) {
+      continue
+    }
+    dedupEvents.push(ev)
+  }
+
   return {
     lead: pending
       ? { active: true, phase: pending.phase, toolName: pending.toolName || '' }
       : { active: false, phase: 'idle', toolName: '' },
     agents: Array.from(agentsMap.values()),
-    events: collabEvents.slice(-40).reverse(),
+    events: dedupEvents.slice(-40).reverse(),
   }
 }

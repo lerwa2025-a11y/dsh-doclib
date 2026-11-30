@@ -125,17 +125,19 @@ async function resolveActiveRoot(getRootFn) {
   return root
 }
 
-function summarizeTree(nodes, depth = 0, maxDepth = 4) {
+function summarizeTree(nodes, depth = 0, maxDepth = 4, prefix = '') {
+  const list = Array.isArray(nodes) ? nodes : (Array.isArray(nodes && nodes.tree) ? nodes.tree : [])
   const out = []
-  for (const node of nodes || []) {
+  for (const node of list) {
+    const fullPath = prefix ? `${prefix}/${node.path}` : node.path
     out.push({
       name: node.name,
-      path: node.path,
+      path: fullPath,
       type: node.type,
       ...(typeof node.size === 'number' ? { size: node.size } : {}),
     })
     if (node.type === 'dir' && Array.isArray(node.children) && depth < maxDepth) {
-      out.push(...summarizeTree(node.children, depth + 1, maxDepth))
+      out.push(...summarizeTree(node.children, depth + 1, maxDepth, prefix))
     }
   }
   return out
@@ -166,9 +168,10 @@ export function createDoclibToolSpecs(options = {}) {
           const info = await listLibraries(root)
           return JSON.stringify({ root, libraries: Array.isArray(info && info.libs) ? info.libs : info }, null, 2)
         }
-        const tree = await listTree(root, rel)
+        const targetAbs = safeResolve(root, rel)
+        const res = await listTree(targetAbs, 'name', rel)
         const depth = typeof args.maxDepth === 'number' && args.maxDepth > 0 ? Math.min(6, Math.floor(args.maxDepth)) : 3
-        const items = summarizeTree(tree, 0, depth)
+        const items = summarizeTree(res && res.tree, 0, depth, rel)
         return JSON.stringify({ dir: rel, count: items.length, items }, null, 2)
       },
     },

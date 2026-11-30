@@ -12710,6 +12710,32 @@ function useScrollMemo(bucket, selector, ready) {
         const [assistantStatus, setAssistantStatus] = useState({ sessionId: '', busy: false, running: false, pendingInfo: null })
         const [subagentData, setSubagentData] = useState({ lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] })
         const [eventFilter, setEventFilter] = useState('all')
+        const [consoleView, setConsoleView] = useState('overview')
+        const [expertsData, setExpertsData] = useState({ experts: [], availableSkills: [] })
+        const [activeExpertId, setActiveExpertId] = useState('lead')
+        const [expertDraft, setExpertDraft] = useState(null)
+        const [expertSaving, setExpertSaving] = useState(false)
+        const [newSkillInput, setNewSkillInput] = useState('')
+        const loadExperts = async (preferId) => {
+          try {
+            const res = await vaultApiGet('/studio-experts')
+            if (!res || !Array.isArray(res.experts)) return
+            setExpertsData({
+              experts: res.experts,
+              availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : [],
+            })
+            const targetId = preferId || activeExpertId || 'lead'
+            const found = res.experts.find((e) => e.id === targetId) || res.experts[0] || null
+            if (found) {
+              setActiveExpertId(found.id)
+              setExpertDraft({ ...found, skills: Array.isArray(found.skills) ? [...found.skills] : [], isNew: false })
+            }
+          } catch {}
+        }
+        useEffect(() => {
+          if (!consoleOpen) return
+          void loadExperts()
+        }, [consoleOpen])
         const dispatchToAssistant = (promptText) => {
           if (!assistantRef.current || typeof assistantRef.current.send !== 'function') {
             flash('写作助手尚未就绪，请先选中一个项目')
@@ -13955,12 +13981,16 @@ function useScrollMemo(bucket, selector, ready) {
                 } catch {}
               }
               const liveByName = Object.fromEntries((subagentData.agents || []).map((a) => [a.name, a]))
-              const roster = [
-                { id: 'agent-outline', label: '大纲/设定官', role: '立意·总纲·卷章纲·设定审稿' },
-                { id: 'agent-character', label: '人物官', role: '人物档案·OOC与对白审稿' },
-                { id: 'agent-writer', label: '主笔', role: '单章正文初稿与局部精修' },
-                { id: 'agent-critic', label: '技巧审稿官', role: '冲突·悬念钩子·逻辑质检' },
-              ].map((item) => {
+              const subExperts = (expertsData.experts || []).filter((e) => e && e.kind !== 'lead')
+              const rosterBase = subExperts.length > 0
+                ? subExperts.map((e) => ({ id: e.id, label: e.name, role: e.role || e.id }))
+                : [
+                  { id: 'agent-outline', label: '大纲/设定官', role: '立意·总纲·卷章纲·设定审稿' },
+                  { id: 'agent-character', label: '人物官', role: '人物档案·OOC与对白审稿' },
+                  { id: 'agent-writer', label: '主笔', role: '单章正文初稿与局部精修' },
+                  { id: 'agent-critic', label: '技巧审稿官', role: '冲突·悬念钩子·逻辑质检' },
+                ]
+              const roster = rosterBase.map((item) => {
                 const live = liveByName[item.id]
                 return {
                   ...item,
@@ -14009,7 +14039,20 @@ function useScrollMemo(bucket, selector, ready) {
               return h('div', { className: 'wbg-console' },
                 h('div', { className: 'wbg-console-topbar' },
                   h('div', { className: 'wbg-console-top-l' },
-                    h('strong', { className: 'wbg-console-top-title' }, '创作控制台'),
+                    h('button', {
+                      type: 'button',
+                      className: consoleView === 'overview' ? 'wbg-console-top-title-btn is-active' : 'wbg-console-top-title-btn',
+                      onClick: () => setConsoleView('overview'),
+                    }, '创作控制台'),
+                    h('button', {
+                      type: 'button',
+                      className: consoleView === 'experts' ? 'wbg-console-navbtn is-active' : 'wbg-console-navbtn',
+                      onClick: () => {
+                        const next = consoleView === 'experts' ? 'overview' : 'experts'
+                        setConsoleView(next)
+                        if (next === 'experts') void loadExperts()
+                      },
+                    }, '专家配置'),
                     projects.length > 0
                       ? h('select', {
                         className: 'wbg-console-select',
@@ -14023,7 +14066,228 @@ function useScrollMemo(bucket, selector, ready) {
                     h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setConsoleOpen(false) }, '返回写作区'),
                   ),
                 ),
-                h('div', { className: 'wbg-console-grid' },
+                consoleView === 'experts'
+                  ? (() => {
+                    const list = expertsData.experts || []
+                    const avail = expertsData.availableSkills || []
+                    const cur = expertDraft || (list[0] ? { ...list[0], skills: Array.isArray(list[0].skills) ? [...list[0].skills] : [], isNew: false } : null)
+                    const selectExpert = (exp) => {
+                      setActiveExpertId(exp.id)
+                      setExpertDraft({ ...exp, skills: Array.isArray(exp.skills) ? [...exp.skills] : [], isNew: false })
+                    }
+                    const startNewExpert = () => {
+                      const newId = 'agent-custom-' + String(Date.now()).slice(-4)
+                      setActiveExpertId(newId)
+                      setExpertDraft({
+                        id: newId,
+                        name: '新建专家',
+                        kind: 'subagent',
+                        builtin: false,
+                        role: '自定义专业子智能体',
+                        skillRelPath: 'skills/write-agents/' + newId + '/SKILL.md',
+                        skills: [newId],
+                        prompt: '---\nname: ' + newId + '\ndescription: 自定义专家\n---\n# 新建专家（' + newId + '）\n\n## 通讯协议\n- 接收主控「写作助手」通过 subagent/send_message 派发的任务，只向主控汇报，不直接写盘。\n\n## 工作职责\n- 在这里写明该专家的专业规范与输出格式。\n',
+                        isNew: true,
+                      })
+                    }
+                    const toggleSkill = (skillName) => {
+                      if (!cur) return
+                      const has = (cur.skills || []).includes(skillName)
+                      const nextSkills = has
+                        ? cur.skills.filter((s) => s !== skillName)
+                        : [...(cur.skills || []), skillName]
+                      setExpertDraft({ ...cur, skills: nextSkills })
+                    }
+                    const addCustomSkill = () => {
+                      const s = newSkillInput.trim()
+                      if (!s || !cur) return
+                      if (!(cur.skills || []).includes(s)) {
+                        setExpertDraft({ ...cur, skills: [...(cur.skills || []), s] })
+                      }
+                      setNewSkillInput('')
+                    }
+                    const doSaveExpert = async () => {
+                      if (!cur || expertSaving) return
+                      setExpertSaving(true)
+                      try {
+                        const res = await vaultApiPost('/studio-experts', {
+                          id: cur.id,
+                          name: cur.name,
+                          role: cur.role,
+                          skills: cur.skills || [],
+                          prompt: cur.prompt || '',
+                        })
+                        if (res && Array.isArray(res.experts)) {
+                          setExpertsData({
+                            experts: res.experts,
+                            availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
+                          })
+                          const saved = res.expert || res.experts.find((e) => e.id === cur.id)
+                          if (saved) {
+                            setActiveExpertId(saved.id)
+                            setExpertDraft({ ...saved, skills: Array.isArray(saved.skills) ? [...saved.skills] : [], isNew: false })
+                          }
+                        }
+                        flash('专家配置已保存并写入磁盘')
+                      } catch (err) {
+                        flash('保存失败：' + messageOf(err))
+                      } finally {
+                        setExpertSaving(false)
+                      }
+                    }
+                    const doDeleteExpert = async () => {
+                      if (!cur || cur.builtin || expertSaving) return
+                      const ok = await confirmDialog('确定删除自定义专家「' + cur.name + '」及其技能文件？')
+                      if (!ok) return
+                      setExpertSaving(true)
+                      try {
+                        const res = await vaultApiPost('/studio-experts-delete', { id: cur.id })
+                        if (res && Array.isArray(res.experts)) {
+                          setExpertsData({
+                            experts: res.experts,
+                            availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
+                          })
+                          const first = res.experts[0] || null
+                          setActiveExpertId(first ? first.id : '')
+                          setExpertDraft(first ? { ...first, skills: Array.isArray(first.skills) ? [...first.skills] : [], isNew: false } : null)
+                        }
+                        flash('已删除自定义专家')
+                      } catch (err) {
+                        flash('删除失败：' + messageOf(err))
+                      } finally {
+                        setExpertSaving(false)
+                      }
+                    }
+                    return h('div', { className: 'wbg-exp-wrap' },
+                      /* 左栏：专家列表 */
+                      h('aside', { className: 'wbg-exp-list' },
+                        h('div', { className: 'wbg-exp-list-h' },
+                          h('span', null, '专家列表'),
+                          h('button', { type: 'button', className: 'wbg-crefresh', onClick: startNewExpert }, '+ 新建专家'),
+                        ),
+                        h('div', { className: 'wbg-exp-items' },
+                          list.map((exp) => h('button', {
+                            key: exp.id,
+                            type: 'button',
+                            className: 'wbg-exp-item',
+                            'data-active': cur && cur.id === exp.id ? 'true' : 'false',
+                            onClick: () => selectExpert(exp),
+                          },
+                            h('div', { className: 'wbg-exp-item-top' },
+                              h('strong', null, exp.name),
+                              h('span', { className: exp.kind === 'lead' ? 'wbg-exp-kind is-lead' : 'wbg-exp-kind' }, exp.kind === 'lead' ? '主控' : (exp.builtin ? '子智能体' : '自定义')),
+                            ),
+                            h('div', { className: 'wbg-exp-item-role' }, exp.role || exp.id),
+                          )),
+                        ),
+                      ),
+                      /* 右栏：专家详情（名称、挂载技能、预设提示词） */
+                      h('section', { className: 'wbg-exp-detail' },
+                        !cur
+                          ? h('div', { className: 'wbg-console-empty' }, '请从左侧选择一个专家进行配置')
+                          : h(Fragment, null,
+                            h('div', { className: 'wbg-exp-form-row' },
+                              h('label', { className: 'wbg-exp-field' },
+                                h('span', null, '专家名称'),
+                                h('input', {
+                                  type: 'text',
+                                  className: 'wbg-exp-input',
+                                  value: cur.name || '',
+                                  onChange: (e) => setExpertDraft({ ...cur, name: e.target.value }),
+                                }),
+                              ),
+                              cur.isNew
+                                ? h('label', { className: 'wbg-exp-field' },
+                                  h('span', null, '专家 ID（英文标识）'),
+                                  h('input', {
+                                    type: 'text',
+                                    className: 'wbg-exp-input',
+                                    value: cur.id || '',
+                                    onChange: (e) => setExpertDraft({ ...cur, id: e.target.value }),
+                                  }),
+                                )
+                                : h('div', { className: 'wbg-exp-field' },
+                                  h('span', null, '技能文件路径'),
+                                  h('code', { className: 'wbg-exp-path' }, cur.skillRelPath || ''),
+                                ),
+                            ),
+                            h('label', { className: 'wbg-exp-field' },
+                              h('span', null, '职责简介'),
+                              h('input', {
+                                type: 'text',
+                                className: 'wbg-exp-input',
+                                value: cur.role || '',
+                                placeholder: '一句话描述这个专家负责什么工作',
+                                onChange: (e) => setExpertDraft({ ...cur, role: e.target.value }),
+                              }),
+                            ),
+                            h('div', { className: 'wbg-exp-field' },
+                              h('span', null, '已挂载技能（点击可增删）'),
+                              h('div', { className: 'wbg-exp-skills-box' },
+                                (cur.skills || []).length === 0
+                                  ? h('span', { className: 'wbg-exp-muted' }, '暂未挂载技能')
+                                  : (cur.skills || []).map((sk) => h('span', { key: sk, className: 'wbg-exp-tag' },
+                                    sk,
+                                    h('button', { type: 'button', className: 'wbg-exp-tag-x', onClick: () => toggleSkill(sk), title: '移除技能' }, '×'),
+                                  )),
+                              ),
+                              avail.length > 0
+                                ? h('div', { className: 'wbg-exp-avail' },
+                                  h('span', { className: 'wbg-exp-muted' }, '可选技能：'),
+                                  avail.map((sk) => {
+                                    const on = (cur.skills || []).includes(sk.name)
+                                    return h('button', {
+                                      key: sk.path || sk.name,
+                                      type: 'button',
+                                      className: on ? 'wbg-cpill is-run' : 'wbg-cpill',
+                                      title: sk.description || sk.path,
+                                      onClick: () => toggleSkill(sk.name),
+                                    }, (on ? '✓ ' : '+ ') + sk.name)
+                                  }),
+                                )
+                                : null,
+                              h('div', { className: 'wbg-exp-addskill' },
+                                h('input', {
+                                  type: 'text',
+                                  className: 'wbg-exp-input',
+                                  value: newSkillInput,
+                                  placeholder: '输入其他技能名称后回车添加…',
+                                  onChange: (e) => setNewSkillInput(e.target.value),
+                                  onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomSkill() } },
+                                }),
+                                h('button', { type: 'button', className: 'wbg-crefresh', onClick: addCustomSkill }, '添加'),
+                              ),
+                            ),
+                            h('label', { className: 'wbg-exp-field wbg-exp-prompt-field' },
+                              h('span', null, '预设提示词 / SKILL.md 正文（保存后立即写入磁盘生效）'),
+                              h('textarea', {
+                                className: 'wbg-exp-textarea',
+                                value: cur.prompt || '',
+                                onChange: (e) => setExpertDraft({ ...cur, prompt: e.target.value }),
+                              }),
+                            ),
+                            h('div', { className: 'wbg-exp-foot' },
+                              h('button', {
+                                type: 'button',
+                                className: 'dn-btn dn-btn-primary',
+                                disabled: expertSaving,
+                                onClick: () => void doSaveExpert(),
+                              }, expertSaving ? '保存中…' : '保存配置'),
+                              !cur.builtin && !cur.isNew
+                                ? h('button', {
+                                  type: 'button',
+                                  className: 'dn-btn wbg-exp-del',
+                                  disabled: expertSaving,
+                                  onClick: () => void doDeleteExpert(),
+                                }, '删除专家')
+                                : null,
+                            ),
+                          ),
+                      ),
+                    )
+                  })()
+                  : h(Fragment, null,
+                    h('div', { className: 'wbg-console-grid' },
                   /* 左上：Agent 网络（参考监控卡片） */
                   h('section', { className: 'wbg-cpanel' },
                     h('div', { className: 'wbg-cpanel-h' },
@@ -14066,11 +14330,7 @@ function useScrollMemo(bucket, selector, ready) {
                           h('strong', { className: 'wbg-step-name' }, st.title),
                           h('span', { className: 'wbg-step-target' }, st.target),
                           st.exists ? h('span', { className: 'wbg-step-badge' }, '已有') : h('span', { className: 'wbg-step-badge wbg-step-badge-empty' }, '待建'),
-                          h('button', {
-                            type: 'button',
-                            className: confirmed[st.key] ? 'wbg-step-confirm is-on' : 'wbg-step-confirm',
-                            onClick: () => void toggleConfirm(st.key),
-                          }, confirmed[st.key] ? '✓ 已确认' : '确认'),
+
                         ),
                         h('div', { className: 'wbg-step-actions' },
                           st.actions.map((act, idx) => h('button', {
@@ -14108,6 +14368,7 @@ function useScrollMemo(bucket, selector, ready) {
                       )),
                     ),
                 ),
+                  ),
               )
             })()
             : h(WritingDoc, {
@@ -16744,7 +17005,7 @@ mark.df-hit[data-active="true"] {
   place-items: center;
   border-radius: 50%;
   background: var(--dsw-alias-state-success-primary);
-  color: var(--dsw-alias-label-inverse, var(--dsw-alias-bg-base));
+  color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base));
   transition: opacity .15s, transform .1s;
   border: 0;
   cursor: pointer;
@@ -16862,68 +17123,102 @@ mark.df-hit[data-active="true"] {
   line-height: 18px;
   text-align: center;
 }
-.wbg-expand-all { margin-left: auto; margin-right: 6px; padding: 2px 7px; font-size: 11px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-default); background: transparent; color: var(--dsw-alias-text-secondary); cursor: pointer; }
-.wbg-expand-all:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-text-primary); }
-.wbg-console-entry { display: flex; align-items: center; gap: 6px; width: calc(100% - 12px); margin: 4px 6px 8px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-default); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-text-primary); cursor: pointer; font-size: 12px; font-weight: 600; text-align: left; }
+.wbg-expand-all { margin-left: auto; margin-right: 6px; padding: 2px 7px; font-size: 11px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l1); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
+.wbg-expand-all:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.wbg-console-entry { display: flex; align-items: center; gap: 6px; width: calc(100% - 12px); margin: 4px 6px 8px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); cursor: pointer; font-size: 12px; font-weight: 600; text-align: left; }
 .wbg-console-entry:hover, .wbg-console-entry[data-active='true'] { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-hover); }
 .wbg-console-entry-t { flex: 1; }
-.wbg-console-entry-s { font-size: 11px; font-weight: 400; color: var(--dsw-alias-text-secondary); }
-.wb-tab-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-default); background: var(--dsw-alias-bg-layer-2); }
+.wbg-console-entry-s { font-size: 11px; font-weight: 400; color: var(--dsw-alias-label-secondary); }
+.wb-tab-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); }
 .wb-tab-group[data-active='true'] { border-color: var(--dsw-alias-brand-primary); }
 .wb-tab-group .wb-sw { border: none; }
-.wb-tab-group-sep { width: 1px; height: 16px; background: var(--dsw-alias-border-default); opacity: .7; }
-.wbg-console-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--dsw-alias-border-default); }
+.wb-tab-group-sep { width: 1px; height: 16px; background: var(--dsw-alias-border-l1); opacity: .7; }
+.wbg-console-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
 .wbg-console-top-l, .wbg-console-top-r { display: flex; align-items: center; gap: 10px; }
 .wbg-console-top-title { font-size: 15px; font-weight: 700; }
-.wbg-console-select { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-default); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-text-primary); font-size: 12px; }
+.wbg-console-top-title-btn { padding: 3px 8px; border: none; background: transparent; color: var(--dsw-alias-label-primary); font-size: 15px; font-weight: 700; cursor: pointer; border-radius: 6px; }
+.wbg-console-top-title-btn.is-active { color: var(--dsw-alias-brand-primary); }
+.wbg-console-navbtn { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 600; cursor: pointer; }
+.wbg-console-navbtn:hover { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-brand-primary); }
+.wbg-console-navbtn.is-active { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-hover); }
+.wbg-exp-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px 1fr; gap: 14px; }
+@media (max-width: 820px) { .wbg-exp-wrap { grid-template-columns: 1fr; } }
+.wbg-exp-list { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; overflow: hidden; }
+.wbg-exp-list-h { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--dsw-alias-border-l1); font-size: 13px; font-weight: 700; }
+.wbg-exp-items { display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow-y: auto; }
+.wbg-exp-item { text-align: left; padding: 9px 10px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--dsw-alias-label-primary); cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.wbg-exp-item:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.wbg-exp-item[data-active='true'] { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-hover); }
+.wbg-exp-item-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; }
+.wbg-exp-kind { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--dsw-alias-label-secondary) 16%, transparent); color: var(--dsw-alias-label-secondary); }
+.wbg-exp-kind.is-lead { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 16%, transparent); color: var(--dsw-alias-state-success-primary); }
+.wbg-exp-item-role { font-size: 11px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wbg-exp-detail { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
+.wbg-exp-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.wbg-exp-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.wbg-exp-input { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.15)); color: var(--dsw-alias-label-primary); font-size: 13px; }
+.wbg-exp-path { padding: 6px 10px; border-radius: 6px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.15)); font-size: 12px; color: var(--dsw-alias-label-secondary); overflow-x: auto; }
+.wbg-exp-skills-box { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.12)); min-height: 36px; align-items: center; }
+.wbg-exp-tag { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 50%; font-size: 12px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 15%, transparent); color: var(--dsw-alias-label-primary); }
+.wbg-exp-tag-x { border: none; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; padding: 0 2px; font-size: 13px; }
+.wbg-exp-tag-x:hover { color: var(--dsw-alias-state-error-primary); }
+.wbg-exp-avail { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wbg-exp-addskill { display: flex; gap: 8px; align-items: center; }
+.wbg-exp-addskill .wbg-exp-input { flex: 1; }
+.wbg-exp-muted { font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.wbg-exp-prompt-field { flex: 1; min-height: 220px; }
+.wbg-exp-textarea { flex: 1; min-height: 240px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.18)); color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; resize: vertical; }
+.wbg-exp-foot { display: flex; align-items: center; gap: 10px; }
+.wbg-exp-del { color: var(--dsw-alias-state-error-primary); border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 40%, transparent); }
+.wbg-console-select { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-size: 12px; }
 .wbg-console-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }
 @media (max-width: 980px) { .wbg-console-grid { grid-template-columns: 1fr; } }
-.wbg-cpanel { border: 1px solid var(--dsw-alias-border-default); border-radius: 8px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; gap: 10px; }
+.wbg-cpanel { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; gap: 10px; }
 .wbg-cpanel-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wbg-cpanel-title { font-size: 13px; font-weight: 700; }
 .wbg-cpanel-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.wbg-cpill { font-size: 11px; padding: 2px 8px; border-radius: 50%; border: 1px solid var(--dsw-alias-border-default); background: transparent; color: var(--dsw-alias-text-secondary); cursor: pointer; }
+.wbg-cpill { font-size: 11px; padding: 2px 8px; border-radius: 50%; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 .wbg-cpill.is-run { border-color: var(--dsw-alias-state-success-primary); color: var(--dsw-alias-state-success-primary); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent); }
-.wbg-crefresh { font-size: 11px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-default); background: transparent; color: var(--dsw-alias-text-secondary); cursor: pointer; }
-.wbg-crefresh:hover { color: var(--dsw-alias-text-primary); }
-.wbg-net-lead { border: 1px solid var(--dsw-alias-border-default); border-radius: 8px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.15)); display: flex; flex-direction: column; gap: 4px; }
+.wbg-crefresh { font-size: 11px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
+.wbg-crefresh:hover { color: var(--dsw-alias-label-primary); }
+.wbg-net-lead { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.15)); display: flex; flex-direction: column; gap: 4px; }
 .wbg-net-lead[data-run='true'] { border-color: var(--dsw-alias-state-success-primary); }
 .wbg-net-children { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.wbg-net-node { border: 1px solid var(--dsw-alias-border-default); border-radius: 8px; padding: 8px 10px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.12)); display: flex; flex-direction: column; gap: 4px; }
+.wbg-net-node { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 8px 10px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.12)); display: flex; flex-direction: column; gap: 4px; }
 .wbg-net-node[data-status='running'] { border-color: var(--dsw-alias-state-success-primary); }
 .wbg-net-node[data-status='done'] { border-color: var(--dsw-alias-brand-primary); }
 .wbg-net-row { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.wbg-net-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-text-secondary); flex: 0 0 auto; }
+.wbg-net-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-label-secondary); flex: 0 0 auto; }
 .wbg-net-lead[data-run='true'] .wbg-net-dot, .wbg-net-node[data-status='running'] .wbg-net-dot { background: var(--dsw-alias-state-success-primary); }
 .wbg-net-node[data-status='done'] .wbg-net-dot { background: var(--dsw-alias-brand-primary); }
-.wbg-net-tag { margin-left: auto; font-size: 10px; padding: 1px 6px; border-radius: 4px; background: rgba(127,127,127,.15); color: var(--dsw-alias-text-secondary); }
-.wbg-net-meta { font-size: 11px; color: var(--dsw-alias-text-secondary); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wbg-net-tag { margin-left: auto; font-size: 10px; padding: 1px 6px; border-radius: 4px; background: rgba(127,127,127,.15); color: var(--dsw-alias-label-secondary); }
+.wbg-net-meta { font-size: 11px; color: var(--dsw-alias-label-secondary); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .wbg-cevents { min-height: 140px; }
-.wbg-cevents-empty { font-size: 12px; color: var(--dsw-alias-text-secondary); text-align: center; padding: 24px 12px; }
+.wbg-cevents-empty { font-size: 12px; color: var(--dsw-alias-label-secondary); text-align: center; padding: 24px 12px; }
 .wbg-cevents-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
 .wbg-cevent-row { display: flex; align-items: baseline; gap: 8px; font-size: 12px; padding: 6px 8px; border-radius: 6px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.12)); }
 .wbg-cevent-kind { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(127,127,127,.18); flex: 0 0 auto; }
 .wbg-cevent-row[data-kind='delegate'] .wbg-cevent-kind { color: var(--dsw-alias-brand-primary); }
 .wbg-cevent-row[data-kind='report'] .wbg-cevent-kind { color: var(--dsw-alias-state-success-primary); }
 .wbg-cevent-agent { font-size: 12px; flex: 0 0 auto; }
-.wbg-cevent-txt { color: var(--dsw-alias-text-secondary); word-break: break-word; }
-.wbg-console-empty { padding: 48px 20px; text-align: center; color: var(--dsw-alias-text-secondary); font-size: 13px; }
+.wbg-cevent-txt { color: var(--dsw-alias-label-secondary); word-break: break-word; }
+.wbg-console-empty { padding: 48px 20px; text-align: center; color: var(--dsw-alias-label-secondary); font-size: 13px; }
 .wbg-console { flex: 1; min-width: 0; overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; }
-.wbg-console-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--dsw-alias-border-default); }
+.wbg-console-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
 .wbg-console-title { margin: 0 0 4px; font-size: 17px; }
-.wbg-console-sub { margin: 0; font-size: 12px; color: var(--dsw-alias-text-secondary); }
+.wbg-console-sub { margin: 0; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .wbg-console-list { display: flex; flex-direction: column; gap: 10px; }
-.wbg-step-card { border: 1px solid var(--dsw-alias-border-default); border-radius: 8px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; gap: 8px; }
+.wbg-step-card { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; gap: 8px; }
 .wbg-step-card[data-done='true'] { border-color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
 .wbg-step-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wbg-step-num { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: var(--dsw-alias-bg-layer-3, rgba(127,127,127,.15)); }
 .wbg-step-name { font-size: 14px; }
-.wbg-step-target { font-size: 11px; color: var(--dsw-alias-text-secondary); font-family: monospace; }
+.wbg-step-target { font-size: 11px; color: var(--dsw-alias-label-secondary); font-family: monospace; }
 .wbg-step-badge { margin-left: auto; font-size: 11px; padding: 2px 6px; border-radius: 4px; background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 15%, transparent); color: var(--dsw-alias-state-success-primary); }
-.wbg-step-badge-empty { background: rgba(127,127,127,.15); color: var(--dsw-alias-text-secondary); }
-.wbg-step-confirm { font-size: 11px; padding: 2px 8px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-default); background: transparent; color: var(--dsw-alias-text-secondary); cursor: pointer; }
+.wbg-step-badge-empty { background: rgba(127,127,127,.15); color: var(--dsw-alias-label-secondary); }
+.wbg-step-confirm { font-size: 11px; padding: 2px 8px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 .wbg-step-confirm.is-on { border-color: var(--dsw-alias-state-success-primary); color: var(--dsw-alias-state-success-primary); }
-.wbg-step-desc { margin: 0; font-size: 12px; color: var(--dsw-alias-text-secondary); }
+.wbg-step-desc { margin: 0; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .wbg-step-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .wbg-step-btn { font-size: 12px; padding: 5px 10px; }
 .cb-skill-foot { flex: none; padding: 6px 10px; border-top: .5px solid var(--dsw-alias-border-l2); }

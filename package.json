@@ -24,6 +24,7 @@
     "studio-binding.js",
     "copy-desk.js",
     "write-desk.js",
+    "write-experts.js",
     "ai-edit.js",
     "libraries.js",
     "vault.js",

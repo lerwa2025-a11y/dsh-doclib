@@ -35,6 +35,7 @@ import {
 } from './write-desk.js'
 import { readTail, waitReply } from './ai-edit.js'
 import { readHistory, readSubagentActivity } from './history.js'
+import { deleteExpert, listExperts, saveExpert } from './write-experts.js'
 import { abortSession, awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, isSessionArchived, startArchiveWatcher, warmSession } from './studio-session.js'
 import { ensureLibraries, insideLibraries, listLibraries, requireInside, treeOf } from './libraries.js'
 import { MATERIAL_GROUPS, MATERIAL_NOTE_GROUP, ensureMaterialGroups, groupOfName, isMaterialGroupName, migrateMaterialGroups } from './material-groups.js'
@@ -876,6 +877,24 @@ export function apply(ctx) {
               /* 子智能体实时状态与跨 Agent 协作事件 */
               if (route === '/studio-subagents' && req.method === 'GET') {
                 sendJson(res, 200, await readSubagentActivity(webCtx, { sessionId: query.get('session') || '' }))
+                return
+              }
+
+              /* 创作控制台：专家配置（主控与子智能体的预设提示词与挂载技能） */
+              if (route === '/studio-experts') {
+                if (req.method === 'GET') {
+                  sendJson(res, 200, await listExperts())
+                  return
+                }
+                if (req.method === 'POST') {
+                  const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                  sendJson(res, 200, await saveExpert(body))
+                  return
+                }
+              }
+              if (route === '/studio-experts-delete' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, await deleteExpert(body && body.id))
                 return
               }
 
