@@ -13908,10 +13908,10 @@ function useScrollMemo(bucket, selector, ready) {
               : null,
             panelHidden: headHidden,
             onTogglePanel: () => setHeadHidden((hidden) => !hidden),
-            style: { width: (headHidden ? 30 : listW) + 'px' },
+            style: consoleOpen ? { display: 'none' } : { width: (headHidden ? 30 : listW) + 'px' },
           }),
-          /* 列表 | 正文 分隔线（2026-11-18 可拖宽；左栏收起时不渲染） */
-          headHidden ? null : h(Splitter, {
+          /* 列表 | 正文 分隔线（2026-11-18 可拖宽；左栏收起或打开控制台时不渲染） */
+          (consoleOpen || headHidden) ? null : h(Splitter, {
             className: 'wbg-split',
             width: listW,
             applyWidth: setListW,
@@ -13923,7 +13923,19 @@ function useScrollMemo(bucket, selector, ready) {
             ? (() => {
               if (!project) {
                 return h('div', { className: 'wbg-console' },
-                  h('div', { className: 'wbg-console-empty' }, '请先在左侧选择一个写作项目，即可在此查看 Agent 状态与五步创作流程。'),
+                  h('div', { className: 'wbg-console-empty' },
+                    h('div', null, '当前还没有选中的写作项目。'),
+                    projects.length > 0
+                      ? h('div', { style: { marginTop: '12px', display: 'inline-flex', gap: '8px', alignItems: 'center' } },
+                        projects.map((item) => h('button', {
+                          key: item.path,
+                          type: 'button',
+                          className: 'dn-btn dn-btn-primary',
+                          onClick: () => void loadProject(item.path),
+                        }, '打开《' + item.name + '》')),
+                      )
+                      : h('button', { type: 'button', className: 'dn-btn', style: { marginTop: '12px' }, onClick: () => setConsoleOpen(false) }, '返回写作区新建项目'),
+                  ),
                 )
               }
               const pName = project.title || project.name
@@ -13995,6 +14007,22 @@ function useScrollMemo(bucket, selector, ready) {
                 },
               ]
               return h('div', { className: 'wbg-console' },
+                h('div', { className: 'wbg-console-topbar' },
+                  h('div', { className: 'wbg-console-top-l' },
+                    h('strong', { className: 'wbg-console-top-title' }, '创作控制台'),
+                    projects.length > 0
+                      ? h('select', {
+                        className: 'wbg-console-select',
+                        value: activeProject,
+                        onChange: (event) => void loadProject(event.target.value),
+                      }, projects.map((item) => h('option', { key: item.path, value: item.path }, item.name)))
+                      : null,
+                  ),
+                  h('div', { className: 'wbg-console-top-r' },
+                    h('span', { className: leadRunning ? 'wbg-cpill is-run' : 'wbg-cpill' }, leadRunning ? '助手运行中…' : '助手空闲'),
+                    h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setConsoleOpen(false) }, '返回写作区'),
+                  ),
+                ),
                 h('div', { className: 'wbg-console-grid' },
                   /* 左上：Agent 网络（参考监控卡片） */
                   h('section', { className: 'wbg-cpanel' },
@@ -14128,8 +14156,8 @@ function useScrollMemo(bucket, selector, ready) {
               onAfterBlur: () => { void save(true) },
             }),
           }),
-          /* 正文 | 助手 分隔线（2026-11-18 可拖宽） */
-          h(Splitter, {
+          /* 正文 | 助手 分隔线（控制台单面板模式下隐藏） */
+          consoleOpen ? null : h(Splitter, {
             className: 'wbg-split',
             width: asideW,
             applyWidth: setAsideW,
@@ -14268,7 +14296,7 @@ function useScrollMemo(bucket, selector, ready) {
                 if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' })
               },
             }),
-            style: { width: asideW + 'px' },
+            style: consoleOpen ? { display: 'none' } : { width: asideW + 'px' },
           }),
         )
       }
@@ -16844,6 +16872,10 @@ mark.df-hit[data-active="true"] {
 .wb-tab-group[data-active='true'] { border-color: var(--dsw-alias-brand-primary); }
 .wb-tab-group .wb-sw { border: none; }
 .wb-tab-group-sep { width: 1px; height: 16px; background: var(--dsw-alias-border-default); opacity: .7; }
+.wbg-console-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--dsw-alias-border-default); }
+.wbg-console-top-l, .wbg-console-top-r { display: flex; align-items: center; gap: 10px; }
+.wbg-console-top-title { font-size: 15px; font-weight: 700; }
+.wbg-console-select { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-default); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-text-primary); font-size: 12px; }
 .wbg-console-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }
 @media (max-width: 980px) { .wbg-console-grid { grid-template-columns: 1fr; } }
 .wbg-cpanel { border: 1px solid var(--dsw-alias-border-default); border-radius: 8px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; gap: 10px; }
