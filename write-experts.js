@@ -183,6 +183,17 @@ async function readWritePresetFromPatch() {
   }
 }
 
+/* 从预设片段里摘掉一个插件条目（14 空格缩进的 `- id: xxx` 起，到下一个同级条目或段尾）。 */
+function removePluginEntry(block, id) {
+  const marker = `              - id: ${id}\n`
+  const start = block.indexOf(marker)
+  if (start < 0) return block
+  const rest = block.slice(start + marker.length)
+  const next = rest.match(/\n {14}- id: /)
+  const end = next ? start + marker.length + next.index + 1 : block.length
+  return block.slice(0, start) + block.slice(end)
+}
+
 async function writeWritePresetToPatch({ persona, tools }) {
   const yml = await readFile(PATCH_FILE, 'utf8')
   const range = extractWritePresetRange(yml)
@@ -196,22 +207,36 @@ async function writeWritePresetToPatch({ persona, tools }) {
   const skStart = block.indexOf('              - id: skill-filesystem')
   if (skStart < 0) throw new Error('cordis.patch.yml 中未找到 skill-filesystem 段落')
 
+  const head = block.slice(0, pStart)
+
+  /* 尾部固定段（skill-filesystem 之后）里的插件不参与前面重排：
+     同一个 id 在预设里出现两次，DSH 会当成重复插件。 */
+  const wanted = new Set(Array.isArray(tools) ? tools.filter((id) => Boolean(TOOL_YAML_SNIPPETS[id])) : [])
+  if (wanted.has('tool-pwsh') || wanted.has('tool-bash')) {
+    /* Windows 走 pwsh、其它平台走 bash，成对开关，避免某一侧缺命令执行能力 */
+    wanted.add('tool-pwsh')
+    wanted.add('tool-bash')
+  }
+  let tail = block.slice(skStart)
+  const tailOwned = Object.keys(TOOL_YAML_SNIPPETS).filter((id) => tail.includes(`              - id: ${id}\n`))
+  for (const id of tailOwned) {
+    if (wanted.has(id)) {
+      /* 尾部已有这条，前面就不再重复写一遍 */
+      wanted.delete(id)
+      continue
+    }
+    tail = removePluginEntry(tail, id)
+  }
+
   const cleanLines = String(persona || '').replace(/\r\n/g, '\n').split('\n').map((l) => (l === '' ? '' : '                    ' + l))
   const nextPersonaBlock = '                  prefix: |-\n' + cleanLines.join('\n')
 
-  const selectedIds = Array.isArray(tools) ? tools.filter((id) => Boolean(TOOL_YAML_SNIPPETS[id])) : []
-  if (selectedIds.includes('tool-pwsh') && !selectedIds.includes('tool-bash')) {
-    selectedIds.push('tool-bash')
-  }
-  const toolsYaml = selectedIds.map((id) => TOOL_YAML_SNIPPETS[id]).join('\n')
+  /* 按目录固定顺序输出，避免每次保存把插件顺序抖乱 */
+  /* 用 SNIPPETS 的键序而不是目录序：tool-bash 不在目录里（成对开关的附属项），否则会被漏写 */
+  const orderedIds = Object.keys(TOOL_YAML_SNIPPETS).filter((id) => wanted.has(id))
+  const toolsYaml = orderedIds.map((id) => TOOL_YAML_SNIPPETS[id]).join('\n')
 
-  const nextBlock =
-    block.slice(0, pStart) +
-    nextPersonaBlock +
-    '\n' +
-    (toolsYaml ? toolsYaml + '\n' : '') +
-    block.slice(skStart)
-
+  const nextBlock = head + nextPersonaBlock + '\n' + (toolsYaml ? toolsYaml + '\n' : '') + tail
   const nextYml = yml.slice(0, range.sIdx) + nextBlock + yml.slice(range.eIdx)
   await writeFile(PATCH_FILE, nextYml, 'utf8')
 }
