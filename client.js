@@ -8577,6 +8577,7 @@ function useScrollMemo(bucket, selector, ready) {
         const [presetFallback, setPresetFallback] = useState(false)
         const [copiedIdx, setCopiedIdx] = useState(-1)
         const abortReqRef = useRef(false)
+        const pollTokenRef = useRef(0)
         const msgListRef = useRef(null)
         useEffect(() => {
           let alive = true
@@ -9163,6 +9164,7 @@ function useScrollMemo(bucket, selector, ready) {
           const sendContext = typeof props.getContext === 'function' ? props.getContext() : null
 
           abortReqRef.current = false
+          const myPollToken = ++pollTokenRef.current
           setBusy(true)
           setError('')
           setOptimisticUser({ role: 'user', text: raw })
@@ -9200,11 +9202,12 @@ function useScrollMemo(bucket, selector, ready) {
             const STEP = 750
             const LIMIT = 180000
             while (waited < LIMIT) {
-              if (abortReqRef.current) break
+              if (abortReqRef.current || pollTokenRef.current !== myPollToken) break
               await sleepMs(STEP)
-              if (abortReqRef.current) break
+              if (abortReqRef.current || pollTokenRef.current !== myPollToken) break
               waited += STEP
               const got = await loadRows(id)
+              if (pollTokenRef.current !== myPollToken) break
               setMessages(got.messages)
               setPendingInfo(got.pending)
               const lastMsg = got.messages.length > 0 ? got.messages[got.messages.length - 1] : null
@@ -9219,11 +9222,13 @@ function useScrollMemo(bucket, selector, ready) {
           } catch {
             /* 消息已经发出去了；这里失败只是刷新不到，不影响发送结果 */
           } finally {
-            setOptimisticUser(null)
-            setPendingInfo(null)
-            setBusy(false)
-            if (id) void loadHistory(id)
-            if (typeof props.onTurnEnd === 'function') props.onTurnEnd()
+            if (pollTokenRef.current === myPollToken) {
+              setOptimisticUser(null)
+              setPendingInfo(null)
+              setBusy(false)
+              if (id) void loadHistory(id)
+              if (typeof props.onTurnEnd === 'function') props.onTurnEnd()
+            }
           }
         }
 
@@ -9271,6 +9276,11 @@ function useScrollMemo(bucket, selector, ready) {
 
         const ensureSessionNow = async () => {
           if (sessionBusy) return
+          pollTokenRef.current += 1
+          abortReqRef.current = true
+          setBusy(false)
+          setPendingInfo(null)
+          setOptimisticUser(null)
           if (scopeRoot === '') {
             setError(needScopeMsg())
             return
@@ -9298,6 +9308,11 @@ function useScrollMemo(bucket, selector, ready) {
         const switchToHistorySession = async (item) => {
           if (!item || typeof item.sessionId !== 'string' || item.sessionId === '' || sessionBusy) return
           if (item.sessionId === sessionId) { setSessMenuOpen(false); return }
+          pollTokenRef.current += 1
+          abortReqRef.current = true
+          setBusy(false)
+          setPendingInfo(null)
+          setOptimisticUser(null)
           setSessionBusy(true)
           setSessMenuOpen(false)
           setConfirmSess('')
@@ -9340,6 +9355,11 @@ function useScrollMemo(bucket, selector, ready) {
         const deleteSession = async () => {
           if (deletingSess) return
           if (scopeRoot === '') return
+          pollTokenRef.current += 1
+          abortReqRef.current = true
+          setBusy(false)
+          setPendingInfo(null)
+          setOptimisticUser(null)
           setDeletingSess(true)
           setError('')
           try {
@@ -12711,11 +12731,10 @@ function useScrollMemo(bucket, selector, ready) {
         const [subagentData, setSubagentData] = useState({ lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] })
         const [eventFilter, setEventFilter] = useState('all')
         const [consoleView, setConsoleView] = useState('overview')
-        const [expertsData, setExpertsData] = useState({ experts: [], availableSkills: [] })
+        const [expertsData, setExpertsData] = useState({ experts: [], availableSkills: [], availableTools: [] })
         const [activeExpertId, setActiveExpertId] = useState('lead')
         const [expertDraft, setExpertDraft] = useState(null)
         const [expertSaving, setExpertSaving] = useState(false)
-        const [newSkillInput, setNewSkillInput] = useState('')
         const loadExperts = async (preferId) => {
           try {
             const res = await vaultApiGet('/studio-experts')
@@ -12723,12 +12742,18 @@ function useScrollMemo(bucket, selector, ready) {
             setExpertsData({
               experts: res.experts,
               availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : [],
+              availableTools: Array.isArray(res.availableTools) ? res.availableTools : [],
             })
             const targetId = preferId || activeExpertId || 'lead'
             const found = res.experts.find((e) => e.id === targetId) || res.experts[0] || null
             if (found) {
               setActiveExpertId(found.id)
-              setExpertDraft({ ...found, skills: Array.isArray(found.skills) ? [...found.skills] : [], isNew: false })
+              setExpertDraft({
+                ...found,
+                skills: Array.isArray(found.skills) ? [...found.skills] : [],
+                tools: Array.isArray(found.tools) ? [...found.tools] : [],
+                isNew: false,
+              })
             }
           } catch {}
         }
@@ -14052,7 +14077,7 @@ function useScrollMemo(bucket, selector, ready) {
                         setConsoleView(next)
                         if (next === 'experts') void loadExperts()
                       },
-                    }, '专家配置'),
+                    }, 'AGENT配置'),
                     projects.length > 0
                       ? h('select', {
                         className: 'wbg-console-select',
@@ -14063,30 +14088,40 @@ function useScrollMemo(bucket, selector, ready) {
                   ),
                   h('div', { className: 'wbg-console-top-r' },
                     h('span', { className: leadRunning ? 'wbg-cpill is-run' : 'wbg-cpill' }, leadRunning ? '助手运行中…' : '助手空闲'),
-                    h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setConsoleOpen(false) }, '返回写作区'),
                   ),
                 ),
                 consoleView === 'experts'
                   ? (() => {
                     const list = expertsData.experts || []
                     const avail = expertsData.availableSkills || []
-                    const cur = expertDraft || (list[0] ? { ...list[0], skills: Array.isArray(list[0].skills) ? [...list[0].skills] : [], isNew: false } : null)
+                    const availTools = expertsData.availableTools || []
+                    const cur = expertDraft || (list[0] ? {
+                      ...list[0],
+                      skills: Array.isArray(list[0].skills) ? [...list[0].skills] : [],
+                      tools: Array.isArray(list[0].tools) ? [...list[0].tools] : [],
+                      isNew: false,
+                    } : null)
                     const selectExpert = (exp) => {
                       setActiveExpertId(exp.id)
-                      setExpertDraft({ ...exp, skills: Array.isArray(exp.skills) ? [...exp.skills] : [], isNew: false })
+                      setExpertDraft({
+                        ...exp,
+                        skills: Array.isArray(exp.skills) ? [...exp.skills] : [],
+                        tools: Array.isArray(exp.tools) ? [...exp.tools] : [],
+                        isNew: false,
+                      })
                     }
                     const startNewExpert = () => {
                       const newId = 'agent-custom-' + String(Date.now()).slice(-4)
                       setActiveExpertId(newId)
                       setExpertDraft({
                         id: newId,
-                        name: '新建专家',
+                        name: '新建 Agent',
                         kind: 'subagent',
                         builtin: false,
                         role: '自定义专业子智能体',
-                        skillRelPath: 'skills/write-agents/' + newId + '/SKILL.md',
-                        skills: [newId],
-                        prompt: '---\nname: ' + newId + '\ndescription: 自定义专家\n---\n# 新建专家（' + newId + '）\n\n## 通讯协议\n- 接收主控「写作助手」通过 subagent/send_message 派发的任务，只向主控汇报，不直接写盘。\n\n## 工作职责\n- 在这里写明该专家的专业规范与输出格式。\n',
+                        persona: '你是「新建 Agent」（' + newId + '），由写作台主控派发唤醒，只向主控汇报、不直接写盘。\n请在这里写明你的角色定位、思考原则与回报格式。',
+                        skills: [],
+                        tools: [],
                         isNew: true,
                       })
                     }
@@ -14098,13 +14133,13 @@ function useScrollMemo(bucket, selector, ready) {
                         : [...(cur.skills || []), skillName]
                       setExpertDraft({ ...cur, skills: nextSkills })
                     }
-                    const addCustomSkill = () => {
-                      const s = newSkillInput.trim()
-                      if (!s || !cur) return
-                      if (!(cur.skills || []).includes(s)) {
-                        setExpertDraft({ ...cur, skills: [...(cur.skills || []), s] })
-                      }
-                      setNewSkillInput('')
+                    const toggleTool = (toolId) => {
+                      if (!cur) return
+                      const has = (cur.tools || []).includes(toolId)
+                      const nextTools = has
+                        ? cur.tools.filter((tId) => tId !== toolId)
+                        : [...(cur.tools || []), toolId]
+                      setExpertDraft({ ...cur, tools: nextTools })
                     }
                     const doSaveExpert = async () => {
                       if (!cur || expertSaving) return
@@ -14114,21 +14149,28 @@ function useScrollMemo(bucket, selector, ready) {
                           id: cur.id,
                           name: cur.name,
                           role: cur.role,
+                          persona: cur.persona || '',
                           skills: cur.skills || [],
-                          prompt: cur.prompt || '',
+                          tools: cur.kind === 'lead' ? (cur.tools || []) : undefined,
                         })
                         if (res && Array.isArray(res.experts)) {
                           setExpertsData({
                             experts: res.experts,
                             availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
+                            availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
                           })
                           const saved = res.expert || res.experts.find((e) => e.id === cur.id)
                           if (saved) {
                             setActiveExpertId(saved.id)
-                            setExpertDraft({ ...saved, skills: Array.isArray(saved.skills) ? [...saved.skills] : [], isNew: false })
+                            setExpertDraft({
+                              ...saved,
+                              skills: Array.isArray(saved.skills) ? [...saved.skills] : [],
+                              tools: Array.isArray(saved.tools) ? [...saved.tools] : [],
+                              isNew: false,
+                            })
                           }
                         }
-                        flash('专家配置已保存并写入磁盘')
+                        flash(cur.kind === 'lead' ? '主控预设已保存（增减工具需重启 DSH 生效）' : 'Agent 配置已保存，下一轮派发立即生效')
                       } catch (err) {
                         flash('保存失败：' + messageOf(err))
                       } finally {
@@ -14137,7 +14179,7 @@ function useScrollMemo(bucket, selector, ready) {
                     }
                     const doDeleteExpert = async () => {
                       if (!cur || cur.builtin || expertSaving) return
-                      const ok = await confirmDialog('确定删除自定义专家「' + cur.name + '」及其技能文件？')
+                      const ok = await confirmDialog('确定删除自定义 Agent「' + cur.name + '」？')
                       if (!ok) return
                       setExpertSaving(true)
                       try {
@@ -14146,24 +14188,41 @@ function useScrollMemo(bucket, selector, ready) {
                           setExpertsData({
                             experts: res.experts,
                             availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
+                            availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
                           })
                           const first = res.experts[0] || null
                           setActiveExpertId(first ? first.id : '')
-                          setExpertDraft(first ? { ...first, skills: Array.isArray(first.skills) ? [...first.skills] : [], isNew: false } : null)
+                          setExpertDraft(first ? {
+                            ...first,
+                            skills: Array.isArray(first.skills) ? [...first.skills] : [],
+                            tools: Array.isArray(first.tools) ? [...first.tools] : [],
+                            isNew: false,
+                          } : null)
                         }
-                        flash('已删除自定义专家')
+                        flash('已删除自定义 Agent')
                       } catch (err) {
                         flash('删除失败：' + messageOf(err))
                       } finally {
                         setExpertSaving(false)
                       }
                     }
+                    const skillGroups = []
+                    const seenGroups = new Map()
+                    for (const sk of avail) {
+                      const g = sk.group || '可用技能'
+                      if (!seenGroups.has(g)) {
+                        const arr = []
+                        seenGroups.set(g, arr)
+                        skillGroups.push([g, arr])
+                      }
+                      seenGroups.get(g).push(sk)
+                    }
                     return h('div', { className: 'wbg-exp-wrap' },
-                      /* 左栏：专家列表 */
+                      /* 左栏：AGENT 列表 */
                       h('aside', { className: 'wbg-exp-list' },
                         h('div', { className: 'wbg-exp-list-h' },
-                          h('span', null, '专家列表'),
-                          h('button', { type: 'button', className: 'wbg-crefresh', onClick: startNewExpert }, '+ 新建专家'),
+                          h('span', null, 'AGENT 列表'),
+                          h('button', { type: 'button', className: 'wbg-crefresh', onClick: startNewExpert }, '+ 新建 Agent'),
                         ),
                         h('div', { className: 'wbg-exp-items' },
                           list.map((exp) => h('button', {
@@ -14175,97 +14234,117 @@ function useScrollMemo(bucket, selector, ready) {
                           },
                             h('div', { className: 'wbg-exp-item-top' },
                               h('strong', null, exp.name),
-                              h('span', { className: exp.kind === 'lead' ? 'wbg-exp-kind is-lead' : 'wbg-exp-kind' }, exp.kind === 'lead' ? '主控' : (exp.builtin ? '子智能体' : '自定义')),
+                              h('span', { className: exp.kind === 'lead' ? 'wbg-exp-kind is-lead' : 'wbg-exp-kind' }, exp.kind === 'lead' ? '主控预设' : (exp.builtin ? '子智能体' : '自定义')),
                             ),
                             h('div', { className: 'wbg-exp-item-role' }, exp.role || exp.id),
                           )),
                         ),
                       ),
-                      /* 右栏：专家详情（名称、挂载技能、预设提示词） */
+                      /* 右栏：预设提示词、挂载技能、主控工具（独立分区） */
                       h('section', { className: 'wbg-exp-detail' },
                         !cur
-                          ? h('div', { className: 'wbg-console-empty' }, '请从左侧选择一个专家进行配置')
+                          ? h('div', { className: 'wbg-console-empty' }, '请从左侧选择一个 Agent 进行配置')
                           : h(Fragment, null,
-                            h('div', { className: 'wbg-exp-form-row' },
-                              h('label', { className: 'wbg-exp-field' },
-                                h('span', null, '专家名称'),
-                                h('input', {
-                                  type: 'text',
-                                  className: 'wbg-exp-input',
-                                  value: cur.name || '',
-                                  onChange: (e) => setExpertDraft({ ...cur, name: e.target.value }),
-                                }),
-                              ),
-                              cur.isNew
-                                ? h('label', { className: 'wbg-exp-field' },
-                                  h('span', null, '专家 ID（英文标识）'),
+                            /* 区块 1：基础信息 */
+                            h('div', { className: 'wbg-exp-sec' },
+                              h('div', { className: 'wbg-exp-sec-h' }, '基础信息'),
+                              h('div', { className: 'wbg-exp-form-row' },
+                                h('label', { className: 'wbg-exp-field' },
+                                  h('span', null, 'Agent 名称'),
                                   h('input', {
                                     type: 'text',
                                     className: 'wbg-exp-input',
-                                    value: cur.id || '',
-                                    onChange: (e) => setExpertDraft({ ...cur, id: e.target.value }),
+                                    value: cur.name || '',
+                                    onChange: (e) => setExpertDraft({ ...cur, name: e.target.value }),
                                   }),
-                                )
-                                : h('div', { className: 'wbg-exp-field' },
-                                  h('span', null, '技能文件路径'),
-                                  h('code', { className: 'wbg-exp-path' }, cur.skillRelPath || ''),
                                 ),
-                            ),
-                            h('label', { className: 'wbg-exp-field' },
-                              h('span', null, '职责简介'),
-                              h('input', {
-                                type: 'text',
-                                className: 'wbg-exp-input',
-                                value: cur.role || '',
-                                placeholder: '一句话描述这个专家负责什么工作',
-                                onChange: (e) => setExpertDraft({ ...cur, role: e.target.value }),
-                              }),
-                            ),
-                            h('div', { className: 'wbg-exp-field' },
-                              h('span', null, '已挂载技能（点击可增删）'),
-                              h('div', { className: 'wbg-exp-skills-box' },
-                                (cur.skills || []).length === 0
-                                  ? h('span', { className: 'wbg-exp-muted' }, '暂未挂载技能')
-                                  : (cur.skills || []).map((sk) => h('span', { key: sk, className: 'wbg-exp-tag' },
-                                    sk,
-                                    h('button', { type: 'button', className: 'wbg-exp-tag-x', onClick: () => toggleSkill(sk), title: '移除技能' }, '×'),
-                                  )),
+                                h('label', { className: 'wbg-exp-field' },
+                                  h('span', null, cur.isNew ? 'Agent ID（英文标识）' : 'Agent ID'),
+                                  cur.isNew
+                                    ? h('input', {
+                                      type: 'text',
+                                      className: 'wbg-exp-input',
+                                      value: cur.id || '',
+                                      onChange: (e) => setExpertDraft({ ...cur, id: e.target.value }),
+                                    })
+                                    : h('code', { className: 'wbg-exp-path' }, cur.id || ''),
+                                ),
                               ),
-                              avail.length > 0
-                                ? h('div', { className: 'wbg-exp-avail' },
-                                  h('span', { className: 'wbg-exp-muted' }, '可选技能：'),
-                                  avail.map((sk) => {
-                                    const on = (cur.skills || []).includes(sk.name)
-                                    return h('button', {
-                                      key: sk.path || sk.name,
-                                      type: 'button',
-                                      className: on ? 'wbg-cpill is-run' : 'wbg-cpill',
-                                      title: sk.description || sk.path,
-                                      onClick: () => toggleSkill(sk.name),
-                                    }, (on ? '✓ ' : '+ ') + sk.name)
-                                  }),
-                                )
-                                : null,
-                              h('div', { className: 'wbg-exp-addskill' },
+                              h('label', { className: 'wbg-exp-field' },
+                                h('span', null, '职责简介'),
                                 h('input', {
                                   type: 'text',
                                   className: 'wbg-exp-input',
-                                  value: newSkillInput,
-                                  placeholder: '输入其他技能名称后回车添加…',
-                                  onChange: (e) => setNewSkillInput(e.target.value),
-                                  onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomSkill() } },
+                                  value: cur.role || '',
+                                  placeholder: '一句话描述这个 Agent 负责什么工作',
+                                  onChange: (e) => setExpertDraft({ ...cur, role: e.target.value }),
                                 }),
-                                h('button', { type: 'button', className: 'wbg-crefresh', onClick: addCustomSkill }, '添加'),
                               ),
                             ),
-                            h('label', { className: 'wbg-exp-field wbg-exp-prompt-field' },
-                              h('span', null, '预设提示词 / SKILL.md 正文（保存后立即写入磁盘生效）'),
+                            /* 区块 2：预设提示词（Persona） */
+                            h('div', { className: 'wbg-exp-sec' },
+                              h('div', { className: 'wbg-exp-sec-h' },
+                                h('span', null, cur.kind === 'lead' ? '预设提示词（write-assistant persona.prefix）' : '预设提示词（主控派发时注入）'),
+                                h('span', { className: 'wbg-exp-muted' }, cur.kind === 'lead' ? '写回 cordis.patch.yml' : '与技能分离，保存后下轮派发立即生效'),
+                              ),
                               h('textarea', {
                                 className: 'wbg-exp-textarea',
-                                value: cur.prompt || '',
-                                onChange: (e) => setExpertDraft({ ...cur, prompt: e.target.value }),
+                                value: cur.persona || '',
+                                placeholder: '在这里配置该 Agent 的角色人设、边界与汇报格式…',
+                                onChange: (e) => setExpertDraft({ ...cur, persona: e.target.value }),
                               }),
                             ),
+                            /* 区块 3：挂载技能（直接从已有可用技能勾选） */
+                            h('div', { className: 'wbg-exp-sec' },
+                              h('div', { className: 'wbg-exp-sec-h' },
+                                h('span', null, '挂载技能（Skills）'),
+                                h('span', { className: 'wbg-exp-muted' }, '已挂载 ' + (cur.skills || []).length + ' 项 · 直接点击下方已有技能即可挂载/取消'),
+                              ),
+                              skillGroups.length === 0
+                                ? h('div', { className: 'wbg-exp-muted' }, '未扫描到可用技能')
+                                : h('div', { className: 'wbg-exp-groups' },
+                                  skillGroups.map(([gName, items]) => h('div', { key: gName, className: 'wbg-exp-group' },
+                                    h('div', { className: 'wbg-exp-group-t' }, gName),
+                                    h('div', { className: 'wbg-exp-avail' },
+                                      items.map((sk) => {
+                                        const on = (cur.skills || []).includes(sk.name)
+                                        return h('button', {
+                                          key: gName + ':' + sk.name,
+                                          type: 'button',
+                                          className: on ? 'wbg-cpill is-run' : 'wbg-cpill',
+                                          title: sk.description || sk.path || sk.name,
+                                          onClick: () => toggleSkill(sk.name),
+                                        }, (on ? '✓ ' : '+ ') + sk.name)
+                                      }),
+                                    ),
+                                  )),
+                                ),
+                            ),
+                            /* 区块 4（仅主控预设）：挂载工具 */
+                            cur.kind === 'lead'
+                              ? h('div', { className: 'wbg-exp-sec' },
+                                h('div', { className: 'wbg-exp-sec-h' },
+                                  h('span', null, '挂载工具（Tools · 写入 cordis.patch.yml）'),
+                                  h('span', { className: 'wbg-exp-muted' }, '增减工具后需重启 DSH 生效'),
+                                ),
+                                h('div', { className: 'wbg-exp-tools-grid' },
+                                  availTools.map((tl) => {
+                                    const checked = (cur.tools || []).includes(tl.id)
+                                    return h('label', { key: tl.id, className: checked ? 'wbg-exp-tool is-on' : 'wbg-exp-tool' },
+                                      h('input', {
+                                        type: 'checkbox',
+                                        checked,
+                                        onChange: () => toggleTool(tl.id),
+                                      }),
+                                      h('div', { className: 'wbg-exp-tool-info' },
+                                        h('strong', null, tl.label),
+                                        h('span', null, tl.desc),
+                                      ),
+                                    )
+                                  }),
+                                ),
+                              )
+                              : null,
                             h('div', { className: 'wbg-exp-foot' },
                               h('button', {
                                 type: 'button',
@@ -14279,7 +14358,7 @@ function useScrollMemo(bucket, selector, ready) {
                                   className: 'dn-btn wbg-exp-del',
                                   disabled: expertSaving,
                                   onClick: () => void doDeleteExpert(),
-                                }, '删除专家')
+                                }, '删除 Agent')
                                 : null,
                             ),
                           ),
@@ -17169,6 +17248,17 @@ mark.df-hit[data-active="true"] {
 .wbg-exp-prompt-field { flex: 1; min-height: 220px; }
 .wbg-exp-textarea { flex: 1; min-height: 240px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.18)); color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; resize: vertical; }
 .wbg-exp-foot { display: flex; align-items: center; gap: 10px; }
+.wbg-exp-sec { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.12)); display: flex; flex-direction: column; gap: 8px; }
+.wbg-exp-sec-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: var(--dsw-alias-label-primary); }
+.wbg-exp-groups { display: flex; flex-direction: column; gap: 8px; }
+.wbg-exp-group { display: flex; flex-direction: column; gap: 5px; }
+.wbg-exp-group-t { font-size: 11px; color: var(--dsw-alias-label-secondary); font-weight: 600; }
+.wbg-exp-tools-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 900px) { .wbg-exp-tools-grid { grid-template-columns: 1fr; } }
+.wbg-exp-tool { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; cursor: pointer; font-size: 12px; }
+.wbg-exp-tool.is-on { border-color: var(--dsw-alias-state-success-primary); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent); }
+.wbg-exp-tool-info { display: flex; flex-direction: column; gap: 2px; }
+.wbg-exp-tool-info span { font-size: 11px; color: var(--dsw-alias-label-secondary); }
 .wbg-exp-del { color: var(--dsw-alias-state-error-primary); border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 40%, transparent); }
 .wbg-console-select { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-size: 12px; }
 .wbg-console-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }

@@ -33,6 +33,7 @@
 // 全程不碰磁盘、不改任何文档。
 
 import { mkdir } from 'node:fs/promises'
+import { getWriteDispatchContext } from './write-experts.js'
 
 /** 取 sessionController（可选服务，拿不到就明确报错）。 */
 function ctrlOf(ctx) {
@@ -206,7 +207,17 @@ export async function sendToSession(ctx, options) {
   const context = options && options.context ? options.context : null
   if (sessionId === '') throw new Error('no-session')
   if (text.trim() === '') throw new Error('empty-text')
-  const header = buildContextHeader(board, context)
+  let header = buildContextHeader(board, context)
+  if (board === 'write') {
+    const agentBlock = await getWriteDispatchContext().catch(() => '')
+    if (agentBlock) {
+      if (header.includes('<!-- dsh-ctx:end -->')) {
+        header = header.replace('<!-- dsh-ctx:end -->', agentBlock + '\n<!-- dsh-ctx:end -->', 1)
+      } else {
+        header = '<!-- dsh-ctx:start -->\n' + agentBlock + '\n<!-- dsh-ctx:end -->\n' + header
+      }
+    }
+  }
   const payloadText = header !== '' ? header + text : text
 
   const ctrl = ctrlOf(ctx)

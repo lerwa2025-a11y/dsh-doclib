@@ -880,22 +880,38 @@ export function apply(ctx) {
                 return
               }
 
-              /* 创作控制台：专家配置（主控与子智能体的预设提示词与挂载技能） */
-              if (route === '/studio-experts') {
-                if (req.method === 'GET') {
-                  sendJson(res, 200, await listExperts())
+              /* 创作控制台：AGENT 配置（主控与子智能体的预设提示词、挂载技能与主控工具） */
+              if (route === '/studio-experts' || route === '/studio-experts-delete') {
+                let workshopSkills = []
+                try {
+                  const host = req.headers && typeof req.headers.host === 'string' ? req.headers.host : ''
+                  if (host !== '') {
+                    const upstream = await fetch('http://' + host + '/skill-workshop/catalog', {
+                      headers: { accept: 'application/json' },
+                    })
+                    if (upstream.ok) {
+                      const shaped = shapeCatalog(await upstream.json())
+                      const flat = Array.isArray(shaped && shaped.flat) ? shaped.flat : []
+                      workshopSkills = flat
+                        .filter((s) => s && typeof s.name === 'string' && s.name.trim() !== '')
+                        .map((s) => ({ name: s.name.trim(), group: '全局可用技能', description: s.description || '' }))
+                    }
+                  }
+                } catch {}
+                if (route === '/studio-experts' && req.method === 'GET') {
+                  sendJson(res, 200, await listExperts(workshopSkills))
                   return
                 }
-                if (req.method === 'POST') {
+                if (route === '/studio-experts' && req.method === 'POST') {
                   const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                  sendJson(res, 200, await saveExpert(body))
+                  sendJson(res, 200, await saveExpert(body, workshopSkills))
                   return
                 }
-              }
-              if (route === '/studio-experts-delete' && req.method === 'POST') {
-                const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                sendJson(res, 200, await deleteExpert(body && body.id))
-                return
+                if (route === '/studio-experts-delete' && req.method === 'POST') {
+                  const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                  sendJson(res, 200, await deleteExpert(body && body.id, workshopSkills))
+                  return
+                }
               }
 
               /* 删除会话 = 归档（离开面板，可恢复） */
