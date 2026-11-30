@@ -1,5 +1,5 @@
 /**
- * 资料库专用读写工具的核心实现（零外部依赖，便于独立单测）。
+ * 工作台专用读写工具的核心实现（零外部依赖，便于独立单测）。
  *
  * 安全边界：
  *   1. 只允许访问当前绑定库根（getRoot()）下的三大板块：素材 / 文案 / 写作。
@@ -119,7 +119,7 @@ export function assertWritablePath(root, rawPath, writeAreas, options = {}) {
 async function resolveActiveRoot(getRootFn) {
   const root = await getRootFn()
   if (typeof root !== 'string' || root.trim() === '') {
-    throw new Error('工作台尚未绑定工作区目录，请先在「资料库」页面右上角选择工作区文件夹。')
+    throw new Error('工作台尚未绑定工作区目录，请先在「工作台」页面右上角选择工作区文件夹。')
   }
   await ensureLibraries(root)
   return root

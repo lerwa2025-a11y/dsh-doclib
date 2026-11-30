@@ -20,6 +20,9 @@ const PLUGIN_ROOT = dirname(fileURLToPath(import.meta.url))
 const META_FILE = 'write-experts.json'
 const PATCH_FILE = join(PLUGIN_ROOT, 'cordis.patch.yml')
 
+/** 仅存于当前进程内存：修改 cordis.patch.yml 后置为 true，重启 DSH 后自动归零。 */
+let restartPending = false
+
 const VALID_BOARDS = new Set(['write', 'copy', 'vault'])
 
 function normBoard(raw) {
@@ -83,7 +86,7 @@ const BOARD_LEAD_META = {
     presetId: 'preset-write-assistant',
     defaultName: '写作助手（主控）',
     defaultRole: '总调度 · 审核汇总 · 唯一写盘（DSH 预设）',
-    defaultSkills: ['write-pipeline'],
+    defaultSkills: ['write-pipeline', 'write-inspiration'],
   },
   copy: {
     presetId: 'preset-copy-assistant',
@@ -282,6 +285,7 @@ async function writePresetToPatch(board, { persona, tools }) {
 
   const nextYml = yml.slice(0, range.sIdx) + nextBlock + yml.slice(range.eIdx)
   await writeFile(PATCH_FILE, nextYml, 'utf8')
+  restartPending = true
 }
 
 async function scanSkillDir(relDir, groupLabel) {
@@ -403,7 +407,7 @@ export async function listExperts(boardInput = 'write', workshopSkills = []) {
     })
   }
 
-  return { board, experts, availableSkills, availableTools: BOARD_TOOL_CATALOG }
+  return { board, experts, availableSkills, availableTools: BOARD_TOOL_CATALOG, restartPending }
 }
 
 export async function saveExpert(payload, workshopSkills = []) {

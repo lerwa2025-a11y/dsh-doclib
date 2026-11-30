@@ -458,8 +458,20 @@ export function apply(ctx) {
                     break
                   }
                 }
-                await copyFile(absPicked, join(imgDir, destName))
-                sendJson(res, 200, { path: `素材/图片/${destName}`, name: destName })
+                const insertDir = join(imgDir, '插入图片')
+                await mkdir(insertDir, { recursive: true })
+                destName = base + ext
+                idx = 1
+                while (true) {
+                  try {
+                    await readFile(join(insertDir, destName))
+                    destName = `${base}-${idx++}${ext}`
+                  } catch {
+                    break
+                  }
+                }
+                await copyFile(absPicked, join(insertDir, destName))
+                sendJson(res, 200, { path: `素材/图片/插入图片/${destName}`, name: destName })
                 return
               }
 

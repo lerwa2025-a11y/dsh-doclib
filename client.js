@@ -2474,7 +2474,7 @@ function useScrollMemo(bucket, selector, ready) {
      *   写 素材/图片/x.jpg 永远指向同一份文件，不会因为文档挪目录就 404。
      *   mdLineNode 的 imageSrc 认这个前缀，其余相对路径仍按文档目录解析。
      */
-    const IMAGE_PASTE_DIR = '素材/图片'
+    const IMAGE_PASTE_DIR = '素材/图片/插入图片'
     /* 请求体上限是 2MB（index.js 的 BODY_LIMIT），base64 膨胀 4/3，
        所以压到 1.4MB 以内留出余量。手机原图（3~8MB）走这条都会缩下来。 */
     const IMAGE_PASTE_MAX_BYTES = 1400 * 1024
@@ -5407,6 +5407,7 @@ function useScrollMemo(bucket, selector, ready) {
                       const snippet = `![${alt}](${rel})`
                       setDraft((prev) => insertImageSnippet(prev, snippet, sel))
                       setDoc((prev) => (prev ? { ...prev, dirty: true } : prev))
+                      if (typeof props.onVaultMutated === 'function') props.onVaultMutated()
                     }, (err) => setError(messageOf(err)))
                   },
                 },
@@ -8011,7 +8012,7 @@ function useScrollMemo(bucket, selector, ready) {
             h(
               'div',
               { className: 'wb-pane', hidden: tab !== 'vault' },
-              h(VaultPage, { t, ctx, embedded: true, root, refreshTick, onOpenTrash: () => setTab('trash'), consoleOpen: boardConsoleOpen.vault, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, vault: Boolean(v) })) }),
+              h(VaultPage, { t, ctx, embedded: true, root, refreshTick, onVaultMutated: () => setRefreshTick((tk) => tk + 1), onOpenTrash: () => setTab('trash'), consoleOpen: boardConsoleOpen.vault, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, vault: Boolean(v) })) }),
             ),
             tab === 'trash' ? h(TrashBoard, { t, root, refreshTick }) : null,
             /*
@@ -8020,8 +8021,8 @@ function useScrollMemo(bucket, selector, ready) {
              * 打开的稿件、草稿、阅读/编辑模式、写作项目与章节全丢，只剩一个路径空壳。
              * 现在首次访问后不再卸载，只用 hidden 切显隐（素材区一直这么做）。
              */
-            mounted.copy ? h(CopyBoard, { t, ctx, root, refreshTick, hidden: tab !== 'copy', consoleOpen: boardConsoleOpen.copy, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, copy: Boolean(v) })) }) : null,
-            mounted.write ? h(WritingBoard, { t, ctx, root, refreshTick, hidden: tab !== 'write', consoleOpen: boardConsoleOpen.write, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, write: Boolean(v) })) }) : null,
+            mounted.copy ? h(CopyBoard, { t, ctx, root, refreshTick, onVaultMutated: () => setRefreshTick((tk) => tk + 1), hidden: tab !== 'copy', consoleOpen: boardConsoleOpen.copy, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, copy: Boolean(v) })) }) : null,
+            mounted.write ? h(WritingBoard, { t, ctx, root, refreshTick, onVaultMutated: () => setRefreshTick((tk) => tk + 1), hidden: tab !== 'write', consoleOpen: boardConsoleOpen.write, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, write: Boolean(v) })) }) : null,
           ),
           h(ConfirmModal, { t }),
         )
@@ -8121,7 +8122,7 @@ function useScrollMemo(bucket, selector, ready) {
         /**
          * 解析工作台会话该落在哪个工作区、用哪个预设。
          *
-         * 大王的要求是「打开会话默认就是资料库那个工作区，不该再选」——
+         * 大王的要求是「打开会话默认就是工作台那个工作区，不该再选」——
          * 所以建会话前先把库根注册成工作区（Host 侧幂等，同目录反复调只返回同一个），
          * 再把预设一起带上。两样都有了，DSH 打开这个会话就不会停在「选工作区 / 选模式」那页。
          */
@@ -8582,7 +8583,7 @@ function useScrollMemo(bucket, selector, ready) {
       const subagentData = props.subagentData || { lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] }
       const [view, setView] = useState('overview')
       const [eventFilter, setEventFilter] = useState('all')
-      const [expertsData, setExpertsData] = useState({ experts: [], availableSkills: [], availableTools: [] })
+      const [expertsData, setExpertsData] = useState({ experts: [], availableSkills: [], availableTools: [], restartPending: false })
       const [activeExpertId, setActiveExpertId] = useState('lead')
       const [expertDraft, setExpertDraft] = useState(null)
       const [expertSaving, setExpertSaving] = useState(false)
@@ -8596,6 +8597,7 @@ function useScrollMemo(bucket, selector, ready) {
             experts: res.experts,
             availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : [],
             availableTools: Array.isArray(res.availableTools) ? res.availableTools : [],
+            restartPending: res.restartPending === true,
           })
           const targetId = preferId || activeExpertId || 'lead'
           const found = res.experts.find((e) => e.id === targetId) || res.experts[0] || null
@@ -8706,6 +8708,7 @@ function useScrollMemo(bucket, selector, ready) {
                 experts: res.experts,
                 availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
                 availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
+                restartPending: res.restartPending === true,
               })
               const saved = res.expert || res.experts.find((e) => e.id === cur.id)
               if (saved) {
@@ -8739,6 +8742,7 @@ function useScrollMemo(bucket, selector, ready) {
                 experts: res.experts,
                 availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
                 availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
+                restartPending: res.restartPending === true,
               })
               const first = res.experts[0] || null
               setActiveExpertId(first ? first.id : '')
@@ -8802,7 +8806,7 @@ function useScrollMemo(bucket, selector, ready) {
                       h('span', null, 'Agent 名称'),
                       h('input', {
                         type: 'text',
-                        className: 'wbg-exp-input',
+                        className: 'wbg-exp-input', spellCheck: false,
                         value: cur.name || '',
                         onChange: (e) => setExpertDraft({ ...cur, name: e.target.value }),
                       }),
@@ -8812,7 +8816,7 @@ function useScrollMemo(bucket, selector, ready) {
                       cur.isNew
                         ? h('input', {
                           type: 'text',
-                          className: 'wbg-exp-input',
+                          className: 'wbg-exp-input', spellCheck: false,
                           value: cur.id || '',
                           onChange: (e) => setExpertDraft({ ...cur, id: e.target.value }),
                         })
@@ -8823,7 +8827,7 @@ function useScrollMemo(bucket, selector, ready) {
                     h('span', null, '职责简介'),
                     h('input', {
                       type: 'text',
-                      className: 'wbg-exp-input',
+                      className: 'wbg-exp-input', spellCheck: false,
                       value: cur.role || '',
                       placeholder: '一句话描述这个 Agent 负责什么工作',
                       onChange: (e) => setExpertDraft({ ...cur, role: e.target.value }),
@@ -8837,6 +8841,7 @@ function useScrollMemo(bucket, selector, ready) {
                   ),
                   h('textarea', {
                     className: 'wbg-exp-textarea',
+                    spellCheck: false,
                     value: cur.persona || '',
                     placeholder: '在这里配置该 Agent 的角色人设、边界与汇报格式…',
                     onChange: (e) => setExpertDraft({ ...cur, persona: e.target.value }),
@@ -8959,6 +8964,12 @@ function useScrollMemo(bucket, selector, ready) {
             h('span', { className: leadRunning ? 'wbg-cpill is-run' : 'wbg-cpill' }, leadRunning ? '助手运行中…' : '助手空闲'),
           ),
         ),
+        expertsData.restartPending === true
+          ? h('div', { className: 'wbg-restart-banner', role: 'status' },
+            h('span', { className: 'wbg-restart-dot' }),
+            h('span', null, '检测到主控预设或工具配置有未生效的改动，重启 DSH 后自动生效（此提示将在重启后消失）。'),
+          )
+          : null,
         view === 'experts'
           ? renderExpertsPanel()
           : h(Fragment, null,
@@ -12005,6 +12016,7 @@ function useScrollMemo(bucket, selector, ready) {
                 const snippet = `![${alt}](${rel})`
                 setDraft((prev) => insertImageSnippet(prev, snippet, sel))
                 setDoc((prev) => (prev ? { ...prev, dirty: true } : prev))
+                if (typeof props.onVaultMutated === 'function') props.onVaultMutated()
               }, (err) => setError(messageOf(err)))
             },
             onAutoFormat: () => {
@@ -14617,6 +14629,11 @@ function useScrollMemo(bucket, selector, ready) {
                   flash,
                   steps: [
                     {
+                      key: 'step0', num: '0', title: '说出你的灵感（开书前期启发）', target: '设定/00-灵感碎片.md 等',
+                      exists: hasSettingPrefix('00-灵感'),
+                      actions: [{ label: '说出你的灵感', prompt: '请加载 write-inspiration 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）开启开书前期灵感启发对话。请先向我抛出开场白，邀请我丢出一句话、一个画面、一个人物或任何想法，不要一次性甩问卷，也不要现在派发子智能体。' }],
+                    },
+                    {
                       key: 'step1', num: '1', title: '立意与定位', target: '设定/00-立意与定位.md',
                       exists: hasSettingPrefix('00-立意'),
                       actions: [{ label: '派设定官起草立意', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第1步：立意与定位】。请在当前会话内通过 subagent 派发命名为 agent-outline 的子智能体起草立意与定位，等它回报后由你汇总给我确认，确认前不要写盘。' }],
@@ -14671,6 +14688,7 @@ function useScrollMemo(bucket, selector, ready) {
                 const alt = String(name || 'image').replace(/\.[^.]+$/, '')
                 const snippet = `![${alt}](${rel})`
                 setDraft((prev) => insertImageSnippet(prev, snippet, sel))
+                if (typeof props.onVaultMutated === 'function') props.onVaultMutated()
               }, (err) => setError(messageOf(err)))
             },
             onAutoFormat: () => {
@@ -17472,6 +17490,8 @@ mark.df-hit[data-active="true"] {
 .wbg-skill-chip.is-on .wbg-skill-chip-main { color: var(--dsw-alias-state-success-primary); font-weight: 600; }
 .wbg-skill-chip-prev { border: none; border-left: 1px solid var(--dsw-alias-border-l2); background: color-mix(in srgb, var(--dsw-alias-label-secondary) 8%, transparent); color: var(--dsw-alias-label-secondary); font-size: 11px; padding: 4px 7px; cursor: pointer; }
 .wbg-skill-chip-prev:hover, .wbg-skill-chip-prev.is-open { color: var(--dsw-alias-label-primary); background: color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent); }
+.wbg-restart-banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 45%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent); color: var(--dsw-alias-state-warn-primary); font-size: 12px; }
+.wbg-restart-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-state-warn-primary); flex: 0 0 auto; }
 .wbg-skill-preview { border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; background: var(--dsw-alias-bg-layer-2); overflow: hidden; margin-top: 4px; }
 .wbg-skill-preview-h { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--dsw-alias-border-l2); font-size: 12px; }
 .wbg-skill-preview-h code { font-size: 11px; color: var(--dsw-alias-label-secondary); margin-right: auto; }
