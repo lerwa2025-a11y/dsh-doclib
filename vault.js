@@ -641,9 +641,11 @@ export async function moveEntry(root, rel, targetDir) {
 }
 
 /** 全库搜索：文件名或正文包含关键词的文本文件（最多 200 条）。 */
-export async function searchTree(root, keyword) {
+export async function searchTree(root, keyword, scope) {
   const needle = String(keyword || '').trim().toLowerCase()
   if (needle === '') return { items: [] }
+  const cleanScope = typeof scope === 'string' ? scope.trim().replaceAll('\\', '/').replace(/^\/+|\/+$/g, '') : ''
+  const startDir = cleanScope !== '' ? safeResolve(root, cleanScope) : resolve(root)
   const items = []
   const walk = async (absolute, depth) => {
     if (items.length >= 200 || depth > TREE_MAX_DEPTH) return
@@ -686,7 +688,7 @@ export async function searchTree(root, keyword) {
       }
     }
   }
-  await walk(resolve(root), 0)
+  await walk(startDir, 0)
   return { items }
 }
 

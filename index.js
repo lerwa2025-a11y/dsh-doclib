@@ -1095,12 +1095,13 @@ export function apply(ctx) {
                 return
               }
               if (route === '/search' && req.method === 'GET') {
-                /* 搜索同样只搜三个库：结果过滤掉库根下的其他内容 */
-                const hits = await searchTree(root, query.get('q') || '')
+                const rawScope = (query.get('scope') || '').trim().replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
+                const safeScope = rawScope !== '' ? assertInLibrary(rawScope, '搜索范围') : ''
+                const hits = await searchTree(root, query.get('q') || '', safeScope)
                 const rows = Array.isArray(hits && hits.items)
                   ? hits.items
                   : (Array.isArray(hits && hits.results) ? hits.results : (Array.isArray(hits) ? hits : []))
-                const kept = rows.filter((row) => row && insideLibraries(row.path))
+                const kept = rows.filter((row) => row && insideLibraries(row.path) && (safeScope === '' || row.path === safeScope || row.path.startsWith(safeScope + '/')))
                 sendJson(res, 200, Array.isArray(hits) ? kept : { ...hits, items: kept })
                 return
               }

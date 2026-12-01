@@ -116,6 +116,12 @@ window.__ModuleLoader__.load({
         mdCtxHr: '分隔线',
         mdCtxCopy: '复制',
         mdCtxPaste: '粘贴为纯文本',
+        mdCtxFormat: '添加格式',
+        mdCtxInsertEdit: '插入与编辑',
+        mdCtxInsertImage: '插入图片',
+        mdCtxImgCopy: '复制图片',
+        mdCtxImgDelete: '删除图片',
+        assistPresetToolsEmpty: '当前主控暂未挂载专属技能',
         mdCtxItalicSample: '斜体文字',
         // ── [t7 视觉主题] ──
         readerBg: '背景',
@@ -252,11 +258,11 @@ window.__ModuleLoader__.load({
         search: '搜索全部便签',
         cancel: '取消',
         confirm: '确定',
-        assistPresetTools: '专属工具',
+        assistPresetTools: '专属技能',
         assistHistoryLabel: '历史会话（点选找回）',
         assistHistoryCurrent: '当前',
         assistHistoryEmpty: '暂无其他历史会话',
-        assistPresetToolsHint: '选择预设专属技能模板（仅填入输入框，可补充要求后再发）',
+        assistPresetToolsHint: '当前主控已挂载的专属技能快捷方式（插入 /技能名，不自动发送）',
         copyQuickDeslop: '去 AI 味',
         copyQuickAnalyze: '短篇拆书',
         writeQuickDeslop: '去 AI 味',
@@ -561,6 +567,12 @@ window.__ModuleLoader__.load({
         mdCtxHr: 'Divider',
         mdCtxCopy: 'Copy',
         mdCtxPaste: 'Paste plain text',
+        mdCtxFormat: 'Formatting',
+        mdCtxInsertEdit: 'Insert & Edit',
+        mdCtxInsertImage: 'Insert image',
+        mdCtxImgCopy: 'Copy image',
+        mdCtxImgDelete: 'Delete image',
+        assistPresetToolsEmpty: 'No preset skills configured yet',
         mdCtxItalicSample: 'italic text',
         // ── [t7 视觉主题] ──
         readerBg: 'Background',
@@ -693,11 +705,11 @@ window.__ModuleLoader__.load({
         search: 'Search all notes',
         cancel: 'Cancel',
         confirm: 'Confirm',
-        assistPresetTools: 'Preset tools',
+        assistPresetTools: 'Preset skills',
         assistHistoryLabel: 'Past sessions',
         assistHistoryCurrent: 'Active',
         assistHistoryEmpty: 'No other sessions',
-        assistPresetToolsHint: 'Insert a preset skill prompt into the input box',
+        assistPresetToolsHint: 'Shortcut for skills mounted on this lead agent (inserts /skill-name)',
         copyQuickDeslop: 'De-AI polish',
         copyQuickAnalyze: 'Analyze story',
         writeQuickDeslop: 'De-AI polish',
@@ -2538,6 +2550,34 @@ function useScrollMemo(bucket, selector, ready) {
       return { dataBase64: base64, ext: 'jpg' }
     }
 
+    /** 复制图片本体到系统剪贴板；若环境不支持图片剪贴板则退回打开本地所在文件夹。 */
+    async function copyImageToClipboard(imgSrc, relPath) {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem === 'function') {
+          const resp = await fetch(imgSrc, { credentials: 'same-origin' })
+          const rawBlob = await resp.blob()
+          let pngBlob = rawBlob
+          if (rawBlob.type !== 'image/png') {
+            const bitmap = await createImageBitmap(rawBlob)
+            const canvas = document.createElement('canvas')
+            canvas.width = bitmap.width
+            canvas.height = bitmap.height
+            const ctx2d = canvas.getContext('2d')
+            if (ctx2d) ctx2d.drawImage(bitmap, 0, 0)
+            pngBlob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b || rawBlob), 'image/png'))
+          }
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })])
+          return true
+        }
+      } catch {
+        /* 剪贴板写入图片失败，退回打开本地文件夹 */
+      }
+      if (typeof relPath === 'string' && relPath !== '') {
+        await openFolderAt(relPath)
+      }
+      return false
+    }
+
     /** 压缩 + 落盘，返回真正写进去的库根相对路径（Host 会按后缀归位，以返回值为准）。 */
     async function uploadPastedImage(file) {
       const made = await compressPastedImage(file)
@@ -2615,6 +2655,7 @@ function useScrollMemo(bucket, selector, ready) {
           /* 图片粘贴（2026-11-24）：传上传函数才接管图片粘贴；imageSrc 负责把
              图片行里的路径换成本地 /raw 地址（不给就只显示语法、不出缩略图）。 */
           const uploadImage = config.uploadImage
+          const onInsertImage = config.onInsertImage
           const imageSrc = config.imageSrc
           const readOnly = config.readOnly === true
           const t = typeof config.t === 'function' ? config.t : (key) => key
@@ -2622,6 +2663,7 @@ function useScrollMemo(bucket, selector, ready) {
           const [ctxMenu, setCtxMenu] = useState(null)
           const ctxMenuRef = useRef(null)
           ctxMenuRef.current = ctxMenu
+          const [lightboxSrc, setLightboxSrc] = useState('')
 
           /* draft 的最新值：事件回调拿到的 props 可能是上一轮的，统一从这里读 */
           const draftRef = useRef(draft)
@@ -2766,6 +2808,15 @@ function useScrollMemo(bucket, selector, ready) {
             }
           }, [ctxMenu])
 
+          const onDoubleClick = (event) => {
+            const target = event && event.target
+            const hitImg = target && typeof target.closest === 'function' ? target.closest('.md-img') : null
+            if (!hitImg || !hitImg.src) return
+            event.preventDefault()
+            event.stopPropagation()
+            setLightboxSrc(hitImg.src)
+          }
+
           const onContextMenu = (event) => {
             if (readOnly) return
             const node = el()
@@ -2773,6 +2824,22 @@ function useScrollMemo(bucket, selector, ready) {
             event.preventDefault()
             event.stopPropagation()
             const source = draftRef.current
+            const target = event && event.target
+            const hitImg = target && typeof target.closest === 'function' ? target.closest('.md-img') : null
+            const vw = typeof window !== 'undefined' ? window.innerWidth : 1920
+            const vh = typeof window !== 'undefined' ? window.innerHeight : 1080
+            if (hitImg) {
+              const lineEl = hitImg.closest('.md-line')
+              const allLines = Array.from(node.querySelectorAll('.md-line'))
+              const imgLine = lineEl ? allLines.indexOf(lineEl) : -1
+              const rawImgLine = imgLine >= 0 ? mdLineTextOf(source, imgLine) : ''
+              const m = MD_IMAGE_LINE_PATTERN.exec(rawImgLine)
+              const imgRelPath = m ? m[1] : ''
+              const x = Math.min(event.clientX, Math.max(8, vw - 168))
+              const y = Math.min(event.clientY, Math.max(8, vh - 96))
+              setCtxMenu({ kind: 'image', x, y, line: imgLine, imgSrc: hitImg.src || '', imgRelPath })
+              return
+            }
             const sel = mdSelectionGlobal(node)
             const fallbackAt = Math.max(0, Math.min(caretRef.current, source.length))
             const start = sel ? sel.start : fallbackAt
@@ -2782,12 +2849,10 @@ function useScrollMemo(bucket, selector, ready) {
             const hMatch = /^(#{1,6})[ \t]+/.exec(rawLine)
             const headingLevel = hMatch ? hMatch[1].length : 0
             const menuW = 248
-            const menuH = 340
-            const vw = typeof window !== 'undefined' ? window.innerWidth : 1920
-            const vh = typeof window !== 'undefined' ? window.innerHeight : 1080
+            const menuH = 400
             const x = Math.min(event.clientX, Math.max(8, vw - menuW - 8))
             const y = Math.min(event.clientY, Math.max(8, vh - menuH - 8))
-            setCtxMenu({ x, y, start, end, line, headingLevel, hasSel: end > start })
+            setCtxMenu({ kind: 'text', x, y, start, end, line, headingLevel, hasSel: end > start })
           }
 
           const applyMenuAction = (kind, arg) => {
@@ -2805,6 +2870,25 @@ function useScrollMemo(bucket, selector, ready) {
               const nlAfter = source.indexOf('\n', probeEnd)
               const to = nlAfter === -1 ? source.length : nlAfter
               return { from, to, lines: source.slice(from, to).split('\n') }
+            }
+            if (kind === 'imgCopy') {
+              if (ctx.imgSrc) void copyImageToClipboard(ctx.imgSrc, ctx.imgRelPath || '')
+              return
+            }
+            if (kind === 'imgDelete') {
+              if (typeof ctx.line !== 'number' || ctx.line < 0) return
+              const all = source.split('\n')
+              if (ctx.line >= all.length) return
+              pushUndo()
+              all.splice(ctx.line, 1)
+              const next = all.join('\n')
+              const newCaret = Math.min(source.split('\n').slice(0, ctx.line).join('\n').length, next.length)
+              applyText(next, newCaret)
+              return
+            }
+            if (kind === 'insertImage') {
+              if (typeof onInsertImage === 'function') onInsertImage({ start, end })
+              return
             }
             if (kind === 'copy') {
               const copied = end > start ? source.slice(start, end) : mdLineTextOf(source, ctx.line)
@@ -2904,97 +2988,160 @@ function useScrollMemo(bucket, selector, ready) {
           }
 
           const renderMenu = () => {
-            if (readOnly || ctxMenu === null) return null
-            const keep = (event) => { event.preventDefault(); event.stopPropagation() }
-            return h(
-              'div',
-              {
-                className: 'vp-ctxmenu md-ctxmenu',
-                style: { left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' },
-                onMouseDown: keep,
-                onContextMenu: (event) => event.preventDefault(),
+            const lightbox = lightboxSrc !== ''
+              ? h('div', {
+                className: 'md-lightbox',
+                role: 'dialog',
+                'aria-modal': 'true',
+                onClick: () => setLightboxSrc(''),
               },
-              h('div', { className: 'md-ctx-label' }, t('mdCtxHeading')),
+                h('img', {
+                  className: 'md-lightbox-img',
+                  src: lightboxSrc,
+                  alt: '',
+                  onClick: (e) => e.stopPropagation(),
+                }),
+                h('button', {
+                  type: 'button',
+                  className: 'md-lightbox-close',
+                  'aria-label': t('cancel'),
+                  onClick: () => setLightboxSrc(''),
+                }, '×'),
+              )
+              : null
+            if (readOnly || ctxMenu === null) return lightbox
+            const keep = (event) => { event.preventDefault(); event.stopPropagation() }
+            if (ctxMenu.kind === 'image') {
+              return h(Fragment, null,
+                lightbox,
+                h('div', {
+                  className: 'vp-ctxmenu md-ctxmenu md-ctxmenu-img',
+                  style: { left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' },
+                  onMouseDown: keep,
+                  onContextMenu: (event) => event.preventDefault(),
+                },
+                  h('button', {
+                    type: 'button',
+                    className: 'vp-ctxmenu-item md-ctx-item',
+                    onMouseDown: keep,
+                    onClick: () => applyMenuAction('imgCopy'),
+                  }, h('span', null, t('mdCtxImgCopy'))),
+                  h('button', {
+                    type: 'button',
+                    className: 'vp-ctxmenu-item md-ctx-item md-ctx-danger',
+                    onMouseDown: keep,
+                    onClick: () => applyMenuAction('imgDelete'),
+                  }, h('span', null, t('mdCtxImgDelete'))),
+                ),
+              )
+            }
+            return h(Fragment, null,
+              lightbox,
               h(
                 'div',
-                { className: 'md-ctx-hrow' },
-                [0, 1, 2, 3, 4, 5, 6].map((lv) => h(
+                {
+                  className: 'vp-ctxmenu md-ctxmenu',
+                  style: { left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' },
+                  onMouseDown: keep,
+                  onContextMenu: (event) => event.preventDefault(),
+                },
+                h('div', { className: 'md-ctx-label' }, t('mdCtxHeading')),
+                h(
+                  'div',
+                  { className: 'md-ctx-hrow' },
+                  [0, 1, 2, 3, 4, 5, 6].map((lv) => h(
+                    'button',
+                    {
+                      key: 'h' + lv,
+                      type: 'button',
+                      className: 'md-ctx-hbtn',
+                      'data-h': String(lv),
+                      'data-active': ctxMenu.headingLevel === lv ? 'true' : 'false',
+                      onMouseDown: keep,
+                      onClick: () => applyMenuAction('heading', lv),
+                    },
+                    lv === 0 ? t('mdCtxParagraph') : ('H' + lv),
+                  )),
+                ),
+                h('i', { className: 'vp-ctxmenu-sep' }),
+                h('div', { className: 'md-ctx-label' }, t('mdCtxFormat')),
+                h(
                   'button',
-                  {
-                    key: 'h' + lv,
-                    type: 'button',
-                    className: 'md-ctx-hbtn',
-                    'data-h': String(lv),
-                    'data-active': ctxMenu.headingLevel === lv ? 'true' : 'false',
-                    onMouseDown: keep,
-                    onClick: () => applyMenuAction('heading', lv),
-                  },
-                  lv === 0 ? t('mdCtxParagraph') : ('H' + lv),
-                )),
-              ),
-              h(
-                'button',
-                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item md-ctx-bold', onMouseDown: keep, onClick: () => applyMenuAction('bold') },
-                h('span', null, t('mdCtxBold')),
-                h('span', { className: 'md-ctx-tag' }, '**B**'),
-              ),
-              h('i', { className: 'vp-ctxmenu-sep' }),
-              h(
-                'button',
-                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('italic') },
-                h('span', null, t('mdCtxItalic')),
-                h('span', { className: 'md-ctx-tag' }, '*I*'),
-              ),
-              h(
-                'button',
-                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('code') },
-                h('span', null, t('mdCtxCode')),
-                h('span', { className: 'md-ctx-tag' }, String.fromCharCode(96, 67, 96)),
-              ),
-              h('i', { className: 'vp-ctxmenu-sep' }),
-              h(
-                'button',
-                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('quote') },
-                h('span', null, t('mdCtxQuote')),
-                h('span', { className: 'md-ctx-tag' }, '>'),
-              ),
-              h(
-                'button',
-                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('ul') },
-                h('span', null, t('mdCtxBullet')),
-                h('span', { className: 'md-ctx-tag' }, '-'),
-              ),
-              h(
-                'button',
-                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('todo') },
-                h('span', null, t('mdCtxTodo')),
-                h('span', { className: 'md-ctx-tag' }, '[ ]'),
-              ),
-              h(
-                'button',
-                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('hr') },
-                h('span', null, t('mdCtxHr')),
-                h('span', { className: 'md-ctx-tag' }, '---'),
-              ),
-              h('i', { className: 'vp-ctxmenu-sep' }),
-              h(
-                'button',
-                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('copy') },
-                h('span', null, t('mdCtxCopy')),
-              ),
-              h(
-                'button',
-                { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('paste') },
-                h('span', null, t('mdCtxPaste')),
+                  { type: 'button', className: 'vp-ctxmenu-item md-ctx-item md-ctx-bold', onMouseDown: keep, onClick: () => applyMenuAction('bold') },
+                  h('span', null, t('mdCtxBold')),
+                  h('span', { className: 'md-ctx-tag' }, '**B**'),
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('italic') },
+                  h('span', null, t('mdCtxItalic')),
+                  h('span', { className: 'md-ctx-tag' }, '*I*'),
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('code') },
+                  h('span', null, t('mdCtxCode')),
+                  h('span', { className: 'md-ctx-tag' }, String.fromCharCode(96, 67, 96)),
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('quote') },
+                  h('span', null, t('mdCtxQuote')),
+                  h('span', { className: 'md-ctx-tag' }, '>'),
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('ul') },
+                  h('span', null, t('mdCtxBullet')),
+                  h('span', { className: 'md-ctx-tag' }, '-'),
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('todo') },
+                  h('span', null, t('mdCtxTodo')),
+                  h('span', { className: 'md-ctx-tag' }, '[ ]'),
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('hr') },
+                  h('span', null, t('mdCtxHr')),
+                  h('span', { className: 'md-ctx-tag' }, '---'),
+                ),
+                h('i', { className: 'vp-ctxmenu-sep' }),
+                h('div', { className: 'md-ctx-label' }, t('mdCtxInsertEdit')),
+                typeof onInsertImage === 'function'
+                  ? h(
+                    'button',
+                    { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('insertImage') },
+                    h('span', null, t('mdCtxInsertImage')),
+                  )
+                  : null,
+                h(
+                  'button',
+                  { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('copy') },
+                  h('span', null, t('mdCtxCopy')),
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'vp-ctxmenu-item md-ctx-item', onMouseDown: keep, onClick: () => applyMenuAction('paste') },
+                  h('span', null, t('mdCtxPaste')),
+                ),
               ),
             )
           }
 
           const onKeyDown = (event) => {
-            if (event && event.key === 'Escape' && ctxMenuRef.current !== null) {
-              event.preventDefault()
-              setCtxMenu(null)
-              return
+            if (event && event.key === 'Escape') {
+              if (lightboxSrc !== '') {
+                event.preventDefault()
+                setLightboxSrc('')
+                return
+              }
+              if (ctxMenuRef.current !== null) {
+                event.preventDefault()
+                setCtxMenu(null)
+                return
+              }
             }
             const node = el()
             if (!node) return
@@ -3161,6 +3308,7 @@ function useScrollMemo(bucket, selector, ready) {
               onCompositionStart,
               onCompositionEnd,
               onContextMenu,
+              onDoubleClick,
             },
             renderMenu,
             paint,
@@ -4554,7 +4702,7 @@ function useScrollMemo(bucket, selector, ready) {
         setSearching(true)
         setSearchError('')
         try {
-          const data = await vaultApiGet(`/search?q=${encodeURIComponent(keyword)}`)
+          const data = await vaultApiGet(`/search?scope=${encodeURIComponent('素材')}&q=${encodeURIComponent(keyword)}`)
           if (seq !== searchSeqRef.current) return
           setResults(Array.isArray(data.items) ? data.items : [])
         } catch (err) {
@@ -4642,6 +4790,15 @@ function useScrollMemo(bucket, selector, ready) {
         editorToText,
         onDirty: () => setDoc((current) => (current ? { ...current, dirty: true } : current)),
         uploadImage: uploadPastedImage,
+        onInsertImage: (sel) => {
+          void pickImageFromVault((rel, name) => {
+            const alt = String(name || 'image').replace(/\.[^.]+$/, '')
+            const snippet = '![' + alt + '](' + rel + ')'
+            setDraft((prev) => insertImageSnippet(prev, snippet, sel))
+            setDoc((current) => (current ? { ...current, dirty: true } : current))
+            setImageTick((tick) => tick + 1)
+          }, (err) => setError(t('imagePasteFailed') + messageOf(err)))
+        },
         imageSrc: docImageSrc,
         readOnly: doc !== null && doc.readOnly === true,
         t,
@@ -6018,7 +6175,19 @@ function useScrollMemo(bucket, selector, ready) {
                               type: 'button',
                               className: 'vp-resultrow',
                               key: item.path,
-                              onClick: () => openFile({ path: item.path, name: item.name, type: 'file', image: false }),
+                              onClick: () => {
+                                const parts = String(item.path || '').split('/')
+                                if (parts.length > 1) {
+                                  setExpanded((prev) => {
+                                    const next = new Set(prev)
+                                    for (let k = 1; k < parts.length; k += 1) next.add(parts.slice(0, k).join('/'))
+                                    return next
+                                  })
+                                }
+                                setQuery('')
+                                scheduleSearch('')
+                                void openFile({ path: item.path, name: item.name, type: 'file', image: false })
+                              },
                               title: item.path,
                             },
                             h('span', { className: 'vp-resultname' }, item.name),
@@ -6298,26 +6467,6 @@ function useScrollMemo(bucket, selector, ready) {
               activeRef: openedFile
                 ? { kind: '素材', label: openedFile.name || vaultTitleOf(openedFile.path), path: openedFile.path }
                 : (selected ? { kind: '素材目录', label: selected.name, path: selected.path } : null),
-              quickActions: [
-                {
-                  label: '生图/配图',
-                  desc: '生成图片并保存到 素材/图片/',
-                  title: '生成配图并保存到 素材/图片/',
-                  prompt: '请根据以下描述生成图片，并保存到「素材/图片/」目录下：',
-                },
-                {
-                  label: '整理笔记',
-                  desc: '提炼当前资料并保存到 素材/笔记/',
-                  title: '整理当前素材笔记到 素材/笔记/',
-                  prompt: '请帮我整理当前选中的素材内容，提炼要点并保存到「素材/笔记/」目录下。要求：',
-                },
-                {
-                  label: '浏览器搜集',
-                  desc: '调用浏览器/联网查资料并归档到 素材/笔记/',
-                  title: '调用浏览器或联网搜集资料到 素材/笔记/',
-                  prompt: '请调用浏览器或联网工具搜集以下资料，并将整理结果保存到「素材/笔记/」目录下：',
-                },
-              ],
             })
             : null,
         ),
@@ -7905,25 +8054,24 @@ function useScrollMemo(bucket, selector, ready) {
                     h(BoardIcon, { name: item.icon }),
                     h('span', { className: 'wb-sw-label' }, t(item.labelKey)),
                   ),
-                  h('i', { className: 'wb-tab-group-sep' }),
                   h(
                     'button',
                     {
                       type: 'button',
                       role: 'tab',
                       'aria-selected': isThisTab && isConOpen ? 'true' : 'false',
+                      'aria-label': t(item.labelKey) + '控制台',
                       'data-active': isThisTab && isConOpen,
                       'data-board': item.id,
-                      className: 'wb-sw wb-sw-sub',
-                      title: t(item.labelKey) + ' · Agent 网络、流程与配置控制台',
+                      className: 'wb-sw-sub',
+                      title: t(item.labelKey) + ' · 打开控制台（Agent 网络、流程与配置）',
                       onClick: () => {
                         setTab(item.id)
                         setBoardConsoleOpen((prev) => ({ ...prev, [item.id]: true }))
                         setMounted((prev) => (prev[item.id] === true ? prev : { ...prev, [item.id]: true }))
                       },
                     },
-                    h(BoardIcon, { name: 'console' }),
-                    h('span', { className: 'wb-sw-label' }, '控制台'),
+                    h(BoardIcon, { name: 'console', className: 'wb-ic-sm' }),
                   ),
                 )
               }),
@@ -8565,6 +8713,7 @@ function useScrollMemo(bucket, selector, ready) {
       const subagentData = props.subagentData || { lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] }
       const [view, setView] = useState('overview')
       const [eventFilter, setEventFilter] = useState('all')
+      const [eventsExpanded, setEventsExpanded] = useState(false)
       const [expertsData, setExpertsData] = useState({ experts: [], availableSkills: [], globalSkills: [], availableTools: [], restartPending: false })
       const [activeExpertId, setActiveExpertId] = useState('lead')
       const [expertDraft, setExpertDraft] = useState(null)
@@ -9172,20 +9321,26 @@ function useScrollMemo(bucket, selector, ready) {
       return h('div', { className: 'wbg-console' },
         h('div', { className: 'wbg-console-topbar' },
           h('div', { className: 'wbg-console-top-l' },
-            h('button', {
-              type: 'button',
-              className: view === 'overview' ? 'wbg-console-top-title-btn is-active' : 'wbg-console-top-title-btn',
-              onClick: () => setView('overview'),
-            }, boardTitle),
-            h('button', {
-              type: 'button',
-              className: view === 'experts' ? 'wbg-console-navbtn is-active' : 'wbg-console-navbtn',
-              onClick: () => {
-                const next = view === 'experts' ? 'overview' : 'experts'
-                setView(next)
-                if (next === 'experts') void loadExperts()
-              },
-            }, 'AGENT配置'),
+            h('span', { className: 'wbg-console-top-title' }, boardTitle),
+            h('div', { className: 'wbg-console-seg', role: 'tablist', 'aria-label': '控制台视图切换' },
+              h('button', {
+                type: 'button',
+                role: 'tab',
+                'aria-selected': view === 'overview' ? 'true' : 'false',
+                className: view === 'overview' ? 'wbg-console-seg-btn is-active' : 'wbg-console-seg-btn',
+                onClick: () => setView('overview'),
+              }, '运行概览'),
+              h('button', {
+                type: 'button',
+                role: 'tab',
+                'aria-selected': view === 'experts' ? 'true' : 'false',
+                className: view === 'experts' ? 'wbg-console-seg-btn is-active' : 'wbg-console-seg-btn',
+                onClick: () => {
+                  setView('experts')
+                  void loadExperts()
+                },
+              }, 'Agent 配置'),
+            ),
             showProjects && projects.length > 0
               ? h('select', {
                 className: 'wbg-console-select',
@@ -9196,6 +9351,11 @@ function useScrollMemo(bucket, selector, ready) {
           ),
           h('div', { className: 'wbg-console-top-r' },
             h('span', { className: leadRunning ? 'wbg-cpill is-run' : 'wbg-cpill' }, leadRunning ? '助手运行中…' : '助手空闲'),
+            h('button', {
+              type: 'button',
+              className: 'wbg-console-back',
+              onClick: () => { if (typeof props.onBackToEditor === 'function') props.onBackToEditor() },
+            }, '← ' + backLabel),
           ),
         ),
         expertsData.restartPending === true
@@ -9210,11 +9370,12 @@ function useScrollMemo(bucket, selector, ready) {
             h('div', { className: 'wbg-console-grid' },
               h('section', { className: 'wbg-cpanel' },
                 h('div', { className: 'wbg-cpanel-h' },
-                  h('div', { className: 'wbg-cpanel-title' }, 'Agent 网络'),
+                  h('div', { className: 'wbg-cpanel-hl' },
+                    h('div', { className: 'wbg-cpanel-title' }, 'Agent 网络'),
+                    h('span', { className: 'wbg-cpanel-stat' }, activeCount + '/' + (roster.length + 1) + ' 已激活 · ' + runningCount + ' 运行中'),
+                  ),
                   h('div', { className: 'wbg-cpanel-badges' },
                     commTargets.length > 0 ? h('span', { className: 'wbg-cpill is-run' }, '通讯中: ' + commTargets.map((c) => c.label).join('、')) : null,
-                    h('span', { className: activeCount > 0 ? 'wbg-cpill is-active' : 'wbg-cpill' }, '已激活 ' + activeCount),
-                    h('span', { className: runningCount > 0 ? 'wbg-cpill is-run' : 'wbg-cpill' }, '运行中 ' + runningCount),
                     h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => { if (typeof props.onRefreshSubagents === 'function') props.onRefreshSubagents() } }, '刷新'),
                   ),
                 ),
@@ -9245,7 +9406,7 @@ function useScrollMemo(bucket, selector, ready) {
               h('section', { className: 'wbg-cpanel' },
                 h('div', { className: 'wbg-cpanel-h' },
                   h('div', { className: 'wbg-cpanel-title' }, props.flowTitle || '创作流程'),
-                  h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => { if (typeof props.onBackToEditor === 'function') props.onBackToEditor() } }, backLabel),
+                  steps.length > 0 ? h('span', { className: 'wbg-cpanel-stat' }, steps.filter((s) => s && (s.badgeKind === 'done' || s.exists === true)).length + '/' + steps.length + ' 已完成') : null,
                 ),
                 steps.length === 0
                   ? h('div', { className: 'wbg-flow-empty' },
@@ -9276,10 +9437,11 @@ function useScrollMemo(bucket, selector, ready) {
                           (st.actions || []).map((act, idx) => {
                             const btnDisabled = isLocked || act.disabled === true
                             const btnTitle = btnDisabled ? (st.lockReason || '前置步骤未验收通过，暂不可推进') : '点击填入助手输入框，可补充修改后再发送'
+                            const isPrimaryStep = !isLocked && badgeKind === 'todo' && idx === 0
                             return h('button', {
                               key: idx,
                               type: 'button',
-                              className: 'dn-btn dn-btn-primary wbg-step-btn',
+                              className: isPrimaryStep ? 'dn-btn dn-btn-primary wbg-step-btn' : 'dn-btn wbg-step-btn',
                               disabled: btnDisabled,
                               title: btnTitle,
                               onClick: () => { if (!btnDisabled && typeof props.onDispatch === 'function') props.onDispatch(act.prompt) },
@@ -9291,28 +9453,47 @@ function useScrollMemo(bucket, selector, ready) {
                   ),
               ),
             ),
-            h('section', { className: 'wbg-cpanel wbg-cevents' },
-              h('div', { className: 'wbg-cpanel-h' },
-                h('div', { className: 'wbg-cpanel-title' }, '跨 Agent 协作事件'),
-                h('div', { className: 'wbg-cpanel-badges' },
-                  [['all', '全部'], ['delegate', '委派'], ['message', '消息'], ['report', '回报']].map(([k, lbl]) => h('button', {
-                    key: k,
-                    type: 'button',
-                    className: eventFilter === k ? 'wbg-cpill is-run' : 'wbg-cpill',
-                    onClick: () => setEventFilter(k),
-                  }, lbl)),
+            (() => {
+              const showBody = allEvents.length > 0 || eventsExpanded
+              return h('section', { className: showBody ? 'wbg-cpanel wbg-cevents' : 'wbg-cpanel wbg-cevents is-collapsed' },
+                h('div', { className: 'wbg-cpanel-h' },
+                  h('div', { className: 'wbg-cpanel-hl' },
+                    h('div', { className: 'wbg-cpanel-title' }, '跨 Agent 协作事件'),
+                    !showBody
+                      ? h('span', { className: 'wbg-cpanel-stat' }, '暂无协作事件，派发任务后自动展开')
+                      : h('span', { className: 'wbg-cpanel-stat' }, filteredEvents.length + ' 条'),
+                  ),
+                  h('div', { className: 'wbg-cpanel-badges' },
+                    showBody
+                      ? [['all', '全部'], ['delegate', '委派'], ['message', '消息'], ['report', '回报']].map(([k, lbl]) => h('button', {
+                        key: k,
+                        type: 'button',
+                        className: eventFilter === k ? 'wbg-cpill is-active' : 'wbg-cpill',
+                        onClick: () => setEventFilter(k),
+                      }, lbl))
+                      : null,
+                    allEvents.length === 0
+                      ? h('button', {
+                        type: 'button',
+                        className: 'wbg-crefresh',
+                        onClick: () => setEventsExpanded((v) => !v),
+                      }, eventsExpanded ? '收起' : '展开')
+                      : null,
+                  ),
                 ),
-              ),
-              filteredEvents.length === 0
-                ? h('div', { className: 'wbg-cevents-empty' }, '还没有跨 Agent 协作事件 —— 点击上方流程按钮派发任务后，主控与子智能体的委派/回报记录会实时显示在这里。')
-                : h('div', { className: 'wbg-cevents-list' },
-                  filteredEvents.map((ev, i) => h('div', { key: String(ev.seq) + '-' + i, className: 'wbg-cevent-row', 'data-kind': ev.kind },
-                    h('span', { className: 'wbg-cevent-kind' }, ev.kind === 'delegate' ? '委派' : ev.kind === 'message' ? '消息' : '回报'),
-                    h('strong', { className: 'wbg-cevent-agent' }, ev.agent),
-                    h('span', { className: 'wbg-cevent-txt' }, ev.text),
-                  )),
-                ),
-            ),
+                showBody
+                  ? (filteredEvents.length === 0
+                    ? h('div', { className: 'wbg-cevents-empty' }, '暂无匹配的跨 Agent 协作事件。')
+                    : h('div', { className: 'wbg-cevents-list' },
+                      filteredEvents.map((ev, i) => h('div', { key: String(ev.seq) + '-' + i, className: 'wbg-cevent-row', 'data-kind': ev.kind },
+                        h('span', { className: 'wbg-cevent-kind' }, ev.kind === 'delegate' ? '委派' : ev.kind === 'message' ? '消息' : '回报'),
+                        h('strong', { className: 'wbg-cevent-agent' }, ev.agent),
+                        h('span', { className: 'wbg-cevent-txt' }, ev.text),
+                      )),
+                    ))
+                  : null,
+              )
+            })(),
           ),
       )
     }
@@ -9376,6 +9557,32 @@ function useScrollMemo(bucket, selector, ready) {
         const skillBoxRef = useRef(null)
         const [toolOpen, setToolOpen] = useState(false)
         const toolBoxRef = useRef(null)
+        const [leadSkills, setLeadSkills] = useState([])
+        const loadLeadSkills = async () => {
+          const bk = typeof props.boardKey === 'string' && props.boardKey !== '' ? props.boardKey : 'write'
+          try {
+            const res = await vaultApiGet('/studio-experts?board=' + encodeURIComponent(bk))
+            if (!res || !Array.isArray(res.experts)) { setLeadSkills([]); return }
+            const lead = res.experts.find((e) => e && e.id === 'lead')
+            const mounted = lead && Array.isArray(lead.skills) ? lead.skills : []
+            const catalog = Array.isArray(res.availableSkills) ? res.availableSkills : []
+            const byName = new Map(catalog.map((s) => [s && s.name, s]))
+            const list = mounted.map((name) => {
+              const info = byName.get(name) || {}
+              const desc = typeof info.description === 'string' ? info.description.trim() : ''
+              const colonIdx = desc.search(/[：:]/)
+              const cnTitle = colonIdx > 0 && colonIdx <= 18 ? desc.slice(0, colonIdx).trim() : ''
+              const shortDesc = cnTitle !== '' ? desc.slice(colonIdx + 1).trim() : desc
+              return { name, cnTitle, desc: shortDesc || desc }
+            })
+            setLeadSkills(list)
+          } catch {
+            /* 忽略加载异常，保留上次列表 */
+          }
+        }
+        useEffect(() => {
+          void loadLeadSkills()
+        }, [props.boardKey])
         /*
          * 聊天记录（2026-11-18）：原来右栏只有输入框，看不到聊了什么。
          * 从 Host /ai-history 读整段历史，只读。
@@ -9854,11 +10061,11 @@ function useScrollMemo(bucket, selector, ready) {
           }
         }, [skillOpen, toolOpen])
 
-        /** 选中专属工具项：只把指令模板填入输入框并聚焦，不自动发送。 */
-        const insertPresetPrompt = (promptText) => {
-          const text = typeof promptText === 'string' ? promptText.trim() : ''
-          if (text === '') return
-          setDraft((prev) => (prev.trim() === '' ? text : `${text}\n${prev}`))
+        /** 选中主控专属技能：以 /技能名 快捷方式填入输入框并聚焦，不自动发送（与斜杠调用完全一致）。 */
+        const insertLeadSkill = (skillName) => {
+          const name = typeof skillName === 'string' ? skillName.trim() : ''
+          if (name === '') return
+          setDraft((prev) => draftWithSkill(prev, name))
           setToolOpen(false)
           requestAnimationFrame(() => {
             const el = composerRef.current
@@ -10701,8 +10908,9 @@ function useScrollMemo(bucket, selector, ready) {
                     : null,
                 )
                   : null,
-                Array.isArray(props.quickActions) && props.quickActions.length > 0
-                  ? h(
+                (() => {
+                  const hasTools = leadSkills.length > 0
+                  return h(
                     'div',
                     { className: 'cb-ptool', ref: toolBoxRef },
                     h(
@@ -10710,45 +10918,49 @@ function useScrollMemo(bucket, selector, ready) {
                       {
                         type: 'button',
                         className: 'cb-ptool-btn',
-                        title: t('assistPresetToolsHint'),
+                        title: hasTools ? t('assistPresetToolsHint') : t('assistPresetToolsEmpty'),
                         'aria-label': t('assistPresetTools'),
                         'aria-haspopup': 'menu',
                         'aria-expanded': toolOpen ? 'true' : 'false',
-                        disabled: busy || scopeBlocked,
+                        disabled: !hasTools || busy || scopeBlocked,
                         onMouseDown: (event) => event.preventDefault(),
                         onClick: () => {
+                          if (!hasTools) return
                           setSkillOpen(false)
-                          setToolOpen((open) => !open)
+                          setToolOpen((open) => {
+                            const next = !open
+                            if (next) void loadLeadSkills()
+                            return next
+                          })
                         },
                       },
                       h(CbIcon, { name: 'sparkle', small: true }),
                       h('span', null, t('assistPresetTools')),
                     ),
-                    toolOpen
+                    toolOpen && hasTools
                       ? h(
                         'div',
                         { className: 'cb-ptool-menu', role: 'menu' },
-                        props.quickActions.map((act, idx) => h(
+                        leadSkills.map((sk) => h(
                           'button',
                           {
-                            key: idx,
+                            key: sk.name,
                             type: 'button',
                             role: 'menuitem',
                             className: 'cb-ptool-item',
-                            disabled: act.disabled === true,
-                            title: act.title || '',
-                            onClick: () => {
-                              if (act.disabled === true) return
-                              insertPresetPrompt(act.prompt)
-                            },
+                            title: '/' + sk.name + (sk.desc ? ' — ' + sk.desc : ''),
+                            onClick: () => insertLeadSkill(sk.name),
                           },
-                          h('strong', null, act.label),
-                          h('small', null, act.desc || act.title || ''),
+                          h('div', { className: 'cb-ptool-head' },
+                            h('strong', null, sk.cnTitle || sk.name),
+                            h('code', { className: 'cb-ptool-skill' }, '/' + sk.name),
+                          ),
+                          sk.desc ? h('small', null, sk.desc) : null,
                         )),
                       )
                       : null,
                   )
-                  : null,
+                })(),
               ),
               (busy || running)
                 ? h('button', {
@@ -11077,8 +11289,24 @@ function useScrollMemo(bucket, selector, ready) {
               : null,
           ),
           ),
-          /* 纯文件树（默认就是它，不再有视图切换） */
-          h(CopyTree, {
+          /* 搜索结果列表（接入后端 /search?scope=文案 全文与文件名检索） */
+          props.searching === true
+            ? h('div', { className: 'vp-resultlist cb-resultlist' },
+              props.searchError ? h('div', { className: 'vp-error vp-pad' }, props.searchError) : null,
+              !Array.isArray(props.searchResults) || props.searchResults.length === 0
+                ? h('div', { className: 'vp-tree-empty vp-pad' }, t('vaultSearchEmpty'))
+                : props.searchResults.map((item) => h('button', {
+                  key: item.path,
+                  type: 'button',
+                  className: 'vp-resultrow',
+                  title: item.path,
+                  onClick: () => { if (typeof props.onPickSearch === 'function') props.onPickSearch(item) },
+                },
+                  h('span', { className: 'vp-resultname' }, item.name),
+                  item.excerpt ? h('span', { className: 'vp-resultexcerpt' }, item.excerpt) : null,
+                )),
+            )
+            : h(CopyTree, {
             t,
             nodes: tree,
             activePath,
@@ -11302,6 +11530,33 @@ function useScrollMemo(bucket, selector, ready) {
         const [exists, setExists] = useState(false)
         const [loading, setLoading] = useState(true)
         const [query, setQuery] = useState('')
+        const [copySearching, setCopySearching] = useState(false)
+        const [copySearchResults, setCopySearchResults] = useState([])
+        const [copySearchError, setCopySearchError] = useState('')
+        const copySearchTimer = useRef(null)
+        const copySearchSeq = useRef(0)
+        useEffect(() => () => { if (copySearchTimer.current !== null) clearTimeout(copySearchTimer.current) }, [])
+        const runCopySearch = async (val) => {
+          const seq = ++copySearchSeq.current
+          const kw = String(val || '').trim()
+          if (kw === '') { setCopySearching(false); setCopySearchError(''); setCopySearchResults([]); return }
+          setCopySearching(true)
+          setCopySearchError('')
+          try {
+            const data = await vaultApiGet('/search?scope=' + encodeURIComponent('文案') + '&q=' + encodeURIComponent(kw))
+            if (seq !== copySearchSeq.current) return
+            setCopySearchResults(Array.isArray(data && data.items) ? data.items : [])
+          } catch (err) {
+            if (seq !== copySearchSeq.current) return
+            setCopySearchError(messageOf(err))
+          }
+        }
+        const onCopyQueryChange = (val) => {
+          setQuery(val)
+          if (copySearchTimer.current !== null) { clearTimeout(copySearchTimer.current); copySearchTimer.current = null }
+          if (String(val || '').trim() === '') { void runCopySearch(''); return }
+          copySearchTimer.current = setTimeout(() => { copySearchTimer.current = null; void runCopySearch(val) }, 200)
+        }
         /* 需求5：从内存恢复上次选中的稿件 */
         const [activePath, setActivePath] = useState(() => BOARD_MEMO.copy.activePath || '')
         /* 需求5：选中的稿件写回内存，切板块回来能恢复 */
@@ -11780,6 +12035,14 @@ function useScrollMemo(bucket, selector, ready) {
           setDraft,
           editorToText,
           uploadImage: uploadPastedImage,
+          onInsertImage: (sel) => {
+            void pickImageFromVault((rel, name) => {
+              const alt = String(name || 'image').replace(/\.[^.]+$/, '')
+              const snippet = '![' + alt + '](' + rel + ')'
+              setDraft((prev) => insertImageSnippet(prev, snippet, sel))
+              setImageTick((tick) => tick + 1)
+            }, (err) => setError(t('imagePasteFailed') + messageOf(err)))
+          },
           imageSrc: docImageSrc,
           readOnly: doc !== null && doc.readOnly === true,
           t,
@@ -12129,7 +12392,16 @@ function useScrollMemo(bucket, selector, ready) {
             docs: filtered,
             statuses: statuses.length > 0 ? statuses : ['草稿', '进行中', '待发布', '已发布', '归档'],
             query,
-            onQuery: setQuery,
+            onQuery: onCopyQueryChange,
+            searching: copySearching,
+            searchResults: copySearchResults,
+            searchError: copySearchError,
+            onPickSearch: (item) => {
+              onCopyQueryChange('')
+              setExpandSignal({ open: true, nonce: Date.now() })
+              setConsoleOpen(false)
+              void pick(item.path)
+            },
             activePath,
             loading,
             exists,
@@ -12342,43 +12614,7 @@ function useScrollMemo(bucket, selector, ready) {
             activeRef: doc
               ? { kind: '文案', label: doc.title || vaultTitleOf(doc.path), path: doc.path, words: copyWordCount(draft), dirty: doc.text !== draft }
               : null,
-            quickActions: [
-              {
-                label: t('copyQuickRewrite'),
-                disabled: !doc,
-                desc: doc ? '把当前段落改顺、更有画面感与感染力' : '请先在左侧打开一篇文案稿件',
-                title: doc ? '调用 copy-polish 技能，润色《' + (doc.title || vaultTitleOf(doc.path)) + '》' : '请先在左侧打开一篇文案稿件',
-                prompt: doc ? '请使用 copy-polish 技能，针对当前打开的文案《' + (doc.title || vaultTitleOf(doc.path)) + '》（路径：' + doc.path + '）进行改写润色，只输出可采纳正文。补充要求：' : '',
-              },
-              {
-                label: t('copyQuickCompress'),
-                disabled: !doc,
-                desc: doc ? '砍掉冗余铺垫，保留核心信息' : '请先在左侧打开一篇文案稿件',
-                title: doc ? '调用 copy-polish 技能，精简压缩《' + (doc.title || vaultTitleOf(doc.path)) + '》' : '请先在左侧打开一篇文案稿件',
-                prompt: doc ? '请使用 copy-polish 技能，精简压缩当前打开的文案《' + (doc.title || vaultTitleOf(doc.path)) + '》（路径：' + doc.path + '），保留核心观点并输出精简正文。补充要求：' : '',
-              },
-              {
-                label: t('copyQuickTitles'),
-                disabled: !doc,
-                desc: doc ? '生成多角度备选标题与开头钩子' : '请先在左侧打开一篇文案稿件',
-                title: doc ? '调用 copy-title 技能，为《' + (doc.title || vaultTitleOf(doc.path)) + '》起标题' : '请先在左侧打开一篇文案稿件',
-                prompt: doc ? '请使用 copy-title 技能，阅读当前打开的文案《' + (doc.title || vaultTitleOf(doc.path)) + '》（路径：' + doc.path + '），生成多角度备选标题与开头钩子。补充要求：' : '',
-              },
-              {
-                label: t('copyQuickWechat'),
-                disabled: !doc,
-                desc: doc ? '拆解逻辑结构、优化小标题与导语' : '请先在左侧打开一篇文案稿件',
-                title: doc ? '调用 copy-outline 技能，优化《' + (doc.title || vaultTitleOf(doc.path)) + '》结构' : '请先在左侧打开一篇文案稿件',
-                prompt: doc ? '请使用 copy-outline 技能，拆解当前打开的文案《' + (doc.title || vaultTitleOf(doc.path)) + '》（路径：' + doc.path + '）的逻辑结构并优化小标题与导语。补充要求：' : '',
-              },
-              {
-                label: t('copyQuickAnalyze'),
-                disabled: !doc,
-                desc: doc ? '拆解短篇结构与情绪反转，并在文案目录新建拆书报告' : '请先在文案目录打开要拆的短篇全文',
-                title: doc ? '调用 copy-short-analyze 技能，拆解《' + (doc.title || vaultTitleOf(doc.path)) + '》并新建拆书报告' : '请先在文案目录打开要拆的短篇全文',
-                prompt: doc ? '请使用 copy-short-analyze 技能，完整拆解当前打开的短篇《' + (doc.title || vaultTitleOf(doc.path)) + '》（路径：' + doc.path + '），直接在同一文案目录下新建拆书报告文件并给出核心摘要。补充要求：' : '',
-              },
-            ],
+
             onApplyText: (applyMode, incoming) => {
               if (!doc || doc.readOnly === true || typeof incoming !== 'string' || incoming.trim() === '') return false
               const textToInsert = incoming.trim()
@@ -12680,7 +12916,8 @@ function useScrollMemo(bucket, selector, ready) {
                 className: 'wbg-search-field',
                 type: 'text',
                 value: query,
-                placeholder: t('writeSearch'),
+                disabled: !project,
+                placeholder: project ? ('在《' + (project.title || project.name) + '》内检索…') : '请先选择项目再检索',
                 onChange: (event) => props.onQuery(event.target.value),
               }),
               query !== ''
@@ -12771,6 +13008,23 @@ function useScrollMemo(bucket, selector, ready) {
            */
           props.editProj && props.editProj.tip !== ''
             ? h('div', { className: 'wbg-inline-tip' }, props.editProj.tip)
+            : null,
+          props.searching === true && project
+            ? h('div', { className: 'vp-resultlist wbg-resultlist' },
+              props.searchError ? h('div', { className: 'vp-error vp-pad' }, props.searchError) : null,
+              !Array.isArray(props.searchResults) || props.searchResults.length === 0
+                ? h('div', { className: 'vp-tree-empty vp-pad' }, t('vaultSearchEmpty'))
+                : props.searchResults.map((item) => h('button', {
+                  key: item.path,
+                  type: 'button',
+                  className: 'vp-resultrow',
+                  title: item.path,
+                  onClick: () => { if (typeof props.onPickSearch === 'function') props.onPickSearch(item) },
+                },
+                  h('span', { className: 'vp-resultname' }, item.name),
+                  item.excerpt ? h('span', { className: 'vp-resultexcerpt' }, item.excerpt) : null,
+                )),
+            )
             : null,
           /*
          * 项目切换（2026-11-18 修）：
@@ -13550,6 +13804,12 @@ function useScrollMemo(bucket, selector, ready) {
         const [exists, setExists] = useState(false)
         const [loading, setLoading] = useState(true)
         const [query, setQuery] = useState('')
+        const [writeSearching, setWriteSearching] = useState(false)
+        const [writeSearchResults, setWriteSearchResults] = useState([])
+        const [writeSearchError, setWriteSearchError] = useState('')
+        const writeSearchTimer = useRef(null)
+        const writeSearchSeq = useRef(0)
+        useEffect(() => () => { if (writeSearchTimer.current !== null) clearTimeout(writeSearchTimer.current) }, [])
         const [activeProject, setActiveProject] = useState('')
         const [project, setProject] = useState(null)
         /* 需求5：从内存恢复上次选中的项目与文件 */
@@ -14361,6 +14621,14 @@ function useScrollMemo(bucket, selector, ready) {
           setDraft,
           editorToText,
           uploadImage: uploadPastedImage,
+          onInsertImage: (sel) => {
+            void pickImageFromVault((rel, name) => {
+              const alt = String(name || 'image').replace(/\.[^.]+$/, '')
+              const snippet = '![' + alt + '](' + rel + ')'
+              setDraft((prev) => insertImageSnippet(prev, snippet, sel))
+              setImageTick((tick) => tick + 1)
+            }, (err) => setError(t('imagePasteFailed') + messageOf(err)))
+          },
           imageSrc: docImageSrc,
           readOnly: file !== null && file.readOnly === true,
           t,
@@ -14735,7 +15003,63 @@ function useScrollMemo(bucket, selector, ready) {
            这里给的是当前打开文件的库内路径（含 设定/<分类>/ 前缀），左栏拿它跟每条 entry.path 比。 */
             activeSettingPath: file ? file.path : '',
             openVolumes,
-            onQuery: setQuery,
+            searching: writeSearching,
+            searchResults: writeSearchResults,
+            searchError: writeSearchError,
+            onQuery: (val) => {
+              setQuery(val)
+              if (writeSearchTimer.current !== null) { clearTimeout(writeSearchTimer.current); writeSearchTimer.current = null }
+              const kw = String(val || '').trim()
+              if (kw === '' || !project || !project.path) {
+                ++writeSearchSeq.current
+                setWriteSearching(false)
+                setWriteSearchError('')
+                setWriteSearchResults([])
+                return
+              }
+              writeSearchTimer.current = setTimeout(async () => {
+                writeSearchTimer.current = null
+                const seq = ++writeSearchSeq.current
+                setWriteSearching(true)
+                setWriteSearchError('')
+                try {
+                  const data = await vaultApiGet('/search?scope=' + encodeURIComponent(project.path) + '&q=' + encodeURIComponent(kw))
+                  if (seq !== writeSearchSeq.current) return
+                  setWriteSearchResults(Array.isArray(data && data.items) ? data.items : [])
+                } catch (err) {
+                  if (seq !== writeSearchSeq.current) return
+                  setWriteSearchError(messageOf(err))
+                }
+              }, 200)
+            },
+            onPickSearch: (item) => {
+              setQuery('')
+              setWriteSearching(false)
+              setWriteSearchResults([])
+              setConsoleOpen(false)
+              if (!project || !item || typeof item.path !== 'string') return
+              const targetPath = item.path
+              const vols = Array.isArray(project.volumes) ? project.volumes : []
+              for (let vi = 0; vi < vols.length; vi += 1) {
+                const chs = Array.isArray(vols[vi].chapters) ? vols[vi].chapters : []
+                for (let ci = 0; ci < chs.length; ci += 1) {
+                  const ch = chs[ci]
+                  const chPath = ch && ch.file ? (project.path + '/正文/' + ch.file) : ''
+                  if (ch && (ch.path === targetPath || chPath === targetPath || targetPath.endsWith('/' + ch.file))) {
+                    setOpenVolumes((prev) => ({ ...prev, [vi]: true }))
+                    void openChapter(ch, vi, ci)
+                    return
+                  }
+                }
+              }
+              const chars = Array.isArray(project.characters) ? project.characters : []
+              const hitChar = chars.find((c) => c && (c.path === targetPath || targetPath.endsWith('/' + c.name + '.md') || targetPath.endsWith('/' + c.name)))
+              if (hitChar) { void openCharacter(hitChar); return }
+              const sets = Array.isArray(project.settings) ? project.settings : []
+              const hitSet = sets.find((s) => s && (s.path === targetPath || targetPath.endsWith('/' + s.kind + '.md')))
+              if (hitSet) { void openSetting(hitSet); return }
+              void openSetting({ kind: item.name.replace(/\.md$/i, ''), path: targetPath })
+            },
             onProject: (path) => void loadProject(path),
             consoleOpen,
             onOpenConsole: () => setConsoleOpen((v) => !v),
@@ -15084,22 +15408,7 @@ function useScrollMemo(bucket, selector, ready) {
                 dirty: file.text !== draft,
               }
               : (project ? { projectOnly: true, label: project.title || project.name, path: project.path } : null),
-            quickActions: [
-              {
-                label: '总结本页',
-                disabled: !file,
-                desc: file ? '提炼当前打开文件的核心要点与信息摘要' : '请先在左侧打开任意文件',
-                title: file ? '总结《' + (file.title || file.name) + '》要点' : '请先在左侧打开任意文件',
-                prompt: file ? '请帮我总结当前打开的文件「' + (file.title || file.name) + '」（路径：' + file.path + '）的核心要点，列出关键信息即可。' : '',
-              },
-              {
-                label: '错字与语病纠错',
-                disabled: !file,
-                desc: file ? '仅检查错别字、标点与明显语病，不改剧情与风格' : '请先在左侧打开任意文件',
-                title: file ? '检查《' + (file.title || file.name) + '》错别字与语病' : '请先在左侧打开任意文件',
-                prompt: file ? '请只检查「' + (file.title || file.name) + '」（路径：' + file.path + '）中的错别字、标点错误与明显语病，列出修改前后对照，不要改动剧情和原有文风。' : '',
-              },
-            ],
+
             onApplyText: (applyMode, incoming) => {
               if (!file || file.readOnly === true || typeof incoming !== 'string' || incoming.trim() === '') return false
               const textToInsert = incoming.trim()
@@ -17731,18 +18040,21 @@ mark.df-hit[data-active="true"] {
 .wbg-console-entry:hover, .wbg-console-entry[data-active='true'] { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-hover); }
 .wbg-console-entry-t { flex: 1; }
 .wbg-console-entry-s { font-size: 11px; font-weight: 400; color: var(--dsw-alias-label-secondary); }
-.wb-tab-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); }
-.wb-tab-group[data-active='true'] { border-color: var(--dsw-alias-brand-primary); }
-.wb-tab-group .wb-sw { border: none; }
-.wb-tab-group-sep { width: 1px; height: 16px; background: var(--dsw-alias-border-l1); opacity: .7; }
-.wbg-console-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
-.wbg-console-top-l, .wbg-console-top-r { display: flex; align-items: center; gap: 10px; }
-.wbg-console-top-title { font-size: 15px; font-weight: 700; }
-.wbg-console-top-title-btn { padding: 3px 8px; border: none; background: transparent; color: var(--dsw-alias-label-primary); font-size: 15px; font-weight: 700; cursor: pointer; border-radius: 6px; }
-.wbg-console-top-title-btn.is-active { color: var(--dsw-alias-brand-primary); }
-.wbg-console-navbtn { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 600; cursor: pointer; }
-.wbg-console-navbtn:hover { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-brand-primary); }
-.wbg-console-navbtn.is-active { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-hover); }
+.wb-tab-group { display: inline-flex; align-items: center; gap: 1px; padding: 0; border-radius: 8px; }
+.wb-sw-sub { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); opacity: .55; cursor: pointer; transition: opacity .14s ease, color .14s ease, background .14s ease, border-color .14s ease; }
+.wb-tab-group:hover .wb-sw-sub, .wb-tab-group[data-active='true'] .wb-sw-sub { opacity: .88; }
+.wb-sw-sub:hover { opacity: 1; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
+.wb-sw-sub[data-active='true'] { opacity: 1; color: var(--dsw-alias-brand-primary); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); }
+.wb-ic-sm { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.wbg-console-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
+.wbg-console-top-l, .wbg-console-top-r { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wbg-console-top-title { font-size: 15px; font-weight: 700; color: var(--dsw-alias-label-primary); }
+.wbg-console-seg { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); }
+.wbg-console-seg-btn { padding: 4px 11px; border: none; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; transition: background .14s ease, color .14s ease; }
+.wbg-console-seg-btn:hover { color: var(--dsw-alias-label-primary); }
+.wbg-console-seg-btn.is-active { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-brand-primary); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .14); }
+.wbg-console-back { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.wbg-console-back:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-hover); }
 .wbg-exp-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px 1fr; gap: 14px; }
 @media (max-width: 820px) { .wbg-exp-wrap { grid-template-columns: 1fr; } }
 .wbg-exp-list { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; overflow: hidden; }
@@ -17786,9 +18098,11 @@ mark.df-hit[data-active="true"] {
 .wbg-console-select { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-size: 12px; }
 .wbg-console-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }
 @media (max-width: 980px) { .wbg-console-grid { grid-template-columns: 1fr; } }
-.wbg-cpanel { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; gap: 10px; }
+.wbg-cpanel { border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 75%, transparent); border-radius: 8px; padding: 14px 16px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 55%, transparent); display: flex; flex-direction: column; gap: 12px; }
 .wbg-cpanel-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wbg-cpanel-hl { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .wbg-cpanel-title { font-size: 13px; font-weight: 700; }
+.wbg-cpanel-stat { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 .wbg-cpanel-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .wbg-cpill { font-size: 11px; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 .wbg-skill-chip { display: inline-flex; align-items: stretch; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; overflow: hidden; }
@@ -17836,7 +18150,8 @@ mark.df-hit[data-active="true"] {
 @keyframes wbg-flow { 0% { background-position: 180% 0; } 100% { background-position: -80% 0; } }
 @keyframes wbg-link-flow { 0% { stroke-dashoffset: 22; } 100% { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .wbg-net-lead[data-run='true']::after, .wbg-net-node[data-status='running']::after, .wbg-net-link.is-active { animation: none; } }
-.wbg-cevents { min-height: 140px; }
+.wbg-cevents { min-height: 0; }
+.wbg-cevents.is-collapsed { padding: 10px 14px; gap: 0; }
 .wbg-cevents-empty { font-size: 12px; color: var(--dsw-alias-label-secondary); text-align: center; padding: 24px 12px; }
 .wbg-cevents-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
 .wbg-cevent-row { display: flex; align-items: baseline; gap: 8px; font-size: 12px; padding: 6px 8px; border-radius: 6px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.12)); }
@@ -17851,7 +18166,7 @@ mark.df-hit[data-active="true"] {
 .wbg-console-title { margin: 0 0 4px; font-size: 17px; }
 .wbg-console-sub { margin: 0; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .wbg-console-list { display: flex; flex-direction: column; gap: 10px; }
-.wbg-step-card { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; gap: 8px; }
+.wbg-step-card { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-1); display: flex; flex-direction: column; gap: 8px; }
 .wbg-step-card[data-done='true'] { border-color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
 .wbg-step-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wbg-step-num { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: var(--dsw-alias-bg-layer-3, rgba(127,127,127,.15)); }
@@ -18415,7 +18730,17 @@ body.dsh-resizing-y * {
 }
 .cb-ptool-item:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
 .cb-ptool-item:disabled { opacity: .45; cursor: default; }
+.cb-ptool-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .cb-ptool-item strong { font-size: 12.5px; font-weight: 500; }
+.cb-ptool-skill { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; padding: 1px 5px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.md-ctxmenu-img { min-width: 132px; }
+.md-ctx-danger { color: var(--dsw-alias-state-error-primary, #e5484d); }
+.md-img { cursor: zoom-in; }
+.md-lightbox { position: fixed; inset: 0; z-index: 980; background: rgba(0, 0, 0, .78); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.md-lightbox-img { max-width: min(92vw, 1280px); max-height: 90vh; object-fit: contain; border-radius: 8px; box-shadow: 0 18px 48px rgba(0, 0, 0, .55); }
+.md-lightbox-close { position: fixed; top: 18px; right: 22px; width: 32px; height: 32px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 8px; background: rgba(0, 0, 0, .45); color: rgba(255, 255, 255, .92); font-size: 20px; line-height: 1; cursor: pointer; }
+.md-lightbox-close:hover { background: rgba(255, 255, 255, .18); }
+.cb-resultlist, .wbg-resultlist { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 6px; }
 .cb-ptool-item small { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); line-height: 1.35; }
 .cb-sess-sec { padding: 4px 8px 2px; font-size: 10.5px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 .cb-sess-hlist { max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
