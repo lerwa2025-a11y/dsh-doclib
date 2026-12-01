@@ -12,9 +12,9 @@
  *      · 子智能体的预设提示词与挂载技能保存在 dataDir()/write-experts.json，下轮派发即时生效。
  */
 import { readFileSync } from 'node:fs'
-import { mkdir, readdir, readFile, rename, writeFile, rm } from 'node:fs/promises'
+import { cp, mkdir, readdir, readFile, rename, stat, writeFile, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { basename, dirname, join, sep } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dataDir } from './store.js'
 import { shapeCatalog } from './skills-list.js'
@@ -741,7 +741,7 @@ export async function listBoardDiskSkills(boardInput = 'write') {
         refFiles = refEntries.filter((r) => r.isFile()).map((r) => r.name).sort()
       } catch {}
       const mountedOn = experts
-        .filter((e) => e && Array.isArray(e.skills) && e.skills.includes(name))
+        .filter((e) => e && Array.isArray(e.skills) && (e.skills.includes(name) || e.skills.includes(ent.name)))
         .map((e) => e.name || e.id)
       items.push({
         name,
@@ -758,21 +758,43 @@ export async function listBoardDiskSkills(boardInput = 'write') {
     }
   }
 
+  const isPassiveBackRef = (bodyText, targetName) => {
+    const escaped = targetName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const rx = new RegExp('(^|[^a-zA-Z0-9_-])' + escaped + '([^a-zA-Z0-9_-]|$)')
+    const lines = String(bodyText || '').split(/\r?\n/)
+    let hitCount = 0
+    let passiveCount = 0
+    for (const line of lines) {
+      if (!rx.test(line)) continue
+      hitCount += 1
+      if (/挂载于|隶属于|服务于|被.{0,12}唤醒|由.{0,16}(?:唤醒|派发|调用)/.test(line)) passiveCount += 1
+    }
+    return hitCount > 0 && hitCount === passiveCount
+  }
+  const rawMention = new Map()
   for (const it of items) {
     const body = it.content || ''
-    const routed = []
+    const hits = new Set()
     for (const other of items) {
       if (other.name === it.name) continue
       const escaped = other.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       const reRx = new RegExp('(^|[^a-zA-Z0-9_-])' + escaped + '([^a-zA-Z0-9_-]|$)')
-      if (reRx.test(body)) {
-        routed.push({
-          name: other.name,
-          scope: other.scope,
-          group: other.group,
-          description: other.description,
-        })
-      }
+      if (reRx.test(body) && !isPassiveBackRef(body, other.name)) hits.add(other.name)
+    }
+    rawMention.set(it.name, hits)
+  }
+  for (const it of items) {
+    const hits = rawMention.get(it.name) || new Set()
+    const routed = []
+    for (const other of items) {
+      if (!hits.has(other.name)) continue
+      if (it.scope === 'subagent' && other.scope === 'lead' && rawMention.get(other.name)?.has(it.name)) continue
+      routed.push({
+        name: other.name,
+        scope: other.scope,
+        group: other.group,
+        description: other.description,
+      })
     }
     it.routedSkills = routed
   }
@@ -780,8 +802,29 @@ export async function listBoardDiskSkills(boardInput = 'write') {
   return { board, skills: items }
 }
 
-/** 安全删除本区磁盘上的某个技能目录（严格校验只允许删除当前板块下的 skills/<board> 或 skills/<board>-agents 子目录）。 */
-export async function deleteBoardDiskSkill(boardInput = 'write', scopeInput = 'lead', dirNameInput = '') {
+async function moveDirCrossDevice(srcDir, dstDir) {
+  try {
+    await rename(srcDir, dstDir)
+  } catch (err) {
+    if (err && err.code === 'EXDEV') {
+      await cp(srcDir, dstDir, { recursive: true })
+      await rm(srcDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 80 })
+    } else {
+      throw err
+    }
+  }
+}
+
+export function isTrashSkillEntry(name) {
+  if (typeof name !== 'string' || name === '' || name.includes('..') || name.includes('/') || name.includes('\\')) {
+    return false
+  }
+  const cleaned = name.replace(/^\d{4}-\d{2}-\d{2}T[\d-]+Z-(?:\d+-)?/, '')
+  return /^__skill__(write|copy|vault)__(lead|subagent)__(.+)$/.test(cleaned)
+}
+
+/** 安全删除本区磁盘上的某个技能目录：传入 vaultRoot 时先移入库根 .trash 回收站，未传时直接删除。 */
+export async function deleteBoardDiskSkill(boardInput = 'write', scopeInput = 'lead', dirNameInput = '', vaultRoot = '') {
   const board = boardInput === 'copy' || boardInput === 'vault' ? boardInput : 'write'
   const dirName = String(dirNameInput || '').trim()
   if (dirName === '' || dirName.includes('..') || dirName.includes('/') || dirName.includes('\\')) {
@@ -792,22 +835,97 @@ export async function deleteBoardDiskSkill(boardInput = 'write', scopeInput = 'l
   if (!def) throw new Error('非法的技能作用域')
   const baseDir = resolve(PLUGIN_ROOT, def.rel)
   const targetDir = resolve(baseDir, dirName)
-  if (!targetDir.startsWith(baseDir + sep) && targetDir !== join(baseDir, dirName)) {
+  if (targetDir === baseDir || !targetDir.startsWith(baseDir + sep)) {
     throw new Error('拒绝越界删除技能目录')
   }
-  await rm(targetDir, { recursive: true, force: true })
+  const removeNames = new Set([dirName])
   try {
-    const allMeta = await readAllMeta()
-    const bm = allMeta && allMeta[board]
-    if (bm && bm.overrides) {
-      for (const ov of Object.values(bm.overrides)) {
-        if (!ov || typeof ov !== 'object') continue
-        for (const field of ['skills', 'disabledSkills', 'extraSkills']) {
-          if (Array.isArray(ov[field])) ov[field] = ov[field].filter((n) => n !== dirName)
-        }
-      }
-      await writeAllMeta(allMeta)
+    const md = await readFile(join(targetDir, 'SKILL.md'), 'utf8')
+    const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(md)
+    if (fm) {
+      const nm = /^\s*name\s*:\s*(.+)$/m.exec(fm[1])
+      if (nm) removeNames.add(nm[1].trim().replace(/^['"]|['"]$/g, ''))
     }
   } catch {}
-  return { ok: true, board, scope: scopeInput, dirName }
+  let trashed = false
+  if (typeof vaultRoot === 'string' && vaultRoot.trim() !== '') {
+    const trashDir = join(resolve(vaultRoot), '.trash')
+    await mkdir(trashDir, { recursive: true })
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+    const baseTrashName = `__skill__${board}__${scopeInput}__${dirName}`
+    let trashTarget = join(trashDir, `${stamp}-${baseTrashName}`)
+    let index = 1
+    while (true) {
+      try {
+        await stat(trashTarget)
+        trashTarget = join(trashDir, `${stamp}-${index}-${baseTrashName}`)
+        index += 1
+      } catch {
+        break
+      }
+    }
+    await moveDirCrossDevice(targetDir, trashTarget)
+    trashed = true
+  } else {
+    await rm(targetDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 80 })
+  }
+  try {
+    const allMeta = await readAllMeta()
+    const bm = boardMetaOf(allMeta, board)
+    let changed = false
+    for (const ov of Object.values(bm.overrides)) {
+      if (!ov || typeof ov !== 'object') continue
+      for (const field of ['skills', 'disabledSkills', 'extraSkills']) {
+        if (!Array.isArray(ov[field])) continue
+        const next = ov[field].filter((n) => !removeNames.has(n))
+        if (next.length !== ov[field].length) { ov[field] = next; changed = true }
+      }
+    }
+    for (const c of bm.custom) {
+      if (!c || !Array.isArray(c.skills)) continue
+      const next = c.skills.filter((n) => !removeNames.has(n))
+      if (next.length !== c.skills.length) { c.skills = next; changed = true }
+    }
+    if (changed) await writeAllMeta(allMeta)
+  } catch {}
+  return { ok: true, board, scope: scopeInput, dirName, trashed }
+}
+
+/** 从回收站还原被删除的本区技能回对应板块的技能目录（同名冲突自动加序号）。 */
+export async function restoreBoardDiskSkill(vaultRoot, name) {
+  if (typeof name !== 'string' || name === '' || name.includes('..') || name.includes('/') || name.includes('\\')) {
+    throw new Error('非法回收站条目')
+  }
+  const cleaned = name.replace(/^\d{4}-\d{2}-\d{2}T[\d-]+Z-(?:\d+-)?/, '')
+  const m = /^__skill__(write|copy|vault)__(lead|subagent)__(.+)$/.exec(cleaned)
+  if (!m) throw new Error('非法的技能回收站条目')
+  const [, board, scope, rawDirName] = m
+  const dirName = rawDirName.trim()
+  if (dirName === '' || dirName.includes('..') || dirName.includes('/') || dirName.includes('\\')) {
+    throw new Error('非法的技能目录名')
+  }
+  const defs = BOARD_DISK_SKILL_DIRS[board]
+  const def = defs && defs.find((d) => d.scope === scope)
+  if (!def) throw new Error('非法的技能作用域')
+  const source = join(resolve(vaultRoot), '.trash', name)
+  const info = await stat(source)
+  const baseDir = resolve(PLUGIN_ROOT, def.rel)
+  await mkdir(baseDir, { recursive: true })
+  let target = resolve(baseDir, dirName)
+  let index = 1
+  while (true) {
+    try {
+      await stat(target)
+      target = resolve(baseDir, `${dirName} (${index})`)
+      index += 1
+    } catch {
+      break
+    }
+  }
+  if (target === baseDir || !target.startsWith(baseDir + sep)) {
+    throw new Error('拒绝越界还原技能目录')
+  }
+  await moveDirCrossDevice(source, target)
+  const finalDirName = basename(target)
+  return { path: `${def.rel}/${finalDirName}`, isDir: info.isDirectory(), restoredSkill: { board, scope, dirName: finalDirName } }
 }

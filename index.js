@@ -7,7 +7,7 @@
  * ⚠️ 便签数据路由（/dsh-notes/data）与 store.js 已于 2026-11-04 整体移除。
  */
 import { spawn } from 'node:child_process'
-import { copyFile, mkdir, readFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, stat } from 'node:fs/promises'
 import { basename, extname, join, resolve, sep } from 'node:path'
 import { mergeSettings, readSettings } from './reader-settings.js'
 import { cleanTempFiles } from './store.js'
@@ -36,14 +36,16 @@ import {
 } from './write-desk.js'
 import { readTail, waitReply } from './ai-edit.js'
 import { readHistory, readSubagentActivity } from './history.js'
-import { deleteExpert, importGlobalSkill, deleteBoardDiskSkill, listBoardDiskSkills, listExperts, removeImportedSkill, resolveWorkshopSkills, saveExpert } from './write-experts.js'
+import { deleteExpert, importGlobalSkill, isTrashSkillEntry, deleteBoardDiskSkill, listBoardDiskSkills, listExperts, removeImportedSkill, resolveWorkshopSkills, restoreBoardDiskSkill, saveExpert } from './write-experts.js'
 import { abortSession, awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, isSessionActivated, isSessionArchived, startArchiveWatcher, warmSession } from './studio-session.js'
 import { ensureLibraries, insideLibraries, listLibraries, requireInside, treeOf } from './libraries.js'
 import { MATERIAL_GROUPS, MATERIAL_NOTE_GROUP, ensureMaterialGroups, groupOfName, isMaterialGroupName, migrateMaterialGroups } from './material-groups.js'
 import { shapeCatalog } from './skills-list.js'
 import {
   clearOrder,
+  copyEntryToClipboard,
   deleteToTrash,
+  pasteImageFromClipboard,
   emptyTrashDir,
   getRoot,
   listSnapshots,
@@ -160,7 +162,24 @@ function humanizeError(error) {
   if (!error) return '未知错误'
   const message = typeof error.message === 'string' ? error.message : ''
   if (message.includes('外部程序修改')) return message
-  if (/^(目标|不能|路径|名称|非法|目录|文件|内容|缺少|单条|请求体|同名)/.test(message)) return message
+  if (/^(目标|不能|路径|名称|非法|目录|文件|内容|缺少|单条|请求体|同名|拒绝|权限|内置|未找到|找不到|没有|无法|不支持|暂不支持|只能|已存在|不是|这个|工作台|电子书|音视频|绑定|分类|人物|书名|卷名|章名|「)/.test(message)) return message
+  const KNOWN_CODES = {
+    'no-workspace': '还没有设置工作区目录，请先在顶栏选择文件夹。',
+    'no-session': '当前没有可用会话，请稍后再试。',
+    'no-session-controller': '当前环境缺少会话控制服务。',
+    'no-session-query': '当前环境缺少会话查询服务。',
+    'no-llm-service': '当前环境缺少模型目录服务。',
+    'no-workspace-registry': '当前环境缺少工作区注册服务。',
+    'session-create-failed': '新建会话失败，请稍后重试。',
+    'session/not-found': '找不到对应会话，可能已被归档或删除。',
+    'session/unavailable': '会话当前不可用，请新建会话或稍后重试。',
+    'abort-unsupported': '当前 DSH 版本暂不支持直接中断该会话。',
+    'empty-text': '发送内容不能为空。',
+    'timeout': '等待回复超时，请稍后再试。',
+    'clipboard-busy': '系统剪贴板正被其它程序占用，请稍后再试。',
+    'clipboard-unsupported': '当前操作系统暂不支持直接复制文件到系统剪贴板。',
+  }
+  if (Object.prototype.hasOwnProperty.call(KNOWN_CODES, message)) return KNOWN_CODES[message]
   const code = error.code || ''
   const where = error.path ? `（${error.path}）` : ''
   switch (code) {
@@ -175,6 +194,18 @@ function humanizeError(error) {
       return `路径里有一段不是文件夹${where}。`
     case 'EISDIR':
       return `这是一个文件夹，不能当文件来读写${where}。`
+    case 'ENOTEMPTY':
+      return `文件夹不是空的，无法直接操作${where}。`
+    case 'EXDEV':
+      return `不支持跨磁盘直接移动${where}。`
+    case 'EINVAL':
+      return `路径或参数不合法${where}。`
+    case 'ENAMETOOLONG':
+      return `文件名或路径过长${where}，请改短一点再试。`
+    case 'EROFS':
+      return `目标位置为只读文件系统，无法写入${where}。`
+    case 'EIO':
+      return `磁盘读写发生 I/O 错误${where}，请检查磁盘状态。`
     case 'ENOSPC':
       return '磁盘空间不足，保存失败。'
     case 'EBUSY':
@@ -182,9 +213,14 @@ function humanizeError(error) {
     case 'EMFILE':
     case 'ENFILE':
       return '打开的文件太多了，稍后再试。'
-    default:
-      return message || String(error)
   }
+  if (error instanceof SyntaxError && /JSON|Unexpected token|Unexpected end/i.test(message)) {
+    return '请求数据格式有误，无法解析。'
+  }
+  if (error instanceof ReferenceError || error instanceof TypeError || error instanceof RangeError || /is not defined|Cannot read properties|is not a function/i.test(message)) {
+    return `插件内部执行异常（${message}），请重启 DSH 或检查插件版本。`
+  }
+  return message || String(error)
 }
 
 /**
@@ -449,23 +485,13 @@ export function apply(ctx) {
                 }
                 const ext = extname(absPicked) || '.png'
                 const base = basename(absPicked, ext) || 'image'
+                const insertDir = join(imgDir, '插入图片')
+                await mkdir(insertDir, { recursive: true })
                 let destName = base + ext
                 let idx = 1
                 while (true) {
                   try {
-                    await readFile(join(imgDir, destName))
-                    destName = `${base}-${idx++}${ext}`
-                  } catch {
-                    break
-                  }
-                }
-                const insertDir = join(imgDir, '插入图片')
-                await mkdir(insertDir, { recursive: true })
-                destName = base + ext
-                idx = 1
-                while (true) {
-                  try {
-                    await readFile(join(insertDir, destName))
+                    await stat(join(insertDir, destName))
                     destName = `${base}-${idx++}${ext}`
                   } catch {
                     break
@@ -913,7 +939,7 @@ export function apply(ctx) {
               }
               if (route === '/studio-board-skill-delete' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                sendJson(res, 200, await deleteBoardDiskSkill(body && body.board, body && body.scope, body && body.dirName))
+                sendJson(res, 200, await deleteBoardDiskSkill(body && body.board, body && body.scope, body && body.dirName, root))
                 return
               }
               if (route === '/studio-experts' || route === '/studio-experts-delete' || route === '/studio-experts-import' || route === '/studio-experts-unimport') {
@@ -1082,14 +1108,29 @@ export function apply(ctx) {
                 return
               }
 
+              // 复制文件/文件夹到系统剪贴板（与资源管理器「复制」一致）
+              if (route === '/copy-file' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                const target = assertInLibrary(body && body.path, '复制路径')
+                sendJson(res, 200, { ok: true, ...(await copyEntryToClipboard(root, target)) })
+                return
+              }
+
+              // 从系统剪贴板读取图片（兜底支持 Windows 截图位图与资源管理器复制的图片文件）
+              if (route === '/paste-clipboard-image' && req.method === 'POST') {
+                await readBody(req, BODY_LIMIT).catch(() => '')
+                sendJson(res, 200, { ok: true, ...(await pasteImageFromClipboard(root)) })
+                return
+              }
+
               // 快照：拍 / 列 / 读 / 恢复
               if (route === '/snapshot' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                sendJson(res, 200, { ok: true, ...(await snapshotFile(root, body.path)) })
+                sendJson(res, 200, { ok: true, ...(await snapshotFile(root, assertInLibrary(body && body.path, '快照路径'))) })
                 return
               }
               if (route === '/snapshots' && req.method === 'GET') {
-                sendJson(res, 200, await listSnapshots(root, query.get('path') || ''))
+                sendJson(res, 200, await listSnapshots(root, assertInLibrary(query.get('path') || '', '快照路径')))
                 return
               }
               if (route === '/snapshot-get' && req.method === 'GET') {
@@ -1098,7 +1139,7 @@ export function apply(ctx) {
               }
               if (route === '/snapshot-restore' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                sendJson(res, 200, { ok: true, ...(await restoreSnapshot(root, body.path, body.name)) })
+                sendJson(res, 200, { ok: true, ...(await restoreSnapshot(root, assertInLibrary(body && body.path, '快照路径'), body && body.name)) })
                 return
               }
 
@@ -1126,7 +1167,10 @@ export function apply(ctx) {
               }
               if (route === '/trash-restore' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                sendJson(res, 200, { ok: true, ...(await restoreFromTrash(root, body.name)) })
+                const restored = isTrashSkillEntry(body && body.name)
+                  ? await restoreBoardDiskSkill(root, body.name)
+                  : await restoreFromTrash(root, body && body.name)
+                sendJson(res, 200, { ok: true, ...restored })
                 return
               }
               if (route === '/trash-empty' && req.method === 'POST') {
@@ -1164,7 +1208,7 @@ export function apply(ctx) {
               // ── 电子书解析（mobi/azw3/txt）──
               // 返回统一结构：{ kind, title, toc, chapters, totalChars }
               if (route === '/parse' && req.method === 'GET') {
-                const rel = query.get('path') || ''
+                const rel = assertInLibrary(query.get('path') || '', '读取路径')
                 const absolute = safeResolve(root, rel)
                 if (!isEbookName(rel)) {
                   sendJson(res, 400, { error: '这个文件不是支持的电子书格式' })
@@ -1175,7 +1219,7 @@ export function apply(ctx) {
               }
               // 电子书正文按需读取（txt 编码探测 / mobi 解包后的文本）
               if (route === '/ebook-text' && req.method === 'GET') {
-                const rel = query.get('path') || ''
+                const rel = assertInLibrary(query.get('path') || '', '读取路径')
                 const absolute = safeResolve(root, rel)
                 // 第二参数是 stat 结果（null = 让函数自己 stat），第三参数才是库内相对路径
                 sendJson(res, 200, await readEbookAsText(absolute, null, rel))
@@ -1184,7 +1228,7 @@ export function apply(ctx) {
               // 电子书内嵌图片：mobi 解包时把图片落到缓存目录，这里按文件名回传。
               // ebookAssetPath 只认纯文件名（拒绝 / 与 ..），保证不能借此越界读盘。
               if (route === '/ebook-asset' && req.method === 'GET') {
-                const rel = query.get('path') || ''
+                const rel = assertInLibrary(query.get('path') || '', '读取路径')
                 const name = query.get('name') || ''
                 const absolute = safeResolve(root, rel)
                 const assetPath = ebookAssetPath(absolute, name)

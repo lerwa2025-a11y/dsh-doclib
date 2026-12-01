@@ -219,7 +219,7 @@ export async function sendToSession(ctx, options) {
     const agentBlock = await getWriteDispatchContext(board).catch(() => '')
     if (agentBlock) {
       if (header.includes('<!-- dsh-ctx:end -->')) {
-        header = header.replace('<!-- dsh-ctx:end -->', agentBlock + '\n<!-- dsh-ctx:end -->', 1)
+        header = header.replace('<!-- dsh-ctx:end -->', () => agentBlock + '\n<!-- dsh-ctx:end -->')
       } else {
         header = '<!-- dsh-ctx:start -->\n' + agentBlock + '\n<!-- dsh-ctx:end -->\n' + header
       }

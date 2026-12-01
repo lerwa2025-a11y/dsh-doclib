@@ -9,7 +9,7 @@
  * - 删除不真删：移动到根目录下的 .trash\，文件名加时间戳
  * - 写入前可带 expectedMtime 做冲突检测：文件被外部改过就拒绝覆盖
  */
-import { chmod, lstat, mkdir, readdir, readFile, rename, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, lstat, mkdir, readdir, readFile, rename, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises'
 import { statSync } from 'node:fs'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { dataDir } from './store.js'
@@ -469,10 +469,14 @@ export async function deleteToTrash(root, rel) {
     }
   }
   await rename(absolute, target)
-  // 顺手清掉因此空掉的父文件夹（最多向上清到根目录为止）
+  // 顺手清掉因此空掉的父文件夹（保护三大固定库、素材五固定分类与写作项目固定骨架目录）
+  const PROTECTED_DIRS = new Set(['素材', '文案', '写作', '素材/笔记', '素材/电子书', '素材/图片', '素材/视频', '素材/音频'])
   let parent = dirname(absolute)
   const rootAbsolute = resolve(root)
   while (parent.startsWith(rootAbsolute + sep) && parent !== rootAbsolute) {
+    const parentRel = relOf(root, parent)
+    if (PROTECTED_DIRS.has(parentRel)) break
+    if (/^写作\/[^/]+\/(?:正文|设定|人物)$/.test(parentRel)) break
     try {
       const rest = await readdir(parent)
       if (rest.length > 0) break
@@ -725,10 +729,13 @@ export async function restoreFromTrash(root, name) {
   const original = cleaned === '' ? '恢复的文件' : cleaned
   let target = join(resolve(root), original)
   let index = 1
+  const dot = original.lastIndexOf('.')
+  const stem = dot > 0 ? original.slice(0, dot) : original
+  const ext = dot > 0 ? original.slice(dot) : ''
   while (true) {
     try {
       await stat(target)
-      target = join(resolve(root), `${original.replace(/(\.[^.]+)?$/, '')} (${index})$1`)
+      target = join(resolve(root), `${stem} (${index})${ext}`)
       index += 1
     } catch {
       break
@@ -816,6 +823,124 @@ export async function emptyTrashDir(root) {
     await yieldTick()
   }
   return { removed, failed }
+}
+
+// ── 系统剪贴板：复制文件/目录（同资源管理器）& 粘贴剪贴板图片 ───────────────
+
+function runClipHelper(cmd, cmdArgs, options) {
+  return new Promise((resolveRun, rejectRun) => {
+    const child = spawn(cmd, cmdArgs, options || {})
+    const out = []
+    const err = []
+    if (child.stdout) child.stdout.on('data', (c) => out.push(c))
+    if (child.stderr) child.stderr.on('data', (c) => err.push(c))
+    child.on('error', rejectRun)
+    child.on('close', (code) => {
+      resolveRun({
+        code: typeof code === 'number' ? code : 1,
+        stdout: Buffer.concat(out).toString('utf8').trim(),
+        stderr: Buffer.concat(err).toString('utf8').trim(),
+      })
+    })
+  })
+}
+
+/** 把库内文件或文件夹写入系统剪贴板（Windows CF_HDROP / macOS POSIX file），与资源管理器复制一致。 */
+export async function copyEntryToClipboard(root, rel) {
+  const target = safeResolve(root, typeof rel === 'string' ? rel : '')
+  await stat(target)
+  if (process.platform === 'win32') {
+    const ps = [
+      '[Console]::InputEncoding = [System.Text.Encoding]::UTF8',
+      '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+      'Add-Type -AssemblyName System.Windows.Forms',
+      '$col = New-Object System.Collections.Specialized.StringCollection',
+      '[void]$col.Add($env:DSH_COPY_PATH)',
+      '$data = New-Object System.Windows.Forms.DataObject',
+      '$data.SetFileDropList($col)',
+      '[System.Windows.Forms.Clipboard]::SetDataObject($data, $true, 5, 50)',
+    ].join('; ')
+    const res = await runClipHelper('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], {
+      windowsHide: true,
+      env: { ...process.env, DSH_COPY_PATH: target },
+    })
+    if (res.code !== 0) throw new Error('clipboard-busy')
+    return { copied: target }
+  }
+  if (process.platform === 'darwin') {
+    const res = await runClipHelper('osascript', [
+      '-e', 'on run argv',
+      '-e', 'set the clipboard to (POSIX file (item 1 of argv))',
+      '-e', 'end run',
+      '--', target,
+    ])
+    if (res.code !== 0) throw new Error('clipboard-busy')
+    return { copied: target }
+  }
+  throw new Error('clipboard-unsupported')
+}
+
+/** 从系统剪贴板提取图片（支持截图位图与资源管理器复制的图片文件），落盘至 素材/图片/插入图片/（若已在素材库直接复用原路径）。 */
+export async function pasteImageFromClipboard(root) {
+  if (process.platform !== 'win32') return { empty: true, unsupported: true }
+  const rootAbs = resolve(root)
+  const insertDir = join(rootAbs, '素材', '图片', '插入图片')
+  await mkdir(insertDir, { recursive: true })
+  const now = new Date()
+  const pad = (v) => String(v).padStart(2, '0')
+  const stamp = String(now.getFullYear()) + pad(now.getMonth() + 1) + pad(now.getDate()) + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds())
+  const salt = Math.random().toString(36).slice(2, 6)
+  const outName = `paste-${stamp}-${salt}.png`
+  const outAbs = join(insertDir, outName)
+  const ps = [
+    '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+    'Add-Type -AssemblyName System.Windows.Forms',
+    'Add-Type -AssemblyName System.Drawing',
+    "if ([System.Windows.Forms.Clipboard]::ContainsFileDropList()) { $files = [System.Windows.Forms.Clipboard]::GetFileDropList(); if ($files -and $files.Count -gt 0) { [Console]::Out.Write('FILE:' + $files[0]); exit 0 } }",
+    "if ([System.Windows.Forms.Clipboard]::ContainsImage()) { $img = [System.Windows.Forms.Clipboard]::GetImage(); if ($img) { $img.Save($env:DSH_PASTE_OUT, [System.Drawing.Imaging.ImageFormat]::Png); $img.Dispose(); [Console]::Out.Write('SAVED'); exit 0 } }",
+    "[Console]::Out.Write('EMPTY')",
+  ].join('; ')
+  const res = await runClipHelper('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], {
+    windowsHide: true,
+    env: { ...process.env, DSH_PASTE_OUT: outAbs },
+  })
+  if (res.code !== 0) return { empty: true }
+  if (res.stdout.startsWith('FILE:')) {
+    const absPicked = resolve(res.stdout.slice(5).trim())
+    if (!isImageName(absPicked)) return { empty: true }
+    const info = await stat(absPicked).catch(() => null)
+    if (!info || !info.isFile()) return { empty: true }
+    if (info.size > BINARY_MAX_BYTES) throw new Error('文件超过 20MB 上限')
+    const matPrefix = (join(rootAbs, '素材') + sep).toLowerCase()
+    if (absPicked.toLowerCase().startsWith(matPrefix)) {
+      return { path: relOf(rootAbs, absPicked), name: basename(absPicked) }
+    }
+    const origName = basename(absPicked)
+    const ext = extOf(origName) || '.png'
+    const stem = origName.slice(0, origName.length - ext.length) || 'image'
+    let destName = stem + ext
+    let idx = 1
+    while (true) {
+      try {
+        await stat(join(insertDir, destName))
+        destName = `${stem}-${idx++}${ext}`
+      } catch {
+        break
+      }
+    }
+    await copyFile(absPicked, join(insertDir, destName))
+    return { path: `素材/图片/插入图片/${destName}`, name: destName }
+  }
+  if (res.stdout === 'SAVED') {
+    const info = await stat(outAbs).catch(() => null)
+    if (!info || !info.isFile()) return { empty: true }
+    if (info.size > BINARY_MAX_BYTES) {
+      await unlink(outAbs).catch(() => {})
+      throw new Error('文件超过 20MB 上限')
+    }
+    return { path: `素材/图片/插入图片/${outName}`, name: outName }
+  }
+  return { empty: true }
 }
 
 
