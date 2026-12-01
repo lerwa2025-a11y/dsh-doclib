@@ -5940,31 +5940,80 @@ function useScrollMemo(bucket, selector, ready) {
          * 现在给四件事：主提示、快捷入口、最近打开、库根路径。
          */
         if (!openedFile) {
+          let totalFiles = 0
+          let totalDirs = 0
+          const countMat = (nodes) => {
+            if (!Array.isArray(nodes)) return
+            for (const nd of nodes) {
+              if (!nd) continue
+              if (nd.kind === 'dir' || nd.type === 'dir' || Array.isArray(nd.children)) {
+                totalDirs += 1
+                countMat(nd.children)
+              } else {
+                totalFiles += 1
+              }
+            }
+          }
+          countMat(tree)
+          const lastUpdated = recent.length > 0 && recent[0] && recent[0].at ? relTime(recent[0].at) : '暂无'
           return h(
             'div',
-            { className: 'vp-empty' },
-            h('div', { className: 'vp-empty-icon' }, h(BoardIcon, { name: 'fileText', className: 'wb-ic-lg' })),
-            h('h2', { className: 'vp-empty-title' }, t('vaultSelectFirst')),
-            h('div', { className: 'vp-empty-sub' }, t('vaultEmptySub')),
+            { className: 'vp-empty vp-launchpad' },
             h(
               'div',
-              { className: 'vp-empty-quick' },
+              { className: 'vp-empty-hd' },
               h(
-                'button',
-                { type: 'button', className: 'vp-qcard', onClick: () => askCreate('file') },
-                h('span', { className: 'vp-qcard-ic' }, h(BoardIcon, { name: 'fileText', className: 'wb-ic-lg' })),
-                h('span', { className: 'vp-qcard-t' }, t('vaultNewFile')),
+                'div',
+                { className: 'vp-empty-hd-l' },
+                h('h2', { className: 'vp-empty-title' }, '素材区 · 整库资料台'),
+                h('div', { className: 'vp-empty-sub' }, t('vaultEmptySub')),
               ),
               h(
-                'button',
-                { type: 'button', className: 'vp-qcard', onClick: () => askCreate('dir', `${MATERIAL_ROOT}/${MATERIAL_NOTE_GROUP}`) },
-                h('span', { className: 'vp-qcard-ic' }, h(BoardIcon, { name: 'folder', className: 'wb-ic-lg' })),
-                h('span', { className: 'vp-qcard-t' }, t('vaultNewDir')),
+                'div',
+                { className: 'vp-empty-acts' },
+                h(
+                  'button',
+                  { type: 'button', className: 'vp-lp-btn', onClick: () => askCreate('dir', `${MATERIAL_ROOT}/${MATERIAL_NOTE_GROUP}`) },
+                  h(BoardIcon, { name: 'folder', className: 'wb-ic-sm' }),
+                  h('span', null, t('vaultNewDir')),
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'vp-lp-btn is-primary', onClick: () => askCreate('file') },
+                  h(BoardIcon, { name: 'plus', className: 'wb-ic-sm' }),
+                  h('span', null, t('vaultNewFile')),
+                ),
               ),
-              /*
-               * 这里原来还有「回收站」和「打开文件夹」两张卡片，已按大王要求移除。
-               * 两个入口顶栏都有（🗑 / 📂），空状态再摆一遍是重复。
-               */
+            ),
+            h(
+              'div',
+              { className: 'vp-stats-sec' },
+              h('div', { className: 'vp-sec-label' }, '素材库概览'),
+              h(
+                'div',
+                { className: 'vp-stats-grid' },
+                h(
+                  'div',
+                  { className: 'vp-stat-card' },
+                  h('div', { className: 'vp-stat-k' }, '总素材数'),
+                  h('div', { className: 'vp-stat-v' }, String(totalFiles)),
+                  h('div', { className: 'vp-stat-d' }, '文档、图片与多媒体素材'),
+                ),
+                h(
+                  'div',
+                  { className: 'vp-stat-card' },
+                  h('div', { className: 'vp-stat-k' }, '分类目录'),
+                  h('div', { className: 'vp-stat-v' }, String(totalDirs)),
+                  h('div', { className: 'vp-stat-d' }, '固定分类与自定义分组'),
+                ),
+                h(
+                  'div',
+                  { className: 'vp-stat-card' },
+                  h('div', { className: 'vp-stat-k' }, '最近更新'),
+                  h('div', { className: 'vp-stat-v is-sm' }, lastUpdated),
+                  h('div', { className: 'vp-stat-d' }, recent.length > 0 && recent[0] ? recent[0].name : '从左侧选择或新建素材'),
+                ),
+              ),
             ),
             recent.length > 0
               ? h(
@@ -5992,11 +6041,6 @@ function useScrollMemo(bucket, selector, ready) {
                 )),
               )
               : null,
-            /*
-             * 空状态底部原来也印一行库根路径。同样去掉 —— 
-             * 顶栏工作区选择器已经显示，且空状态本身有「最近打开」和快捷入口，
-             * 再占一行路径只是噪音。
-             */
           )
         }
         /* 2026-11-26 方案 6A：点固定分组/文件夹只做左栏展收与选中，不再把中栏清成空标题页 */
@@ -7086,6 +7130,22 @@ function useScrollMemo(bucket, selector, ready) {
           'M14 2v4',
           'M8 10v4',
           'M16 18v4',
+        ],
+        // Lucide palette —— 皮肤切换（墨枢暖色 / DSH 原生）
+        palette: [
+          'M12 2a10 10 0 0 0 0 20 1.5 1.5 0 0 0 1.5-1.5c0-.4-.15-.74-.4-1.01a1.5 1.5 0 0 1 1.12-2.49H16a6 6 0 0 0 6-6c0-4.97-4.48-9-10-9Z',
+          'M7.5 10.5h.01',
+          'M10.5 7.5h.01',
+          'M15.5 7.5h.01',
+          'M17.5 11.5h.01',
+        ],
+        // Lucide list-tree —— 右栏目录开关
+        listTree: [
+          'M21 12h-8',
+          'M21 6H8',
+          'M21 18h-8',
+          'M3 6v4c0 1.1.9 2 2 2h3',
+          'M3 10v6c0 1.1.9 2 2 2h3',
         ],
         // Lucide trash-2 —— 删除动作（右键菜单里的「删除」用）
         trash: [
@@ -8241,6 +8301,16 @@ function useScrollMemo(bucket, selector, ready) {
         /** 顶栏 ⟳ 的计数器：+1 时由当前板块自己决定刷新什么。 */
         const [refreshTick, setRefreshTick] = useState(0)
         const [boardConsoleOpen, setBoardConsoleOpen] = useState({ vault: false, copy: false, write: false })
+        /* 墨枢 Studio 皮肤开关（默认墨枢暖色，可一键切回 DSH 原生并持久化） */
+        const [skin, setSkin] = useState(() => {
+          try {
+            const saved = window.localStorage.getItem('dsh-notes:wbSkin')
+            return saved === 'native' ? 'native' : 'moshu'
+          } catch { return 'moshu' }
+        })
+        useEffect(() => {
+          try { window.localStorage.setItem('dsh-notes:wbSkin', skin) } catch {}
+        }, [skin])
         // ── 顶栏工作区选择器 ──
         const [wsOpen, setWsOpen] = useState(false)
         const [wsDraft, setWsDraft] = useState('')
@@ -8326,9 +8396,10 @@ function useScrollMemo(bucket, selector, ready) {
           }
         }, [])
 
+        const activeBoardConsole = tab !== 'trash' && boardConsoleOpen[tab] === true
         return h(
           'div',
-          { className: 'dn-root wb-root' },
+          { className: 'dn-root wb-root', 'data-skin': skin },
           h(
             'header',
             { className: 'dn-header wb-header' },
@@ -8339,46 +8410,24 @@ function useScrollMemo(bucket, selector, ready) {
                 const isThisTab = tab === item.id
                 const isConOpen = boardConsoleOpen[item.id] === true
                 return h(
-                  'div',
-                  { key: item.id + '-group', className: 'wb-tab-group', 'data-active': isThisTab ? 'true' : 'false' },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      role: 'tab',
-                      'aria-selected': isThisTab && !isConOpen ? 'true' : 'false',
-                      'data-active': isThisTab && !isConOpen,
-                      'data-board': item.id,
-                      className: 'wb-sw',
-                      title: t(item.descKey),
-                      onClick: () => {
-                        setTab(item.id)
-                        setBoardConsoleOpen((prev) => ({ ...prev, [item.id]: false }))
-                        setMounted((prev) => (prev[item.id] === true ? prev : { ...prev, [item.id]: true }))
-                      },
+                  'button',
+                  {
+                    key: item.id,
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': isThisTab && !isConOpen ? 'true' : 'false',
+                    'data-active': isThisTab ? 'true' : 'false',
+                    'data-board': item.id,
+                    className: 'wb-sw',
+                    title: t(item.descKey),
+                    onClick: () => {
+                      setTab(item.id)
+                      setBoardConsoleOpen((prev) => ({ ...prev, [item.id]: false }))
+                      setMounted((prev) => (prev[item.id] === true ? prev : { ...prev, [item.id]: true }))
                     },
-                    h(BoardIcon, { name: item.icon }),
-                    h('span', { className: 'wb-sw-label' }, t(item.labelKey)),
-                  ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      role: 'tab',
-                      'aria-selected': isThisTab && isConOpen ? 'true' : 'false',
-                      'aria-label': t(item.labelKey) + '控制台',
-                      'data-active': isThisTab && isConOpen,
-                      'data-board': item.id,
-                      className: 'wb-sw-sub',
-                      title: t(item.labelKey) + ' · 打开控制台（Agent 网络、流程与配置）',
-                      onClick: () => {
-                        setTab(item.id)
-                        setBoardConsoleOpen((prev) => ({ ...prev, [item.id]: true }))
-                        setMounted((prev) => (prev[item.id] === true ? prev : { ...prev, [item.id]: true }))
-                      },
-                    },
-                    h(BoardIcon, { name: 'console', className: 'wb-ic-sm' }),
-                  ),
+                  },
+                  h(BoardIcon, { name: item.icon }),
+                  h('span', { className: 'wb-sw-label' }, t(item.labelKey)),
                 )
               }),
             ),
@@ -8397,6 +8446,22 @@ function useScrollMemo(bucket, selector, ready) {
              *   · 回收站是「去处」不是板块，单独靠右，和前面用竖线隔开
              */
             h('span', { className: 'dn-spacer' }),
+            tab !== 'trash'
+              ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'wb-console-btn',
+                  'data-active': activeBoardConsole ? 'true' : 'false',
+                  title: activeBoardConsole ? '返回正文工作区' : '打开当前板块控制台（Agent 配置、技能管理、运行概览）',
+                  onClick: () => {
+                    setBoardConsoleOpen((prev) => ({ ...prev, [tab]: !prev[tab] }))
+                  },
+                },
+                h(BoardIcon, { name: 'console', className: 'wb-ic-sm' }),
+                h('span', null, '控制台'),
+              )
+              : null,
             h(WorkspacePicker, {
               t,
               root,
@@ -8416,6 +8481,18 @@ function useScrollMemo(bucket, selector, ready) {
               onApply: () => void applyRoot(),
               onPick: () => void pickRoot(),
             }),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'wb-iconbtn wb-skin-btn',
+                'data-active': skin === 'moshu' ? 'true' : 'false',
+                title: skin === 'moshu' ? '当前皮肤：墨枢暖色（点击切回 DSH 原生）' : '当前皮肤：DSH 原生（点击切换墨枢暖色）',
+                'aria-label': '切换工作台皮肤',
+                onClick: () => setSkin((cur) => (cur === 'moshu' ? 'native' : 'moshu')),
+              },
+              h(BoardIcon, { name: 'palette', className: 'wb-ic' }),
+            ),
             h(
               'button',
               {
@@ -9027,6 +9104,7 @@ function useScrollMemo(bucket, selector, ready) {
       const [diskPreview, setDiskPreview] = useState(null)
       const [activeRouteSrc, setActiveRouteSrc] = useState('')
       const [hoverSkillName, setHoverSkillName] = useState('')
+      const [selectedSkillName, setSelectedSkillName] = useState('')
       const skillCanvasRef = useRef(null)
       const skillNodeRefs = useRef({})
       const prevSkillLinesJsonRef = useRef('')
@@ -9051,6 +9129,7 @@ function useScrollMemo(bucket, selector, ready) {
           if (diskPreview && diskPreview.relDir === sk.relDir) setDiskPreview(null)
           setActiveRouteSrc((prev) => (prev === sk.name ? '' : prev))
           setHoverSkillName((prev) => (prev === sk.name ? '' : prev))
+          setSelectedSkillName((prev) => (prev === sk.name ? '' : prev))
           await Promise.all([loadDiskSkills(), loadExperts()])
           if (typeof props.flash === 'function') props.flash('已将本区技能「' + sk.name + '」移入回收站')
         } catch (err) {
@@ -9913,86 +9992,148 @@ function useScrollMemo(bucket, selector, ready) {
                   : null,
                 diskSkills.length === 0
                   ? h('div', { className: 'wbg-cevents-empty' }, diskSkillsLoading ? '正在扫描本区技能目录…' : '当前板块磁盘上还没有任何专属技能目录。')
-                  : h('div', { className: 'wbg-smap-canvas', ref: skillCanvasRef },
-                    skillLines.length > 0
-                      ? h('svg', { className: 'wbg-smap-svg', 'aria-hidden': 'true' },
-                        skillLines.map((ln) => {
-                          const focused = hasFocus && isEdgeFocused(ln)
-                          const dimmed = hasFocus && !focused
-                          const cls = 'wbg-smap-edge' + (focused ? ' is-focus' : dimmed ? ' is-dim' : '')
-                          return h('g', { key: ln.key, className: cls, 'data-color': String(ln.colorIdx) },
-                            h('path', { className: 'wbg-smap-path', d: ln.d }),
-                            h('circle', { className: 'wbg-smap-dot', cx: ln.x1, cy: ln.y1, r: 3.5 }),
-                            h('polygon', { className: 'wbg-smap-arrow', points: ln.arrow }),
+                  : (() => {
+                    const selSkill = diskSkills.find((s) => s.name === selectedSkillName) || diskSkills[0] || null
+                    const selIsPrev = Boolean(selSkill && diskPreview && diskPreview.relDir === selSkill.relDir)
+                    return h('div', { className: 'wbg-skills-layout' },
+                      h('div', { className: 'wbg-smap-canvas', ref: skillCanvasRef },
+                        skillLines.length > 0
+                          ? h('svg', { className: 'wbg-smap-svg', 'aria-hidden': 'true' },
+                            skillLines.map((ln) => {
+                              const focused = hasFocus && isEdgeFocused(ln)
+                              const dimmed = hasFocus && !focused
+                              const cls = 'wbg-smap-edge' + (focused ? ' is-focus' : dimmed ? ' is-dim' : '')
+                              return h('g', { key: ln.key, className: cls, 'data-color': String(ln.colorIdx) },
+                                h('path', { className: 'wbg-smap-path', d: ln.d }),
+                                h('circle', { className: 'wbg-smap-dot', cx: ln.x1, cy: ln.y1, r: 3.5 }),
+                                h('polygon', { className: 'wbg-smap-arrow', points: ln.arrow }),
+                              )
+                            }),
                           )
-                        }),
-                      )
-                      : null,
-                    skillGraph.tiers.map((tier) => h('div', { key: tier.key, className: 'wbg-smap-tier' },
-                      h('div', { className: 'wbg-smap-tier-h' },
-                        h('div', { className: 'wbg-cpanel-title' }, tier.title),
-                        h('span', { className: 'wbg-cpanel-stat' }, tier.items.length + ' 项'),
+                          : null,
+                        skillGraph.tiers.map((tier) => h('div', { key: tier.key, className: 'wbg-smap-tier' },
+                          h('div', { className: 'wbg-smap-tier-h' },
+                            h('div', { className: 'wbg-cpanel-title' }, tier.title),
+                            h('span', { className: 'wbg-cpanel-stat' }, tier.items.length + ' 项'),
+                          ),
+                          h('div', { className: 'wbg-dskills-grid' },
+                            tier.items.map((sk) => {
+                              const isPrev = diskPreview && diskPreview.relDir === sk.relDir
+                              const rColor = skillGraph.routerColorMap.get(sk.name)
+                              const isCardFocus = hasFocus && focusNodeSet.has(sk.name)
+                              const isCardDim = hasFocus && !isCardFocus
+                              const isSelected = selSkill && selSkill.name === sk.name
+                              return h('div', {
+                                key: sk.relDir,
+                                ref: (el) => { if (el) skillNodeRefs.current[sk.name] = el; else delete skillNodeRefs.current[sk.name] },
+                                className: 'wbg-dskill-card',
+                                'data-route-color': rColor !== undefined ? String(rColor) : undefined,
+                                'data-focus': isCardFocus ? 'true' : undefined,
+                                'data-dim': isCardDim ? 'true' : undefined,
+                                'data-selected': isSelected ? 'true' : undefined,
+                                onClick: () => setSelectedSkillName(sk.name),
+                                onMouseEnter: () => setHoverSkillName(sk.name),
+                                onMouseLeave: () => setHoverSkillName((cur) => (cur === sk.name ? '' : cur)),
+                              },
+                                h('div', { className: 'wbg-dskill-top' },
+                                  rColor !== undefined ? h('span', { className: 'wbg-smap-rcdot', 'data-color': String(rColor), title: '主路由节点' }) : null,
+                                  h('strong', null, sk.name),
+                                  h('code', { className: 'wbg-dskill-path' }, sk.relDir),
+                                  h('div', { className: 'wbg-dskill-acts' },
+                                    h('button', {
+                                      type: 'button',
+                                      className: isPrev ? 'wbg-skill-card-prev is-open' : 'wbg-skill-card-prev',
+                                      onClick: (e) => { e.stopPropagation(); setSelectedSkillName(sk.name); setDiskPreview(isPrev ? null : sk) },
+                                    }, isPrev ? '收起' : '预览'),
+                                    h('button', {
+                                      type: 'button',
+                                      className: 'wbg-dskill-del',
+                                      onClick: (e) => { e.stopPropagation(); void doDeleteDiskSkill(sk) },
+                                    }, '删除'),
+                                  ),
+                                ),
+                                sk.description ? h('div', { className: 'wbg-dskill-desc' }, sk.description) : null,
+                                h('div', { className: 'wbg-dskill-meta' },
+                                  sk.mountedOn && sk.mountedOn.length > 0
+                                    ? h('span', { className: 'wbg-dskill-tag is-mounted' }, '已挂载：' + sk.mountedOn.join('、'))
+                                    : h('span', { className: 'wbg-dskill-tag' }, '未挂载'),
+                                  sk.references && sk.references.length > 0
+                                    ? h('span', { className: 'wbg-dskill-tag' }, '参考资料 ' + sk.references.length + ' 份')
+                                    : null,
+                                ),
+                                sk.routedSkills && sk.routedSkills.length > 0
+                                  ? h('div', { className: 'wbg-dskill-routed' },
+                                    h('span', { className: 'wbg-dskill-routed-k' }, '路由子技能 →'),
+                                    sk.routedSkills.map((rs) => h('button', {
+                                      key: rs.name,
+                                      type: 'button',
+                                      className: 'wbg-dskill-routed-chip',
+                                      'data-color': rColor !== undefined ? String(rColor) : undefined,
+                                      title: rs.description || rs.group || '',
+                                      onClick: (e) => { e.stopPropagation(); setActiveRouteSrc((cur) => (cur === sk.name ? '' : sk.name)) },
+                                    }, rs.name)),
+                                  )
+                                  : null,
+                              )
+                            }),
+                          ),
+                        )),
                       ),
-                      h('div', { className: 'wbg-dskills-grid' },
-                        tier.items.map((sk) => {
-                          const isPrev = diskPreview && diskPreview.relDir === sk.relDir
-                          const rColor = skillGraph.routerColorMap.get(sk.name)
-                          const isCardFocus = hasFocus && focusNodeSet.has(sk.name)
-                          const isCardDim = hasFocus && !isCardFocus
-                          return h('div', {
-                            key: sk.relDir,
-                            ref: (el) => { if (el) skillNodeRefs.current[sk.name] = el; else delete skillNodeRefs.current[sk.name] },
-                            className: 'wbg-dskill-card',
-                            'data-route-color': rColor !== undefined ? String(rColor) : undefined,
-                            'data-focus': isCardFocus ? 'true' : undefined,
-                            'data-dim': isCardDim ? 'true' : undefined,
-                            onMouseEnter: () => setHoverSkillName(sk.name),
-                            onMouseLeave: () => setHoverSkillName((cur) => (cur === sk.name ? '' : cur)),
-                          },
-                            h('div', { className: 'wbg-dskill-top' },
-                              rColor !== undefined ? h('span', { className: 'wbg-smap-rcdot', 'data-color': String(rColor), title: '主路由节点' }) : null,
-                              h('strong', null, sk.name),
-                              h('code', { className: 'wbg-dskill-path' }, sk.relDir),
-                              h('div', { className: 'wbg-dskill-acts' },
-                                h('button', {
-                                  type: 'button',
-                                  className: isPrev ? 'wbg-skill-card-prev is-open' : 'wbg-skill-card-prev',
-                                  onClick: () => setDiskPreview(isPrev ? null : sk),
-                                }, isPrev ? '收起' : '预览'),
-                                h('button', {
-                                  type: 'button',
-                                  className: 'wbg-dskill-del',
-                                  onClick: () => void doDeleteDiskSkill(sk),
-                                }, '删除'),
-                              ),
-                            ),
-                            sk.description ? h('div', { className: 'wbg-dskill-desc' }, sk.description) : null,
-                            h('div', { className: 'wbg-dskill-meta' },
-                              sk.mountedOn && sk.mountedOn.length > 0
-                                ? h('span', { className: 'wbg-dskill-tag is-mounted' }, '已挂载：' + sk.mountedOn.join('、'))
-                                : h('span', { className: 'wbg-dskill-tag' }, '未挂载'),
-                              sk.references && sk.references.length > 0
-                                ? h('span', { className: 'wbg-dskill-tag' }, '参考资料 ' + sk.references.length + ' 份')
-                                : null,
-                            ),
-                            sk.routedSkills && sk.routedSkills.length > 0
-                              ? h('div', { className: 'wbg-dskill-routed' },
-                                h('span', { className: 'wbg-dskill-routed-k' }, '路由子技能 →'),
-                                sk.routedSkills.map((rs) => h('button', {
+                      selSkill
+                        ? h('aside', { className: 'wbg-skill-inspector' },
+                          h('div', { className: 'wbg-insp-k' }, '已选中技能'),
+                          h('div', { className: 'wbg-insp-title-row' },
+                            h('strong', { className: 'wbg-insp-name' }, selSkill.name),
+                            h('span', { className: 'wbg-insp-badge' },
+                              selSkill.routedSkills && selSkill.routedSkills.length > 0 ? '主路由' : '子技能'),
+                          ),
+                          h('div', { className: 'wbg-insp-desc' }, selSkill.description || '暂无技能说明'),
+                          h('div', { className: 'wbg-insp-sec' },
+                            h('div', { className: 'wbg-insp-sec-k' }, '挂载状态'),
+                            selSkill.mountedOn && selSkill.mountedOn.length > 0
+                              ? h('div', { className: 'wbg-insp-chips' },
+                                selSkill.mountedOn.map((m) => h('span', { key: m, className: 'wbg-dskill-tag is-mounted' }, m)))
+                              : h('span', { className: 'wbg-dskill-tag' }, '当前未挂载到任何 Agent'),
+                          ),
+                          h('div', { className: 'wbg-insp-sec' },
+                            h('div', { className: 'wbg-insp-sec-k' }, '磁盘路径'),
+                            h('code', { className: 'wbg-insp-path' }, selSkill.relDir),
+                          ),
+                          selSkill.routedSkills && selSkill.routedSkills.length > 0
+                            ? h('div', { className: 'wbg-insp-sec' },
+                              h('div', { className: 'wbg-insp-sec-k' }, '下游路由子技能 (' + selSkill.routedSkills.length + ')'),
+                              h('div', { className: 'wbg-insp-chips' },
+                                selSkill.routedSkills.map((rs) => h('button', {
                                   key: rs.name,
                                   type: 'button',
                                   className: 'wbg-dskill-routed-chip',
-                                  'data-color': rColor !== undefined ? String(rColor) : undefined,
-                                  title: rs.description || rs.group || '',
-                                  onClick: () => setActiveRouteSrc((cur) => (cur === sk.name ? '' : sk.name)),
-                                }, rs.name)),
-                              )
-                              : null,
-                          )
-                        }),
-                      ),
-                    )),
-                  ),
+                                  onClick: () => setSelectedSkillName(rs.name),
+                                }, rs.name))),
+                            )
+                            : null,
+                          selSkill.references && selSkill.references.length > 0
+                            ? h('div', { className: 'wbg-insp-sec' },
+                              h('div', { className: 'wbg-insp-sec-k' }, '参考资料'),
+                              h('div', { className: 'wbg-insp-chips' },
+                                selSkill.references.map((rf) => h('span', { key: rf, className: 'wbg-dskill-tag' }, rf))),
+                            )
+                            : null,
+                          h('div', { className: 'wbg-insp-foot' },
+                            h('button', {
+                              type: 'button',
+                              className: 'wbg-insp-btn',
+                              onClick: () => setDiskPreview(selIsPrev ? null : selSkill),
+                            }, selIsPrev ? '收起文档' : '预览文档'),
+                            h('button', {
+                              type: 'button',
+                              className: 'wbg-insp-btn is-danger',
+                              onClick: () => void doDeleteDiskSkill(selSkill),
+                            }, '移入回收站'),
+                          ),
+                        )
+                        : null,
+                    )
+                  })(),
                 diskPreview
                   ? h('div', { className: 'wbg-skill-preview' },
                     h('div', { className: 'wbg-skill-preview-h' },
@@ -10303,8 +10444,14 @@ function useScrollMemo(bucket, selector, ready) {
          * 往上收 / 往下收，互不影响）。和上面那个 collapsed 不是一回事 ——
          * collapsed 是整条侧边栏收成 30px 窄条。
          */
-        const [outlineFolded, setOutlineFolded] = useState(false)
+        const outlineCount = typeof props.outlineCount === 'number' ? props.outlineCount : 0
+        const hasOutlineItems = outlineCount > 0
+        const [outlineFolded, setOutlineFolded] = useState(() => !hasOutlineItems)
         const [chatFolded, setChatFolded] = useState(false)
+        useEffect(() => {
+          if (props.outline === undefined || props.outline === null) return
+          setOutlineFolded(!hasOutlineItems)
+        }, [hasOutlineItems])
         /* 目录与助手上下拖拽高度（2026-11-27 持久化到 localStorage） */
         const [outlineH, setOutlineH] = useState(() => {
           try {
@@ -11097,6 +11244,19 @@ function useScrollMemo(bucket, selector, ready) {
            * 合并后的「会话 ▾」精致胶囊下拉（2026-11-26 方案 4A）：
            * 收纳「打开完整会话」与「新建会话（带二次确认）」，标题行与输入行同时清爽。
            */
+          split
+            ? h('button', {
+              type: 'button',
+              className: 'cb-toc-btn',
+              'data-active': !outlineFolded ? 'true' : 'false',
+              title: outlineFolded ? '展开文档目录' : '收起文档目录',
+              onClick: () => setOutlineFolded((f) => !f),
+            },
+              h(BoardIcon, { name: 'listTree', className: 'wb-ic-xs' }),
+              h('span', null, t('tocPanel')),
+              outlineCount > 0 ? h('span', { className: 'cb-toc-cnt' }, String(outlineCount)) : null,
+            )
+            : null,
           h('div', { className: 'cb-sess-wrap', ref: sessBoxRef },
             h('button', {
               type: 'button',
@@ -11211,8 +11371,8 @@ function useScrollMemo(bucket, selector, ready) {
               onClick: () => setChatFolded((folded) => !folded),
             }, h(BoardIcon, { name: chatFolded ? 'chevronUp' : 'chevronDown', className: 'wb-ic' }))
             : null,
-          /* 有目录时「收起侧边栏」在目录那一行（大王 m17329），这里就不重复放了。 */
-          split ? null : foldButton('cb-aside-fold'));
+          /* 目录收起时把侧边栏折叠按钮放到助手标题行，确保随时可收起右栏。 */
+          (split && !outlineFolded) ? null : foldButton('cb-aside-fold'));
 
         /*
          * 章节目录节点（2026-11-24 大王定案方案 B：右栏上下分区，上目录、下助手）。
@@ -11249,21 +11409,13 @@ function useScrollMemo(bucket, selector, ready) {
                   h(CbIcon, { name: 'checkCircle', small: true }),
                   h('span', null, t(task.key)))))
             : null,
-          /*
-           * 章节目录插槽（2026-11-24 大王定案方案 B：右栏上下分区，上目录、下助手）。
-           * 板块自己拼好节点传进来；不给就是纯助手栏（素材区不受影响）。
-           */
-          outlineNode,
-          /*
-           * 隔离线（2026-11-24 大王要求「两个板块做个隔离线」）：
-           * 上半区是章节目录、下半区是助手，中间画一条通栏细线把两块分开。
-           * 只在自己带了目录的板块出现；素材区是纯助手栏，不画。
-           */
-          props.outline !== undefined && props.outline !== null
+          /* 目录自动收起时隐藏目录块与分隔线，让助手占满整栏高度；展开时显示上目录 + 下助手 */
+          outlineFolded ? null : outlineNode,
+          (props.outline !== undefined && props.outline !== null && !outlineFolded)
             ? h('div', {
-              className: !outlineFolded && !chatFolded ? 'cb-aside-sep cb-aside-sep-drag' : 'cb-aside-sep',
-              title: !outlineFolded && !chatFolded ? '拖动调整目录与助手高度' : undefined,
-              onMouseDown: !outlineFolded && !chatFolded ? onOutlineResize : undefined,
+              className: !chatFolded ? 'cb-aside-sep cb-aside-sep-drag' : 'cb-aside-sep',
+              title: !chatFolded ? '拖动调整目录与助手高度' : undefined,
+              onMouseDown: !chatFolded ? onOutlineResize : undefined,
             })
             : null,
           /*
@@ -11987,44 +12139,89 @@ function useScrollMemo(bucket, selector, ready) {
                 '--dn-reader-line': String(reader.line || 1.85),
               },
             },
-            h(
-              'div',
-              { className: 'cb-empty' },
-              h('div', { className: 'cb-empty-icon' }, h(BoardIcon, { name: 'pen', className: 'wb-ic-lg' })),
-              h('h2', { className: 'cb-empty-title' }, props.hasDrafts ? t('copyPickFirst') : t('copyEmptyList')),
-              h('div', { className: 'cb-empty-sub' }, props.hasDrafts ? t('copyPickFirstSub') : t('copyEmptyDirSub')),
-              h(
-                'button',
-                { type: 'button', className: 'cb-empty-btn', onClick: props.onCreate },
-                t('copyNewDraft'),
-              ),
-              Array.isArray(props.recent) && props.recent.length > 0
-                ? h(
+            (() => {
+              const st = props.stats || { files: 0, dirs: 0, lastUpdated: '暂无', lastName: '' }
+              return h(
+                'div',
+                { className: 'vp-empty vp-launchpad cb-empty' },
+                h(
                   'div',
-                  { className: 'vp-recent cb-recent' },
+                  { className: 'vp-empty-hd' },
                   h(
                     'div',
-                    { className: 'vp-recent-head' },
-                    h('span', null, t('vaultRecent')),
-                    h('span', { className: 'vp-recent-line' }),
+                    { className: 'vp-empty-hd-l' },
+                    h('h2', { className: 'vp-empty-title' }, '文案区 · 创作启动台'),
+                    h('div', { className: 'vp-empty-sub' }, props.hasDrafts ? t('copyPickFirstSub') : t('copyEmptyDirSub')),
                   ),
-                  props.recent.map((item) => h(
-                    'button',
-                    {
-                      key: item.path,
-                      type: 'button',
-                      className: 'vp-recent-item',
-                      onClick: () => { if (typeof props.onOpenRecent === 'function') props.onOpenRecent(item) },
-                      title: item.path,
-                    },
-                    h('span', { className: 'vp-recent-ic' }, h(BoardIcon, { name: 'fileText', className: 'wb-ic' })),
-                    h('span', { className: 'vp-recent-name' }, item.name),
-                    h('span', { className: 'vp-recent-path' }, dirOf(item.path)),
-                    h('span', { className: 'vp-recent-time' }, relTime(item.at)),
-                  )),
-                )
-                : null,
-            ),
+                  h(
+                    'div',
+                    { className: 'vp-empty-acts' },
+                    h(
+                      'button',
+                      { type: 'button', className: 'vp-lp-btn is-primary', onClick: props.onCreate },
+                      h(BoardIcon, { name: 'plus', className: 'wb-ic-sm' }),
+                      h('span', null, t('copyNewDraft')),
+                    ),
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'vp-stats-sec' },
+                  h('div', { className: 'vp-sec-label' }, '文案库概览'),
+                  h(
+                    'div',
+                    { className: 'vp-stats-grid' },
+                    h(
+                      'div',
+                      { className: 'vp-stat-card' },
+                      h('div', { className: 'vp-stat-k' }, '总稿件数'),
+                      h('div', { className: 'vp-stat-v' }, String(st.files)),
+                      h('div', { className: 'vp-stat-d' }, '当前文案区所有稿件'),
+                    ),
+                    h(
+                      'div',
+                      { className: 'vp-stat-card' },
+                      h('div', { className: 'vp-stat-k' }, '分类目录'),
+                      h('div', { className: 'vp-stat-v' }, String(st.dirs)),
+                      h('div', { className: 'vp-stat-d' }, '分组与专题文件夹'),
+                    ),
+                    h(
+                      'div',
+                      { className: 'vp-stat-card' },
+                      h('div', { className: 'vp-stat-k' }, '最近更新'),
+                      h('div', { className: 'vp-stat-v is-sm' }, st.lastUpdated),
+                      h('div', { className: 'vp-stat-d' }, st.lastName || '从左侧选择或新建稿件'),
+                    ),
+                  ),
+                ),
+                Array.isArray(props.recent) && props.recent.length > 0
+                  ? h(
+                    'div',
+                    { className: 'vp-recent cb-recent' },
+                    h(
+                      'div',
+                      { className: 'vp-recent-head' },
+                      h('span', null, t('vaultRecent')),
+                      h('span', { className: 'vp-recent-line' }),
+                    ),
+                    props.recent.map((item) => h(
+                      'button',
+                      {
+                        key: item.path,
+                        type: 'button',
+                        className: 'vp-recent-item',
+                        onClick: () => { if (typeof props.onOpenRecent === 'function') props.onOpenRecent(item) },
+                        title: item.path,
+                      },
+                      h('span', { className: 'vp-recent-ic' }, h(BoardIcon, { name: 'fileText', className: 'wb-ic' })),
+                      h('span', { className: 'vp-recent-name' }, item.name),
+                      h('span', { className: 'vp-recent-path' }, dirOf(item.path)),
+                      h('span', { className: 'vp-recent-time' }, relTime(item.at)),
+                    )),
+                  )
+                  : null,
+              )
+            })(),
           )
         }
 
@@ -13176,6 +13373,30 @@ function useScrollMemo(bucket, selector, ready) {
             onCopyMp: () => void copyMp(),
             onCreate: () => void createDraft(),
             hasDrafts: docs.length > 0 || copyFlatten().length > 0,
+            stats: (() => {
+              let files = 0
+              let dirs = 0
+              const walk = (nodes) => {
+                if (!Array.isArray(nodes)) return
+                for (const nd of nodes) {
+                  if (!nd) continue
+                  if (nd.kind === 'dir' || nd.type === 'dir' || Array.isArray(nd.children)) {
+                    dirs += 1
+                    walk(nd.children)
+                  } else {
+                    files += 1
+                  }
+                }
+              }
+              walk(copyTree)
+              if (files === 0 && docs.length > 0) files = docs.length
+              return {
+                files,
+                dirs,
+                lastUpdated: copyRecent.length > 0 && copyRecent[0] && copyRecent[0].at ? relTime(copyRecent[0].at) : '暂无',
+                lastName: copyRecent.length > 0 && copyRecent[0] ? copyRecent[0].name : '',
+              }
+            })(),
             recent: copyRecent,
             onOpenRecent: (item) => { if (item && typeof item.path === 'string' && item.path !== '') void pick(item.path) },
             /* ReaderBar 的三个回调（2026-11-18） */
@@ -13296,6 +13517,7 @@ function useScrollMemo(bucket, selector, ready) {
               }).catch(() => {})
             },
             /* 右栏上半区：当前稿件的标题大纲（点条目滚到那一段） */
+            outlineCount: outlineItems.filter((item) => item.kind !== 'vol').length,
             outline: (ctx) => h(BoardOutline, {
               t,
               titleKey: 'tocPanel',
@@ -16203,6 +16425,7 @@ function useScrollMemo(bucket, selector, ready) {
               }).catch(() => {})
             },
             /* 右栏上半区：当前正文的标题目录（点一条滚到那一行） */
+            outlineCount: outlineItems.filter((item) => item.kind !== 'vol').length,
             outline: (ctx) => h(BoardOutline, {
               t,
               titleKey: 'tocPanel',
@@ -19712,6 +19935,848 @@ body.dsh-resizing-y * {
 [data-color="5"], [data-route-color="5"] { --smap-c: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); }
 @media (prefers-reduced-motion: reduce) { .wbg-smap-edge.is-focus .wbg-smap-path { animation: none; } }
 
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   墨枢 Studio (v4) — Tonal Elevation Dual-Mode Skin (.wb-root[data-skin="moshu"])
+   自动跟随 DSH 亮/暗主题；切换为 data-skin="native" 可一键还原 DSH 原生视觉。
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.wb-root[data-skin="moshu"] {
+  --ms-bg: #FFF8F6;
+  --ms-surface: #FFF8F6;
+  --ms-surf-lowest: #FFFFFF;
+  --ms-surf-low: #FFF1EC;
+  --ms-surf: #FCEAE4;
+  --ms-surf-high: #F6E4DF;
+  --ms-surf-highest: #F1DFD9;
+  --ms-primary: #9A4522;
+  --ms-on-primary: #FFFFFF;
+  --ms-primary-container: #E07B53;
+  --ms-on-primary-container: #581A00;
+  --ms-secondary: #815342;
+  --ms-secondary-container: #FEC1AB;
+  --ms-on-secondary-container: #7A4D3C;
+  --ms-tertiary: #006A66;
+  --ms-on-tertiary: #FFFFFF;
+  --ms-error: #BA1A1A;
+  --ms-error-container: #FFDAD6;
+  --ms-on-error-container: #93000A;
+  --ms-on-surface: #231A16;
+  --ms-on-surface-variant: #55433C;
+  --ms-outline: #88726B;
+  --ms-outline-variant: #DBC1B8;
+
+  /* 映射插件内部变量，让阅读器、编辑器、右键菜单、弹层与回收站自动融入墨枢暖色体系 */
+  --dsw-alias-bg-base: var(--ms-bg);
+  --dsw-alias-bg-layer-1: var(--ms-surf-lowest);
+  --dsw-alias-bg-layer-2: var(--ms-surf-low);
+  --dsw-alias-bg-module-platform: var(--ms-surf-low);
+  --dsw-alias-bg-hover: var(--ms-surf-high);
+  --dsw-alias-bg-active: var(--ms-surf-highest);
+  --dsw-alias-label-primary: var(--ms-on-surface);
+  --dsw-alias-label-secondary: var(--ms-on-surface-variant);
+  --dsw-alias-label-tertiary: var(--ms-outline);
+  --dsw-alias-border-l1: color-mix(in srgb, var(--ms-outline-variant) 42%, transparent);
+  --dsw-alias-border-l2: color-mix(in srgb, var(--ms-outline-variant) 30%, transparent);
+  --dsw-alias-brand-primary: var(--ms-primary);
+
+  background: var(--ms-bg);
+  color: var(--ms-on-surface);
+  font-feature-settings: "tnum" 1;
+}
+
+body[data-ds-dark-theme] .wb-root[data-skin="moshu"],
+html.dark .wb-root[data-skin="moshu"],
+[data-theme="dark"] .wb-root[data-skin="moshu"] {
+  --ms-bg: #1A110E;
+  --ms-surface: #1A110E;
+  --ms-surf-lowest: #140C09;
+  --ms-surf-low: #231A16;
+  --ms-surf: #271E1A;
+  --ms-surf-high: #322824;
+  --ms-surf-highest: #3D322F;
+  --ms-primary: #FFB59A;
+  --ms-on-primary: #5A1B00;
+  --ms-primary-container: #E07B53;
+  --ms-on-primary-container: #581A00;
+  --ms-secondary: #F5B9A3;
+  --ms-secondary-container: #663C2C;
+  --ms-on-secondary-container: #E2A893;
+  --ms-tertiary: #59D9D3;
+  --ms-on-tertiary: #003735;
+  --ms-error: #FFB4AB;
+  --ms-error-container: #93000A;
+  --ms-on-error-container: #FFDAD6;
+  --ms-on-surface: #F1DFD9;
+  --ms-on-surface-variant: #DBC1B8;
+  --ms-outline: #A38C83;
+  --ms-outline-variant: #55433C;
+}
+
+/* ── 顶栏统一按钮（原生 & 墨枢双皮肤可用） ── */
+.wb-console-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.22));
+  background: var(--dsw-alias-bg-layer-1, transparent);
+  color: var(--dsw-alias-label-primary, inherit);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.wb-console-btn:hover {
+  background: var(--dsw-alias-bg-hover, rgba(128, 128, 128, 0.12));
+}
+.wb-console-btn[data-active="true"] {
+  background: var(--dsw-alias-brand-primary, #4f7cff);
+  color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base));
+  border-color: transparent;
+}
+
+/* ── 墨枢顶栏 ── */
+.wb-root[data-skin="moshu"] .wb-header {
+  background: var(--ms-surf-low);
+  border-bottom: 1px solid color-mix(in srgb, var(--ms-outline-variant) 28%, transparent);
+  height: 48px;
+  min-height: 48px;
+  padding: 0 14px;
+  gap: 8px;
+}
+.wb-root[data-skin="moshu"] .wb-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--ms-surf-lowest);
+  border: none;
+}
+.wb-root[data-skin="moshu"] .wb-sw {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  min-width: auto;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--ms-on-surface-variant);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background 140ms ease, color 140ms ease;
+}
+.wb-root[data-skin="moshu"] .wb-sw svg {
+  width: 15px;
+  height: 15px;
+}
+.wb-root[data-skin="moshu"] .wb-sw .wb-sw-label {
+  font-size: 12.5px;
+  line-height: 1;
+}
+.wb-root[data-skin="moshu"] .wb-sw:hover {
+  background: var(--ms-surf);
+  color: var(--ms-on-surface);
+}
+.wb-root[data-skin="moshu"] .wb-sw[data-active="true"] {
+  background: var(--ms-surf-high);
+  color: var(--ms-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.wb-root[data-skin="moshu"] .wb-console-btn {
+  background: var(--ms-surf-high);
+  color: var(--ms-on-surface);
+  border: none;
+  border-radius: 8px;
+  height: 30px;
+  padding: 0 12px;
+  font-weight: 500;
+}
+.wb-root[data-skin="moshu"] .wb-console-btn:hover {
+  background: var(--ms-surf-highest);
+}
+.wb-root[data-skin="moshu"] .wb-console-btn[data-active="true"] {
+  background: var(--ms-primary-container);
+  color: var(--ms-on-primary-container);
+  font-weight: 600;
+}
+.wb-root[data-skin="moshu"] .wb-ws-btn,
+.wb-root[data-skin="moshu"] .wb-iconbtn {
+  background: transparent;
+  border: none;
+  color: var(--ms-on-surface-variant);
+  border-radius: 8px;
+}
+.wb-root[data-skin="moshu"] .wb-ws-btn {
+  background: var(--ms-surf-high);
+  color: var(--ms-on-surface);
+  padding: 0 10px;
+  height: 30px;
+}
+.wb-root[data-skin="moshu"] .wb-ws-btn:hover,
+.wb-root[data-skin="moshu"] .wb-iconbtn:hover {
+  background: var(--ms-surf-highest);
+  color: var(--ms-on-surface);
+}
+.wb-root[data-skin="moshu"] .wb-iconbtn[data-active="true"] {
+  background: var(--ms-secondary-container);
+  color: var(--ms-on-secondary-container);
+}
+.wb-root[data-skin="moshu"] .wb-skin-btn[data-active="true"] {
+  background: transparent;
+  color: var(--ms-primary);
+}
+.wb-root[data-skin="moshu"] .wb-hsep {
+  background: color-mix(in srgb, var(--ms-outline-variant) 45%, transparent);
+}
+
+/* ── 左侧导航栏（素材区 / 文案区 / 写作区） ── */
+.wb-root[data-skin="moshu"] .dn-side,
+.wb-root[data-skin="moshu"] .cb-list,
+.wb-root[data-skin="moshu"] .wbg-list {
+  background: var(--ms-surf-low);
+  border-right: 1px solid color-mix(in srgb, var(--ms-outline-variant) 22%, transparent);
+}
+.wb-root[data-skin="moshu"] .dn-search-in,
+.wb-root[data-skin="moshu"] .cb-search-in,
+.wb-root[data-skin="moshu"] .wbg-search-in,
+.wb-root[data-skin="moshu"] .dn-side input[type="search"],
+.wb-root[data-skin="moshu"] .cb-list input[type="search"],
+.wb-root[data-skin="moshu"] .wbg-list input[type="search"] {
+  background: var(--ms-surf-high);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--ms-on-surface);
+}
+.wb-root[data-skin="moshu"] .dn-side input[type="search"]:focus,
+.wb-root[data-skin="moshu"] .cb-list input[type="search"]:focus,
+.wb-root[data-skin="moshu"] .wbg-list input[type="search"]:focus {
+  border-color: color-mix(in srgb, var(--ms-primary) 55%, transparent);
+  background: var(--ms-surf-lowest);
+}
+.wb-root[data-skin="moshu"] .dn-row.is-dir,
+.wb-root[data-skin="moshu"] .ct-row.is-dir,
+.wb-root[data-skin="moshu"] .wbg-proj-h,
+.wb-root[data-skin="moshu"] .wbg-sec-h {
+  background: var(--ms-surf);
+  border-radius: 8px;
+  color: var(--ms-on-surface);
+}
+.wb-root[data-skin="moshu"] .dn-row:hover,
+.wb-root[data-skin="moshu"] .ct-row:hover,
+.wb-root[data-skin="moshu"] .wbg-item:hover {
+  background: var(--ms-surf-high);
+  border-radius: 8px;
+}
+.wb-root[data-skin="moshu"] .dn-row[data-active="true"],
+.wb-root[data-skin="moshu"] .ct-row[data-active="true"],
+.wb-root[data-skin="moshu"] .wbg-item[data-active="true"] {
+  background: var(--ms-surf-highest);
+  color: var(--ms-primary);
+  border-radius: 8px;
+}
+
+/* ── 启动台空态（素材区 & 文案区 3 张概览卡 + 最近打开） ── */
+.vp-launchpad {
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+  max-width: 820px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 36px 32px !important;
+  gap: 28px !important;
+}
+.vp-empty-hd {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.vp-empty-hd-l {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.vp-launchpad .vp-empty-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.vp-launchpad .vp-empty-sub {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.78;
+}
+.vp-empty-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.vp-lp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.25));
+  background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, 0.08));
+  color: var(--dsw-alias-label-primary, inherit);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, transform 120ms ease;
+}
+.vp-lp-btn:hover {
+  background: var(--dsw-alias-bg-hover, rgba(128, 128, 128, 0.16));
+}
+.vp-lp-btn.is-primary {
+  background: var(--dsw-alias-brand-primary, #4f7cff);
+  color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base));
+  border-color: transparent;
+}
+.vp-stats-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.vp-sec-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  opacity: 0.72;
+}
+.vp-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 640px) {
+  .vp-stats-grid { grid-template-columns: 1fr; }
+}
+.vp-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, 0.06));
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.14));
+}
+.vp-stat-k {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, inherit);
+  opacity: 0.85;
+}
+.vp-stat-v {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.vp-stat-v.is-sm {
+  font-size: 20px;
+  padding-top: 4px;
+}
+.vp-stat-d {
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary, inherit);
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vp-launchpad .vp-recent {
+  width: 100%;
+  max-width: none;
+  margin-top: 0;
+}
+
+.wb-root[data-skin="moshu"] .vp-lp-btn {
+  background: var(--ms-surf-high);
+  color: var(--ms-on-surface);
+  border: none;
+}
+.wb-root[data-skin="moshu"] .vp-lp-btn:hover {
+  background: var(--ms-surf-highest);
+}
+.wb-root[data-skin="moshu"] .vp-lp-btn.is-primary {
+  background: var(--ms-primary-container);
+  color: var(--ms-on-primary-container);
+  font-weight: 600;
+}
+.wb-root[data-skin="moshu"] .vp-lp-btn.is-primary:hover {
+  filter: brightness(1.06);
+}
+.wb-root[data-skin="moshu"] .vp-stat-card {
+  background: var(--ms-surf);
+  border: none;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ms-on-surface) 4%, transparent);
+}
+.wb-root[data-skin="moshu"] .vp-stat-v {
+  color: var(--ms-primary);
+}
+.wb-root[data-skin="moshu"] .vp-recent-item {
+  background: var(--ms-surf);
+  border: none;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 6px;
+}
+.wb-root[data-skin="moshu"] .vp-recent-item:hover {
+  background: var(--ms-surf-high);
+}
+.wb-root[data-skin="moshu"] .vp-recent-ic {
+  color: var(--ms-primary);
+}
+
+/* ── 中央编辑区 & 回收站 ── */
+.wb-root[data-skin="moshu"] .dn-main,
+.wb-root[data-skin="moshu"] .cb-doc,
+.wb-root[data-skin="moshu"] .wbg-doc,
+.wb-root[data-skin="moshu"] .wb-trash {
+  background: var(--ms-surface);
+}
+.wb-root[data-skin="moshu"] .dn-reader::before {
+  background: var(--ms-surface);
+}
+.wb-root[data-skin="moshu"] .dn-btn-primary {
+  background: var(--ms-primary-container);
+  color: var(--ms-on-primary-container);
+  border-color: transparent;
+  font-weight: 600;
+}
+.wb-root[data-skin="moshu"] .dn-btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+/* ── 右侧助手栏 & 目录开关 ── */
+.cb-toc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.22));
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, inherit);
+  font-size: 11.5px;
+  cursor: pointer;
+  margin-left: auto;
+  flex-shrink: 0;
+  transition: background 140ms ease, color 140ms ease;
+}
+.cb-toc-btn:hover {
+  background: var(--dsw-alias-bg-hover, rgba(128, 128, 128, 0.12));
+  color: var(--dsw-alias-label-primary, inherit);
+}
+.cb-toc-btn[data-active="true"] {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 16%, transparent);
+  color: var(--dsw-alias-brand-primary, #4f7cff);
+  border-color: transparent;
+}
+.cb-toc-cnt {
+  font-size: 10.5px;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-root[data-skin="moshu"] .cb-aside {
+  background: var(--ms-surf-low);
+  border-left: 1px solid color-mix(in srgb, var(--ms-outline-variant) 22%, transparent);
+}
+.wb-root[data-skin="moshu"] .cb-aside-h {
+  background: var(--ms-surf);
+  border-bottom: 1px solid color-mix(in srgb, var(--ms-outline-variant) 20%, transparent);
+  min-height: 42px;
+  padding: 0 12px;
+}
+.wb-root[data-skin="moshu"] .cb-aside-ic {
+  color: var(--ms-primary);
+}
+.wb-root[data-skin="moshu"] .cb-status {
+  background: color-mix(in srgb, var(--ms-tertiary) 16%, transparent);
+  color: var(--ms-tertiary);
+  border: none;
+  border-radius: 9999px;
+  padding: 2px 8px;
+  font-weight: 500;
+}
+.wb-root[data-skin="moshu"] .cb-status-dot {
+  background: var(--ms-tertiary);
+}
+.wb-root[data-skin="moshu"] .cb-status-dot[data-running="true"] {
+  background: var(--ms-primary);
+}
+.wb-root[data-skin="moshu"] .cb-toc-btn {
+  background: var(--ms-surf-high);
+  color: var(--ms-on-surface-variant);
+  border: none;
+}
+.wb-root[data-skin="moshu"] .cb-toc-btn[data-active="true"] {
+  background: var(--ms-secondary-container);
+  color: var(--ms-on-secondary-container);
+}
+.wb-root[data-skin="moshu"] .cb-sess-trigger {
+  background: var(--ms-surf-high);
+  color: var(--ms-on-surface);
+  border: none;
+  border-radius: 6px;
+}
+.wb-root[data-skin="moshu"] .cb-outline {
+  background: var(--ms-surf-low);
+}
+.wb-root[data-skin="moshu"] .cb-outline-h {
+  background: var(--ms-surf);
+  border-bottom: 1px solid color-mix(in srgb, var(--ms-outline-variant) 18%, transparent);
+}
+.wb-root[data-skin="moshu"] .cb-outline-item[data-active="true"] {
+  background: var(--ms-surf-highest);
+  color: var(--ms-primary);
+  border-radius: 6px;
+}
+.wb-root[data-skin="moshu"] .cb-msg-user .cb-msg-text {
+  background: var(--ms-primary-container);
+  color: var(--ms-on-primary-container);
+  border: none;
+  border-radius: 12px 12px 4px 12px;
+}
+.wb-root[data-skin="moshu"] .cb-msg-ai .cb-msg-text {
+  background: var(--ms-surf);
+  color: var(--ms-on-surface);
+  border: none;
+  border-radius: 12px 12px 12px 4px;
+}
+.wb-root[data-skin="moshu"] .cb-msg-act {
+  background: var(--ms-surf-high);
+  color: var(--ms-on-surface-variant);
+  border: none;
+  border-radius: 6px;
+}
+.wb-root[data-skin="moshu"] .cb-msg-act:hover:not(:disabled) {
+  background: var(--ms-surf-highest);
+  color: var(--ms-on-surface);
+}
+.wb-root[data-skin="moshu"] .cb-ctx-bar {
+  background: var(--ms-surf);
+  border: none;
+  border-radius: 8px;
+  margin: 0 10px 6px;
+  padding: 6px 10px;
+  color: var(--ms-on-surface-variant);
+}
+.wb-root[data-skin="moshu"] .cb-input {
+  background: var(--ms-surf-high);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 28%, transparent);
+  border-radius: 12px;
+  margin: 0 10px 10px;
+  padding: 8px 10px;
+}
+.wb-root[data-skin="moshu"] .cb-input:focus-within {
+  border-color: color-mix(in srgb, var(--ms-primary) 60%, transparent);
+}
+.wb-root[data-skin="moshu"] .cb-input-area {
+  background: transparent;
+  color: var(--ms-on-surface);
+}
+.wb-root[data-skin="moshu"] .cb-model-btn,
+.wb-root[data-skin="moshu"] .cb-ptool-btn,
+.wb-root[data-skin="moshu"] .cb-skill-btn {
+  background: var(--ms-surf-highest);
+  color: var(--ms-on-surface-variant);
+  border: none;
+  border-radius: 7px;
+}
+.wb-root[data-skin="moshu"] .cb-model-btn:hover,
+.wb-root[data-skin="moshu"] .cb-ptool-btn:hover:not(:disabled),
+.wb-root[data-skin="moshu"] .cb-skill-btn:hover:not(:disabled) {
+  color: var(--ms-primary);
+}
+.wb-root[data-skin="moshu"] .cb-send {
+  background: var(--ms-primary-container);
+  color: var(--ms-on-primary-container);
+  border: none;
+  border-radius: 8px;
+}
+.wb-root[data-skin="moshu"] .cb-send.cb-stop {
+  background: var(--ms-error-container);
+  color: var(--ms-on-error-container);
+}
+
+/* ── 控制台 2-Pane 技能检查器（原生 & 墨枢双皮肤可用） ── */
+.wbg-skills-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 980px) {
+  .wbg-skills-layout { grid-template-columns: 1fr; }
+}
+.wbg-skill-inspector {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, 0.06));
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.16));
+}
+.wbg-insp-k {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  opacity: 0.65;
+}
+.wbg-insp-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wbg-insp-name {
+  font-size: 16px;
+  font-weight: 700;
+  word-break: break-all;
+}
+.wbg-insp-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 16%, transparent);
+  color: var(--dsw-alias-brand-primary, #4f7cff);
+  flex-shrink: 0;
+}
+.wbg-insp-desc {
+  font-size: 12.5px;
+  line-height: 1.6;
+  opacity: 0.86;
+}
+.wbg-insp-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wbg-insp-sec-k {
+  font-size: 11.5px;
+  font-weight: 600;
+  opacity: 0.7;
+}
+.wbg-insp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wbg-insp-path {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1, rgba(0, 0, 0, 0.1));
+  font-size: 11.5px;
+  word-break: break-all;
+}
+.wbg-insp-foot {
+  display: flex;
+  gap: 8px;
+  padding-top: 6px;
+}
+.wbg-insp-btn {
+  flex: 1;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.25));
+  background: var(--dsw-alias-bg-layer-1, transparent);
+  color: var(--dsw-alias-label-primary, inherit);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.wbg-insp-btn:hover {
+  background: var(--dsw-alias-bg-hover, rgba(128, 128, 128, 0.14));
+}
+.wbg-insp-btn.is-danger {
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+  border-color: rgba(229, 72, 77, 0.3);
+}
+.wbg-dskill-card[data-selected="true"] {
+  outline: 2px solid var(--dsw-alias-brand-primary, #4f7cff);
+  outline-offset: -1px;
+}
+
+/* ── 墨枢创作控制台（运行概览 / Agent 配置 / 技能管理） ── */
+.wb-root[data-skin="moshu"] .wbg-console {
+  background: var(--ms-bg);
+}
+.wb-root[data-skin="moshu"] .wbg-console-topbar {
+  background: var(--ms-surf-low);
+  border-bottom: 1px solid color-mix(in srgb, var(--ms-outline-variant) 22%, transparent);
+  padding: 10px 18px;
+}
+.wb-root[data-skin="moshu"] .wbg-console-top-title {
+  color: var(--ms-on-surface);
+  font-weight: 700;
+}
+.wb-root[data-skin="moshu"] .wbg-console-seg {
+  background: var(--ms-surf-lowest);
+  border: none;
+  border-radius: 10px;
+  padding: 3px;
+}
+.wb-root[data-skin="moshu"] .wbg-console-seg-btn {
+  border-radius: 7px;
+  color: var(--ms-on-surface-variant);
+}
+.wb-root[data-skin="moshu"] .wbg-console-seg-btn.is-active {
+  background: var(--ms-surf-high);
+  color: var(--ms-primary);
+  font-weight: 600;
+}
+.wb-root[data-skin="moshu"] .wbg-cpill {
+  background: color-mix(in srgb, var(--ms-tertiary) 16%, transparent);
+  color: var(--ms-tertiary);
+  border: none;
+  border-radius: 9999px;
+}
+.wb-root[data-skin="moshu"] .wbg-cpill.is-run {
+  background: color-mix(in srgb, var(--ms-primary) 18%, transparent);
+  color: var(--ms-primary);
+}
+.wb-root[data-skin="moshu"] .wbg-console-back,
+.wb-root[data-skin="moshu"] .wbg-crefresh,
+.wb-root[data-skin="moshu"] .wbg-import-btn {
+  background: var(--ms-surf-high);
+  color: var(--ms-on-surface);
+  border: none;
+  border-radius: 8px;
+}
+.wb-root[data-skin="moshu"] .wbg-console-back:hover,
+.wb-root[data-skin="moshu"] .wbg-crefresh:hover,
+.wb-root[data-skin="moshu"] .wbg-import-btn:hover {
+  background: var(--ms-surf-highest);
+}
+.wb-root[data-skin="moshu"] .wbg-exp-list {
+  background: var(--ms-surf-low);
+  border: none;
+  border-radius: 12px;
+}
+.wb-root[data-skin="moshu"] .wbg-exp-item {
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+}
+.wb-root[data-skin="moshu"] .wbg-exp-item:hover {
+  background: var(--ms-surf-high);
+}
+.wb-root[data-skin="moshu"] .wbg-exp-item[data-active="true"] {
+  background: var(--ms-surf-highest);
+  color: var(--ms-primary);
+}
+.wb-root[data-skin="moshu"] .wbg-exp-kind.is-lead {
+  background: var(--ms-secondary-container);
+  color: var(--ms-on-secondary-container);
+}
+.wb-root[data-skin="moshu"] .wbg-exp-detail {
+  background: var(--ms-surf);
+  border: none;
+  border-radius: 12px;
+}
+.wb-root[data-skin="moshu"] .wbg-exp-sec {
+  background: transparent;
+  border: none;
+}
+.wb-root[data-skin="moshu"] .wbg-exp-input,
+.wb-root[data-skin="moshu"] .wbg-exp-textarea,
+.wb-root[data-skin="moshu"] .wbg-exp-path {
+  background: var(--ms-surf-lowest);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--ms-on-surface);
+}
+.wb-root[data-skin="moshu"] .wbg-exp-input:focus,
+.wb-root[data-skin="moshu"] .wbg-exp-textarea:focus {
+  border-color: color-mix(in srgb, var(--ms-primary) 55%, transparent);
+}
+.wb-root[data-skin="moshu"] .wbg-exp-tool-mini {
+  background: var(--ms-surf-high);
+  color: var(--ms-on-surface-variant);
+  border: none;
+  border-radius: 8px;
+}
+.wb-root[data-skin="moshu"] .wbg-exp-tool-mini.is-on {
+  background: var(--ms-secondary-container);
+  color: var(--ms-on-secondary-container);
+  font-weight: 600;
+}
+.wb-root[data-skin="moshu"] .wbg-skill-card {
+  background: var(--ms-surf-lowest);
+  border: none;
+  border-radius: 10px;
+}
+.wb-root[data-skin="moshu"] .wbg-skill-card.is-on {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ms-primary) 50%, transparent);
+}
+.wb-root[data-skin="moshu"] .wbg-cpanel,
+.wb-root[data-skin="moshu"] .wbg-step-card,
+.wb-root[data-skin="moshu"] .wbg-dskill-card,
+.wb-root[data-skin="moshu"] .wbg-skill-inspector {
+  background: var(--ms-surf);
+  border: none;
+  border-radius: 12px;
+}
+.wb-root[data-skin="moshu"] .wbg-dskill-card:hover {
+  background: var(--ms-surf-high);
+}
+.wb-root[data-skin="moshu"] .wbg-dskill-card[data-selected="true"] {
+  background: var(--ms-surf-highest);
+  outline: 2px solid var(--ms-primary);
+}
+.wb-root[data-skin="moshu"] .wbg-insp-badge {
+  background: var(--ms-secondary-container);
+  color: var(--ms-on-secondary-container);
+}
+.wb-root[data-skin="moshu"] .wbg-insp-path {
+  background: var(--ms-surf-lowest);
+  color: var(--ms-on-surface-variant);
+}
+.wb-root[data-skin="moshu"] .wbg-insp-btn {
+  background: var(--ms-surf-high);
+  color: var(--ms-on-surface);
+  border: none;
+}
+.wb-root[data-skin="moshu"] .wbg-insp-btn:hover {
+  background: var(--ms-surf-highest);
+}
+.wb-root[data-skin="moshu"] .wbg-insp-btn.is-danger {
+  background: var(--ms-error-container);
+  color: var(--ms-on-error-container);
+}
+.wb-root[data-skin="moshu"] .wbg-smap-pill {
+  background: var(--ms-surf-high);
+  color: var(--ms-on-surface-variant);
+  border: none;
+  border-radius: 9999px;
+}
+.wb-root[data-skin="moshu"] .wbg-smap-pill.is-active {
+  background: var(--ms-secondary-container);
+  color: var(--ms-on-secondary-container);
+}
 `
 
     const appliedContexts = typeof WeakSet === 'function' ? new WeakSet() : null
