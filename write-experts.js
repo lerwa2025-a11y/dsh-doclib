@@ -12,9 +12,9 @@
  *      · 子智能体的预设提示词与挂载技能保存在 dataDir()/write-experts.json，下轮派发即时生效。
  */
 import { readFileSync } from 'node:fs'
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, writeFile, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dataDir } from './store.js'
 import { shapeCatalog } from './skills-list.js'
@@ -681,4 +681,133 @@ export async function getWriteDispatchContext(boardInput = 'write', workshopSkil
     lines.push('- ' + sub.id + ' (' + sub.name + ' | 职责: ' + (sub.role || '无') + ' | 挂载技能: ' + sk + '): ' + fullPersona)
   }
   return lines.join('\n')
+}
+
+const BOARD_DISK_SKILL_DIRS = {
+  write: [
+    { scope: 'lead', rel: 'skills/write', label: '写作主控技能（预设注入）' },
+    { scope: 'subagent', rel: 'skills/write-agents', label: '写作子智能体技能' },
+  ],
+  copy: [
+    { scope: 'lead', rel: 'skills/copy', label: '文案主控技能（预设注入）' },
+    { scope: 'subagent', rel: 'skills/copy-agents', label: '文案子智能体技能' },
+  ],
+  vault: [
+    { scope: 'lead', rel: 'skills/vault', label: '素材主控技能（预设注入）' },
+    { scope: 'subagent', rel: 'skills/vault-agents', label: '素材子智能体技能' },
+  ],
+}
+
+/** 扫描指定板块在磁盘上的专属技能（三区严格隔离），并解析技能间路由关系与 references 清单。 */
+export async function listBoardDiskSkills(boardInput = 'write') {
+  const board = boardInput === 'copy' || boardInput === 'vault' ? boardInput : 'write'
+  const defs = BOARD_DISK_SKILL_DIRS[board]
+  const expertsRes = await listExperts(board, [])
+  const experts = Array.isArray(expertsRes && expertsRes.experts) ? expertsRes.experts : []
+  const items = []
+
+  for (const def of defs) {
+    const dirAbs = join(PLUGIN_ROOT, def.rel)
+    let entries = []
+    try {
+      entries = await readdir(dirAbs, { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const ent of entries) {
+      if (!ent.isDirectory() || ent.name.startsWith('.')) continue
+      const skillDirAbs = join(dirAbs, ent.name)
+      const mdPath = join(skillDirAbs, 'SKILL.md')
+      let content = ''
+      try {
+        content = await readFile(mdPath, 'utf8')
+      } catch {
+        continue
+      }
+      const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content)
+      let name = ent.name
+      let description = ''
+      if (fm) {
+        for (const line of fm[1].split(/\r?\n/)) {
+          const nm = /^\s*name\s*:\s*(.+)$/.exec(line)
+          if (nm) name = nm[1].trim().replace(/^['"]|['"]$/g, '')
+          const dm = /^\s*description\s*:\s*(.+)$/.exec(line)
+          if (dm) description = dm[1].trim().replace(/^['"]|['"]$/g, '')
+        }
+      }
+      let refFiles = []
+      try {
+        const refEntries = await readdir(join(skillDirAbs, 'references'), { withFileTypes: true })
+        refFiles = refEntries.filter((r) => r.isFile()).map((r) => r.name).sort()
+      } catch {}
+      const mountedOn = experts
+        .filter((e) => e && Array.isArray(e.skills) && e.skills.includes(name))
+        .map((e) => e.name || e.id)
+      items.push({
+        name,
+        dirName: ent.name,
+        scope: def.scope,
+        group: def.label,
+        relDir: def.rel + '/' + ent.name,
+        description,
+        content,
+        references: refFiles,
+        mountedOn,
+        routedSkills: [],
+      })
+    }
+  }
+
+  for (const it of items) {
+    const body = it.content || ''
+    const routed = []
+    for (const other of items) {
+      if (other.name === it.name) continue
+      const escaped = other.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const reRx = new RegExp('(^|[^a-zA-Z0-9_-])' + escaped + '([^a-zA-Z0-9_-]|$)')
+      if (reRx.test(body)) {
+        routed.push({
+          name: other.name,
+          scope: other.scope,
+          group: other.group,
+          description: other.description,
+        })
+      }
+    }
+    it.routedSkills = routed
+  }
+
+  return { board, skills: items }
+}
+
+/** 安全删除本区磁盘上的某个技能目录（严格校验只允许删除当前板块下的 skills/<board> 或 skills/<board>-agents 子目录）。 */
+export async function deleteBoardDiskSkill(boardInput = 'write', scopeInput = 'lead', dirNameInput = '') {
+  const board = boardInput === 'copy' || boardInput === 'vault' ? boardInput : 'write'
+  const dirName = String(dirNameInput || '').trim()
+  if (dirName === '' || dirName.includes('..') || dirName.includes('/') || dirName.includes('\\')) {
+    throw new Error('非法的技能目录名')
+  }
+  const defs = BOARD_DISK_SKILL_DIRS[board]
+  const def = defs.find((d) => d.scope === scopeInput)
+  if (!def) throw new Error('非法的技能作用域')
+  const baseDir = resolve(PLUGIN_ROOT, def.rel)
+  const targetDir = resolve(baseDir, dirName)
+  if (!targetDir.startsWith(baseDir + sep) && targetDir !== join(baseDir, dirName)) {
+    throw new Error('拒绝越界删除技能目录')
+  }
+  await rm(targetDir, { recursive: true, force: true })
+  try {
+    const allMeta = await readAllMeta()
+    const bm = allMeta && allMeta[board]
+    if (bm && bm.overrides) {
+      for (const ov of Object.values(bm.overrides)) {
+        if (!ov || typeof ov !== 'object') continue
+        for (const field of ['skills', 'disabledSkills', 'extraSkills']) {
+          if (Array.isArray(ov[field])) ov[field] = ov[field].filter((n) => n !== dirName)
+        }
+      }
+      await writeAllMeta(allMeta)
+    }
+  } catch {}
+  return { ok: true, board, scope: scopeInput, dirName }
 }

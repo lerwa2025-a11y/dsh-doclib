@@ -5313,6 +5313,17 @@ function useScrollMemo(bucket, selector, ready) {
               h('span', { className: fixedLib ? 'vp-tree-icon vp-tree-icon-lib' : 'vp-tree-icon vp-tree-icon-dir' }, h(BoardIcon, { name: libIconName, className: 'wb-ic' })),
               h('span', { className: 'vp-tree-name' }, node.name),
             ),
+            confirmDelete && selected !== null && selected.path === node.path
+              ? h('div', {
+                className: 'vp-inline-del',
+                style: { paddingLeft: `${18 + depth * 14}px` },
+                onClick: (e) => e.stopPropagation(),
+              },
+                h('span', { className: 'vp-inline-del-t' }, `${t('vaultDelete')}「${node.name}」（${t('vaultDeleteDirWarn')}）？`),
+                h('button', { type: 'button', className: 'vp-inline-del-go', onClick: () => void deleteSelected() }, t('vaultConfirmDelete')),
+                h('button', { type: 'button', className: 'vp-inline-del-x', onClick: () => setConfirmDelete(false) }, t('cancel')),
+              )
+              : null,
             isOpen
               ? [
                 createPending !== null && createPending.dir === node.path ? createRow(depth + 1) : null,
@@ -5345,7 +5356,7 @@ function useScrollMemo(bucket, selector, ready) {
             }),
           )
         }
-        return h(
+        const fileRowEl = h(
           'button',
           {
             type: 'button',
@@ -5362,6 +5373,20 @@ function useScrollMemo(bucket, selector, ready) {
           depth > 0 ? h('span', { className: 'vp-guides', style: { left: '12px', width: (depth * 14) + 'px' } }, Array.from({ length: depth }, (ignored, guideIndex) => h('i', { key: guideIndex, className: 'vp-guide' }))) : null,
           h('span', { className: 'vp-tree-icon' }, h(BoardIcon, { name: node.image ? 'image' : isMarkdown ? 'fileText' : isPlayablePath(node.path) ? (isAudioPath(node.path) ? 'music' : 'video') : 'file', className: 'wb-ic' })),
           h('span', { className: 'vp-tree-name' }, node.name),
+        )
+        const showFileDel = confirmDelete && selected !== null && selected.path === node.path
+        if (!showFileDel) return fileRowEl
+        return h(Fragment, { key: node.path },
+          fileRowEl,
+          h('div', {
+            className: 'vp-inline-del',
+            style: { paddingLeft: `${18 + depth * 14}px` },
+            onClick: (e) => e.stopPropagation(),
+          },
+            h('span', { className: 'vp-inline-del-t' }, `${t('vaultDelete')}「${node.name}」？`),
+            h('button', { type: 'button', className: 'vp-inline-del-go', onClick: () => void deleteSelected() }, t('vaultConfirmDelete')),
+            h('button', { type: 'button', className: 'vp-inline-del-x', onClick: () => setConfirmDelete(false) }, t('cancel')),
+          ),
         )
       }
 
@@ -5857,25 +5882,7 @@ function useScrollMemo(bucket, selector, ready) {
         error !== '' ? h('div', { className: 'vp-error vp-error-bar' }, error) : null,
         message !== '' ? h('div', { className: 'vp-message' }, message) : null,
 
-        confirmDelete && selected
-          ? h(
-              'div',
-              { className: 'vp-deletebar' },
-              h(
-                'span',
-                { className: 'vp-hint' },
-                selected.type === 'dir'
-                  ? `${t('vaultDelete')}：${selected.path}（${t('vaultDeleteDirWarn')}）→ .trash`
-                  : `${t('vaultDelete')}：${selected.path} → .trash`,
-              ),
-              h(
-                'span',
-                { className: 'dn-confirm' },
-                h('button', { type: 'button', className: 'dn-btn dn-danger', onClick: () => void deleteSelected() }, t('vaultConfirmDelete')),
-                h('button', { type: 'button', className: 'dn-btn', onClick: () => setConfirmDelete(false) }, t('cancel')),
-              ),
-            )
-          : null,
+
         moveOpen && selected
           ? h(
               Fragment,
@@ -8715,6 +8722,33 @@ function useScrollMemo(bucket, selector, ready) {
       const [eventFilter, setEventFilter] = useState('all')
       const [eventsExpanded, setEventsExpanded] = useState(false)
       const [expertsData, setExpertsData] = useState({ experts: [], availableSkills: [], globalSkills: [], availableTools: [], restartPending: false })
+      const [diskSkills, setDiskSkills] = useState([])
+      const [diskSkillsLoading, setDiskSkillsLoading] = useState(false)
+      const [diskPreview, setDiskPreview] = useState(null)
+      const loadDiskSkills = async () => {
+        setDiskSkillsLoading(true)
+        try {
+          const res = await vaultApiGet('/studio-board-skills?board=' + encodeURIComponent(boardKey))
+          setDiskSkills(res && Array.isArray(res.skills) ? res.skills : [])
+        } catch {
+          setDiskSkills([])
+        } finally {
+          setDiskSkillsLoading(false)
+        }
+      }
+      const doDeleteDiskSkill = async (sk) => {
+        if (!sk) return
+        const ok = await confirmDialog('确定从磁盘永久删除本区技能「' + sk.name + '」吗？\n路径：' + sk.relDir + '\n（只影响当前板块，删除后将自动从本区 Agent 挂载清单移除）', { danger: true })
+        if (!ok) return
+        try {
+          await vaultApiPost('/studio-board-skill-delete', { board: boardKey, scope: sk.scope, dirName: sk.dirName })
+          if (diskPreview && diskPreview.relDir === sk.relDir) setDiskPreview(null)
+          await Promise.all([loadDiskSkills(), loadExperts()])
+          if (typeof props.flash === 'function') props.flash('已删除本区技能「' + sk.name + '」')
+        } catch (err) {
+          if (typeof props.flash === 'function') props.flash('删除失败：' + messageOf(err))
+        }
+      }
       const [activeExpertId, setActiveExpertId] = useState('lead')
       const [expertDraft, setExpertDraft] = useState(null)
       const [expertSaving, setExpertSaving] = useState(false)
@@ -9340,6 +9374,16 @@ function useScrollMemo(bucket, selector, ready) {
                   void loadExperts()
                 },
               }, 'Agent 配置'),
+              h('button', {
+                type: 'button',
+                role: 'tab',
+                'aria-selected': view === 'skills' ? 'true' : 'false',
+                className: view === 'skills' ? 'wbg-console-seg-btn is-active' : 'wbg-console-seg-btn',
+                onClick: () => {
+                  setView('skills')
+                  void loadDiskSkills()
+                },
+              }, '技能管理'),
             ),
             showProjects && projects.length > 0
               ? h('select', {
@@ -9366,7 +9410,91 @@ function useScrollMemo(bucket, selector, ready) {
           : null,
         view === 'experts'
           ? renderExpertsPanel()
-          : h(Fragment, null,
+          : view === 'skills'
+            ? (() => {
+              const groups = []
+              const byGroup = new Map()
+              for (const sk of diskSkills) {
+                const g = sk.group || '本区技能'
+                if (!byGroup.has(g)) { const arr = []; byGroup.set(g, arr); groups.push([g, arr]) }
+                byGroup.get(g).push(sk)
+              }
+              return h('div', { className: 'wbg-dskills' },
+                h('div', { className: 'wbg-dskills-bar' },
+                  h('div', { className: 'wbg-cpanel-hl' },
+                    h('strong', { className: 'wbg-cpanel-title' }, '本区磁盘技能（三区隔离）'),
+                    h('span', { className: 'wbg-cpanel-stat' }, '共扫描到 ' + diskSkills.length + ' 个技能'),
+                  ),
+                  h('button', {
+                    type: 'button',
+                    className: 'wbg-crefresh',
+                    disabled: diskSkillsLoading,
+                    onClick: () => void loadDiskSkills(),
+                  }, diskSkillsLoading ? '扫描中…' : '重新扫描磁盘'),
+                ),
+                diskSkills.length === 0
+                  ? h('div', { className: 'wbg-cevents-empty' }, diskSkillsLoading ? '正在扫描本区技能目录…' : '当前板块磁盘上还没有任何专属技能目录。')
+                  : groups.map(([gName, arr]) => h('section', { key: gName, className: 'wbg-cpanel' },
+                    h('div', { className: 'wbg-cpanel-h' },
+                      h('div', { className: 'wbg-cpanel-title' }, gName),
+                      h('span', { className: 'wbg-cpanel-stat' }, arr.length + ' 项'),
+                    ),
+                    h('div', { className: 'wbg-dskills-grid' },
+                      arr.map((sk) => {
+                        const isPrev = diskPreview && diskPreview.relDir === sk.relDir
+                        return h('div', { key: sk.relDir, className: 'wbg-dskill-card' },
+                          h('div', { className: 'wbg-dskill-top' },
+                            h('strong', null, sk.name),
+                            h('code', { className: 'wbg-dskill-path' }, sk.relDir),
+                            h('div', { className: 'wbg-dskill-acts' },
+                              h('button', {
+                                type: 'button',
+                                className: isPrev ? 'wbg-skill-card-prev is-open' : 'wbg-skill-card-prev',
+                                onClick: () => setDiskPreview(isPrev ? null : sk),
+                              }, isPrev ? '收起' : '预览'),
+                              h('button', {
+                                type: 'button',
+                                className: 'wbg-dskill-del',
+                                onClick: () => void doDeleteDiskSkill(sk),
+                              }, '删除'),
+                            ),
+                          ),
+                          sk.description ? h('div', { className: 'wbg-dskill-desc' }, sk.description) : null,
+                          h('div', { className: 'wbg-dskill-meta' },
+                            sk.mountedOn && sk.mountedOn.length > 0
+                              ? h('span', { className: 'wbg-dskill-tag is-mounted' }, '已挂载：' + sk.mountedOn.join('、'))
+                              : h('span', { className: 'wbg-dskill-tag' }, '未挂载'),
+                            sk.references && sk.references.length > 0
+                              ? h('span', { className: 'wbg-dskill-tag' }, '参考资料 ' + sk.references.length + ' 份')
+                              : null,
+                          ),
+                          sk.routedSkills && sk.routedSkills.length > 0
+                            ? h('div', { className: 'wbg-dskill-routed' },
+                              h('span', { className: 'wbg-dskill-routed-k' }, '路由子技能 →'),
+                              sk.routedSkills.map((rs) => h('span', {
+                                key: rs.name,
+                                className: 'wbg-dskill-routed-chip',
+                                title: rs.description || rs.group || '',
+                              }, rs.name)),
+                            )
+                            : null,
+                        )
+                      }),
+                    ),
+                  )),
+                diskPreview
+                  ? h('div', { className: 'wbg-skill-preview' },
+                    h('div', { className: 'wbg-skill-preview-h' },
+                      h('strong', null, diskPreview.name),
+                      h('code', null, diskPreview.relDir + '/SKILL.md'),
+                      h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setDiskPreview(null) }, '关闭预览'),
+                    ),
+                    h('pre', { className: 'wbg-skill-preview-body' }, diskPreview.content || '（空）'),
+                  )
+                  : null,
+              )
+            })()
+            : h(Fragment, null,
             h('div', { className: 'wbg-console-grid' },
               h('section', { className: 'wbg-cpanel' },
                 h('div', { className: 'wbg-cpanel-h' },
@@ -12348,7 +12476,7 @@ function useScrollMemo(bucket, selector, ready) {
               await reload()
             } else {
               await vaultApiPost('/newfile', { path })
-              await vaultApiPost('/file', { path, content: '# ' + name + '\n\n' }, 'PUT')
+              await vaultApiPost('/file', { path, content: '' }, 'PUT')
               await reload()
               await pick(path)
             }
@@ -13157,7 +13285,8 @@ function useScrollMemo(bucket, selector, ready) {
                 onContextMenu: (event) => event.preventDefault(),
               },
               h('div', { className: 'vp-ctxmenu-h' }, nodeMenu.title),
-              h('button', {
+              !(nodeMenu.kind === 'setting-kind' && nodeMenu.settingRow && nodeMenu.settingRow.fixed === true)
+                ? h('button', {
                 type: 'button',
                 className: 'vp-ctxmenu-item',
                 onClick: () => {
@@ -13178,7 +13307,8 @@ function useScrollMemo(bucket, selector, ready) {
                   : nodeMenu.kind === 'chapter' ? 'writeRenameChapter'
                     : nodeMenu.kind === 'character' ? 'writeRenameCharacter'
                       : 'writeRenameSettingKind',
-              )),
+              ))
+                : null,
               /* 复制绝对路径（2026-11-22）：卷 / 章 / 设定分类 / 设定条目 都支持 */
               h('button', {
                 type: 'button',
@@ -13201,23 +13331,25 @@ function useScrollMemo(bucket, selector, ready) {
                   void openFolderAt(dir)
                 },
               }, t('vaultOpenFolder')),
-              h('button', {
-                type: 'button',
-                className: 'vp-ctxmenu-item vp-ctxmenu-danger',
-                onClick: () => {
-                  const menu = nodeMenu
-                  setNodeMenu(null)
-                  if (menu.kind === 'volume') {
-                    if (typeof props.onDeleteVolume === 'function') props.onDeleteVolume(menu.vi, menu.title)
-                  } else if (menu.kind === 'chapter') {
-                    if (typeof props.onDeleteChapter === 'function') props.onDeleteChapter(menu.vi, menu.ci, menu.title)
-                  } else if (menu.kind === 'setting-kind' && typeof props.onDeleteSettingKind === 'function') {
-                    props.onDeleteSettingKind(menu.settingKind)
-                  } else if (menu.kind === 'character' && typeof props.onDeleteCharacter === 'function') {
-                    props.onDeleteCharacter(menu.characterRow)
-                  }
-                },
-              }, t('vaultDelete')),
+              !(nodeMenu.kind === 'setting-kind' && nodeMenu.settingRow && nodeMenu.settingRow.fixed === true)
+                ? h('button', {
+                  type: 'button',
+                  className: 'vp-ctxmenu-item vp-ctxmenu-danger',
+                  onClick: () => {
+                    const menu = nodeMenu
+                    setNodeMenu(null)
+                    if (menu.kind === 'volume') {
+                      if (typeof props.onDeleteVolume === 'function') props.onDeleteVolume(menu.vi, menu.title)
+                    } else if (menu.kind === 'chapter') {
+                      if (typeof props.onDeleteChapter === 'function') props.onDeleteChapter(menu.vi, menu.ci, menu.title)
+                    } else if (menu.kind === 'setting-kind' && typeof props.onDeleteSettingKind === 'function') {
+                      props.onDeleteSettingKind(menu.settingKind)
+                    } else if (menu.kind === 'character' && typeof props.onDeleteCharacter === 'function') {
+                      props.onDeleteCharacter(menu.characterRow)
+                    }
+                  },
+                }, t('vaultDelete'))
+                : null,
             )
             : null,
           h(
@@ -13493,7 +13625,8 @@ function useScrollMemo(bucket, selector, ready) {
                     'div',
                     {
                       key: row.path,
-                      className: 'wbg-set wbg-set-sole',
+                      className: row.fixed === true ? 'wbg-set wbg-set-sole wbg-set-core' : 'wbg-set wbg-set-sole',
+                      'data-fixed': row.fixed === true ? 'true' : 'false',
                       'data-active': kindActive ? 'true' : 'false',
                       role: 'button',
                       tabIndex: 0,
@@ -13537,7 +13670,10 @@ function useScrollMemo(bucket, selector, ready) {
                           },
                           onBlur: () => props.editProj.commit(),
                         })
-                        : h('b', null, kind),
+                        : h(Fragment, null,
+                          h('b', null, kind),
+                          row.fixed === true ? h('span', { className: 'wbg-core-tag' }, '核心') : null,
+                        ),
                     ),
                     h('span', { className: 'wbg-set-w' }, row.words + ' ' + t('writeWordUnit')),
                   )
@@ -13646,7 +13782,10 @@ function useScrollMemo(bucket, selector, ready) {
                       },
                       onBlur: () => props.editProj.commit(),
                     })
-                    : h('b', null, row.title),
+                    : h(Fragment, null,
+                      h('b', null, row.title),
+                      row.role ? h('span', { className: 'wbg-role-tag', 'data-role': row.role }, row.role) : null,
+                    ),
                 ),
                 h('span', { className: row.camp !== '' ? 'wbg-set-w wbg-set-camp' : 'wbg-set-w' },
                   row.camp !== '' ? row.camp : row.words + ' ' + t('writeWordUnit'),
@@ -13733,11 +13872,28 @@ function useScrollMemo(bucket, selector, ready) {
                     },
                   },
                   file.title,
+                  props.isCharacterDoc && props.characterRole
+                    ? h('span', { className: 'wbg-role-tag wbg-role-tag-lg', 'data-role': props.characterRole }, props.characterRole)
+                    : null,
                 ),
             h(
               'div',
               { className: 'wbg-doc-meta' },
-            /* 2026-11-18：元数据与字数移到底部，这里只留「阅读 / 编辑」切换 */
+              props.isCharacterDoc
+                ? h('label', { className: 'wbg-role-picker' },
+                  h('span', { className: 'wbg-role-picker-k' }, '人物定位'),
+                  h('select', {
+                    className: 'wbg-role-select',
+                    value: props.characterRole || '',
+                    onChange: (event) => {
+                      if (typeof props.onChangeCharacterRole === 'function') props.onChangeCharacterRole(event.target.value)
+                    },
+                  },
+                    h('option', { value: '' }, '未设置'),
+                    ['主角', '重要配角', '配角', '反派', '路人'].map((r) => h('option', { key: r, value: r }, r)),
+                  ),
+                )
+                : null,
               h('span', { className: 'wbg-dn-spacer' }),
               /* 只读文件标一下（2026-11-23 大王要求） */
               file.readOnly === true ? h(ReadOnlyBadge, { t }) : null,
@@ -15303,6 +15459,40 @@ function useScrollMemo(bucket, selector, ready) {
             onReader: (cfg) => setReaderCfg(cfg),
             project,
             file,
+            isCharacterDoc: Boolean(file && typeof file.path === 'string' && file.path.includes('/人物/')),
+            characterRole: (() => {
+              if (!file || typeof file.path !== 'string' || !file.path.includes('/人物/')) return ''
+              const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(String(draft || ''))
+              if (m) {
+                for (const line of m[1].split(/\r?\n/)) {
+                  const rm = /^\s*定位\s*[:：]\s*(.*)$/.exec(line)
+                  if (rm) return rm[1].trim()
+                }
+              }
+              const list = project && Array.isArray(project.characters) ? project.characters : []
+              const found = list.find((c) => c && c.path === file.path)
+              return found && found.role ? found.role : ''
+            })(),
+            onChangeCharacterRole: async (nextRole) => {
+              if (!project || !file || typeof file.path !== 'string' || !file.path.includes('/人物/')) return
+              const charFile = file.path.split('/人物/')[1] || ''
+              if (!charFile) return
+              try {
+                const res = await vaultApiPost('/write-set-character-role', {
+                  path: project.path,
+                  name: charFile,
+                  role: nextRole,
+                })
+                if (res && typeof res.text === 'string') {
+                  setFile((cur) => (cur ? { ...cur, text: res.text, mtime: res.mtime || cur.mtime } : cur))
+                  setDraft(res.text)
+                }
+                await loadProject(project.path)
+                flash(nextRole ? ('已设为「' + nextRole + '」') : '已清空人物定位')
+              } catch (err) {
+                setError(messageOf(err))
+              }
+            },
             mode,
             dirty,
             saveState,
@@ -18055,6 +18245,44 @@ mark.df-hit[data-active="true"] {
 .wbg-console-seg-btn.is-active { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-brand-primary); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .14); }
 .wbg-console-back { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
 .wbg-console-back:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-hover); }
+/* 素材区就地删除确认条 */
+.vp-inline-del { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 5px 8px; margin: 2px 4px 4px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 45%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 10%, var(--dsw-alias-bg-layer-1)); font-size: 11.5px; }
+.vp-inline-del-t { flex: 1 1 auto; min-width: 0; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-inline-del-go { padding: 2px 8px; border: 1px solid var(--dsw-alias-state-error-primary, #e5484d); border-radius: 4px; background: var(--dsw-alias-state-error-primary, #e5484d); color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base)); font: inherit; font-size: 11px; cursor: pointer; }
+.vp-inline-del-x { padding: 2px 7px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; cursor: pointer; }
+.vp-inline-del-x:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
+/* 写作区核心固定设定（定位/大纲）区分色 */
+.wbg-set-core { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent); border-left: 2px solid var(--dsw-alias-brand-primary); }
+.wbg-set-core .wbg-set-ic { color: var(--dsw-alias-brand-primary); }
+.wbg-core-tag { margin-left: 5px; padding: 0 4px; border-radius: 4px; font-size: 10px; font-weight: 500; color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); vertical-align: middle; }
+/* 人物定位色标小标签与顶部下拉框 */
+.wbg-role-tag { display: inline-flex; align-items: center; margin-left: 5px; padding: 0 5px; height: 16px; border-radius: 4px; font-size: 10px; font-weight: 500; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); vertical-align: middle; }
+.wbg-role-tag-lg { height: 20px; padding: 0 7px; font-size: 11px; margin-left: 8px; }
+.wbg-role-tag[data-role='主角'] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); color: var(--dsw-alias-brand-primary); }
+.wbg-role-tag[data-role='重要配角'] { background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #30a46c) 15%, transparent); color: var(--dsw-alias-state-success-primary, #30a46c); }
+.wbg-role-tag[data-role='反派'] { background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 15%, transparent); color: var(--dsw-alias-state-error-primary, #e5484d); }
+.wbg-role-tag[data-role='配角'] { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f5a623) 14%, transparent); color: var(--dsw-alias-state-warn-primary, #f5a623); }
+.wbg-role-picker { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.wbg-role-picker-k { font-size: 11.5px; }
+.wbg-role-select { height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; }
+/* 控制台「技能管理」板块 */
+.wbg-dskills { display: flex; flex-direction: column; gap: 12px; }
+.wbg-dskills-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wbg-dskills-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.wbg-dskill-card { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1); display: flex; flex-direction: column; gap: 6px; }
+.wbg-dskill-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.wbg-dskill-top strong { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.wbg-dskill-path { font-size: 10.5px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.wbg-dskill-acts { display: flex; align-items: center; gap: 4px; flex: none; }
+.wbg-dskill-del { padding: 2px 7px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 45%, transparent); background: transparent; color: var(--dsw-alias-state-error-primary, #e5484d); font: inherit; font-size: 11px; cursor: pointer; }
+.wbg-dskill-del:hover { background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 14%, transparent); }
+.wbg-dskill-desc { font-size: 12px; color: var(--dsw-alias-label-secondary); line-height: 1.45; }
+.wbg-dskill-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.wbg-dskill-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); }
+.wbg-dskill-tag.is-mounted { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent); color: var(--dsw-alias-brand-primary); }
+.wbg-dskill-routed { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding-top: 4px; border-top: 1px dashed var(--dsw-alias-border-l1); }
+.wbg-dskill-routed-k { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.wbg-dskill-routed-chip { font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #30a46c) 12%, transparent); color: var(--dsw-alias-state-success-primary, #30a46c); }
 .wbg-exp-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px 1fr; gap: 14px; }
 @media (max-width: 820px) { .wbg-exp-wrap { grid-template-columns: 1fr; } }
 .wbg-exp-list { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; overflow: hidden; }

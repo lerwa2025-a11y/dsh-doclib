@@ -32,10 +32,11 @@ import {
   renameWriteChapter,
   renameWriteProject,
   renameWriteVolume,
+  setCharacterRole,
 } from './write-desk.js'
 import { readTail, waitReply } from './ai-edit.js'
 import { readHistory, readSubagentActivity } from './history.js'
-import { deleteExpert, importGlobalSkill, listExperts, removeImportedSkill, resolveWorkshopSkills, saveExpert } from './write-experts.js'
+import { deleteExpert, importGlobalSkill, deleteBoardDiskSkill, listBoardDiskSkills, listExperts, removeImportedSkill, resolveWorkshopSkills, saveExpert } from './write-experts.js'
 import { abortSession, awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, isSessionActivated, isSessionArchived, startArchiveWatcher, warmSession } from './studio-session.js'
 import { ensureLibraries, insideLibraries, listLibraries, requireInside, treeOf } from './libraries.js'
 import { MATERIAL_GROUPS, MATERIAL_NOTE_GROUP, ensureMaterialGroups, groupOfName, isMaterialGroupName, migrateMaterialGroups } from './material-groups.js'
@@ -669,6 +670,11 @@ export function apply(ctx) {
                 })
                 return
               }
+              if (route === '/write-set-character-role' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, await setCharacterRole(root, body && body.path, body && body.name, body && body.role))
+                return
+              }
               if (route === '/write-del-character' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
                 sendJson(res, 200, {
@@ -901,6 +907,15 @@ export function apply(ctx) {
               }
 
               /* 创作控制台：AGENT 配置（按板块隔离：write / copy / vault；三区均支持按需从全局导入技能） */
+              if (route === '/studio-board-skills' && req.method === 'GET') {
+                sendJson(res, 200, await listBoardDiskSkills(query.get('board') || 'write'))
+                return
+              }
+              if (route === '/studio-board-skill-delete' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, await deleteBoardDiskSkill(body && body.board, body && body.scope, body && body.dirName))
+                return
+              }
               if (route === '/studio-experts' || route === '/studio-experts-delete' || route === '/studio-experts-import' || route === '/studio-experts-unimport') {
                 const body = req.method === 'POST' ? JSON.parse(await readBody(req, BODY_LIMIT)) : null
                 const board = (body && typeof body.board === 'string' && body.board) || query.get('board') || 'write'

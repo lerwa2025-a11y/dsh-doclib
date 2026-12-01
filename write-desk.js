@@ -58,7 +58,7 @@ export const SETTING_DIR = '设定'
  * 所以设定\ 是平铺目录，一篇 .md 一类设定，没有分组、没有子目录。
  * 人物不在这里 —— 它已经是独立的左栏板块（见 CHARACTER_DIR）。
  */
-export const SETTING_DIRS = ['大纲', '情节线', '地图']
+export const SETTING_DIRS = ['定位', '大纲']
 
 /**
  * 老单文件分类名 → 新分类名的迁移映射（2026-11-24 改造时用）。
@@ -85,31 +85,27 @@ export const CHARACTER_DIR = '人物'
  * 不是必须保留的格式。用户全删掉也不会影响任何解析（设定文件是纯正文）。
  */
 const SETTING_TEMPLATES = {
+  定位: [
+    '## 题材类型',
+    '',
+    '## 目标字数',
+    '',
+    '## 读者与风格定位',
+    '',
+  ].join('\n'),
   大纲: [
-    '# 大纲',
-    '## 一句话故事',
-    '## 开端',
-    '## 发展',
-    '## 高潮',
-    '## 结尾',
-  ].join('\n'),
-  情节线: [
-    '# 情节线',
-    '## 主线',
-    '## 支线',
-    '## 时间顺序',
-  ].join('\n'),
-  地图: [
-    '# 地图',
-    '## 大区域',
-    '## 关键地点',
-    '## 距离与行程',
+    '## 一句话简介',
+    '',
+    '## 故事总纲',
+    '',
+    '## 分卷规划',
+    '',
   ].join('\n'),
 }
-/** 某个分类的初始模板：三个固定分类有，自建分类给一个空标题。 */
+/** 某个分类的初始模板：核心固定分类给结构骨架（不重复写 # 标题），自建分类给空白正文。 */
 function settingTemplateOf(kind) {
   const hit = SETTING_TEMPLATES[kind]
-  return typeof hit === 'string' ? hit : '# ' + kind + '\n\n'
+  return typeof hit === 'string' ? hit : ''
 }
 
 /** 分类文件名清洗：去掉 Windows 保留字符，空名报错。 */
@@ -141,12 +137,7 @@ function characterFileName(title) {
 async function ensureSettingFiles(base) {
   const settingRoot = join(base, SETTING_DIR)
   await mkdir(settingRoot, { recursive: true })
-  /*
-   * 只在「设定\ 里一篇 .md 都没有」时播种固定三篇。
-   * 否则用户删掉的固定分类会在每次读项目时被无脑补回来。
-   */
-  const rows = await listMd(settingRoot)
-  if (rows.length > 0) return
+  /* 核心固定设定（定位 / 大纲）不可删除；若在磁盘被误删，打开项目自动按模板补建（flag: wx 绝不覆盖已有内容）。 */
   for (const kind of SETTING_DIRS) {
     const target = join(settingRoot, kind + ".md")
     try {
@@ -349,6 +340,7 @@ async function listSettingEntries(dirAbsolute) {
       title: titleFromFile(item.name),
       words: countWords(text),
       camp: String(meta.阵营 === undefined ? '' : meta.阵营).trim(),
+      role: String(meta.定位 === undefined ? '' : meta.定位).trim(),
       size: info.size,
       mtime: info.mtimeMs,
     })
@@ -954,6 +946,7 @@ export async function readWriteProject(root, projectRel) {
     title: row.title,
     words: row.words,
     camp: row.camp,
+    role: row.role || '',
     path: `${rel}/${CHARACTER_DIR}/${row.name}`,
   }))
   const bodies = []
@@ -1302,6 +1295,7 @@ export async function renameSettingKind(root, projectRel, from, to) {
   await migrateIfNeeded(base)
   const fromName = settingKindName(from)
   const toName = settingKindName(to)
+  if (SETTING_DIRS.includes(fromName)) throw new Error('「' + fromName + '」为核心固定设定，不可更名')
   if (fromName === toName) return { ok: true, kind: toName }
   const settingRoot = join(base, SETTING_DIR)
   const srcPath = join(settingRoot, fromName + ".md")
@@ -1323,6 +1317,7 @@ export async function deleteSettingKind(root, projectRel, kind) {
   const base = await projectDir(root, projectRel)
   await migrateIfNeeded(base)
   const name = settingKindName(kind)
+  if (SETTING_DIRS.includes(name)) throw new Error('「' + name + '」为核心固定设定，不可删除')
   const rel = String(projectRel).replaceAll("\\", "/").replace(/^\/+|\/+$/g, "")
   const relative = rel + "/" + SETTING_DIR + "/" + name + ".md"
   try {
@@ -1346,7 +1341,11 @@ export async function deleteSettingKind(root, projectRel, kind) {
 
 /** 人物文件的初始模板：与老的设定模板「人物」一致，方便直接接着写。 */
 const CHARACTER_TEMPLATE = [
-  "# 人物",
+  "---",
+  "定位: ",
+  "阵营: ",
+  "---",
+  "",
   "## 简介",
   "## 社会身份",
   "## 人物关系",
@@ -1369,7 +1368,7 @@ export async function addCharacter(root, projectRel, title) {
   try {
     await stat(target)
   } catch {
-    await writeFile(target, CHARACTER_TEMPLATE.replace("# 人物", "# " + person), { encoding: "utf8", flag: "wx" })
+    await writeFile(target, CHARACTER_TEMPLATE, { encoding: "utf8", flag: "wx" })
   }
   return { ok: true, name: fileName, title: person, path: rel + "/" + CHARACTER_DIR + "/" + fileName }
 }
@@ -1412,4 +1411,43 @@ export async function deleteCharacter(root, projectRel, name) {
     }
   }
   return { ok: true, title: fileName.replace(/\.md$/i, "") }
+}
+
+/** 更新人物文档 front-matter 里的「定位」字段（主角 / 重要配角 / 配角 / 反派 / 路人 / 空）。 */
+export async function setCharacterRole(root, projectRel, nameInput, roleInput) {
+  const base = await projectDir(root, projectRel)
+  await migrateIfNeeded(base)
+  const dir = join(base, CHARACTER_DIR)
+  const fileName = /\.md$/i.test(String(nameInput || '')) ? String(nameInput).trim() : characterFileName(nameInput)
+  if (fileName.includes('..') || fileName.includes('/') || fileName.includes('\\')) throw new Error('非法人物文件名')
+  const target = join(dir, fileName)
+  let raw = ''
+  try {
+    raw = await readFile(target, 'utf8')
+  } catch {
+    throw new Error('人物不存在')
+  }
+  const role = String(roleInput === undefined || roleInput === null ? '' : roleInput).trim().slice(0, 24)
+  const normalized = raw.replace(/\r\n/g, '\n')
+  const fmMatch = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(normalized)
+  let next
+  if (fmMatch) {
+    const fmLines = fmMatch[1].split('\n')
+    let found = false
+    const updated = fmLines.map((line) => {
+      if (/^\s*定位\s*[:：]/.test(line)) {
+        found = true
+        return '定位: ' + role
+      }
+      return line
+    })
+    if (!found) updated.unshift('定位: ' + role)
+    const rest = normalized.slice(fmMatch[0].length)
+    next = '---\n' + updated.join('\n') + '\n---\n' + rest
+  } else {
+    next = '---\n定位: ' + role + '\n---\n\n' + normalized
+  }
+  await writeFile(target, next, 'utf8')
+  const info = await stat(target)
+  return { ok: true, role, text: next, mtime: info.mtimeMs }
 }
