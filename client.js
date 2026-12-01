@@ -3373,10 +3373,10 @@ function useScrollMemo(bucket, selector, ready) {
         return () => clearInterval(timer)
       }, [vaultConsoleOpen, vaultAssistStatus.sessionId, vaultAssistStatus.busy])
       const dispatchVault = (promptText) => {
-        if (!vaultAssistRef.current || typeof vaultAssistRef.current.send !== 'function') { setMessage('素材助手尚未就绪'); return }
-        if (vaultAssistRef.current.isBusy && vaultAssistRef.current.isBusy()) { setMessage('素材助手正在处理上一条任务，请稍候'); return }
-        setMessage('已派发给素材助手，可切回素材区查看回复')
-        void vaultAssistRef.current.send(promptText)
+        if (!vaultAssistRef.current || typeof vaultAssistRef.current.fill !== 'function') { setMessage('素材助手尚未就绪'); return }
+        setVaultConsoleOpen(false)
+        vaultAssistRef.current.fill(promptText)
+        flashMessage('已填入素材助手输入框，修改或补充后即可发送')
       }
       const [asideW, setAsideW] = useState(() => {
         try {
@@ -6100,11 +6100,10 @@ function useScrollMemo(bucket, selector, ready) {
           }),
           vaultConsoleOpen
             ? h(BoardConsole, {
-              actionRef: vaultAssistRef,
-              onStatusChange: setVaultAssistStatus,
               boardKey: 'vault',
               boardTitle: '素材控制台',
-              flowTitle: '素材处理流程',
+              flowTitle: '素材流程',
+              emptyFlowHint: '素材区不强套固定流程图，生图 / 整理笔记 / 浏览器搜集请直接使用助手输入框左下角的「专属工具」菜单。',
               backLabel: '切回素材库',
               showProjects: false,
               assistantStatus: vaultAssistStatus,
@@ -6113,26 +6112,7 @@ function useScrollMemo(bucket, selector, ready) {
               onDispatch: dispatchVault,
               onBackToEditor: () => setVaultConsoleOpen(false),
               flash: (msg) => setMessage(msg),
-              steps: [
-                {
-                  key: 'v1', num: '1', title: '网页与浏览器资料搜集', target: '落盘至 素材/笔记/',
-                  actions: [
-                    { label: '浏览器/联网搜集资料', prompt: '请调用浏览器或联网工具搜集资料，提炼重点后保存到「素材/笔记/」目录下。请先问我要查什么主题。' },
-                  ],
-                },
-                {
-                  key: 'v2', num: '2', title: '笔记归类与提炼', target: '整理 素材/笔记/',
-                  actions: [
-                    { label: '整理当前素材笔记', prompt: '请读取我当前选中的素材内容（或先列出 素材/笔记/ 目录），帮我提炼结构化要点并归档。' },
-                  ],
-                },
-                {
-                  key: 'v3', num: '3', title: '多模态素材生成', target: '素材/图片 · 视频 · 音频',
-                  actions: [
-                    { label: '生成配图到 素材/图片/', prompt: '请根据我接下来的描述生成配图，并保存到「素材/图片/」目录下。请先问我画面要求。' },
-                  ],
-                },
-              ],
+              steps: [],
             })
             : null,
           h(
@@ -6273,6 +6253,8 @@ function useScrollMemo(bucket, selector, ready) {
               t,
               ctx,
               root: typeof root === 'string' ? root : '',
+              actionRef: vaultAssistRef,
+              onStatusChange: setVaultAssistStatus,
               boardKey: 'vault',
               titleKey: 'vaultAssistant',
               placeholderKey: 'vaultAssistantInput',
@@ -8583,11 +8565,15 @@ function useScrollMemo(bucket, selector, ready) {
       const subagentData = props.subagentData || { lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] }
       const [view, setView] = useState('overview')
       const [eventFilter, setEventFilter] = useState('all')
-      const [expertsData, setExpertsData] = useState({ experts: [], availableSkills: [], availableTools: [], restartPending: false })
+      const [expertsData, setExpertsData] = useState({ experts: [], availableSkills: [], globalSkills: [], availableTools: [], restartPending: false })
       const [activeExpertId, setActiveExpertId] = useState('lead')
       const [expertDraft, setExpertDraft] = useState(null)
       const [expertSaving, setExpertSaving] = useState(false)
       const [previewSkill, setPreviewSkill] = useState(null)
+      const [globalOpen, setGlobalOpen] = useState(false)
+      const [globalQuery, setGlobalQuery] = useState('')
+      const [globalPreview, setGlobalPreview] = useState(null)
+      const [globalBusy, setGlobalBusy] = useState(false)
       const netCanvasRef = useRef(null)
       const leadNodeRef = useRef(null)
       const subNodeRefs = useRef({})
@@ -8601,6 +8587,7 @@ function useScrollMemo(bucket, selector, ready) {
           setExpertsData({
             experts: res.experts,
             availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : [],
+            globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : [],
             availableTools: Array.isArray(res.availableTools) ? res.availableTools : [],
             restartPending: res.restartPending === true,
           })
@@ -8683,6 +8670,7 @@ function useScrollMemo(bucket, selector, ready) {
       const renderExpertsPanel = () => {
         const list = expertsData.experts || []
         const avail = expertsData.availableSkills || []
+        const globalList = expertsData.globalSkills || []
         const availTools = expertsData.availableTools || []
         const cur = expertDraft || (list[0] ? {
           ...list[0],
@@ -8717,13 +8705,72 @@ function useScrollMemo(bucket, selector, ready) {
             isNew: true,
           })
         }
-        const toggleSkill = (skillName) => {
+        const toggleSkill = async (skillName) => {
           if (!cur) return
           const has = (cur.skills || []).includes(skillName)
+          const coreList = Array.isArray(cur.coreSkills) ? cur.coreSkills : []
+          if (has && coreList.includes(skillName)) {
+            const warnText = cur.kind === 'lead'
+              ? '「' + skillName + '」是当前主控的核心调度技能。\n取消挂载后主控将失去调度与验收规程，流程可能乱套。确定仍要取消挂载吗？'
+              : '「' + skillName + '」是该子智能体的核心角色技能。\n取消挂载后可能导致其丢失通讯协议或职责边界。确定仍要取消挂载吗？'
+            const ok = await confirmDialog(warnText, { danger: true, confirmLabel: '仍要取消挂载', cancelLabel: '保留挂载' })
+            if (!ok) return
+          }
           const nextSkills = has
             ? cur.skills.filter((s) => s !== skillName)
             : [...(cur.skills || []), skillName]
           setExpertDraft({ ...cur, skills: nextSkills })
+        }
+        const doImportGlobal = async (gs) => {
+          if (!gs || globalBusy) return
+          setGlobalBusy(true)
+          try {
+            const res = await vaultApiPost('/studio-experts-import', { board: boardKey, skill: { name: gs.name, description: gs.description, path: gs.path, workshopGroup: gs.workshopGroup } })
+            if (res && Array.isArray(res.experts)) {
+              setExpertsData({
+                experts: res.experts,
+                availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
+                globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
+                availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
+                restartPending: res.restartPending === true,
+              })
+            }
+            if (cur && !(cur.skills || []).includes(gs.name)) {
+              setExpertDraft({ ...cur, skills: [...(cur.skills || []), gs.name] })
+            }
+            if (typeof props.flash === 'function') props.flash('已导入并勾选「' + gs.name + '」，点击「保存配置」生效')
+          } catch (err) {
+            if (typeof props.flash === 'function') props.flash('导入失败：' + messageOf(err))
+          } finally {
+            setGlobalBusy(false)
+          }
+        }
+        const doUnimportGlobal = async (skillName) => {
+          if (!skillName || globalBusy) return
+          const ok = await confirmDialog('确定将全局技能「' + skillName + '」移出本区？\n（不会影响技能工坊中的原技能，仅从本区已导入列表移除）', { confirmLabel: '移出本区', cancelLabel: '取消' })
+          if (!ok) return
+          setGlobalBusy(true)
+          try {
+            const res = await vaultApiPost('/studio-experts-unimport', { board: boardKey, name: skillName })
+            if (res && Array.isArray(res.experts)) {
+              setExpertsData({
+                experts: res.experts,
+                availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
+                globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
+                availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
+                restartPending: res.restartPending === true,
+              })
+            }
+            if (cur) {
+              setExpertDraft({ ...cur, skills: (cur.skills || []).filter((n) => n !== skillName) })
+            }
+            if (previewSkill && previewSkill.name === skillName) setPreviewSkill(null)
+            if (typeof props.flash === 'function') props.flash('已将「' + skillName + '」移出本区')
+          } catch (err) {
+            if (typeof props.flash === 'function') props.flash('移出失败：' + messageOf(err))
+          } finally {
+            setGlobalBusy(false)
+          }
         }
         const toggleTool = (toolId) => {
           if (!cur) return
@@ -8750,6 +8797,7 @@ function useScrollMemo(bucket, selector, ready) {
               setExpertsData({
                 experts: res.experts,
                 availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
+                globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
                 availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
                 restartPending: res.restartPending === true,
               })
@@ -8784,6 +8832,7 @@ function useScrollMemo(bucket, selector, ready) {
               setExpertsData({
                 experts: res.experts,
                 availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
+                globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
                 availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
                 restartPending: res.restartPending === true,
               })
@@ -8804,17 +8853,36 @@ function useScrollMemo(bucket, selector, ready) {
           }
         }
 
+        const isLeadCur = !cur || cur.kind === 'lead'
+        const curCoreSet = new Set(cur && Array.isArray(cur.coreSkills) ? cur.coreSkills : [])
+        const leadLabelByBoard = { write: '写作主控技能（预设注入）', copy: '文案主控技能（预设注入）', vault: '素材主控技能（预设注入）' }
+        const leadSkills = avail.filter((sk) => sk && sk.scope === 'lead')
+        const subSkills = avail.filter((sk) => sk && sk.scope === 'subagent').slice().sort((a, b) => {
+          const ac = curCoreSet.has(a.name) ? 0 : 1
+          const bc = curCoreSet.has(b.name) ? 0 : 1
+          return ac - bc
+        })
+        const importedSkills = avail.filter((sk) => sk && sk.scope === 'imported')
         const skillGroups = []
-        const seenGroups = new Map()
-        for (const sk of avail) {
-          const g = sk.group || '可用技能'
-          if (!seenGroups.has(g)) {
-            const arr = []
-            seenGroups.set(g, arr)
-            skillGroups.push([g, arr])
-          }
-          seenGroups.get(g).push(sk)
+        if (isLeadCur) {
+          skillGroups.push([leadLabelByBoard[boardKey] || '主控技能', leadSkills, 'lead'])
+          if (importedSkills.length > 0) skillGroups.push(['已从全局导入（按需挂载）', importedSkills, 'imported'])
+        } else {
+          skillGroups.push(['子智能体技能（核心优先）', subSkills, 'subagent'])
+          if (importedSkills.length > 0) skillGroups.push(['已从全局导入（按需挂载）', importedSkills, 'imported'])
         }
+        /* 统计本板块内哪些技能同时挂载在多个 Agent 上 */
+        const sharedOwnersOf = (skillName) => {
+          const owners = []
+          for (const exp of list) {
+            if (!exp || (cur && exp.id === cur.id)) continue
+            if (Array.isArray(exp.skills) && exp.skills.includes(skillName)) owners.push(exp.name || exp.id)
+          }
+          return owners
+        }
+        const curSharedAlerts = cur
+          ? (cur.skills || []).map((sn) => ({ name: sn, owners: sharedOwnersOf(sn) })).filter((x) => x.owners.length > 0)
+          : []
 
         return h('div', { className: 'wbg-exp-wrap' },
           h('aside', { className: 'wbg-exp-list' },
@@ -8842,113 +8910,243 @@ function useScrollMemo(bucket, selector, ready) {
             !cur
               ? h('div', { className: 'wbg-console-empty' }, '请从左侧选择一个 Agent 进行配置')
               : h(Fragment, null,
-                h('div', { className: 'wbg-exp-sec' },
-                  h('div', { className: 'wbg-exp-sec-h' }, '基础信息'),
-                  h('div', { className: 'wbg-exp-form-row' },
+                h('div', { className: 'wbg-exp-sec', 'data-sec': 'info' },
+                  h('div', { className: 'wbg-exp-sec-h' },
+                    h('span', { className: 'wbg-exp-sec-title' }, '基础信息'),
+                  ),
+                  h('div', { className: 'wbg-exp-sec-body' },
+                    h('div', { className: 'wbg-exp-form-row' },
+                      h('label', { className: 'wbg-exp-field' },
+                        h('span', null, 'Agent 名称'),
+                        h('input', {
+                          type: 'text',
+                          className: 'wbg-exp-input', spellCheck: false,
+                          value: cur.name || '',
+                          onChange: (e) => setExpertDraft({ ...cur, name: e.target.value }),
+                        }),
+                      ),
+                      h('label', { className: 'wbg-exp-field' },
+                        h('span', null, cur.isNew ? 'Agent ID（英文标识）' : 'Agent ID'),
+                        cur.isNew
+                          ? h('input', {
+                            type: 'text',
+                            className: 'wbg-exp-input', spellCheck: false,
+                            value: cur.id || '',
+                            onChange: (e) => setExpertDraft({ ...cur, id: e.target.value }),
+                          })
+                          : h('code', { className: 'wbg-exp-path' }, cur.id || ''),
+                      ),
+                    ),
                     h('label', { className: 'wbg-exp-field' },
-                      h('span', null, 'Agent 名称'),
+                      h('span', null, '职责简介'),
                       h('input', {
                         type: 'text',
                         className: 'wbg-exp-input', spellCheck: false,
-                        value: cur.name || '',
-                        onChange: (e) => setExpertDraft({ ...cur, name: e.target.value }),
+                        value: cur.role || '',
+                        placeholder: '一句话描述这个 Agent 负责什么工作',
+                        onChange: (e) => setExpertDraft({ ...cur, role: e.target.value }),
                       }),
                     ),
-                    h('label', { className: 'wbg-exp-field' },
-                      h('span', null, cur.isNew ? 'Agent ID（英文标识）' : 'Agent ID'),
-                      cur.isNew
-                        ? h('input', {
-                          type: 'text',
-                          className: 'wbg-exp-input', spellCheck: false,
-                          value: cur.id || '',
-                          onChange: (e) => setExpertDraft({ ...cur, id: e.target.value }),
-                        })
-                        : h('code', { className: 'wbg-exp-path' }, cur.id || ''),
-                    ),
                   ),
-                  h('label', { className: 'wbg-exp-field' },
-                    h('span', null, '职责简介'),
-                    h('input', {
-                      type: 'text',
-                      className: 'wbg-exp-input', spellCheck: false,
-                      value: cur.role || '',
-                      placeholder: '一句话描述这个 Agent 负责什么工作',
-                      onChange: (e) => setExpertDraft({ ...cur, role: e.target.value }),
+                ),
+                h('div', { className: 'wbg-exp-sec', 'data-sec': 'persona' },
+                  h('div', { className: 'wbg-exp-sec-h' },
+                    h('span', { className: 'wbg-exp-sec-title' }, cur.kind === 'lead' ? '预设提示词（主控 persona.prefix）' : '预设提示词（主控派发时注入）'),
+                    h('span', { className: 'wbg-exp-muted' }, cur.kind === 'lead' ? '写回 cordis.patch.yml' : '与技能分离，保存后下轮派发立即生效'),
+                  ),
+                  h('div', { className: 'wbg-exp-sec-body' },
+                    h('textarea', {
+                      className: 'wbg-exp-textarea',
+                      spellCheck: false,
+                      value: cur.persona || '',
+                      placeholder: '在这里配置该 Agent 的角色人设、边界与汇报格式…',
+                      onChange: (e) => setExpertDraft({ ...cur, persona: e.target.value }),
                     }),
                   ),
                 ),
-                h('div', { className: 'wbg-exp-sec' },
-                  h('div', { className: 'wbg-exp-sec-h' },
-                    h('span', null, cur.kind === 'lead' ? '预设提示词（主控 persona.prefix）' : '预设提示词（主控派发时注入）'),
-                    h('span', { className: 'wbg-exp-muted' }, cur.kind === 'lead' ? '写回 cordis.patch.yml' : '与技能分离，保存后下轮派发立即生效'),
-                  ),
-                  h('textarea', {
-                    className: 'wbg-exp-textarea',
-                    spellCheck: false,
-                    value: cur.persona || '',
-                    placeholder: '在这里配置该 Agent 的角色人设、边界与汇报格式…',
-                    onChange: (e) => setExpertDraft({ ...cur, persona: e.target.value }),
-                  }),
-                ),
-                h('div', { className: 'wbg-exp-sec' },
-                  h('div', { className: 'wbg-exp-sec-h' },
-                    h('span', null, '挂载技能（Skills）'),
-                    h('span', { className: 'wbg-exp-muted' }, '已挂载 ' + (cur.skills || []).length + ' 项 · 点击技能勾选，点「预览」查看正文'),
-                  ),
-                  skillGroups.length === 0
-                    ? h('div', { className: 'wbg-exp-muted' }, '当前板块暂无可用技能')
-                    : h('div', { className: 'wbg-exp-groups' },
-                      skillGroups.map(([gName, items]) => h('div', { key: gName, className: 'wbg-exp-group' },
-                        h('div', { className: 'wbg-exp-group-t' }, gName),
-                        h('div', { className: 'wbg-exp-avail' },
-                          items.map((sk) => {
-                            const on = (cur.skills || []).includes(sk.name)
-                            const isPrev = previewSkill && previewSkill.name === sk.name
-                            const tipParts = []
-                            if (sk.workshopGroup) tipParts.push('工坊分组: ' + sk.workshopGroup)
-                            if (sk.presetInjected && cur.kind === 'lead') tipParts.push(on ? 'DSH 预设自动注入系统上下文' : '预设目录包含此技能；当前已通过上下文指令禁用')
-                            else if (sk.inactiveReason) tipParts.push(sk.inactiveReason)
-                            if (sk.description) tipParts.push(sk.description); else if (sk.path) tipParts.push(sk.path)
-                            return h('div', { key: gName + ':' + sk.name, className: on ? 'wbg-skill-chip is-on' : 'wbg-skill-chip' },
-                              h('button', { type: 'button', className: 'wbg-skill-chip-main', title: tipParts.join('\n') || sk.name, onClick: () => toggleSkill(sk.name) }, (on ? '✓ ' : '+ ') + sk.name),
-                              h('button', { type: 'button', className: isPrev ? 'wbg-skill-chip-prev is-open' : 'wbg-skill-chip-prev', title: '预览技能全文', onClick: () => setPreviewSkill(isPrev ? null : sk) }, isPrev ? '收起' : '预览'),
-                            )
-                          }),
-                        ),
-                      )),
-                    ),
-                  previewSkill
-                    ? h('div', { className: 'wbg-skill-preview' },
-                      h('div', { className: 'wbg-skill-preview-h' },
-                        h('strong', null, previewSkill.name),
-                        previewSkill.path ? h('code', null, previewSkill.path) : null,
-                        h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setPreviewSkill(null) }, '关闭预览'),
-                      ),
-                      h('pre', { className: 'wbg-skill-preview-body' }, previewSkill.content || previewSkill.description || '（无正文内容）'),
-                    )
-                    : null,
-                ),
                 cur.kind === 'lead'
-                  ? h('div', { className: 'wbg-exp-sec' },
+                  ? h('div', { className: 'wbg-exp-sec', 'data-sec': 'tools' },
                     h('div', { className: 'wbg-exp-sec-h' },
-                      h('span', null, '挂载工具（Tools · 写入 cordis.patch.yml）'),
-                      h('span', { className: 'wbg-exp-muted' }, '增减工具后需重启 DSH 生效'),
+                      h('span', { className: 'wbg-exp-sec-title' }, '挂载工具（Tools）'),
+                      h('span', { className: 'wbg-exp-muted' }, '写入 cordis.patch.yml · 增减后需重启 DSH 生效 · 悬停查看详情'),
                     ),
-                    h('div', { className: 'wbg-exp-tools-grid' },
-                      availTools.map((tl) => {
-                        const checked = (cur.tools || []).includes(tl.id)
-                        const activeList = Array.isArray(cur.activeTools) ? cur.activeTools : null
-                        const pendingRestart = activeList !== null && checked !== activeList.includes(tl.id)
-                        return h('label', { key: tl.id, className: checked ? 'wbg-exp-tool is-on' : 'wbg-exp-tool' },
-                          h('input', { type: 'checkbox', checked, onChange: () => toggleTool(tl.id) }),
-                          h('div', { className: 'wbg-exp-tool-info' },
-                            h('div', { className: 'wbg-exp-tool-top' }, h('strong', null, tl.label), pendingRestart ? h('span', { className: 'wbg-exp-pending' }, '待重启') : null),
-                            h('span', null, tl.desc),
-                          ),
-                        )
-                      }),
+                    h('div', { className: 'wbg-exp-sec-body' },
+                      h('div', { className: 'wbg-exp-tools-compact' },
+                        availTools.map((tl) => {
+                          const checked = (cur.tools || []).includes(tl.id)
+                          const activeList = Array.isArray(cur.activeTools) ? cur.activeTools : null
+                          const pendingRestart = activeList !== null && checked !== activeList.includes(tl.id)
+                          return h('label', { key: tl.id, className: checked ? 'wbg-exp-tool-mini is-on' : 'wbg-exp-tool-mini', title: tl.desc || tl.label },
+                            h('input', { type: 'checkbox', checked, onChange: () => toggleTool(tl.id) }),
+                            h('span', { className: 'wbg-exp-tool-mini-t' }, tl.label),
+                            pendingRestart ? h('span', { className: 'wbg-exp-pending' }, '待重启') : null,
+                          )
+                        }),
+                      ),
                     ),
                   )
+                  : null,
+                h('div', { className: 'wbg-exp-sec', 'data-sec': 'skills' },
+                  h('div', { className: 'wbg-exp-sec-h' },
+                    h('span', { className: 'wbg-exp-sec-title' }, '挂载技能（Skills）'),
+                    h('div', { className: 'wbg-exp-sec-actions' },
+                      h('span', { className: 'wbg-exp-muted' }, '已挂载 ' + (cur.skills || []).length + ' 项'),
+                      h('button', {
+                        type: 'button',
+                        className: 'wbg-import-btn',
+                        onClick: () => { setGlobalQuery(''); setGlobalPreview(null); setGlobalOpen(true) },
+                      }, '+ 从全局导入'),
+                    ),
+                  ),
+                  h('div', { className: 'wbg-exp-sec-body' },
+                    h('div', { className: 'wbg-exp-muted' }, isLeadCur ? '勾选只在本助手生效；未注入全局技能，如需复用请点右上角「+ 从全局导入」。' : '子智能体仅可挂载子智能体专属技能或从全局导入的技能（不显示主控技能）。'),
+                    curSharedAlerts.length > 0
+                      ? h('div', { className: 'wbg-shared-warn', role: 'status' },
+                        h('strong', null, '⚠ 技能共用提醒：'),
+                        h('span', null, curSharedAlerts.map((item) => '「' + item.name + '」同时挂在 ' + item.owners.join('、')).join('；') + '。多个智能体共用同一套技能可能导致职责重叠或指令冲突，请确认是否刻意复用。'),
+                      )
+                      : null,
+                    h('div', { className: 'wbg-exp-groups' },
+                      skillGroups.map(([gName, items, gScope]) => h('div', { key: gName, className: 'wbg-exp-group' },
+                        h('div', { className: 'wbg-exp-group-t' }, gName),
+                        items.length === 0
+                          ? h('div', { className: 'wbg-skill-empty-slot' }, gScope === 'lead' ? '当前板块暂未内置主控技能，可点击右上角「+ 从全局导入」按需挂载。' : '当前板块暂未内置子智能体技能，可点击右上角「+ 从全局导入」按需挂载。')
+                          : h('div', { className: 'wbg-skill-grid' },
+                            items.map((sk) => {
+                              const on = (cur.skills || []).includes(sk.name)
+                              const isPrev = previewSkill && previewSkill.name === sk.name
+                              const isCore = curCoreSet.has(sk.name)
+                              const sharedWith = sharedOwnersOf(sk.name)
+                              const summary = sk.description || sk.inactiveReason || '暂无简介'
+                              const tipParts = []
+                              if (isCore) tipParts.push('核心技能（取消挂载前会弹出防呆确认）')
+                              if (sharedWith.length > 0) tipParts.push('同时挂载于：' + sharedWith.join('、'))
+                              if (sk.workshopGroup) tipParts.push('工坊分组: ' + sk.workshopGroup)
+                              if (sk.description) tipParts.push(sk.description); else if (sk.path) tipParts.push(sk.path)
+                              return h('div', {
+                                key: gName + ':' + sk.name,
+                                className: on ? 'wbg-skill-card is-on' : 'wbg-skill-card',
+                                title: tipParts.join("\n") || sk.name,
+                                role: 'button',
+                                tabIndex: 0,
+                                onClick: () => void toggleSkill(sk.name),
+                                onKeyDown: (e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void toggleSkill(sk.name) }
+                                },
+                              },
+                                h('div', { className: 'wbg-skill-card-top' },
+                                  h('span', { className: 'wbg-skill-card-mark' }, on ? '✓' : '+'),
+                                  h('strong', { className: 'wbg-skill-card-name' }, sk.name),
+                                  isCore ? h('span', { className: 'wbg-skill-core-tag' }, '核心') : null,
+                                  sk.scope === 'imported'
+                                    ? h('button', {
+                                      type: 'button',
+                                      className: 'wbg-skill-card-rm',
+                                      title: '从本区移出该导入技能',
+                                      onClick: (e) => { e.stopPropagation(); void doUnimportGlobal(sk.name) },
+                                    }, '移出')
+                                    : null,
+                                  h('button', {
+                                    type: 'button',
+                                    className: isPrev ? 'wbg-skill-card-prev is-open' : 'wbg-skill-card-prev',
+                                    title: '预览技能全文',
+                                    onClick: (e) => { e.stopPropagation(); setPreviewSkill(isPrev ? null : sk) },
+                                  }, isPrev ? '收起' : '预览'),
+                                ),
+                                h('div', { className: 'wbg-skill-card-desc' }, summary),
+                                on && sharedWith.length > 0
+                                  ? h('div', { className: 'wbg-skill-shared-tag' }, '⚠ 与「' + sharedWith.join('、') + '」共用')
+                                  : null,
+                              )
+                            }),
+                          ),
+                      )),
+                    ),
+                    previewSkill
+                      ? h('div', { className: 'wbg-skill-preview' },
+                        h('div', { className: 'wbg-skill-preview-h' },
+                          h('strong', null, previewSkill.name),
+                          previewSkill.path ? h('code', null, previewSkill.path) : null,
+                          h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setPreviewSkill(null) }, '关闭预览'),
+                        ),
+                        h('pre', { className: 'wbg-skill-preview-body' }, previewSkill.content || previewSkill.description || '（无正文内容）'),
+                      )
+                      : null,
+                  ),
+                ),
+                globalOpen
+                  ? (() => {
+                    const q = globalQuery.trim().toLowerCase()
+                    const filteredGlobal = q === ''
+                      ? globalList
+                      : globalList.filter((g) => (g.name + ' ' + g.description + ' ' + g.workshopGroup).toLowerCase().includes(q))
+                    return h('div', {
+                      className: 'wb-confirm-backdrop',
+                      role: 'dialog',
+                      'aria-modal': 'true',
+                      onClick: (e) => { if (e.target === e.currentTarget) setGlobalOpen(false) },
+                    },
+                      h('div', { className: 'wbg-gskill-modal' },
+                        h('div', { className: 'wbg-gskill-head' },
+                          h('strong', null, '从全局技能工坊按需导入'),
+                          h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setGlobalOpen(false) }, '关闭'),
+                        ),
+                        h('input', {
+                          type: 'search',
+                          className: 'wbg-exp-input',
+                          autoFocus: true,
+                          value: globalQuery,
+                          placeholder: '搜索全局技能名称、分组或简介…',
+                          onChange: (e) => setGlobalQuery(e.target.value),
+                        }),
+                        h('div', { className: 'wbg-gskill-list' },
+                          filteredGlobal.length === 0
+                            ? h('div', { className: 'wbg-cevents-empty' }, globalList.length === 0 ? '未读到技能工坊全局技能（请确认技能工坊已启用）' : '没有匹配的全局技能')
+                            : filteredGlobal.map((gs) => h('div', { key: gs.name, className: 'wbg-gskill-row' },
+                              h('div', { className: 'wbg-gskill-info' },
+                                h('div', { className: 'wbg-gskill-top' },
+                                  h('strong', null, gs.name),
+                                  gs.workshopGroup ? h('span', { className: 'wbg-gskill-grp' }, gs.workshopGroup) : null,
+                                ),
+                                h('div', { className: 'wbg-gskill-desc' }, gs.description || gs.path || '暂无简介'),
+                              ),
+                              h('div', { className: 'wbg-gskill-acts' },
+                                h('button', {
+                                  type: 'button',
+                                  className: 'wbg-crefresh',
+                                  onClick: () => setGlobalPreview(globalPreview && globalPreview.name === gs.name ? null : gs),
+                                }, globalPreview && globalPreview.name === gs.name ? '收起' : '预览'),
+                                gs.local
+                                  ? h('span', { className: 'wbg-gskill-done' }, '本区内置')
+                                  : gs.imported
+                                    ? h('button', {
+                                      type: 'button',
+                                      className: 'wbg-crefresh',
+                                      disabled: globalBusy,
+                                      onClick: () => void doImportGlobal(gs),
+                                    }, '已导入 · 勾选')
+                                    : h('button', {
+                                      type: 'button',
+                                      className: 'dn-btn dn-btn-primary',
+                                      disabled: globalBusy,
+                                      onClick: () => void doImportGlobal(gs),
+                                    }, '导入并挂载'),
+                              ),
+                            )),
+                        ),
+                        globalPreview
+                          ? h('div', { className: 'wbg-skill-preview wbg-gskill-prev' },
+                            h('div', { className: 'wbg-skill-preview-h' },
+                              h('strong', null, globalPreview.name),
+                              globalPreview.path ? h('code', null, globalPreview.path) : null,
+                              h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setGlobalPreview(null) }, '关闭预览'),
+                            ),
+                            h('pre', { className: 'wbg-skill-preview-body' }, globalPreview.content || globalPreview.description || '（无正文内容）'),
+                          )
+                          : null,
+                      ),
+                    )
+                  })()
                   : null,
                 h('div', { className: 'wbg-exp-foot' },
                   h('button', {
@@ -9049,27 +9247,48 @@ function useScrollMemo(bucket, selector, ready) {
                   h('div', { className: 'wbg-cpanel-title' }, props.flowTitle || '创作流程'),
                   h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => { if (typeof props.onBackToEditor === 'function') props.onBackToEditor() } }, backLabel),
                 ),
-                h('div', { className: 'wbg-console-list' },
-                  steps.map((st) => h('div', { key: st.key, className: 'wbg-step-card' },
-                    h('div', { className: 'wbg-step-top' },
-                      h('span', { className: 'wbg-step-num' }, 'Step ' + st.num),
-                      h('strong', { className: 'wbg-step-name' }, st.title),
-                      st.target ? h('span', { className: 'wbg-step-target' }, st.target) : null,
-                      st.exists !== undefined
-                        ? (st.exists ? h('span', { className: 'wbg-step-badge' }, '已有') : h('span', { className: 'wbg-step-badge wbg-step-badge-empty' }, '待建'))
-                        : null,
-                    ),
-                    h('div', { className: 'wbg-step-actions' },
-                      (st.actions || []).map((act, idx) => h('button', {
-                        key: idx,
-                        type: 'button',
-                        className: 'dn-btn dn-btn-primary wbg-step-btn',
-                        disabled: assistantStatus.busy,
-                        onClick: () => { if (typeof props.onDispatch === 'function') props.onDispatch(act.prompt) },
-                      }, act.label)),
-                    ),
-                  )),
-                ),
+                steps.length === 0
+                  ? h('div', { className: 'wbg-flow-empty' },
+                    h('div', { className: 'wbg-flow-empty-t' }, '当前板块暂无固定流程'),
+                    h('div', { className: 'wbg-flow-empty-s' }, props.emptyFlowHint || '常用指令已收纳在助手输入框左下角的「专属工具」菜单中。'),
+                  )
+                  : h('div', { className: 'wbg-console-list' },
+                    steps.map((st) => {
+                      const isLocked = st.locked === true
+                      const badgeKind = st.badgeKind || (isLocked ? 'lock' : (st.exists === true ? 'done' : 'todo'))
+                      const badgeText = typeof st.badge === 'string' && st.badge !== '' ? st.badge : (isLocked ? '前置未验收' : (st.exists === true ? '已验收' : '待完成'))
+                      return h('div', { key: st.key, className: 'wbg-step-card', 'data-done': badgeKind === 'done' ? 'true' : undefined, 'data-locked': isLocked ? 'true' : undefined },
+                        h('div', { className: 'wbg-step-top' },
+                          h('span', { className: 'wbg-step-num' }, 'Step ' + st.num),
+                          h('strong', { className: 'wbg-step-name' }, st.title),
+                          st.target ? h('span', { className: 'wbg-step-target' }, st.target) : null,
+                          h('span', { className: 'wbg-step-badge wbg-step-badge-' + badgeKind }, badgeText),
+                        ),
+                        Array.isArray(st.checks) && st.checks.length > 0
+                          ? h('div', { className: 'wbg-step-checks' },
+                            st.checks.map((ck, ci) => h('span', { key: ci, className: ck.ok ? 'wbg-step-check is-ok' : 'wbg-step-check' }, (ck.ok ? '✓ ' : '○ ') + ck.label)),
+                          )
+                          : null,
+                        isLocked && st.lockReason
+                          ? h('div', { className: 'wbg-step-lock' }, st.lockReason)
+                          : null,
+                        h('div', { className: 'wbg-step-actions' },
+                          (st.actions || []).map((act, idx) => {
+                            const btnDisabled = isLocked || act.disabled === true
+                            const btnTitle = btnDisabled ? (st.lockReason || '前置步骤未验收通过，暂不可推进') : '点击填入助手输入框，可补充修改后再发送'
+                            return h('button', {
+                              key: idx,
+                              type: 'button',
+                              className: 'dn-btn dn-btn-primary wbg-step-btn',
+                              disabled: btnDisabled,
+                              title: btnTitle,
+                              onClick: () => { if (!btnDisabled && typeof props.onDispatch === 'function') props.onDispatch(act.prompt) },
+                            }, act.label)
+                          }),
+                        ),
+                      )
+                    }),
+                  ),
               ),
             ),
             h('section', { className: 'wbg-cpanel wbg-cevents' },
@@ -9840,6 +10059,21 @@ function useScrollMemo(bucket, selector, ready) {
           if (props.actionRef && typeof props.actionRef === 'object') {
             props.actionRef.current = {
               send: (overrideText) => send(overrideText),
+              fill: (promptText) => {
+                const text = typeof promptText === 'string' ? promptText.trim() : ''
+                if (text === '') return
+                setCollapsed(false)
+                setChatFolded(false)
+                setDraft((prev) => (prev.trim() === '' ? text : text + '\n' + prev))
+                requestAnimationFrame(() => {
+                  requestAnimationFrame(() => {
+                    const el = composerRef.current
+                    if (!el) return
+                    el.focus()
+                    try { const end = el.value.length; el.setSelectionRange(end, end) } catch {}
+                  })
+                })
+              },
               getSessionId: () => sessionId,
               isBusy: () => busy,
             }
@@ -11099,10 +11333,10 @@ function useScrollMemo(bucket, selector, ready) {
           return () => clearInterval(timer)
         }, [copyConsoleOpen, copyAssistStatus.sessionId, copyAssistStatus.busy])
         const dispatchCopy = (promptText) => {
-          if (!copyAssistRef.current || typeof copyAssistRef.current.send !== 'function') { flash('文案助手尚未就绪'); return }
-          if (copyAssistRef.current.isBusy && copyAssistRef.current.isBusy()) { flash('文案助手正在处理上一条任务，请稍候'); return }
-          flash('已派发给文案助手，可切回文案区查看回复')
-          void copyAssistRef.current.send(promptText)
+          if (!copyAssistRef.current || typeof copyAssistRef.current.fill !== 'function') { flash('文案助手尚未就绪'); return }
+          setCopyConsoleOpen(false)
+          copyAssistRef.current.fill(promptText)
+          flash('已填入文案助手输入框，修改或补充后即可发送')
         }
         /* 需求4：初始 n=1 触发一次全展开 —— 否则按钮显示「全部收起」但树是收起的 */
         const [expandSignal, setExpandSignal] = useState({ n: 0, mode: 'none' })
@@ -12000,7 +12234,8 @@ function useScrollMemo(bucket, selector, ready) {
             ? h(BoardConsole, {
               boardKey: 'copy',
               boardTitle: '文案控制台',
-              flowTitle: '文案创作流程',
+              flowTitle: '文案流程',
+              emptyFlowHint: '文案区不强套固定流程图，改写润色 / 精简压缩 / 起标题 / 结构拆解 / 短篇拆书请直接使用助手输入框左下角的「专属工具」菜单。',
               backLabel: '切回正文',
               showProjects: false,
               assistantStatus: copyAssistStatus,
@@ -12009,27 +12244,7 @@ function useScrollMemo(bucket, selector, ready) {
               onDispatch: dispatchCopy,
               onBackToEditor: () => setCopyConsoleOpen(false),
               flash,
-              steps: [
-                {
-                  key: 'c1', num: '1', title: '拆解与选题结构', target: doc ? doc.path : '文案/',
-                  actions: [
-                    { label: '短篇拆书分析', prompt: '请使用 copy-short-analyze 技能，拆解当前文案' + (doc ? '《' + (doc.title || vaultTitleOf(doc.path)) + '》（' + doc.path + '）' : '') + '的结构与情绪反转并输出拆书报告。' },
-                    { label: '优化文章结构', prompt: '请使用 copy-outline 技能，拆解当前文案' + (doc ? '《' + (doc.title || vaultTitleOf(doc.path)) + '》（' + doc.path + '）' : '') + '的逻辑结构并优化小标题与导语。' },
-                  ],
-                },
-                {
-                  key: 'c2', num: '2', title: '标题与开头钩子', target: '多角度备选标题',
-                  actions: [
-                    { label: '生成备选标题', prompt: '请使用 copy-title 技能，为当前文案' + (doc ? '《' + (doc.title || vaultTitleOf(doc.path)) + '》（' + doc.path + '）' : '') + '生成多角度备选标题与开头钩子。' },
-                  ],
-                },
-                {
-                  key: 'c3', num: '3', title: '润色与精简打磨', target: '保留原口吻精修',
-                  actions: [
-                    { label: '润色当前文案', prompt: '请使用 copy-polish 技能，润色当前文案' + (doc ? '《' + (doc.title || vaultTitleOf(doc.path)) + '》（' + doc.path + '）' : '') + '，直接输出可采纳正文。' },
-                  ],
-                },
-              ],
+              steps: [],
             })
             : h(CopyDoc, {
             t,
@@ -13423,16 +13638,13 @@ function useScrollMemo(bucket, selector, ready) {
           void loadExperts()
         }, [consoleOpen])
         const dispatchToAssistant = (promptText) => {
-          if (!assistantRef.current || typeof assistantRef.current.send !== 'function') {
+          if (!assistantRef.current || typeof assistantRef.current.fill !== 'function') {
             flash('写作助手尚未就绪，请先选中一个项目')
             return
           }
-          if (assistantRef.current.isBusy && assistantRef.current.isBusy()) {
-            flash('写作助手正在处理上一条任务，请稍候')
-            return
-          }
-          flash('已派发给写作助手，请在右侧查看进度')
-          void assistantRef.current.send(promptText)
+          setConsoleOpen(false)
+          assistantRef.current.fill(promptText)
+          flash('已填入写作助手输入框，修改或补充后即可发送')
         }
         const refreshSubagents = async (sid) => {
           const id = typeof sid === 'string' ? sid : assistantStatus.sessionId
@@ -14655,7 +14867,30 @@ function useScrollMemo(bucket, selector, ready) {
                 const charsList = Array.isArray(project.characters) ? project.characters : []
                 const volsList = Array.isArray(project.volumes) ? project.volumes : []
                 const totalChapters = volsList.reduce((acc, v) => acc + (Array.isArray(v.chapters) ? v.chapters.length : 0), 0)
-                const hasSettingPrefix = (prefix) => settingsList.some((s) => typeof s.name === 'string' && s.name.startsWith(prefix))
+                const wordsOfSetting = (pred) => settingsList.reduce((best, s) => (s && pred(s) ? Math.max(best, Number(s.words) || 0) : best), 0)
+                /* 前三项硬性验收标准（跳过新建项目自带的十来字空模板；Step 0 不算验收门槛） */
+                const hasInspiration = wordsOfSetting((s) => typeof s.name === 'string' && s.name.startsWith('00-灵感')) >= 20
+                const hasConcept = wordsOfSetting((s) => typeof s.name === 'string' && s.name.startsWith('00-立意')) >= 30
+                const hasOutline = wordsOfSetting((s) => typeof s.name === 'string' && s.name.startsWith('01-总纲')) >= 30 || wordsOfSetting((s) => s.kind === '大纲') >= 60
+                const hasWorldSetting = wordsOfSetting((s) => typeof s.name === 'string' && (s.name.includes('世界') || s.name.includes('设定'))) >= 30
+                  || wordsOfSetting((s) => s.kind === '地图') >= 50
+                  || settingsList.some((s) => s && !s.fixed && typeof s.name === 'string' && !/^0[0-3]-/.test(s.name) && (Number(s.words) || 0) >= 30)
+                const readyChars = charsList.filter((c) => c && (Number(c.words) || 0) >= 30).length
+                const hasChars = readyChars >= 2
+                const hasVolumeOutline = wordsOfSetting((s) => typeof s.name === 'string' && s.name.startsWith('02-卷纲')) >= 50
+                const hasPlotline = wordsOfSetting((s) => s.kind === '情节线') >= 50 || wordsOfSetting((s) => typeof s.name === 'string' && s.name.startsWith('02-情节线')) >= 50
+                const step1Ok = hasConcept
+                const step2Ok = step1Ok && hasOutline && hasWorldSetting && hasChars
+                const step3Ok = step2Ok && hasVolumeOutline && hasPlotline
+                const step2Missing = [
+                  !hasOutline ? '总纲/大纲' : '',
+                  !hasWorldSetting ? '核心设定' : '',
+                  !hasChars ? '主角+必要配角(' + readyChars + '/2)' : '',
+                ].filter(Boolean)
+                const step3Missing = [
+                  !hasVolumeOutline ? '单卷卷纲' : '',
+                  !hasPlotline ? '情节线' : '',
+                ].filter(Boolean)
                 return h(BoardConsole, {
                   boardKey: 'write',
                   boardTitle: '创作控制台',
@@ -14674,35 +14909,62 @@ function useScrollMemo(bucket, selector, ready) {
                   flash,
                   steps: [
                     {
-                      key: 'step0', num: '0', title: '说出你的灵感（开书前期启发）', target: '设定/00-灵感碎片.md 等',
-                      exists: hasSettingPrefix('00-灵感'),
+                      key: 'step0', num: '0', title: '说出你的灵感（开书前期启发）', target: '设定/00-灵感碎片.md（可选）',
+                      badge: hasInspiration ? '已有灵感' : '可选起点', badgeKind: 'opt', locked: false,
                       actions: [{ label: '说出你的灵感', prompt: '请加载 write-inspiration 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）开启开书前期灵感启发对话。请先向我抛出开场白，邀请我丢出一句话、一个画面、一个人物或任何想法，不要一次性甩问卷，也不要现在派发子智能体。' }],
                     },
                     {
                       key: 'step1', num: '1', title: '立意与定位', target: '设定/00-立意与定位.md',
-                      exists: hasSettingPrefix('00-立意'),
-                      actions: [{ label: '派设定官起草立意', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第1步：立意与定位】。请在当前会话内通过 subagent 派发命名为 agent-outline 的子智能体起草立意与定位，等它回报后由你汇总给我确认，确认前不要写盘。' }],
+                      badge: step1Ok ? '已验收' : '待验收', badgeKind: step1Ok ? 'done' : 'todo', locked: false,
+                      checks: [
+                        { label: '设定/00-立意与定位.md (≥30字)', ok: hasConcept },
+                      ],
+                      actions: [{ label: '派设定官起草立意', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第1步：立意与定位】。请在当前会话内通过 subagent 派发命名为 agent-outline 的子智能体起草立意与定位（落盘目标：设定/00-立意与定位.md），等它回报后由你汇总给我确认，确认前不要写盘。' }],
                     },
                     {
-                      key: 'step2', num: '2', title: '一句话故事 + 总纲与人物', target: '设定/01-总纲.md + 人物/',
-                      exists: hasSettingPrefix('01-总纲') || charsList.length > 0,
-                      actions: [{ label: '派设定官+人物官出总纲与人设', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第2步：一句话故事 + 总纲与核心人物】。请在当前会话内并行派发 agent-outline（开头必含一句话故事）和 agent-character 子智能体，等两者回报后汇总给我确认，确认前不要写盘。' }],
+                      key: 'step2', num: '2', title: '核心设定、总纲与人物', target: '总纲 + 设定 + 主角与必要配角',
+                      badge: !step1Ok ? '前置未验收' : (step2Ok ? '已验收' : '待验收'), badgeKind: !step1Ok ? 'lock' : (step2Ok ? 'done' : 'todo'),
+                      locked: !step1Ok,
+                      lockReason: !step1Ok ? '请先完成 Step 1 验收（设定/00-立意与定位.md ≥ 30 字）' : '',
+                      checks: [
+                        { label: '总纲/大纲', ok: hasOutline },
+                        { label: '核心设定', ok: hasWorldSetting },
+                        { label: '主角+必要配角 (' + readyChars + '/2)', ok: hasChars },
+                      ],
+                      actions: [
+                        { label: '派设定官+人物官出总纲/设定与人设', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第2步：核心设定、总纲与核心人物】。先核验 设定/00-立意与定位.md 已完成，再并行派发 agent-outline（产出 设定/01-总纲.md 与 设定/世界背景.md）和 agent-character（至少产出 1 名主角 + 1 名必要配角档案至 人物/），回报后汇总给我确认，确认前不要写盘。' },
+                        { label: '补充必要配角档案', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）派发 agent-character 补充必要配角人物卡（写入 人物/<人名>.md），回报后交我确认。' },
+                      ],
                     },
                     {
-                      key: 'step3', num: '3', title: '单卷卷纲（每次 1 卷）', target: '设定/02-卷纲-*.md',
-                      exists: hasSettingPrefix('02-卷纲'),
-                      actions: [{ label: '派设定官出本卷卷纲', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第3步：单卷卷纲】。请在当前会话内派发 agent-outline 只起草当前这一卷的卷纲（只出1卷），回报后由你汇总给我确认后再落盘。' }],
+                      key: 'step3', num: '3', title: '单卷卷纲与情节线', target: '设定/02-卷纲-*.md + 设定/情节线.md',
+                      badge: !step2Ok ? '前置未验收' : (step3Ok ? '已验收' : '待验收'), badgeKind: !step2Ok ? 'lock' : (step3Ok ? 'done' : 'todo'),
+                      locked: !step2Ok,
+                      lockReason: !step2Ok ? ('请先完成 Step 2 验收，尚缺：' + (!step1Ok ? 'Step 1 立意与定位、' : '') + step2Missing.join('、')) : '',
+                      checks: [
+                        { label: '单卷卷纲 (02-卷纲-*.md)', ok: hasVolumeOutline },
+                        { label: '情节线 (设定/情节线.md)', ok: hasPlotline },
+                      ],
+                      actions: [
+                        { label: '派设定官出本卷卷纲与情节线', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第3步：单卷卷纲与情节线】。先核验 Step 2 全部必要文件齐备，再派发 agent-outline 起草当前 1 卷的卷纲（设定/02-卷纲-<卷名>.md）并补全主/支线（设定/情节线.md），回报后由你汇总给我确认后再落盘。' },
+                      ],
                     },
                     {
                       key: 'step4', num: '4', title: '滚动章纲（每次 5 章）', target: '设定/03-章纲-*.md',
-                      exists: hasSettingPrefix('03-章纲'),
-                      actions: [{ label: '派设定官+技巧官出 5 章细纲', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第4步：滚动章纲】。请先派发 agent-outline 一次只出接下来 5 章细纲，再派发 agent-critic 检查冲突与钩子，汇总给我确认后再落盘。' }],
+                      badge: !step3Ok ? '前置未验收' : '实时复用', badgeKind: !step3Ok ? 'lock' : 'reuse',
+                      locked: !step3Ok,
+                      lockReason: !step3Ok ? ('请先完成 Step 1~3 验收，Step 3 尚缺：' + (step3Missing.length > 0 ? step3Missing.join('、') : '前置步骤')) : '',
+                      actions: [
+                        { label: '派设定官+技巧官出 5 章细纲', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第4步：滚动章纲】。先核验前三步文件齐备，派发 agent-outline 一次只出接下来 5 章细纲，再派发 agent-critic 检查冲突与钩子，汇总给我确认后再落盘。' },
+                      ],
                     },
                     {
                       key: 'step5', num: '5', title: '单章正文与三方会审', target: volsList.length + ' 卷 / ' + totalChapters + ' 章',
-                      exists: totalChapters > 0,
+                      badge: !step3Ok ? '前置未验收' : '实时复用', badgeKind: !step3Ok ? 'lock' : 'reuse',
+                      locked: !step3Ok,
+                      lockReason: !step3Ok ? ('请先完成 Step 1~3 验收，Step 3 尚缺：' + (step3Missing.length > 0 ? step3Missing.join('、') : '前置步骤')) : '',
                       actions: [
-                        { label: '派主笔写 1 章 + 三方会审', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第5步：单章正文】。先读齐总纲、本卷卷纲、对应章纲、出场人物卡与 设定/99-前情与伏笔.md，派发 agent-writer 写 1 章初稿，随后并行派发 agent-outline、agent-character、agent-critic 三方只读审稿，把初稿与《三方会诊单》汇总给我确认。' },
+                        { label: '派主笔写 1 章 + 三方会审', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第5步：单章正文】。先读齐总纲、本卷卷纲、情节线、对应章纲、出场人物卡与 设定/99-前情与伏笔.md，派发 agent-writer 写 1 章初稿，随后并行派发 agent-outline、agent-character、agent-critic 三方只读审稿，把初稿与《三方会诊单》汇总给我确认。' },
                         { label: '三方会审当前章', prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》当前章节' + (file ? '「' + (file.title || file.name) + '」（' + file.path + '）' : '') + '，并行派发 agent-outline、agent-character、agent-critic 只读审稿，汇总《三方会诊单》给我，不要直接修改文件。' },
                         { label: '定稿更新前情', prompt: '请加载 write-pipeline 技能，确认项目《' + pName + '》当前章节定稿，并行派发 agent-outline 与 agent-character 提取本章摘要、伏笔与人物状态变化，回报后由你用 doclib_write 更新 设定/99-前情与伏笔.md 与相关人物卡。' },
                       ],
@@ -18222,6 +18484,86 @@ body.dsh-resizing-y * {
   color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base));
 }
 .wb-confirm-btn-danger:hover { filter: brightness(1.08); background: var(--dsw-alias-state-error-primary, #e5484d); color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base)); }
+/* ── 2026-11-30 控制台流程门禁 + AGENT 配置页视觉升级 ─────────────────────── */
+/* 方案 A：去套娃方框开放式画布 + 四块分色 + flex:none 彻底防压扁裁切 */
+.wbg-exp-detail { padding: 18px 20px 0; gap: 18px; }
+.wbg-exp-detail::-webkit-scrollbar, .wbg-exp-items::-webkit-scrollbar { width: 4px; height: 4px; }
+.wbg-exp-detail::-webkit-scrollbar-track, .wbg-exp-items::-webkit-scrollbar-track { background: transparent; }
+.wbg-exp-detail::-webkit-scrollbar-thumb, .wbg-exp-items::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dsw-alias-border-l2) 55%, transparent); border-radius: 4px; }
+.wbg-exp-sec { flex: none; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; gap: 10px; --exp-accent: var(--dsw-alias-brand-primary); }
+.wbg-exp-sec + .wbg-exp-sec { padding-top: 16px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.wbg-exp-sec[data-sec="info"] { --exp-accent: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); }
+.wbg-exp-sec[data-sec="persona"] { --exp-accent: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)); }
+.wbg-exp-sec[data-sec="tools"] { --exp-accent: var(--dsw-alias-state-warn-primary, var(--dsw-alias-brand-primary)); }
+.wbg-exp-sec[data-sec="skills"] { --exp-accent: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
+.wbg-exp-sec-h { padding: 0; border: 0; background: transparent; }
+.wbg-exp-sec-title { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; letter-spacing: .01em; color: var(--exp-accent); }
+.wbg-exp-sec-title::before { content: ""; width: 3px; height: 15px; border-radius: 4px; background: var(--exp-accent); flex: none; }
+.wbg-exp-sec-body { padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.wbg-exp-input { height: 32px; box-sizing: border-box; }
+.wbg-exp-path { height: 32px; box-sizing: border-box; display: flex; align-items: center; border: 1px solid var(--dsw-alias-border-l1); }
+.wbg-exp-textarea { flex: none; min-height: 170px; height: 210px; }
+.wbg-exp-foot { flex: none; position: sticky; bottom: 0; margin: 2px -20px 0; padding: 12px 20px; border-top: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); z-index: 6; }
+/* 挂载工具（缩小紧凑胶囊，位于技能上方） */
+.wbg-exp-tools-compact { display: flex; flex-wrap: wrap; gap: 6px; }
+.wbg-exp-tool-mini { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.3; cursor: pointer; transition: border-color .14s ease, background .14s ease, color .14s ease; }
+.wbg-exp-tool-mini:hover { border-color: var(--exp-accent); color: var(--dsw-alias-label-primary); }
+.wbg-exp-tool-mini.is-on { border-color: color-mix(in srgb, var(--exp-accent) 68%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--exp-accent) 12%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-label-primary); font-weight: 600; }
+.wbg-exp-tool-mini input { margin: 0; accent-color: var(--exp-accent); cursor: pointer; }
+.wbg-exp-tool-mini-t { white-space: nowrap; }
+/* 挂载技能（放大卡片 + 直接展示一句话简介） */
+.wbg-skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 8px; }
+.wbg-skill-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); cursor: pointer; transition: border-color .14s ease, background .14s ease; box-sizing: border-box; }
+.wbg-skill-card:hover { border-color: var(--exp-accent); background: var(--dsw-alias-interactive-bg-hover); }
+.wbg-skill-card.is-on { border-color: color-mix(in srgb, var(--exp-accent) 70%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--exp-accent) 11%, var(--dsw-alias-bg-layer-1)); }
+.wbg-skill-card.is-on .wbg-skill-card-mark { background: var(--exp-accent); }
+.wbg-skill-card-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.wbg-skill-card-mark { flex: none; width: 18px; height: 18px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); border: 1px solid var(--dsw-alias-border-l1); }
+.wbg-skill-card.is-on .wbg-skill-card-mark { background: var(--dsw-alias-state-success-primary); border-color: transparent; color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base)); }
+.wbg-skill-card-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 650; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wbg-skill-card-prev { flex: none; padding: 2px 7px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; cursor: pointer; }
+.wbg-skill-card-prev:hover, .wbg-skill-card-prev.is-open { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
+.wbg-skill-card-desc { font-size: 11.5px; line-height: 1.5; color: var(--dsw-alias-label-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* 空流程占位（素材区 / 文案区留空） */
+.wbg-flow-empty { flex: 1; min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 16px; border: 1px dashed var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); text-align: center; }
+.wbg-flow-empty-t { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-secondary); }
+.wbg-flow-empty-s { max-width: 340px; font-size: 12px; line-height: 1.65; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+/* 写作区五步流程：验收清单 + 锁定态 + 按钮禁用变暗 */
+.wbg-step-card[data-locked="true"] { opacity: .68; border-style: dashed; background: var(--dsw-alias-bg-layer-1); }
+.wbg-step-checks { display: flex; flex-wrap: wrap; gap: 6px; }
+.wbg-step-check { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px; font-size: 11px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.wbg-step-check.is-ok { border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 42%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent); color: var(--dsw-alias-state-success-primary); font-weight: 500; }
+.wbg-step-lock { font-size: 11px; line-height: 1.5; color: var(--dsw-alias-state-warn-primary); }
+.wbg-step-badge-done { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 15%, transparent); color: var(--dsw-alias-state-success-primary); }
+.wbg-step-badge-todo { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, transparent); color: var(--dsw-alias-state-warn-primary); }
+.wbg-step-badge-lock { background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); border: 1px solid var(--dsw-alias-border-l1); }
+.wbg-step-badge-reuse { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); color: var(--dsw-alias-brand-primary); }
+.wbg-step-badge-opt { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); border: 1px solid var(--dsw-alias-border-l1); }
+.wbg-step-btn:disabled { opacity: .42; border-color: var(--dsw-alias-border-l1); background: color-mix(in srgb, var(--dsw-alias-bg-base) 78%, var(--dsw-alias-border-l1)); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); cursor: not-allowed; }
+.wbg-step-btn:disabled:hover { background: color-mix(in srgb, var(--dsw-alias-bg-base) 78%, var(--dsw-alias-border-l1)); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+/* ── 2026-11-30 技能隔离防呆 + 全局导入弹窗样式 ─────────────────────────── */
+.wbg-exp-sec-actions { display: inline-flex; align-items: center; gap: 8px; }
+.wbg-import-btn { height: 24px; padding: 0 9px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--exp-accent) 55%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--exp-accent) 12%, var(--dsw-alias-bg-layer-1)); color: var(--exp-accent); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: background .12s ease, border-color .12s ease; }
+.wbg-import-btn:hover { background: color-mix(in srgb, var(--exp-accent) 20%, var(--dsw-alias-bg-layer-1)); border-color: var(--exp-accent); }
+.wbg-shared-warn { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 45%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 11%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-state-warn-primary); font-size: 11.5px; line-height: 1.5; }
+.wbg-skill-core-tag { flex: none; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 600; color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 35%, transparent); }
+.wbg-skill-shared-tag { font-size: 10.5px; line-height: 1.35; padding: 2px 6px; border-radius: 4px; align-self: flex-start; color: var(--dsw-alias-state-warn-primary); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent); }
+.wbg-skill-card-rm { flex: none; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font: inherit; font-size: 10.5px; cursor: pointer; }
+.wbg-skill-card-rm:hover { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
+.wbg-skill-empty-slot { padding: 12px 14px; border-radius: 8px; border: 1px dashed var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); font-size: 12px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.wbg-gskill-modal { width: min(640px, calc(100vw - 32px)); max-height: min(78vh, 660px); padding: 16px 18px; border-radius: var(--dsw-radius-sm, 8px); border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)); display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+.wbg-gskill-head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: var(--dsw-alias-label-primary); }
+.wbg-gskill-list { flex: 1; min-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+.wbg-gskill-list::-webkit-scrollbar { width: 4px; }
+.wbg-gskill-list::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dsw-alias-border-l2) 60%, transparent); border-radius: 4px; }
+.wbg-gskill-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); }
+.wbg-gskill-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wbg-gskill-top { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dsw-alias-label-primary); }
+.wbg-gskill-grp { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); border: 1px solid var(--dsw-alias-border-l1); }
+.wbg-gskill-desc { font-size: 11.5px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wbg-gskill-acts { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.wbg-gskill-done { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); padding: 0 4px; }
+.wbg-gskill-prev { max-height: 200px; overflow-y: auto; }
 
 `
 

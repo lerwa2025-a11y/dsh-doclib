@@ -35,7 +35,7 @@ import {
 } from './write-desk.js'
 import { readTail, waitReply } from './ai-edit.js'
 import { readHistory, readSubagentActivity } from './history.js'
-import { deleteExpert, listExperts, resolveWorkshopSkills, saveExpert } from './write-experts.js'
+import { deleteExpert, importGlobalSkill, listExperts, removeImportedSkill, resolveWorkshopSkills, saveExpert } from './write-experts.js'
 import { abortSession, awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, isSessionActivated, isSessionArchived, startArchiveWatcher, warmSession } from './studio-session.js'
 import { ensureLibraries, insideLibraries, listLibraries, requireInside, treeOf } from './libraries.js'
 import { MATERIAL_GROUPS, MATERIAL_NOTE_GROUP, ensureMaterialGroups, groupOfName, isMaterialGroupName, migrateMaterialGroups } from './material-groups.js'
@@ -900,25 +900,23 @@ export function apply(ctx) {
                 return
               }
 
-              /* 创作控制台：AGENT 配置（按板块隔离：write / copy / vault） */
-              if (route === '/studio-experts' || route === '/studio-experts-delete') {
+              /* 创作控制台：AGENT 配置（按板块隔离：write / copy / vault；三区均支持按需从全局导入技能） */
+              if (route === '/studio-experts' || route === '/studio-experts-delete' || route === '/studio-experts-import' || route === '/studio-experts-unimport') {
                 const body = req.method === 'POST' ? JSON.parse(await readBody(req, BODY_LIMIT)) : null
                 const board = (body && typeof body.board === 'string' && body.board) || query.get('board') || 'write'
                 let workshopSkills = []
-                if (board === 'vault') {
-                  try {
-                    const host = req.headers && typeof req.headers.host === 'string' ? req.headers.host : ''
-                    if (host !== '') {
-                      const upstream = await fetch('http://' + host + '/skill-workshop/catalog', {
-                        headers: { accept: 'application/json' },
-                      })
-                      if (upstream.ok) {
-                        const rawCat = await upstream.json()
-                        workshopSkills = await resolveWorkshopSkills(rawCat)
-                      }
+                try {
+                  const host = req.headers && typeof req.headers.host === 'string' ? req.headers.host : ''
+                  if (host !== '') {
+                    const upstream = await fetch('http://' + host + '/skill-workshop/catalog', {
+                      headers: { accept: 'application/json' },
+                    })
+                    if (upstream.ok) {
+                      const rawCat = await upstream.json()
+                      workshopSkills = await resolveWorkshopSkills(rawCat)
                     }
-                  } catch {}
-                }
+                  }
+                } catch {}
                 if (route === '/studio-experts' && req.method === 'GET') {
                   sendJson(res, 200, await listExperts(board, workshopSkills))
                   return
@@ -929,6 +927,14 @@ export function apply(ctx) {
                 }
                 if (route === '/studio-experts-delete' && req.method === 'POST') {
                   sendJson(res, 200, await deleteExpert(body && body.id, board, workshopSkills))
+                  return
+                }
+                if (route === '/studio-experts-import' && req.method === 'POST') {
+                  sendJson(res, 200, await importGlobalSkill(board, body && body.skill, workshopSkills))
+                  return
+                }
+                if (route === '/studio-experts-unimport' && req.method === 'POST') {
+                  sendJson(res, 200, await removeImportedSkill(board, body && body.name, workshopSkills))
                   return
                 }
               }

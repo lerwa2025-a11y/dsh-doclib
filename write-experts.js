@@ -107,8 +107,8 @@ const BUILTIN_SUBAGENTS_BY_BOARD = {
       name: '大纲/设定官',
       kind: 'subagent',
       builtin: true,
-      role: '立意 · 总纲 · 卷章纲 · 设定审稿',
-      skills: ['agent-outline'],
+      role: '立意 · 情节架构 · 总纲 · 卷章纲 · 设定审稿',
+      skills: ['agent-outline', 'master-plots-20'],
       persona: `你是「大纲/设定官」（agent-outline），由写作台主控派发唤醒，只向主控汇报、不直接写盘。
 遵循小步粒度：卷纲每次只出 1 卷；章纲每次默认只出 5 章细纲（含出场人物、核心冲突、3 个节拍、章尾钩子）。
 审稿模式时只读核查时间线、规则战力是否吃书及伏笔回收情况，按「必改硬伤 / 可选提醒」汇报具体段落。`,
@@ -118,8 +118,8 @@ const BUILTIN_SUBAGENTS_BY_BOARD = {
       name: '人物官',
       kind: 'subagent',
       builtin: true,
-      role: '人物档案 · OOC 与对白审稿',
-      skills: ['agent-character'],
+      role: '人物档案 · 原型塑造 · OOC 与对白审稿',
+      skills: ['agent-character', 'character-archetypes-45'],
       persona: `你是「人物官」（agent-character），由写作台主控派发唤醒，只向主控汇报、不直接写盘。
 建档时明确身份背景、性格底线、核心动机、说话口吻/口头禅与当前状态。
 审稿模式时核查角色言行是否 OOC、对白口吻是否有区分度、配角动机是否合理。`,
@@ -190,11 +190,12 @@ async function readAllMeta() {
 function boardMetaOf(all, board) {
   if (!all.boards || typeof all.boards !== 'object') all.boards = {}
   if (!all.boards[board] || typeof all.boards[board] !== 'object') {
-    all.boards[board] = { overrides: {}, custom: [] }
+    all.boards[board] = { overrides: {}, custom: [], importedSkills: [] }
   }
   const bm = all.boards[board]
   if (!bm.overrides || typeof bm.overrides !== 'object') bm.overrides = {}
   if (!Array.isArray(bm.custom)) bm.custom = []
+  if (!Array.isArray(bm.importedSkills)) bm.importedSkills = []
   return bm
 }
 
@@ -313,6 +314,7 @@ async function scanSkillDir(relOrAbsDir, groupLabel, opts = {}) {
       if (m) desc = m[1].trim()
       out.push({
         name: ent.name, group: groupLabel, description: desc,
+        scope: opts.scope || 'lead',
         path: opts.isAbsolute ? skillFile : relOrAbsDir + '/' + ent.name + '/SKILL.md',
         content: text, presetInjected: opts.presetInjected === true,
       })
@@ -385,7 +387,7 @@ export async function resolveWorkshopSkills(rawCat) {
       workshopGroup: s.groupName || '', description: s.description || '', path: resolvedPath,
       content: fullContent || (s.description ? '# ' + name + '\n\n' + s.description : ''),
       presetInjected: activeInContext, groupOff: s.groupOff === true, modelInvocable: s.modelInvocable === true, userInvocable: s.userInvocable === true,
-      inactiveReason: !activeInContext ? (s.groupOff || s.enabled === false ? '在技能工坊中已停用' : '仅限用户 /斜杠 调用，未启用模型自动注入') : '',
+      inactiveReason: !activeInContext ? (s.groupOff || s.enabled === false ? '在技能工坊中已停用（勾选也只在本助手生效）' : '仅限用户 /斜杠 调用，未启用模型自动注入（勾选后只在本助手可用）') : '',
     })
   }
   if (presetSkillDir !== '') {
@@ -395,7 +397,42 @@ export async function resolveWorkshopSkills(rawCat) {
   return out
 }
 
-export async function listAvailableSkills(boardInput = 'write', workshopSkills = []) {
+const LEAD_CORE_SKILLS = { write: ['write-pipeline'], copy: [], vault: [] }
+
+async function loadImportedSkillItems(importedList, workshopSkills = []) {
+  const wsByName = new Map((Array.isArray(workshopSkills) ? workshopSkills : []).map((w) => [String(w && w.name || '').toLowerCase(), w]))
+  const out = []
+  for (const raw of Array.isArray(importedList) ? importedList : []) {
+    if (!raw || typeof raw.name !== 'string' || raw.name.trim() === '') continue
+    const name = raw.name.trim()
+    const wsHit = wsByName.get(name.toLowerCase())
+    let filePath = (typeof raw.path === 'string' && raw.path.trim() !== '') ? raw.path.trim() : (wsHit && wsHit.path ? wsHit.path : '')
+    let content = ''
+    if (filePath) {
+      try { content = await readFile(filePath, 'utf8') } catch {}
+    }
+    if (!content && wsHit && typeof wsHit.content === 'string') content = wsHit.content
+    let desc = (typeof raw.description === 'string' && raw.description.trim() !== '') ? raw.description.trim() : (wsHit && wsHit.description ? wsHit.description : '')
+    if (!desc && content) {
+      const m = content.match(/^description:\s*(.+)$/m)
+      if (m) desc = m[1].trim()
+    }
+    out.push({
+      name,
+      scope: 'imported',
+      group: '已从全局导入',
+      workshopGroup: (typeof raw.workshopGroup === 'string' ? raw.workshopGroup : '') || (wsHit && wsHit.workshopGroup ? wsHit.workshopGroup : ''),
+      description: desc,
+      path: filePath,
+      content: content || (desc ? '# ' + name + '\n\n' + desc : ''),
+      presetInjected: false,
+      inactiveReason: '',
+    })
+  }
+  return out
+}
+
+export async function listAvailableSkills(boardInput = 'write', workshopSkills = [], importedList = []) {
   const board = normBoard(boardInput)
   const seen = new Set()
   const merged = []
@@ -405,82 +442,125 @@ export async function listAvailableSkills(boardInput = 'write', workshopSkills =
     if (seen.has(key)) return
     seen.add(key)
     merged.push({
-      name: key, group: item.group || '可用技能', workshopGroup: item.workshopGroup || '',
+      name: key, scope: item.scope || 'lead', group: item.group || '可用技能', workshopGroup: item.workshopGroup || '',
       description: item.description || '', path: item.path || '',
       content: typeof item.content === 'string' ? item.content : '',
       presetInjected: item.presetInjected === true, inactiveReason: item.inactiveReason || '',
     })
   }
   if (board === 'write') {
-    const [wc, wa] = await Promise.all([scanSkillDir('skills/write', '写作主控（预设注入）', { presetInjected: true }), scanSkillDir('skills/write-agents', '子智能体技能', { presetInjected: false })])
+    const [wc, wa] = await Promise.all([
+      scanSkillDir('skills/write', '写作主控技能（预设注入）', { presetInjected: true, scope: 'lead' }),
+      scanSkillDir('skills/write-agents', '子智能体技能', { presetInjected: false, scope: 'subagent' }),
+    ])
     for (const s of [...wc, ...wa]) push(s)
   } else if (board === 'copy') {
-    const [cc, ca] = await Promise.all([scanSkillDir('skills/copy', '文案技能（预设注入）', { presetInjected: true }), scanSkillDir('skills/copy-agents', '文案子智能体', { presetInjected: false })])
+    const [cc, ca] = await Promise.all([
+      scanSkillDir('skills/copy', '文案主控技能（预设注入）', { presetInjected: true, scope: 'lead' }),
+      scanSkillDir('skills/copy-agents', '子智能体技能', { presetInjected: false, scope: 'subagent' }),
+    ])
     for (const s of [...cc, ...ca]) push(s)
   } else {
-    for (const s of await scanSkillDir('skills/vault-agents', '素材子智能体', { presetInjected: false })) push(s)
-    for (const s of workshopSkills) push(s)
+    const [vc, va] = await Promise.all([
+      scanSkillDir('skills/vault', '素材主控技能（预设注入）', { presetInjected: true, scope: 'lead' }),
+      scanSkillDir('skills/vault-agents', '子智能体技能', { presetInjected: false, scope: 'subagent' }),
+    ])
+    for (const s of [...vc, ...va]) push(s)
   }
+  const imported = await loadImportedSkillItems(importedList, workshopSkills)
+  for (const s of imported) push(s)
   return merged
 }
 
 function resolveLeadSkills(board, leadOv, availableSkills, includeDefaultRoots) {
-  const presetSkills = availableSkills.filter((s) => s.presetInjected && (board !== 'vault' || includeDefaultRoots)).map((s) => s.name)
+  const presetSkills = availableSkills.filter((s) => s.scope === 'lead' && s.presetInjected).map((s) => s.name)
   const presetSet = new Set(presetSkills)
+  const allowedSet = new Set(availableSkills.filter((s) => s.scope === 'lead' || s.scope === 'imported').map((s) => s.name))
   const ov = leadOv && typeof leadOv === 'object' ? leadOv : {}
   let disabledSkills = []
   let extraSkills = []
   if (ov.hasSkillOverrides === true) {
     disabledSkills = Array.isArray(ov.disabledSkills) ? ov.disabledSkills.filter((n) => typeof n === 'string' && presetSet.has(n)) : []
-    extraSkills = Array.isArray(ov.extraSkills) ? ov.extraSkills.filter((n) => typeof n === 'string' && n.trim() !== '' && !presetSet.has(n)) : []
+    extraSkills = Array.isArray(ov.extraSkills) ? ov.extraSkills.filter((n) => typeof n === 'string' && n.trim() !== '' && !presetSet.has(n) && allowedSet.has(n)) : []
   } else if (Array.isArray(ov.skills)) {
     const legacySet = new Set(ov.skills.filter((n) => typeof n === 'string' && n.trim() !== ''))
-    if (board === 'vault') { disabledSkills = []; extraSkills = [...legacySet].filter((n) => !presetSet.has(n)) }
-    else { disabledSkills = presetSkills.filter((n) => !legacySet.has(n)); extraSkills = [...legacySet].filter((n) => !presetSet.has(n)) }
+    disabledSkills = presetSkills.filter((n) => !legacySet.has(n))
+    extraSkills = [...legacySet].filter((n) => !presetSet.has(n) && allowedSet.has(n))
   }
   const disabledSet = new Set(disabledSkills)
   return { effective: [...presetSkills.filter((n) => !disabledSet.has(n)), ...extraSkills], presetSkills, disabledSkills, extraSkills }
 }
 
+function buildGlobalCatalog(workshopSkills, availableSkills) {
+  const localNames = new Set(availableSkills.filter((s) => s.scope !== 'imported').map((s) => s.name.toLowerCase()))
+  const importedNames = new Set(availableSkills.filter((s) => s.scope === 'imported').map((s) => s.name.toLowerCase()))
+  const seen = new Set()
+  const out = []
+  for (const w of Array.isArray(workshopSkills) ? workshopSkills : []) {
+    if (!w || typeof w.name !== 'string' || w.name.trim() === '') continue
+    const key = w.name.trim().toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({
+      name: w.name.trim(),
+      workshopGroup: w.workshopGroup || '未分组',
+      description: w.description || '',
+      path: w.path || '',
+      content: w.content || '',
+      imported: importedNames.has(key),
+      local: localNames.has(key),
+    })
+  }
+  return out
+}
+
 export async function listExperts(boardInput = 'write', workshopSkills = []) {
   const board = normBoard(boardInput)
-  const [allMeta, leadPreset, availableSkills, restartPending] = await Promise.all([readAllMeta(), readPresetFromPatch(board), listAvailableSkills(board, workshopSkills), anyBoardRestartPending()])
+  const [allMeta, leadPreset, restartPending] = await Promise.all([readAllMeta(), readPresetFromPatch(board), anyBoardRestartPending()])
   const bm = boardMetaOf(allMeta, board)
+  const availableSkills = await listAvailableSkills(board, workshopSkills, bm.importedSkills)
+  const globalSkills = buildGlobalCatalog(workshopSkills, availableSkills)
   const leadMeta = BOARD_LEAD_META[board]
   const builtinSubs = BUILTIN_SUBAGENTS_BY_BOARD[board] || []
   const startupLead = STARTUP_PRESETS[board] || { tools: [] }
   const experts = []
   const leadOv = bm.overrides.lead || {}
   const leadSkillState = resolveLeadSkills(board, leadOv, availableSkills, leadPreset.includeDefaultRoots)
+  const leadOnlyNames = new Set(availableSkills.filter((s) => s.scope === 'lead').map((s) => s.name))
   experts.push({
     id: 'lead', kind: 'lead', builtin: true,
     name: typeof leadOv.name === 'string' && leadOv.name.trim() !== '' ? leadOv.name.trim() : leadMeta.defaultName,
     role: typeof leadOv.role === 'string' && leadOv.role.trim() !== '' ? leadOv.role.trim() : leadMeta.defaultRole,
     persona: leadPreset.persona, skills: leadSkillState.effective, presetSkills: leadSkillState.presetSkills,
     disabledSkills: leadSkillState.disabledSkills, extraSkills: leadSkillState.extraSkills,
+    coreSkills: (LEAD_CORE_SKILLS[board] || []).filter((n) => leadOnlyNames.has(n)),
     tools: leadPreset.tools, activeTools: startupLead.tools,
   })
   for (const base of builtinSubs) {
     const ov = bm.overrides[base.id] || {}
+    const rawSkills = Array.isArray(ov.skills) ? ov.skills.filter((s) => typeof s === 'string' && s.trim() !== '') : [...base.skills]
     experts.push({
       id: base.id, kind: 'subagent', builtin: true, tools: [],
       name: typeof ov.name === 'string' && ov.name.trim() !== '' ? ov.name.trim() : base.name,
       role: typeof ov.role === 'string' && ov.role.trim() !== '' ? ov.role.trim() : base.role,
       persona: typeof ov.persona === 'string' ? ov.persona : base.persona,
-      skills: Array.isArray(ov.skills) ? ov.skills.filter((s) => typeof s === 'string' && s.trim() !== '') : [...base.skills],
+      skills: rawSkills.filter((n) => !leadOnlyNames.has(n)),
+      coreSkills: [base.id],
     })
   }
   for (const item of bm.custom) {
     if (!item || typeof item.id !== 'string') continue
+    const rawSkills = Array.isArray(item.skills) ? item.skills.filter((s) => typeof s === 'string' && s.trim() !== '') : []
     experts.push({
       id: item.id, kind: 'subagent', builtin: false, tools: [],
       name: typeof item.name === 'string' && item.name.trim() !== '' ? item.name.trim() : item.id,
       role: typeof item.role === 'string' ? item.role : '',
       persona: typeof item.persona === 'string' ? item.persona : '',
-      skills: Array.isArray(item.skills) ? item.skills.filter((s) => typeof s === 'string' && s.trim() !== '') : [],
+      skills: rawSkills.filter((n) => !leadOnlyNames.has(n)),
+      coreSkills: [],
     })
   }
-  return { board, experts, availableSkills, availableTools: BOARD_TOOL_CATALOG, restartPending }
+  return { board, experts, availableSkills, globalSkills, availableTools: BOARD_TOOL_CATALOG, restartPending }
 }
 
 export async function saveExpert(payload, workshopSkills = []) {
@@ -490,29 +570,77 @@ export async function saveExpert(payload, workshopSkills = []) {
   const name = typeof payload.name === 'string' && payload.name.trim() !== '' ? payload.name.trim() : id
   const role = typeof payload.role === 'string' ? payload.role.trim() : ''
   const persona = typeof payload.persona === 'string' ? payload.persona : ''
-  const skills = Array.isArray(payload.skills) ? [...new Set(payload.skills.map((s) => String(s || '').trim()).filter(Boolean))] : []
+  const rawSkills = Array.isArray(payload.skills) ? [...new Set(payload.skills.map((s) => String(s || '').trim()).filter(Boolean))] : []
   const allMeta = await readAllMeta()
   const bm = boardMetaOf(allMeta, board)
   const builtinSubs = BUILTIN_SUBAGENTS_BY_BOARD[board] || []
+  const availableSkills = await listAvailableSkills(board, workshopSkills, bm.importedSkills)
+  const leadOnlyNames = new Set(availableSkills.filter((s) => s.scope === 'lead').map((s) => s.name))
   if (id === 'lead') {
     const tools = Array.isArray(payload.tools) ? payload.tools : undefined
     await writePresetToPatch(board, { persona, tools })
-    const [leadPreset, availableSkills] = await Promise.all([readPresetFromPatch(board), listAvailableSkills(board, workshopSkills)])
-    const presetSkills = availableSkills.filter((s) => s.presetInjected && (board !== 'vault' || leadPreset.includeDefaultRoots)).map((s) => s.name)
+    const presetSkills = availableSkills.filter((s) => s.scope === 'lead' && s.presetInjected).map((s) => s.name)
     const presetSet = new Set(presetSkills)
-    const selectedSet = new Set(skills)
-    bm.overrides.lead = { name, role, hasSkillOverrides: true, disabledSkills: presetSkills.filter((n) => !selectedSet.has(n)), extraSkills: skills.filter((n) => !presetSet.has(n)) }
-  } else if (builtinSubs.some((b) => b.id === id)) {
-    bm.overrides[id] = { name, role, persona, skills }
+    const selectedSet = new Set(rawSkills)
+    bm.overrides.lead = { name, role, hasSkillOverrides: true, disabledSkills: presetSkills.filter((n) => !selectedSet.has(n)), extraSkills: rawSkills.filter((n) => !presetSet.has(n)) }
   } else {
-    const idx = bm.custom.findIndex((c) => c && c.id === id)
-    const entry = { id, name, role, persona, skills }
-    if (idx >= 0) bm.custom[idx] = entry
-    else bm.custom.push(entry)
+    const subSkills = rawSkills.filter((n) => !leadOnlyNames.has(n))
+    if (builtinSubs.some((b) => b.id === id)) {
+      bm.overrides[id] = { name, role, persona, skills: subSkills }
+    } else {
+      const idx = bm.custom.findIndex((c) => c && c.id === id)
+      const entry = { id, name, role, persona, skills: subSkills }
+      if (idx >= 0) bm.custom[idx] = entry
+      else bm.custom.push(entry)
+    }
   }
   await writeAllMeta(allMeta)
   const state = await listExperts(board, workshopSkills)
   return { ok: true, expert: state.experts.find((e) => e.id === id) || null, ...state }
+}
+
+export async function importGlobalSkill(boardInput = 'write', skillInput, workshopSkills = []) {
+  const board = normBoard(boardInput)
+  const name = skillInput && typeof skillInput.name === 'string' ? skillInput.name.trim() : ''
+  if (!name) throw new Error('缺少要导入的技能名称')
+  const allMeta = await readAllMeta()
+  const bm = boardMetaOf(allMeta, board)
+  const wsHit = (Array.isArray(workshopSkills) ? workshopSkills : []).find((w) => w && String(w.name).trim().toLowerCase() === name.toLowerCase())
+  const entry = {
+    name,
+    description: (skillInput && typeof skillInput.description === 'string' && skillInput.description.trim()) || (wsHit && wsHit.description) || '',
+    path: (skillInput && typeof skillInput.path === 'string' && skillInput.path.trim()) || (wsHit && wsHit.path) || '',
+    workshopGroup: (skillInput && typeof skillInput.workshopGroup === 'string' && skillInput.workshopGroup.trim()) || (wsHit && wsHit.workshopGroup) || '',
+  }
+  const idx = bm.importedSkills.findIndex((x) => x && String(x.name).toLowerCase() === name.toLowerCase())
+  if (idx >= 0) bm.importedSkills[idx] = entry
+  else bm.importedSkills.push(entry)
+  await writeAllMeta(allMeta)
+  const state = await listExperts(board, workshopSkills)
+  return { ok: true, imported: entry, ...state }
+}
+
+export async function removeImportedSkill(boardInput = 'write', rawName, workshopSkills = []) {
+  const board = normBoard(boardInput)
+  const name = typeof rawName === 'string' ? rawName.trim() : ''
+  if (!name) throw new Error('缺少要移出的技能名称')
+  const allMeta = await readAllMeta()
+  const bm = boardMetaOf(allMeta, board)
+  const lower = name.toLowerCase()
+  bm.importedSkills = bm.importedSkills.filter((x) => !x || String(x.name).toLowerCase() !== lower)
+  if (bm.overrides.lead && Array.isArray(bm.overrides.lead.extraSkills)) {
+    bm.overrides.lead.extraSkills = bm.overrides.lead.extraSkills.filter((s) => String(s).toLowerCase() !== lower)
+  }
+  for (const [k, ov] of Object.entries(bm.overrides)) {
+    if (k === 'lead' || !ov || !Array.isArray(ov.skills)) continue
+    ov.skills = ov.skills.filter((s) => String(s).toLowerCase() !== lower)
+  }
+  for (const c of bm.custom) {
+    if (c && Array.isArray(c.skills)) c.skills = c.skills.filter((s) => String(s).toLowerCase() !== lower)
+  }
+  await writeAllMeta(allMeta)
+  const state = await listExperts(board, workshopSkills)
+  return { ok: true, ...state }
 }
 
 export async function deleteExpert(rawId, boardInput = 'write', workshopSkills = []) {
