@@ -648,11 +648,12 @@ export async function moveEntry(root, rel, targetDir) {
 export async function searchTree(root, keyword, scope) {
   const needle = String(keyword || '').trim().toLowerCase()
   if (needle === '') return { items: [] }
+  const tokens = needle.split(/\s+/).filter(Boolean)
   const cleanScope = typeof scope === 'string' ? scope.trim().replaceAll('\\', '/').replace(/^\/+|\/+$/g, '') : ''
   const startDir = cleanScope !== '' ? safeResolve(root, cleanScope) : resolve(root)
-  const items = []
+  const scored = []
   const walk = async (absolute, depth) => {
-    if (items.length >= 200 || depth > TREE_MAX_DEPTH) return
+    if (scored.length >= 600 || depth > TREE_MAX_DEPTH) return
     let entries
     try {
       entries = await readdir(absolute, { withFileTypes: true })
@@ -661,39 +662,83 @@ export async function searchTree(root, keyword, scope) {
     }
     for (const entry of entries) {
       if (entry.name.startsWith('.')) continue
-      if (items.length >= 200) return
+      if (scored.length >= 600) return
       const child = join(absolute, entry.name)
       if (entry.isDirectory()) {
         await walk(child, depth + 1)
         continue
       }
       if (!entry.isFile()) continue
-      if (entry.name.toLowerCase().includes(needle)) {
-        items.push({ path: relOf(root, child), name: entry.name, hit: 'name', excerpt: '' })
-        continue
-      }
-      if (isImageName(entry.name) || isMediaName(entry.name) || isLockedName(entry.name)) continue
-      try {
-        const info = await stat(child)
-        if (info.size > 512 * 1024) continue
-        const text = await readFile(child, 'utf8')
-        const at = text.toLowerCase().indexOf(needle)
-        if (at >= 0) {
-          const from = Math.max(0, at - 40)
-          items.push({
-            path: relOf(root, child),
-            name: entry.name,
-            hit: 'body',
-            excerpt: text.slice(from, from + 120).replace(/\s+/g, ' ').trim(),
-          })
+      const lowerName = entry.name.toLowerCase()
+      const baseNoExt = lowerName.replace(/\.[^.]+$/, '')
+      const nameHasFull = lowerName.includes(needle)
+      const nameHasAll = tokens.every((tk) => lowerName.includes(tk))
+
+      let bodyText = ''
+      let bodyLower = ''
+      const canReadBody = !isImageName(entry.name) && !isMediaName(entry.name) && !isLockedName(entry.name)
+      if (canReadBody) {
+        try {
+          const info = await stat(child)
+          if (info.size <= 2 * 1024 * 1024) {
+            bodyText = await readFile(child, 'utf8')
+            bodyLower = bodyText.toLowerCase()
+          }
+        } catch {
+          /* 读不了就跳过正文 */
         }
-      } catch {
-        /* 读不了就跳过 */
       }
+
+      const bodyHasFull = bodyLower !== '' && bodyLower.includes(needle)
+      const bodyHasAll = bodyLower !== '' && tokens.every((tk) => bodyLower.includes(tk))
+      const combinedHasAll = nameHasAll || bodyHasAll || (bodyLower !== '' && tokens.every((tk) => lowerName.includes(tk) || bodyLower.includes(tk)))
+
+      if (!combinedHasAll) continue
+
+      let score = 0
+      if (baseNoExt === needle || lowerName === needle) score += 1000
+      else if (baseNoExt.startsWith(needle)) score += 500
+      else if (nameHasFull) score += 300
+      else if (nameHasAll) score += 150
+
+      let excerpt = ''
+      let hitPos = -1
+      if (bodyHasFull) {
+        hitPos = bodyLower.indexOf(needle)
+        let count = 0
+        let pos = hitPos
+        while (pos >= 0 && count < 10) {
+          count += 1
+          pos = bodyLower.indexOf(needle, pos + needle.length)
+        }
+        score += 80 + count * 5
+      } else if (bodyLower !== '') {
+        for (const tk of tokens) {
+          const p = bodyLower.indexOf(tk)
+          if (p >= 0 && (hitPos < 0 || p < hitPos)) hitPos = p
+        }
+        if (hitPos >= 0) score += bodyHasAll ? 50 : 25
+      }
+
+      if (hitPos >= 0) {
+        const from = Math.max(0, hitPos - 36)
+        excerpt = bodyText.slice(from, from + 120).replace(/\s+/g, ' ').trim()
+      }
+
+      scored.push({
+        score,
+        item: {
+          path: relOf(root, child),
+          name: entry.name,
+          hit: nameHasAll ? 'name' : 'body',
+          excerpt,
+        },
+      })
     }
   }
   await walk(startDir, 0)
-  return { items }
+  scored.sort((a, b) => (b.score - a.score) || a.item.name.localeCompare(b.item.name, 'zh-Hans-CN'))
+  return { items: scored.slice(0, 200).map((row) => row.item) }
 }
 
 /** 回收站列表：.trash 下的条目（新的在前）。 */
@@ -942,5 +987,3 @@ export async function pasteImageFromClipboard(root) {
   }
   return { empty: true }
 }
-
-

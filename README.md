@@ -1,42 +1,15 @@
-# dsh-doclib（工作台 / 资料库插件）
+# dsh-doclib v4.6.3-release（完整整合正式包）
 
-DeepSeek Harness（DSH）本地知识与创作工作台插件，直接读写磁盘目录，不落重复副本。
+基于 v4.4（松烟青瓷）基线整合了 v4.5 + v4.6 + v4.6.1 + v4.6.2 + 圆角阶梯修正（`mark.df-mark` 改为 `4px`），可直接用于正式更新。
 
-## 四大板块
+## 包含文件
+- `client.js`（严格 CRLF）
+- `index.js`（LF）
+- `vault.js`（LF）
+- `reader-settings.js`（LF）
+- `v4.6.3-release.patch`（LF，相对 v4.4 基线的完整统一补丁）
+- `README.md`
 
-- **素材区（`素材/`）**：按「笔记 / 电子书 / 图片 / 视频 / 音频」固定分类管理资料；支持全库防抖搜索、同级文件夹拖拽排序、系统播放器打开音视频，以及 `mobi / azw3 / txt` 电子书只读解析与章节导航。
-- **文案区（`文案/`）**：目录树管理短篇稿件，支持实时预览编辑、右侧大纲与「文案助手」共创（工作区自动锁定在 `文案/` 目录）。
-- **写作区（`写作/`）**：按书建立独立项目（`正文/<卷>/<章>.md`、`设定/<分类>.md`、`人物/<人名>.md`）；「写作助手」按项目隔离会话，工作区自动锁定在 `写作/` 目录。
-- **回收站（`.trash/`）**：所有删除操作均移入回收站，支持单条恢复或一键清空。
-
-## 核心特性
-
-- **单模式实时预览编辑**：普通 `.md` 文档恒为实时预览编辑态（非当前行隐藏 Markdown 符号并保留排版与标题折叠，当前行露出符号方便修改）；电子书（`mobi / azw3`）为只读阅读态。
-- **标题折叠**：阅读区与编辑区均支持点击标题（或编辑区标题左侧三角）单独折叠/展开，阅读工具栏提供一键「全部收起 / 全部展开标题」按钮。
-- **自动保存与历史快照**：编辑停顿或切走页面时自动保存（无手动保存按钮）；每次落盘前自动为改动文件留存快照（5 分钟内最多 1 份，单文件最多保留 **10 份**，音视频等大二进制不拍快照）。
-- **工作台助手共创**：每轮自动附带当前打开文件上下文（500 字内附全文，超出附 200 字内选区/光标片段）；支持实时思考/工具调用进度显示、一键中断回复，以及「追加末尾」「复制」快捷操作。
-- **最近打开**：素材区与文案区空状态各自展示最近打开的 **5** 篇文档。
-- **启动清理**：插件启动时自动清理数据目录（`$DSH_HOME/dsh-notes/`）中残留的 `*.tmp` 临时文件。
-
-## 数据与目录
-
-- **用户内容**：保存在顶栏选定的工作台目录下（`素材/`、`文案/`、`写作/`），由用户完全掌控。
-- **插件状态**：保存在 `$DSH_HOME/dsh-notes/`（`vault.json`、`reader-settings.json`、`order.json`、`studio-binding.json`、`ebook-cache/`），升级插件不丢失配置。
-
-## 三个助手预设
-
-插件通过 `cordis.patch.yml` 注册三个助手预设，各自挂一套专属技能与工具：
-
-- **文案助手（`preset-copy-assistant`，`skills/copy/`）**：`copy-polish`（改写润色 / 压缩）、`copy-title`（多角度起标题）、`copy-outline`（结构拆解）、`copy-short-analyze`（短篇拆书并直接落盘至文案目录）。
-- **写作助手（`preset-write-assistant`，`skills/write/` + `skills/write-agents/`）**：`write-pipeline`（五步流程主控），派发 4 个子智能体 —— `agent-outline`（规划）、`agent-writer`（正文）、`agent-character`（人物）、`agent-critic`（审稿）。
-- **素材助手（`preset-material-assistant`）**：保留完整通用工具权限与全局技能，负责素材整理、生图 / 生视频 / 生音乐配音、调浏览器搜集资料。
-
-输入框左下角提供独立「预设工具」菜单（与全局星标技能分离），选中后仅填入可编辑指令模板，不自动发送。
-
-## 文件工具（`doclib_*`）
-
-三个助手都挂载 `dsh-doclib/tools` 子插件（`tools.js` + `tools-core.js`），用 9 个专用工具替代通用文件读写：
-
-`doclib_list`、`doclib_search`、`doclib_read`、`doclib_write`、`doclib_mkdir`、`doclib_rename`、`doclib_delete`、`doclib_snapshots`、`doclib_snapshot_restore`
-
-每个助手用 `writeAreas` 限定可写板块（文案 / 写作 / 素材），越界写入被拒绝；每次写盘前自动拍快照，可用 `doclib_snapshot_restore` 回滚。
+## 安装方式
+1. 将包内 `client.js`、`index.js`、`vault.js`、`reader-settings.js` 覆盖到插件对应路径。
+2. 因包含服务端文件改动，覆盖后请**重启 DSH** 生效。

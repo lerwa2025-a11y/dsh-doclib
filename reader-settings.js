@@ -60,7 +60,7 @@ const RECENT_MAX = 5
 /** 字体 id 白名单。与 client.js 的 READER_FONTS 一一对应，改一处必须改两处。 */
 const FONT_IDS = new Set(['', 'yahei', 'noto', 'song', 'hei', 'kai', 'fang'])
 /** 底色 id 白名单。与 client.js 的 READER_BACKGROUNDS 一一对应。 */
-const BG_IDS = new Set(['', 'white', 'cream', 'green', 'dark'])
+const BG_IDS = new Set(['', 'paper', 'warm', 'sage', 'slate', 'night', 'white', 'cream', 'green', 'dark'])
 /** id 形状闸门：与白名单互为双保险（抄 avatar 的 fontStackOrEmpty 思路）。 */
 const ID_SHAPE = /^[a-z]{0,8}$/
 

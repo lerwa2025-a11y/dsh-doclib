@@ -823,6 +823,36 @@ export function isTrashSkillEntry(name) {
   return /^__skill__(write|copy|vault)__(lead|subagent)__(.+)$/.test(cleaned)
 }
 
+/** 安全保存本区磁盘上某个技能的 SKILL.md 内容（严格限定在当前板块已存在的技能目录内，防路径穿越）。 */
+export async function saveBoardDiskSkill(boardInput = 'write', scopeInput = 'lead', dirNameInput = '', contentInput = '') {
+  const board = boardInput === 'copy' || boardInput === 'vault' ? boardInput : 'write'
+  const dirName = String(dirNameInput || '').trim()
+  if (dirName === '' || dirName.includes('..') || dirName.includes('/') || dirName.includes('\\')) {
+    throw new Error('非法的技能目录名')
+  }
+  if (typeof contentInput !== 'string') {
+    throw new Error('技能内容必须是文本')
+  }
+  const defs = BOARD_DISK_SKILL_DIRS[board]
+  const def = defs.find((d) => d.scope === scopeInput)
+  if (!def) throw new Error('非法的技能作用域')
+  const baseDir = resolve(PLUGIN_ROOT, def.rel)
+  const targetDir = resolve(baseDir, dirName)
+  if (targetDir === baseDir || !targetDir.startsWith(baseDir + sep)) {
+    throw new Error('拒绝越界写入技能目录')
+  }
+  const mdPath = join(targetDir, 'SKILL.md')
+  try {
+    const st = await stat(mdPath)
+    if (!st.isFile()) throw new Error('SKILL.md 不是文件')
+  } catch {
+    throw new Error('目标技能 SKILL.md 不存在')
+  }
+  await writeFile(mdPath, contentInput, 'utf8')
+  const refreshed = await listBoardDiskSkills(board)
+  return { ok: true, ...refreshed }
+}
+
 /** 安全删除本区磁盘上的某个技能目录：传入 vaultRoot 时先移入库根 .trash 回收站，未传时直接删除。 */
 export async function deleteBoardDiskSkill(boardInput = 'write', scopeInput = 'lead', dirNameInput = '', vaultRoot = '') {
   const board = boardInput === 'copy' || boardInput === 'vault' ? boardInput : 'write'

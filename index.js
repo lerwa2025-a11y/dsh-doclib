@@ -36,7 +36,7 @@ import {
 } from './write-desk.js'
 import { readTail, waitReply } from './ai-edit.js'
 import { readHistory, readSubagentActivity } from './history.js'
-import { deleteExpert, importGlobalSkill, isTrashSkillEntry, deleteBoardDiskSkill, listBoardDiskSkills, listExperts, removeImportedSkill, resolveWorkshopSkills, restoreBoardDiskSkill, saveExpert } from './write-experts.js'
+import { deleteExpert, importGlobalSkill, isTrashSkillEntry, deleteBoardDiskSkill, listBoardDiskSkills, listExperts, removeImportedSkill, resolveWorkshopSkills, restoreBoardDiskSkill, saveBoardDiskSkill, saveExpert } from './write-experts.js'
 import { abortSession, awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, isSessionActivated, isSessionArchived, startArchiveWatcher, warmSession } from './studio-session.js'
 import { ensureLibraries, insideLibraries, listLibraries, requireInside, treeOf } from './libraries.js'
 import { MATERIAL_GROUPS, MATERIAL_NOTE_GROUP, ensureMaterialGroups, groupOfName, isMaterialGroupName, migrateMaterialGroups } from './material-groups.js'
@@ -942,6 +942,11 @@ export function apply(ctx) {
                 sendJson(res, 200, await deleteBoardDiskSkill(body && body.board, body && body.scope, body && body.dirName, root))
                 return
               }
+              if (route === '/studio-board-skill-save' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, await saveBoardDiskSkill(body && body.board, body && body.scope, body && body.dirName, body && body.content))
+                return
+              }
               if (route === '/studio-experts' || route === '/studio-experts-delete' || route === '/studio-experts-import' || route === '/studio-experts-unimport') {
                 const body = req.method === 'POST' ? JSON.parse(await readBody(req, BODY_LIMIT)) : null
                 const board = (body && typeof body.board === 'string' && body.board) || query.get('board') || 'write'
@@ -1071,14 +1076,11 @@ export function apply(ctx) {
                 if (route === '/mkdir') result = await makeDir(root, safePath)
                 else if (route === '/newfile') {
                   /*
-                   * 新建文件按后缀自动进分类（2026-11-22 大王要求）：
-                   * 素材\新文件.md → 素材\笔记\新文件.md。
-                   * 返回真实落点，客户端据此定位「刚建的那个」去原地改名 ——
-                   * 不返回的话客户端会按旧路径找，找不到就不进改名态。
+                   * v4.5（2026-12-01 大王要求）：素材区主页新建文件直接落在库根 素材/ 下，
+                   * 不再强行归位进五个固定分类文件夹；各固定分组内新建仍落在该分组内。
                    */
-                  const targetPath = routeNewFileIntoGroup(safePath)
-                  result = await newFile(root, targetPath)
-                  result = { ...(result || {}), path: targetPath }
+                  result = await newFile(root, safePath)
+                  result = { ...(result || {}), path: safePath }
                 }
                 else if (route === '/delete') result = await deleteToTrash(root, safePath)
                 else result = await renameEntry(root, safePath, body.name)
