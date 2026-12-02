@@ -36,6 +36,7 @@
     "icon.svg",
     "icon-vault.svg",
     "README.md",
+    "docs/**/*",
     "LICENSE",
     "history.js",
     "studio-session.js",
