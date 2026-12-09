@@ -813,18 +813,18 @@ export async function listWriteProjects(root) {
     } catch {
       hasProjectFile = false
     }
-    // 卡片上的「N 篇 / 字数」：数全部卷里的正文
+    // 卡片上的「N 篇 / 字数」：数全部卷里的正文（章数，不是场景数）
     const volumeDirs = await listDirs(join(absolute, BODY_DIR))
-    let scenes = 0
+    let chapterCount = 0
     let words = 0
     const loose = await listMd(join(absolute, BODY_DIR))
     for (const row of loose) {
-      scenes += 1
+      chapterCount += 1
       words += row.words
     }
     for (const volume of volumeDirs) {
       const rows = await listMd(join(absolute, BODY_DIR, volume))
-      scenes += rows.length
+      chapterCount += rows.length
       words += rows.reduce((sum, row2) => sum + row2.words, 0)
     }
     let displayName = item.name
@@ -842,7 +842,7 @@ export async function listWriteProjects(root) {
       folderName: item.name,
       path: `${WRITE_DIR}/${item.name}`,
       hasProjectFile,
-      scenes,
+      chapterCount,
       words,
     })
   }
@@ -875,7 +875,6 @@ export async function readWriteProject(root, projectRel) {
       dir: volumeName,
       chapters: rows.map((row) => ({
         title: row.title,
-        scenes: [],
         file: `${volumeName}/${row.name}`,
         words: row.words,
       })),
@@ -889,7 +888,6 @@ export async function readWriteProject(root, projectRel) {
       dir: '',
       chapters: loose.map((row) => ({
         title: row.title,
-        scenes: [],
         file: row.name,
         words: row.words,
       })),

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Workbench",
-    "description": "Vault: recursive folder tree for local markdown, text, images and ebooks, Obsidian-style edit and read modes, send to chat, with annotations and automatic snapshots."
+    "description": "Workbench: one plugin, one page — vault, copy desk and writing desk (recursive folder tree for local markdown, text, images and ebooks, Obsidian-style live preview editing and ebook reading), with trash, assistant scratch area, a console for presets/tools/skills/MCP, and board-isolated assistants."
   }
 }
