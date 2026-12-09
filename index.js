@@ -36,9 +36,9 @@ import {
 } from './write-desk.js'
 import { readTail, waitReply } from './ai-edit.js'
 import { readHistory, readSubagentActivity } from './history.js'
-import { deleteExpert, importGlobalSkill, isTrashSkillEntry, deleteBoardDiskSkill, listBoardDiskSkills, listExperts, removeImportedSkill, resolveWorkshopSkills, restoreBoardDiskSkill, saveBoardDiskSkill, saveExpert } from './write-experts.js'
+import { deleteBoardMcp, deleteExpert, discoverLocalMcpServers, importGlobalSkill, isTrashSkillEntry, deleteBoardDiskSkill, listBoardDiskSkills, listExperts, removeImportedSkill, resetBoardToDefault, resolveWorkshopSkills, restoreBoardDiskSkill, saveBoardDiskSkill, saveBoardMcp, saveExpert, toggleBoardMcp } from './write-experts.js'
 import { abortSession, awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, isSessionActivated, isSessionArchived, startArchiveWatcher, warmSession } from './studio-session.js'
-import { ensureLibraries, insideLibraries, listLibraries, requireInside, treeOf } from './libraries.js'
+import { LIBRARY_NAMES, SCRATCH_DIR, ensureLibraries, ensureScratchDirs, insideLibraries, insideScratch, listLibraries, requireInside, requireInsideScratch, treeOf } from './libraries.js'
 import { MATERIAL_GROUPS, MATERIAL_NOTE_GROUP, ensureMaterialGroups, groupOfName, isMaterialGroupName, migrateMaterialGroups } from './material-groups.js'
 import { shapeCatalog } from './skills-list.js'
 import {
@@ -114,6 +114,11 @@ function assertInLibrary(rel, what) {
   const normalized = requireInside(rel, what)
   if (normalized === '') throw new Error((what || '路径') + '不能是库根本身')
   return normalized
+}
+
+function assertInLibraryOrScratch(rel, what) {
+  if (insideScratch(rel)) return requireInsideScratch(rel, what)
+  return assertInLibrary(rel, what)
 }
 
 /** 移动的目标目录：允许落在某个库的根（如「素材」），但不允许是库根。 */
@@ -947,7 +952,7 @@ export function apply(ctx) {
                 sendJson(res, 200, await saveBoardDiskSkill(body && body.board, body && body.scope, body && body.dirName, body && body.content))
                 return
               }
-              if (route === '/studio-experts' || route === '/studio-experts-delete' || route === '/studio-experts-import' || route === '/studio-experts-unimport') {
+              if (route === '/studio-experts' || route === '/studio-experts-delete' || route === '/studio-experts-import' || route === '/studio-experts-unimport' || route === '/studio-mcp-local' || route === '/studio-mcp-save' || route === '/studio-mcp-toggle' || route === '/studio-mcp-delete' || route === '/studio-board-reset') {
                 const body = req.method === 'POST' ? JSON.parse(await readBody(req, BODY_LIMIT)) : null
                 const board = (body && typeof body.board === 'string' && body.board) || query.get('board') || 'write'
                 let workshopSkills = []
@@ -980,7 +985,27 @@ export function apply(ctx) {
                   return
                 }
                 if (route === '/studio-experts-unimport' && req.method === 'POST') {
-                  sendJson(res, 200, await removeImportedSkill(board, body && body.name, workshopSkills))
+                  sendJson(res, 200, await removeImportedSkill(board, body && body.name, workshopSkills, root))
+                  return
+                }
+                if (route === '/studio-mcp-local' && req.method === 'GET') {
+                  sendJson(res, 200, await discoverLocalMcpServers())
+                  return
+                }
+                if (route === '/studio-mcp-save' && req.method === 'POST') {
+                  sendJson(res, 200, await saveBoardMcp(board, body || {}, workshopSkills))
+                  return
+                }
+                if (route === '/studio-mcp-toggle' && req.method === 'POST') {
+                  sendJson(res, 200, await toggleBoardMcp(board, body && body.id, body && body.enabled, workshopSkills))
+                  return
+                }
+                if (route === '/studio-mcp-delete' && req.method === 'POST') {
+                  sendJson(res, 200, await deleteBoardMcp(board, body && body.id, workshopSkills))
+                  return
+                }
+                if (route === '/studio-board-reset' && req.method === 'POST') {
+                  sendJson(res, 200, await resetBoardToDefault(board, workshopSkills, root))
                   return
                 }
               }
@@ -1030,22 +1055,44 @@ export function apply(ctx) {
                 return
               }
 
+              // 助手暂存目录树：GET /scratch-tree?area=素材|文案|写作
+              if (route === '/scratch-tree' && req.method === 'GET') {
+                const rawArea = (query.get('area') || '素材').trim()
+                const area = LIBRARY_NAMES.includes(rawArea) ? rawArea : '素材'
+                await ensureScratchDirs(root)
+                const relBase = `${SCRATCH_DIR}/${area}`
+                const absDir = safeResolve(root, relBase)
+                const listed = await listTree(absDir, 'name', relBase)
+                const prefix = (nodes) => (Array.isArray(nodes) ? nodes.map((node) => ({
+                  ...node,
+                  path: relBase + '/' + node.path,
+                  children: node.type === 'dir' ? prefix(node.children) : node.children,
+                })) : [])
+                sendJson(res, 200, {
+                  area,
+                  rootPath: relBase,
+                  tree: prefix(listed.tree),
+                  truncated: listed.truncated === true,
+                })
+                return
+              }
+
               // 读文本
               if (route === '/file' && req.method === 'GET') {
-                sendJson(res, 200, await readText(root, assertInLibrary(query.get('path') || '', '读取路径')))
+                sendJson(res, 200, await readText(root, assertInLibraryOrScratch(query.get('path') || '', '读取路径')))
                 return
               }
 
               // 写文本
               if (route === '/file' && (req.method === 'PUT' || req.method === 'POST')) {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                sendJson(res, 200, { ok: true, ...(await writeText(root, assertInLibrary(body.path, '写入路径'), body.content, body.expectedMtime)) })
+                sendJson(res, 200, { ok: true, ...(await writeText(root, assertInLibraryOrScratch(body.path, '写入路径'), body.content, body.expectedMtime)) })
                 return
               }
 
               // 读图片等二进制
               if (route === '/raw' && req.method === 'GET') {
-                const data = await readBinary(root, assertInLibrary(query.get('path') || '', '读取路径'))
+                const data = await readBinary(root, assertInLibraryOrScratch(query.get('path') || '', '读取路径'))
                 res.writeHead(200, {
                   'content-type': mimeOf(query.get('path') || ''),
                   'content-length': data.length,
@@ -1091,6 +1138,9 @@ export function apply(ctx) {
               // 在系统资源管理器里打开目录（默认库根）
               if (route === '/open' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                if (typeof body.path === 'string' && body.path.trim().replaceAll('\\', '/').startsWith(SCRATCH_DIR)) {
+                  await ensureScratchDirs(root)
+                }
                 sendJson(res, 200, { ok: true, ...openInExplorer(root, body.path || '') })
                 return
               }
@@ -1104,7 +1154,7 @@ export function apply(ctx) {
                */
               if (route === '/open-file' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                const target = assertInLibrary(body && body.path, '打开路径')
+                const target = assertInLibraryOrScratch(body && body.path, '打开路径')
                 if (!isPlayableName(target)) throw new Error('这个类型不支持用系统播放器打开')
                 sendJson(res, 200, { ok: true, ...openWithSystem(root, target) })
                 return
@@ -1146,10 +1196,46 @@ export function apply(ctx) {
               }
 
               // 移动 / 搜索 / 回收站
+              if (route === '/archive-dirs' && req.method === 'GET') {
+                const pickDirs = (nodes) => (Array.isArray(nodes)
+                  ? nodes.filter((n) => n && n.type === 'dir').map((n) => ({
+                    type: 'dir',
+                    name: n.name,
+                    path: n.path,
+                    children: pickDirs(n.children),
+                  }))
+                  : [])
+                const built = await treeOf(root, async (absolute, name) => {
+                  const listed = await listTree(absolute, 'name', name)
+                  const prefix = (nodes) => (Array.isArray(nodes) ? nodes.map((node) => ({
+                    ...node,
+                    path: name + '/' + node.path,
+                    children: node.type === 'dir' ? prefix(node.children) : node.children,
+                  })) : [])
+                  return { tree: prefix(listed.tree), truncated: listed.truncated === true }
+                })
+                sendJson(res, 200, { tree: pickDirs(built.tree) })
+                return
+              }
+
               if (route === '/move' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
                 const dest = body && body.targetDir !== undefined ? body.targetDir : (body && body.to)
-                sendJson(res, 200, { ok: true, ...(await moveEntry(root, assertInLibrary(body.path, '源路径'), assertTargetDir(dest, '目标目录'))) })
+                const srcRel = assertInLibraryOrScratch(body.path, '源路径')
+                const destDir = assertTargetDir(dest, '目标目录')
+                if (body && body.copyOnly === true && insideScratch(srcRel)) {
+                  const srcAbs = safeResolve(root, srcRel)
+                  const srcInfo = await stat(srcAbs)
+                  if (!srcInfo.isFile()) throw new Error('目前仅支持复制单个文件到正式区')
+                  const targetName = srcRel.split('/').pop()
+                  const destRel = `${destDir}/${targetName}`
+                  const destAbs = safeResolve(root, destRel)
+                  await mkdir(dirname(destAbs), { recursive: true })
+                  await copyFile(srcAbs, destAbs)
+                  sendJson(res, 200, { ok: true, path: destRel, copied: true })
+                  return
+                }
+                sendJson(res, 200, { ok: true, ...(await moveEntry(root, srcRel, destDir)) })
                 return
               }
               if (route === '/search' && req.method === 'GET') {
@@ -1210,7 +1296,7 @@ export function apply(ctx) {
               // ── 电子书解析（mobi/azw3/txt）──
               // 返回统一结构：{ kind, title, toc, chapters, totalChars }
               if (route === '/parse' && req.method === 'GET') {
-                const rel = assertInLibrary(query.get('path') || '', '读取路径')
+                const rel = assertInLibraryOrScratch(query.get('path') || '', '读取路径')
                 const absolute = safeResolve(root, rel)
                 if (!isEbookName(rel)) {
                   sendJson(res, 400, { error: '这个文件不是支持的电子书格式' })
@@ -1221,7 +1307,7 @@ export function apply(ctx) {
               }
               // 电子书正文按需读取（txt 编码探测 / mobi 解包后的文本）
               if (route === '/ebook-text' && req.method === 'GET') {
-                const rel = assertInLibrary(query.get('path') || '', '读取路径')
+                const rel = assertInLibraryOrScratch(query.get('path') || '', '读取路径')
                 const absolute = safeResolve(root, rel)
                 // 第二参数是 stat 结果（null = 让函数自己 stat），第三参数才是库内相对路径
                 sendJson(res, 200, await readEbookAsText(absolute, null, rel))
@@ -1230,7 +1316,7 @@ export function apply(ctx) {
               // 电子书内嵌图片：mobi 解包时把图片落到缓存目录，这里按文件名回传。
               // ebookAssetPath 只认纯文件名（拒绝 / 与 ..），保证不能借此越界读盘。
               if (route === '/ebook-asset' && req.method === 'GET') {
-                const rel = assertInLibrary(query.get('path') || '', '读取路径')
+                const rel = assertInLibraryOrScratch(query.get('path') || '', '读取路径')
                 const name = query.get('name') || ''
                 const absolute = safeResolve(root, rel)
                 const assetPath = ebookAssetPath(absolute, name)

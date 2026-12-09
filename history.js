@@ -99,23 +99,39 @@ function extractPending(events) {
   let toolName = ''
   let toolPending = false
   let hasText = false
+  let awaitingInput = false
+  let awaitingReason = ''
 
   const activeEvents = events
     .filter((ev) => ev && typeof ev.seq === 'number' && ev.seq > lastTurnStartSeq)
     .sort((a, b) => a.seq - b.seq)
 
   for (const ev of activeEvents) {
-    if (ev.type === 'tool/call') {
+    const evType = typeof ev.type === 'string' ? ev.type : ''
+    if (/approval|permission|input[-_]?req|user[-_]?question|ask[-_]?user/i.test(evType)) {
+      if (/resolved|answered|granted|denied|rejected|completed|done|result/i.test(evType)) {
+        awaitingInput = false
+        awaitingReason = ''
+      } else {
+        awaitingInput = true
+        const hint = ev.data && (ev.data.message || ev.data.title || ev.data.toolName || ev.data.reason)
+        awaitingReason = typeof hint === 'string' ? hint.trim().slice(0, 120) : ''
+      }
+      continue
+    }
+    if (evType === 'tool/call') {
       const name = (ev.data && (ev.data.name || ev.data.toolName)) || ''
       if (typeof name === 'string' && name !== '') toolName = name
       toolPending = true
       continue
     }
-    if (ev.type === 'tool/result') {
+    if (evType === 'tool/result') {
       toolPending = false
+      awaitingInput = false
+      awaitingReason = ''
       continue
     }
-    if (ev.type === 'assistant/message') {
+    if (evType === 'assistant/message') {
       const content = ev.data && ev.data.message ? ev.data.message.content : (ev.data && ev.data.content)
       const r = reasoningOfContent(content)
       if (r !== '') reasoning = r
@@ -128,13 +144,15 @@ function extractPending(events) {
     }
   }
 
-  const phase = toolPending ? 'tool' : (hasText ? 'writing' : 'thinking')
+  const phase = awaitingInput ? 'approval' : (toolPending ? 'tool' : (hasText ? 'writing' : 'thinking'))
   const trimmedReasoning = reasoning.length > 160 ? '…' + reasoning.slice(-160) : reasoning
   return {
     active: true,
     phase,
     toolName,
     reasoning: trimmedReasoning,
+    awaitingInput,
+    awaitingReason,
   }
 }
 

@@ -22,6 +22,9 @@ import { join, resolve, sep } from 'node:path'
 /** 三个固定库的名字。顺序就是界面上的顺序。 */
 export const LIBRARY_NAMES = ['素材', '文案', '写作']
 
+/** 助手暂存根目录名（库根下点开头隐藏目录，工作台三大板块天然忽略）。 */
+export const SCRATCH_DIR = '.scratch'
+
 /** 库的展示信息（给客户端画左栏顶部用）。 */
 export const LIBRARY_META = {
   素材: { icon: 'vault', kind: 'free', deletable: false },
@@ -65,7 +68,61 @@ export async function ensureLibraries(root) {
       created.push(name)
     }
   }
+  await ensureScratchDirs(base)
   return { created, root: base }
+}
+
+/**
+ * 确保三个板块各自的助手暂存目录存在：
+ *   <库根>/.scratch/素材
+ *   <库根>/.scratch/文案
+ *   <库根>/.scratch/写作
+ */
+export async function ensureScratchDirs(root) {
+  if (typeof root !== 'string' || root.trim() === '') return { created: [], root: '' }
+  const base = resolve(root)
+  const created = []
+  for (const name of LIBRARY_NAMES) {
+    const absolute = join(base, SCRATCH_DIR, name)
+    try {
+      const info = await stat(absolute)
+      if (!info.isDirectory()) throw new Error('同名文件占用了暂存目录位置：' + SCRATCH_DIR + '/' + name)
+    } catch (error) {
+      if (error && error.message && error.message.startsWith('同名文件')) throw error
+      await mkdir(absolute, { recursive: true })
+      created.push(`${SCRATCH_DIR}/${name}`)
+    }
+  }
+  return { created, root: base }
+}
+
+/**
+ * 解析一个相对路径所属的暂存板块名（'素材' | '文案' | '写作'）；
+ * 不在 `.scratch/<三库之一>` 内返回空串。含 `..` 一律拒绝。
+ */
+export function scratchAreaOf(rel) {
+  if (typeof rel !== 'string') return ''
+  const normalized = rel.trim().replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
+  if (normalized === '') return ''
+  const parts = normalized.split('/')
+  if (parts.some((part) => part === '..')) return ''
+  const cleaned = parts.filter((part) => part !== '' && part !== '.')
+  if (cleaned.length < 2 || cleaned[0] !== SCRATCH_DIR) return ''
+  return LIBRARY_NAMES.includes(cleaned[1]) ? cleaned[1] : ''
+}
+
+/** 判断相对路径是否落在 `.scratch/<素材|文案|写作>` 内。 */
+export function insideScratch(rel) {
+  return scratchAreaOf(rel) !== ''
+}
+
+/** 校验路径落在 `.scratch/<素材|文案|写作>` 内；非法即抛错。 */
+export function requireInsideScratch(rel, what) {
+  const normalized = typeof rel === 'string' ? rel.trim().replaceAll('\\', '/').replace(/^\/+|\/+$/g, '') : ''
+  if (!insideScratch(normalized)) {
+    throw new Error((what || '这个路径') + '不在助手暂存目录（.scratch/素材|文案|写作）内')
+  }
+  return normalized
 }
 
 /** 列出三个库各自是否存在、有多少顶级条目（左栏顶部用）。 */

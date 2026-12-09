@@ -436,10 +436,27 @@ export async function sessionState(ctx, options) {
   if (!ctrl || typeof ctrl.state !== 'function') throw new Error('no-session-controller')
   /* signal 必传（同上） */
   const value = await ctrl.state({ sessionId }, AbortSignal.timeout(15000))
+  const pendingList = Array.isArray(value && value.pendingInputs) ? value.pendingInputs
+    : Array.isArray(value && value.pendingInput) ? value.pendingInput
+    : Array.isArray(value && value.pendingApprovals) ? value.pendingApprovals
+    : Array.isArray(value && value.approvals) ? value.approvals
+    : []
+  const waitingInput = Boolean(
+    (value && (
+      value.inputRequired === true
+      || value.waitingForInput === true
+      || value.awaitingApproval === true
+      || value.status === 'input-required'
+      || value.reason === 'input-required'
+    ))
+    || pendingList.length > 0
+    || (value && value.pendingInput && typeof value.pendingInput === 'object' && !Array.isArray(value.pendingInput))
+  )
   return {
     running: value ? value.running === true : false,
     active: (value ? value.active === true : false) || isSessionActivated(sessionId),
     queue: Array.isArray(value && value.queue) ? value.queue.length : 0,
+    waitingInput,
   }
 }
 

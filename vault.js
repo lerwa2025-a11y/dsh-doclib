@@ -18,6 +18,12 @@ import { spawn } from 'node:child_process'
 
 const VAULT_META_NAME = 'vault.json'
 const TRASH_DIR_NAME = '.trash'
+/*
+ * 回收站目录是平铺的「<时间戳>-<原名>」，光看文件名无法知道它原来在哪个目录
+ * （Windows 文件名不能带 / \），所以另存一份索引：条目名 → 原始相对路径。
+ * 2026-12-07 大王报「删除后恢复一律跑回库根」，就是缺这份索引。
+ */
+const TRASH_META_NAME = '.trash-meta.json'
 const SNAPSHOT_DIR_NAME = '.snapshots'
 const SNAPSHOT_KEEP = 10
 /*
@@ -335,7 +341,7 @@ async function autoSnapshot(absolute, root, rel) {
       const latestInfo = await stat(join(dir, latest)).catch(() => undefined)
       if (latestInfo && Date.now() - latestInfo.mtimeMs < SNAPSHOT_INTERVAL_MS) return
     }
-    await snapshotFile(root, rel)
+    await snapshotFile(root, rel, { dedupeLatest: true })
   } catch {
     /* 快照失败不挡保存 */
   }
@@ -449,6 +455,71 @@ export async function newFile(root, rel) {
   }
 }
 
+/** 按库根串行化 .trash-meta.json 的读写，防止并发删除/恢复互相覆盖丢索引。 */
+const _trashMetaLocks = new Map()
+function withTrashMetaLock(root, fn) {
+  const key = resolve(root)
+  const prev = _trashMetaLocks.get(key) || Promise.resolve()
+  const next = prev.catch(() => {}).then(() => fn())
+  const tracked = next.finally(() => {
+    if (_trashMetaLocks.get(key) === tracked) _trashMetaLocks.delete(key)
+  })
+  _trashMetaLocks.set(key, tracked)
+  return next
+}
+
+/**
+ * 认出「带时间戳前缀的回收站索引文件」，例如 2026-12-01T05-17-25-282Z-.trash-meta.json。
+ *
+ * 索引文件被误删时也会走 deleteToTrash（删除即丢元数据，但至少不能让它变成
+ * 一条可恢复条目——那会让恢复动作把索引写到库根，每跑一次多一个孤儿文件）。
+ */
+function isTrashMetaEntryName(name) {
+  if (typeof name !== 'string') return false
+  if (name === TRASH_META_NAME) return true
+  return /^\d{4}-\d{2}-\d{2}T[\d-]+Z-(?:\d+-)?\.trash-meta\.json$/.test(name)
+}
+
+/** 读回收站索引（.trash-meta.json）。坏文件 / 不存在都当空表，绝不因此拦下删除。 */
+async function readTrashMeta(root) {
+  try {
+    const text = await readFile(join(safeResolve(root, TRASH_DIR_NAME), TRASH_META_NAME), 'utf8')
+    const data = JSON.parse(text)
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {}
+  } catch {
+    return {}
+  }
+}
+
+/** 原子写回收站索引。写失败不抛：索引丢了顶多退回旧行为，不该让删除失败。 */
+async function writeTrashMeta(root, meta) {
+  try {
+    const dir = safeResolve(root, TRASH_DIR_NAME)
+    await mkdir(dir, { recursive: true })
+    await atomicWrite(join(dir, TRASH_META_NAME), JSON.stringify(meta, null, 2))
+  } catch {}
+}
+
+/** 记一条索引：回收站条目名 → 原始相对路径。 */
+async function rememberTrashOrigin(root, trashName, originalRel) {
+  return withTrashMetaLock(root, async () => {
+    const meta = await readTrashMeta(root)
+    meta[trashName] = { original: originalRel, at: Date.now() }
+    await writeTrashMeta(root, meta)
+  })
+}
+
+/** 删一条索引。 */
+async function forgetTrashOrigin(root, trashName) {
+  return withTrashMetaLock(root, async () => {
+    const meta = await readTrashMeta(root)
+    if (Object.prototype.hasOwnProperty.call(meta, trashName)) {
+      delete meta[trashName]
+      await writeTrashMeta(root, meta)
+    }
+  })
+}
+
 /** 删除 = 移入根目录 .trash\，文件名前加时间戳，绝不直接 unlink。 */
 export async function deleteToTrash(root, rel) {
   const absolute = safeResolve(root, rel)
@@ -469,8 +540,10 @@ export async function deleteToTrash(root, rel) {
     }
   }
   await rename(absolute, target)
-  // 顺手清掉因此空掉的父文件夹（保护三大固定库、素材五固定分类与写作项目固定骨架目录）
-  const PROTECTED_DIRS = new Set(['素材', '文案', '写作', '素材/笔记', '素材/电子书', '素材/图片', '素材/视频', '素材/音频'])
+  /* 记下原来的相对路径，恢复时才能回到原位而不是一律跑回库根 */
+  await rememberTrashOrigin(root, basename(target), rel.replaceAll('\\', '/').replace(/^\/+|\/+$/g, ''))
+  // 顺手清掉因此空掉的父文件夹（保护三大固定库、素材五固定分类、插件自动维护的插入图片目录与写作项目固定骨架目录）
+  const PROTECTED_DIRS = new Set(['素材', '文案', '写作', '素材/笔记', '素材/电子书', '素材/图片', '素材/图片/插入图片', '素材/视频', '素材/音频'])
   let parent = dirname(absolute)
   const rootAbsolute = resolve(root)
   while (parent.startsWith(rootAbsolute + sep) && parent !== rootAbsolute) {
@@ -521,22 +594,60 @@ function safeSnapshotName(rel) {
   return rel.replaceAll('/', '__').replace(/[\\:*?"<>|]/g, '_')
 }
 
-/** 给某个文件拍一张快照；返回快照文件名。 */
-export async function snapshotFile(root, rel) {
+/** 判断文件内容是否为空或仅含空白字符（避免空文档产生无意义历史版本）。 */
+function isBlankSnapshotBuffer(buffer) {
+  if (!buffer || buffer.length === 0) return true
+  if (buffer.includes(0)) return false
+  return buffer.toString('utf8').trim() === ''
+}
+
+/** 在该文件已有快照中查找内容完全一致的条目，避免重复堆积相同版本。 */
+async function findDuplicateSnapshot(dir, suffix, buffer, latestOnly = false) {
+  let names = []
+  try {
+    names = (await readdir(dir)).filter((n) => n.endsWith(suffix)).sort().reverse()
+  } catch {
+    return undefined
+  }
+  const candidates = latestOnly ? names.slice(0, 1) : names
+  for (const cand of candidates) {
+    try {
+      const existing = await readFile(join(dir, cand))
+      if (existing.length === buffer.length && Buffer.compare(existing, buffer) === 0) {
+        return cand
+      }
+    } catch {}
+  }
+  return undefined
+}
+
+/** 给某个文件拍一张快照；空内容或与已有快照完全相同时自动跳过。 */
+export async function snapshotFile(root, rel, options = {}) {
   const absolute = safeResolve(root, rel)
   const info = await stat(absolute)
   if (!info.isFile()) throw new Error('只能给文件拍快照')
-  /* 音视频不存历史版本（2026-11-19 大王要求）：快照目录会被撑爆 */
+  /* 音视频不存历史版本：快照目录会被撑爆 */
   if (isMediaName(rel)) throw new Error('音视频文件不存历史版本')
   if (info.size > TEXT_MAX_BYTES) throw new Error('文件超过 5MB，不拍快照')
+  const buffer = await readFile(absolute)
+  if (isBlankSnapshotBuffer(buffer)) {
+    return { name: '', at: '', skipped: true, reason: 'empty' }
+  }
   const dir = snapshotDirFor(root)
   await mkdir(dir, { recursive: true })
+  const suffix = `__${safeSnapshotName(rel)}`
+  const dedupeAll = options && options.dedupeAll === true
+  const dedupeLatest = !options || options.dedupeLatest !== false
+  if (dedupeAll || dedupeLatest) {
+    const dup = await findDuplicateSnapshot(dir, suffix, buffer, !dedupeAll)
+    if (dup) {
+      return { name: dup, at: dup.slice(0, dup.indexOf('__')), skipped: true, reason: 'duplicate' }
+    }
+  }
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
   const name = `${stamp}__${safeSnapshotName(rel)}`
-  const buffer = await readFile(absolute)
   await writeFile(join(dir, name), buffer)
   // 每个文件最多留 SNAPSHOT_KEEP 份
-  const suffix = `__${safeSnapshotName(rel)}`
   const all = (await readdir(dir)).filter((n) => n.endsWith(suffix)).sort()
   for (const old of all.slice(0, Math.max(0, all.length - SNAPSHOT_KEEP))) {
     try { await unlink(join(dir, old)) } catch {}
@@ -544,7 +655,7 @@ export async function snapshotFile(root, rel) {
   return { name, at: stamp }
 }
 
-/** 列出某个文件的所有快照（新的在前）。 */
+/** 列出某个文件的所有快照（新的在前，过滤遗留的 0 字节空快照）。 */
 export async function listSnapshots(root, rel) {
   const dir = snapshotDirFor(root)
   const suffix = `__${safeSnapshotName(rel)}`
@@ -558,6 +669,7 @@ export async function listSnapshots(root, rel) {
   for (const name of names) {
     let size
     try { size = (await stat(join(dir, name))).size } catch {}
+    if (size === 0) continue
     items.push({ name, stamp: name.slice(0, name.indexOf('__')), size })
   }
   return { items }
@@ -569,11 +681,21 @@ export async function readSnapshot(root, name) {
   return readFile(join(snapshotDirFor(root), name), 'utf8')
 }
 
-/** 用某份快照覆盖当前文件（先给当前内容再拍一张，防止恢复不可逆）。 */
+/** 用某份快照覆盖当前文件（仅在当前内容非空、且与目标快照及已有快照均不同时才先留一份备份）。 */
 export async function restoreSnapshot(root, rel, name) {
   const content = await readSnapshot(root, name)
-  await snapshotFile(root, rel)
   const absolute = safeResolve(root, rel)
+  const targetBuf = Buffer.from(content, 'utf8')
+  let needBackup = false
+  try {
+    const curBuf = await readFile(absolute)
+    if (!isBlankSnapshotBuffer(curBuf) && Buffer.compare(curBuf, targetBuf) !== 0) {
+      needBackup = true
+    }
+  } catch {}
+  if (needBackup) {
+    await snapshotFile(root, rel, { dedupeAll: true })
+  }
   await atomicWrite(absolute, content)
   const info = await stat(absolute)
   return { mtime: info.mtimeMs, size: info.size }
@@ -741,7 +863,7 @@ export async function searchTree(root, keyword, scope) {
   return { items: scored.slice(0, 200).map((row) => row.item) }
 }
 
-/** 回收站列表：.trash 下的条目（新的在前）。 */
+/** 回收站列表：.trash 下的条目（新的在前）。带上原始路径与「是不是目录」。 */
 export async function listTrash(root) {
   const dir = safeResolve(root, TRASH_DIR_NAME)
   let names = []
@@ -750,19 +872,46 @@ export async function listTrash(root) {
   } catch {
     return { items: [] }
   }
+  const meta = await readTrashMeta(root)
   const items = []
   for (const name of names) {
+    /*
+     * 索引文件本身不是回收站条目。
+     *
+     * 2026-12-07 补第二重判断：索引被误删时也会走 deleteToTrash，
+     * 落地名是「时间戳-.trash-meta.json」。旧代码只挡裸名，
+     * 于是这条被当成普通条目列出来，一恢复就写回库根，
+     * 每恢复一次多一个孤儿 .trash-meta.json（大王实测踩到）。
+     */
+    if (name === TRASH_META_NAME) continue
+    if (isTrashMetaEntryName(name)) continue
     let size = 0
+    let isDir = false
     try {
       const info = await stat(join(dir, name))
       size = info.size
+      isDir = info.isDirectory()
     } catch {}
-    items.push({ name, size })
+    const row = meta[name]
+    items.push({
+      name,
+      size,
+      isDir,
+      original: row && typeof row.original === 'string' ? row.original : '',
+    })
   }
   return { items }
 }
 
-/** 从回收站恢复一个条目回库根（同名冲突自动加序号）。 */
+/**
+ * 从回收站恢复一个条目（同名冲突自动加序号）。
+ *
+ * 2026-12-07 重写（大王报「恢复后全都跑到库根」）：
+ * 原来 cleaned 只是「时间戳去掉后的文件名」，一律 join(resolve(root), …)。
+ * 现在优先查 .trash-meta.json 里记的原始相对路径，恢复到原位；
+ * 原目录若已被顺手清空（deleteToTrash 末尾会 rmdir 空父目录），这里重建。
+ * 查不到索引的旧条目仍然退回库根，兼容历史数据。
+ */
 export async function restoreFromTrash(root, name) {
   if (typeof name !== 'string' || name === '' || name.includes('..') || name.includes('/') || name.includes('\\')) {
     throw new Error('非法回收站条目')
@@ -771,22 +920,40 @@ export async function restoreFromTrash(root, name) {
   const info = await stat(source)
   // 去掉时间戳前缀（形如 2026-10-22T15-53-44-807Z-xxx 或 -1-xxx）
   const cleaned = name.replace(/^\d{4}-\d{2}-\d{2}T[\d-]+Z-(?:\d+-)?/, '')
-  const original = cleaned === '' ? '恢复的文件' : cleaned
-  let target = join(resolve(root), original)
+  /*
+   * 索引文件的副本永远不该被「恢复」——它没有内容可恢复，
+   * 写回库根只会长出孤儿文件。发现就直接丢弃该条目。
+   */
+  if (isTrashMetaEntryName(name) || isTrashMetaEntryName(cleaned)) {
+    await removeTrashEntry(source)
+    return { path: '', isDir: info.isDirectory(), discarded: true }
+  }
+  const fallback = cleaned === '' ? '恢复的文件' : cleaned
+  const meta = await readTrashMeta(root)
+  const row = meta[name]
+  const originalRel = row && typeof row.original === 'string' && row.original !== ''
+    ? row.original.replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
+    : fallback
+  let target = safeResolve(root, originalRel)
+  const dot = basename(target).lastIndexOf('.')
+  const base = basename(target)
+  const stem = dot > 0 ? base.slice(0, dot) : base
+  const ext = dot > 0 ? base.slice(dot) : ''
+  const parentDir = dirname(target)
   let index = 1
-  const dot = original.lastIndexOf('.')
-  const stem = dot > 0 ? original.slice(0, dot) : original
-  const ext = dot > 0 ? original.slice(dot) : ''
   while (true) {
     try {
       await stat(target)
-      target = join(resolve(root), `${stem} (${index})${ext}`)
+      target = join(parentDir, `${stem} (${index})${ext}`)
       index += 1
     } catch {
       break
     }
   }
+  /* 原目录可能已被 deleteToTrash 顺手清掉，恢复前重建 */
+  await mkdir(parentDir, { recursive: true })
   await rename(source, target)
+  await forgetTrashOrigin(root, name)
   return { path: relOf(root, target), isDir: info.isDirectory() }
 }
 
@@ -853,11 +1020,19 @@ export async function emptyTrashDir(root) {
   }
   let removed = 0
   const failed = []
+  const deletedNames = []
   for (const name of names) {
+    if (name === TRASH_META_NAME) continue
+    /* 带时间戳的索引副本：真删掉，不计数、不列条目（它不是用户的东西） */
+    if (isTrashMetaEntryName(name)) {
+      try { await removeTrashEntry(join(dir, name)) } catch {}
+      continue
+    }
     const target = join(dir, name)
     try {
       await removeTrashEntry(target)
       removed += 1
+      deletedNames.push(name)
     } catch (err) {
       failed.push({
         name,
@@ -867,6 +1042,15 @@ export async function emptyTrashDir(root) {
     }
     await yieldTick()
   }
+  await withTrashMetaLock(root, async () => {
+    if (failed.length === 0) {
+      try { await unlink(join(dir, TRASH_META_NAME)) } catch {}
+    } else if (deletedNames.length > 0) {
+      const meta = await readTrashMeta(root)
+      for (const d of deletedNames) delete meta[d]
+      await writeTrashMeta(root, meta)
+    }
+  })
   return { removed, failed }
 }
 

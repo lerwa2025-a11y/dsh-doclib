@@ -12,13 +12,14 @@
 import { mkdir, readFile, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
 import { isEbookName } from './ebook.js'
-import { ensureLibraries, insideLibraries, listLibraries, requireInside } from './libraries.js'
+import { LIBRARY_NAMES, SCRATCH_DIR, ensureLibraries, ensureScratchDirs, insideLibraries, insideScratch, listLibraries, requireInside, requireInsideScratch, scratchAreaOf } from './libraries.js'
 import { isMaterialGroupName } from './material-groups.js'
 import {
   deleteToTrash,
   listSnapshots,
   listTree,
   makeDir,
+  moveEntry,
   readText,
   renameEntry,
   restoreSnapshot,
@@ -86,14 +87,19 @@ export function normalizeToolPath(root, rawPath, options = {}) {
     throw new Error('路径不能为空')
   }
 
+  const trimmed = rel.trim().replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
+  if (trimmed === SCRATCH_DIR && options.allowScratchRoot) return SCRATCH_DIR
+  if (insideScratch(trimmed)) return requireInsideScratch(trimmed, '路径')
   return requireInside(rel, '路径')
 }
 
 export function assertReadablePath(root, rawPath, options = {}) {
   const rel = normalizeToolPath(root, rawPath, options)
   if (rel === '' && options.allowRoot) return ''
+  if (rel === SCRATCH_DIR && options.allowScratchRoot) return SCRATCH_DIR
+  if (insideScratch(rel)) return rel
   if (!insideLibraries(rel)) {
-    throw new Error(`拒绝访问：只允许读取工作区「素材 / 文案 / 写作」内的文件（收到：${rel}）`)
+    throw new Error(`拒绝访问：只允许读取工作区「素材 / 文案 / 写作」或暂存目录「.scratch」内的文件（收到：${rel}）`)
   }
   return rel
 }
@@ -103,6 +109,16 @@ export function assertWritablePath(root, rawPath, writeAreas, options = {}) {
   const areaLabel = areas.join(' / ')
   const rel = normalizeToolPath(root, rawPath, { allowRoot: false })
   const parts = rel.split('/')
+  if (parts[0] === SCRATCH_DIR) {
+    const scratchArea = scratchAreaOf(rel)
+    if (!scratchArea || !areas.includes(scratchArea)) {
+      throw new Error(`权限拒绝：当前助手仅允许修改「${areaLabel}」区及暂存目录「${SCRATCH_DIR}/${areaLabel}」，禁止修改「${rel}」`)
+    }
+    if (!options.allowAreaRoot && parts.length === 2) {
+      throw new Error(`不能直接覆盖或删除「${SCRATCH_DIR}/${scratchArea}」暂存根目录`)
+    }
+    return rel
+  }
   const area = parts[0]
   if (!areas.includes(area)) {
     throw new Error(`权限拒绝：当前助手仅允许修改「${areaLabel}」区，禁止修改「${area || rel}」区`)
@@ -113,6 +129,9 @@ export function assertWritablePath(root, rawPath, writeAreas, options = {}) {
   if (options.protectMaterialGroups && area === '素材' && parts.length === 2 && isMaterialGroupName(parts[1])) {
     throw new Error(`不能重命名或删除素材库固定分类目录「${rel}」`)
   }
+  if (options.protectMaterialGroups && rel === '素材/图片/插入图片') {
+    throw new Error(`不能重命名、移动或删除插件自动维护的插入图片目录「${rel}」（修改或移动会导致笔记中的配图断链）`)
+  }
   return rel
 }
 
@@ -122,6 +141,7 @@ async function resolveActiveRoot(getRootFn) {
     throw new Error('工作台尚未绑定工作区目录，请先在「工作台」页面右上角选择工作区文件夹。')
   }
   await ensureLibraries(root)
+  await ensureScratchDirs(root)
   return root
 }
 
@@ -146,13 +166,13 @@ function summarizeTree(nodes, depth = 0, maxDepth = 4, prefix = '') {
 export function createDoclibToolSpecs(options = {}) {
   const writeAreas = resolveWriteAreas(options)
   const areaLabel = writeAreas.join(' / ')
-  const areaPrefixHint = writeAreas.map((a) => `"${a}/..."`).join(' 或 ')
+  const areaPrefixHint = writeAreas.map((a) => `"${a}/..." 或 "${SCRATCH_DIR}/${a}/..."`).join(' / ')
   const getRootFn = options.getRoot || (() => import('./vault.js').then((m) => m.getRoot()))
 
   return [
     {
       name: 'doclib_list',
-      description: '列出工作台工作区（素材 / 文案 / 写作）内的文件夹与文件。不传 path 时返回三个板块根目录。',
+      description: '列出工作台工作区（素材 / 文案 / 写作）及助手暂存目录（.scratch/素材|文案|写作）内的文件夹与文件。不传 path 时返回三个板块根目录。',
       parameters: {
         path: { type: 'string', description: '可选，库内相对路径，如 "素材"、"素材/笔记"、"文案"、"写作/小说名"。留空表示列出三大板块。' },
         maxDepth: { type: 'number', description: '可选，展开层级深度（默认 3，最大 6）。' },
@@ -163,10 +183,16 @@ export function createDoclibToolSpecs(options = {}) {
       },
       async execute(args = {}) {
         const root = await resolveActiveRoot(getRootFn)
-        const rel = assertReadablePath(root, args.path || '', { allowRoot: true })
+        const rel = assertReadablePath(root, args.path || '', { allowRoot: true, allowScratchRoot: true })
         if (rel === '') {
           const info = await listLibraries(root)
           return JSON.stringify({ root, libraries: Array.isArray(info && info.libs) ? info.libs : info }, null, 2)
+        }
+        if (rel === SCRATCH_DIR) {
+          return JSON.stringify({
+            path: SCRATCH_DIR,
+            items: LIBRARY_NAMES.map((name) => ({ type: 'dir', name, path: `${SCRATCH_DIR}/${name}` })),
+          }, null, 2)
         }
         const targetAbs = safeResolve(root, rel)
         const res = await listTree(targetAbs, 'name', rel)
@@ -243,7 +269,7 @@ export function createDoclibToolSpecs(options = {}) {
     },
     {
       name: 'doclib_write',
-      description: `写入或更新「${areaLabel}」区内的文本/Markdown 文件。覆盖已有文件前会自动拍摄即时快照，可在「历史版本」中恢复。禁止写入「${areaLabel}」区以外的路径。`,
+      description: `写入或更新「${areaLabel}」区或暂存目录「${SCRATCH_DIR}/${areaLabel}」内的文本/Markdown 文件。正式产物写入「${areaLabel}/」，过程草稿、临时脚本与中间产物写入「${SCRATCH_DIR}/${areaLabel}/」。覆盖已有文件前会自动拍摄即时快照。`,
       parameters: {
         path: { type: 'string', required: true, description: `目标文件路径，必须位于 ${areaPrefixHint} 下` },
         content: { type: 'string', required: true, description: '要写入的完整文本内容' },
@@ -324,6 +350,25 @@ export function createDoclibToolSpecs(options = {}) {
         const root = await resolveActiveRoot(getRootFn)
         const rel = assertWritablePath(root, args.path, writeAreas, { protectMaterialGroups: true })
         const res = await renameEntry(root, rel, args.name)
+        return JSON.stringify({ ok: true, ...res }, null, 2)
+      },
+    },
+    {
+      name: 'doclib_move',
+      description: `将「${areaLabel}」区或暂存目录「${SCRATCH_DIR}/${areaLabel}」内的文件或文件夹移动到同权限区内的目标目录（禁止移动或改动素材区五个固定分类文件夹本身）。`,
+      parameters: {
+        path: { type: 'string', required: true, description: `原文件或目录路径，必须位于 ${areaPrefixHint} 下` },
+        targetDir: { type: 'string', required: true, description: `目标文件夹路径，必须位于 ${areaPrefixHint} 下（如 "素材/图片" 或 "文案/公众号"）` },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value }],
+      },
+      async execute(args) {
+        const root = await resolveActiveRoot(getRootFn)
+        const srcRel = assertWritablePath(root, args.path, writeAreas, { protectMaterialGroups: true })
+        const destRel = assertWritablePath(root, args.targetDir, writeAreas, { allowAreaRoot: true })
+        const res = await moveEntry(root, srcRel, destRel)
         return JSON.stringify({ ok: true, ...res }, null, 2)
       },
     },

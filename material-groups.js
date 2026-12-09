@@ -23,6 +23,10 @@ export const MATERIAL_GROUPS = ['笔记', '电子书', '图片', '视频', '音�
 /** 「笔记」是兜底分类：判不出类型的都进这里（md / txt / 无扩展名的文本）。 */
 export const MATERIAL_NOTE_GROUP = '笔记'
 
+/** 插件自动维护的笔记插图目录（剪贴板粘贴/编辑器插入图片落盘位置，删后会自动重建）。 */
+export const MATERIAL_INSERTED_IMAGE_SUBDIR = '插入图片'
+export const MATERIAL_INSERTED_IMAGE_REL = '素材/图片/插入图片'
+
 /*
  * 后缀表直接照抄 vault.js 的口径，避免两处判断不一致：
  * 视频 12 个、音频 10 个（vault.js 的 MEDIA_EXTS 前两段），
@@ -95,6 +99,20 @@ export async function ensureMaterialGroups(root) {
         /* 建不出来就算了，下一次请求还会再试 */
         return { created }
       }
+    }
+  }
+  const insertDir = join(base, '素材', '图片', MATERIAL_INSERTED_IMAGE_SUBDIR)
+  try {
+    const info = await stat(insertDir)
+    if (!info.isDirectory()) {
+      /* 同名文件占了位置：跳过，不把请求弄挂 */
+    }
+  } catch {
+    try {
+      await mkdir(insertDir, { recursive: true })
+      created.push('图片/' + MATERIAL_INSERTED_IMAGE_SUBDIR)
+    } catch {
+      return { created }
     }
   }
   ensuredRoots.add(base)
@@ -178,6 +196,7 @@ export async function migrateMaterialGroups(root) {
   const material = join(base, '素材')
   await mkdir(material, { recursive: true })
   for (const name of MATERIAL_GROUPS) await mkdir(join(material, name), { recursive: true })
+  await mkdir(join(material, '图片', MATERIAL_INSERTED_IMAGE_SUBDIR), { recursive: true })
 
   const moved = []
   const merged = []

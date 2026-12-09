@@ -60,6 +60,13 @@ window.__ModuleLoader__.load({
         vaultHistoryEmpty: '还没有历史版本；改动保存后会自动留一份（5 分钟内最多一份）',
         vaultSnapshotTaken: '已拍快照',
         vaultSnapshotRestored: '已从快照恢复',
+        vaultSnapshotPreviewTitle: '历史版本预览',
+        vaultSnapshotRestoreNow: '恢复此版本',
+        vaultSnapshotRestoring: '正在恢复…',
+        vaultSnapshotLoading: '正在读取历史版本…',
+        vaultSnapshotCopy: '复制内容',
+        vaultSnapshotCopied: '已复制',
+        vaultSnapshotChars: ' 字',
         vaultRestore: '恢复这份',
         vaultSnapshotRestoreConfirm: '用这份历史版本覆盖当前内容？当前内容会先自动存一份，可以再回来。',
         vaultCopyAll: '复制全文',
@@ -87,8 +94,10 @@ window.__ModuleLoader__.load({
         vaultTrashRestore: '恢复',
         vaultTrashClear: '清空回收站',
         // ── [回收站板块 · 工作台第四板块] ──
-        trashHint: '工作台里删掉的文件都收在这里，可以单条恢复到库根目录。',
+        trashHint: '工作台里删掉的都收在这里，恢复时回到原来的目录。',
         trashRootLabel: '库根',
+        trashRestored: '已恢复',
+        trashRestoredTo: '已恢复到',
         wsRootShort: '库根',
         panelLeftExpand: '展开左侧目录栏',
         panelLeftCollapse: '收起左侧目录栏',
@@ -118,7 +127,7 @@ window.__ModuleLoader__.load({
         confirmUnbindCoreOk: '仍要取消挂载',
         confirmUnbindCoreKeep: '保留挂载',
         confirmUnimportGlobalPre: '确定将全局技能「',
-        confirmUnimportGlobalPost: '」移出本区？\n（不会影响技能工坊中的原技能，仅从本区已导入列表移除）',
+        confirmUnimportGlobalPost: '」移入工作区回收站并删除？\n（仅删除本区复制的副本，不影响全局技能工坊中的原技能）',
         confirmUnimportGlobalOk: '移出本区',
         agentRolePlaceholder: '一句话描述这个 Agent 负责什么工作',
         agentPersonaPlaceholder: '在这里配置该 Agent 的角色人设、边界与汇报格式…',
@@ -127,7 +136,7 @@ window.__ModuleLoader__.load({
         writeSearchInProjectPost: '》内检索…',
         writeSearchNeedProject: '请先选择项目再检索',
         skillTierLeadFallback: '主控技能（预设注入）',
-        skillTierSubFallback: '子智能体技能',
+        skillTierSubFallback: '通用技能',
         skillTierRefFallback: '挂载专项 / 参考技能',
         skillRemoveImportedTip: '从本区移出该导入技能',
         skillPreviewFullTip: '预览技能全文',
@@ -171,11 +180,11 @@ window.__ModuleLoader__.load({
         splitterResizeOutlineTip: '拖动调整目录与助手高度',
         wStepMissingVolOutline: '单卷卷纲',
         wStepMissingPlotline: '情节线',
-        wStep0Title: '说出你的灵感（开书前期启发）',
+        wStep0Title: '前期准备（正式设定前讨论与方向确认）',
         wStep0Target: '设定/00-灵感碎片.md（可选）',
-        wStep0BadgeHas: '已有灵感',
+        wStep0BadgeHas: '已有方向',
         wStep0BadgeOpt: '可选起点',
-        wStep0Act: '说出你的灵感',
+        wStep0Act: '派设定官做前期准备',
         wStep1Title: '立意与定位',
         wStep1Target: '设定/00-立意与定位.md',
         wStepBadgeDone: '已验收',
@@ -203,7 +212,7 @@ window.__ModuleLoader__.load({
         wStep4Target: '设定/03-章纲-*.md',
         wStep4LockPre: '请先完成 Step 1~3 验收，Step 3 尚缺：',
         wStepLockFallback: '前置步骤',
-        wStep4Act: '派设定官+技巧官出 5 章细纲',
+        wStep4Act: '派设定官+审稿官出 5 章细纲',
         wStep5Title: '单章正文与三方会审',
         wStep5VolUnit: ' 卷 / ',
         wStep5ChapUnit: ' 章',
@@ -212,7 +221,12 @@ window.__ModuleLoader__.load({
         wStep5ActFinalize: '定稿更新前情',
         trashRootGroup: '库根目录',
         trashDeletedAt: '删除于',
+        trashNoOrigin: '未记录原路径（将还原至库根目录）',
         trashClearConfirm: '确认清空',
+        trashCountUnit: ' 项',
+        trashRecoverablePrefix: '共 ',
+        trashRecoverableSuffix: ' 项可恢复',
+        trashFolderTag: '文件夹',
         vaultMoveTo: '移动到…',
         vaultMoveRoot: '素材库根',
         vaultMoveHere: '（当前位置）',
@@ -319,6 +333,10 @@ window.__ModuleLoader__.load({
         assistNeedProject: '请先在左侧选择或新建一个写作项目，每个项目拥有独立的写作助手会话',
         assistThinking: '正在思考…',
         assistToolRunning: '正在调用工具：',
+      assistApprovalWaiting: '等待权限审批或弹窗确认…',
+      assistApprovalNotice: '当前操作正在等待 DSH 权限审批或弹窗确认，助手侧栏无法直接弹窗，请打开完整会话处理。',
+      assistOpenFullToApprove: '打开完整会话处理',
+      assistChoicesHint: '点击下方选项直接回复：',
         assistWriting: '正在撰写回复…',
         assistMention: '引用项目文件 (@)',
         assistMentionEmpty: '当前没有可引用的文件',
@@ -369,6 +387,8 @@ window.__ModuleLoader__.load({
         vaultMediaOpened: '已交给系统播放器',
         vaultMediaFailed: '打开失败：',
         vaultEmptyDir: '这个文件夹是空的',
+      vaultAutoDirBadge: '自动维护',
+      vaultAutoDirTip: '插件自动创建并维护的笔记插图目录：编辑器粘贴/插入的图片会自动保存在这里；若手动删除，下次插图或重启插件时会自动重建。请勿随意移动或改名其中的图片，以免笔记配图断链。',
         vaultSelectFirst: '在左边选一个文件',
         ok: '确定',
         vaultEmptySub: '左边是按目录排的整库文件；点开一个 md 就能在这里阅读或编辑。',
@@ -627,6 +647,48 @@ window.__ModuleLoader__.load({
         writeStatChapters: '总章节数',
         writeStatChaptersDesc: '最近打开：',
         writeNeedProjectHint: '请先新建或选择一个写作项目',
+      wbMenuLabel: '工作台',
+      wbMenuAria: '工作台菜单',
+      wbMenuPickRoot: '选择新的工作台库',
+      wbMenuPickRootSub: '当前：',
+      wbMenuPickRootEmpty: '尚未选择工作区目录',
+      wbMenuScratch: '助手暂存文件',
+      wbMenuScratchSub: '查看与编辑暂存文件',
+      wbMenuTrash: '回收站',
+      scratchBack: '返回工作台',
+      scratchOpenFolder: '打开助手暂存文件夹',
+      scratchAreaVault: '素材暂存（.scratch/素材）',
+      scratchAreaCopy: '文案台暂存（.scratch/文案）',
+      scratchAreaWrite: '写作台暂存（.scratch/写作）',
+      scratchAreaSelectAria: '切换暂存目录板块',
+      scratchSearchPlaceholder: '搜索暂存文件或文件夹...',
+      scratchDirCount: ' 个目录',
+      scratchFileCount: ' 个文件',
+      scratchEmptyTree: '当前板块暂无助手暂存文件',
+      scratchEmptySearch: '没有匹配的暂存文件',
+      scratchEmptyPick: '在左侧选择一个暂存文件进行预览',
+      scratchEmptyPickHint: '助手的过程草稿、临时脚本与中间产物会归档在这里，不会出现在主工作台目录树中。',
+      scratchCopyBody: '复制正文',
+      scratchCopied: '已复制',
+      scratchEdit: '编辑',
+      scratchSave: '保存修改',
+      scratchSaving: '保存中...',
+      scratchSaved: '已保存',
+      scratchUnsupportedTitle: '暂不支持在线预览此格式',
+      scratchUnsupportedDesc: '工作台仅预览支持的文本、图片、音视频与电子书格式；你可以在系统资源管理器中查看或打开此文件。',
+      scratchOpenInExplorer: '在资源管理器中打开',
+      scratchOpenWithPlayer: '用系统播放器打开',
+      scratchLoading: '正在加载...',
+      scratchCharsUnit: ' 字',
+      scratchSourcePrefix: '来源：',
+      scratchSourceVault: '素材助手暂存',
+      scratchSourceCopy: '文案助手暂存',
+      scratchSourceWrite: '写作助手暂存',
+      wsOnboardTitle: '请先选择工作区文件夹',
+      wsOnboardDesc: '选定一个本地文件夹后，工作台会自动初始化「素材 / 文案 / 写作」三个板块目录与「.scratch/」助手暂存目录，所有板块与助手共用这个工作区。',
+      wsOnboardPickBtn: '选择工作区文件夹',
+      wsOnboardManualToggle: '手动输入路径',
+      trashBackHome: '返回主页',
       },
       en: {
         panel: 'Workbench',
@@ -666,6 +728,13 @@ window.__ModuleLoader__.load({
         vaultHistoryEmpty: 'No versions yet — one is kept automatically after a change (at most one per 5 min)',
         vaultSnapshotTaken: 'Snapshot taken',
         vaultSnapshotRestored: 'Restored from snapshot',
+        vaultSnapshotPreviewTitle: 'Version Preview',
+        vaultSnapshotRestoreNow: 'Restore This Version',
+        vaultSnapshotRestoring: 'Restoring…',
+        vaultSnapshotLoading: 'Loading version…',
+        vaultSnapshotCopy: 'Copy',
+        vaultSnapshotCopied: 'Copied',
+        vaultSnapshotChars: ' chars',
         vaultRestore: 'Restore',
         vaultSnapshotRestoreConfirm: 'Replace the current content with this version? The current one is saved first, so you can come back.',
         vaultCopyAll: 'Copy full text',
@@ -693,8 +762,10 @@ window.__ModuleLoader__.load({
         vaultTrashRestore: 'Restore',
         vaultTrashClear: 'Empty trash',
         // ── [Trash board · fourth workbench board] ──
-        trashHint: 'Everything deleted in the workbench is kept here and can be restored one by one to the vault root.',
+        trashHint: 'Everything deleted in the workbench is kept here and can be restored to its original folder.',
         trashRootLabel: 'Vault root',
+        trashRestored: 'Restored',
+        trashRestoredTo: 'Restored to',
         wsRootShort: 'Root',
         panelLeftExpand: 'Expand left panel',
         panelLeftCollapse: 'Collapse left panel',
@@ -777,11 +848,11 @@ window.__ModuleLoader__.load({
         splitterResizeOutlineTip: 'Drag to resize outline & assistant height',
         wStepMissingVolOutline: 'Volume outline',
         wStepMissingPlotline: 'Plotline',
-        wStep0Title: 'Spark Your Idea (Pre-writing)',
+        wStep0Title: 'Pre-writing Prep (Discuss & Align)',
         wStep0Target: '设定/00-灵感碎片.md (optional)',
         wStep0BadgeHas: 'Has notes',
         wStep0BadgeOpt: 'Optional',
-        wStep0Act: 'Share inspiration',
+        wStep0Act: 'Start Pre-writing Prep',
         wStep1Title: 'Premise & Positioning',
         wStep1Target: '设定/00-立意与定位.md',
         wStepBadgeDone: 'Approved',
@@ -818,7 +889,12 @@ window.__ModuleLoader__.load({
         wStep5ActFinalize: 'Finalize & update recap',
         trashRootGroup: 'Vault root',
         trashDeletedAt: 'Deleted',
+        trashNoOrigin: 'Original path unrecorded (will restore to vault root)',
         trashClearConfirm: 'Empty now',
+        trashCountUnit: ' items',
+        trashRecoverablePrefix: '',
+        trashRecoverableSuffix: ' recoverable',
+        trashFolderTag: 'Folder',
         vaultMoveTo: 'Move to…',
         vaultMoveRoot: '素材 library root',
         vaultMoveHere: '(current location)',
@@ -923,6 +999,10 @@ window.__ModuleLoader__.load({
         assistNeedProject: 'Select or create a writing project on the left first; each project has its own assistant session',
         assistThinking: 'Thinking…',
         assistToolRunning: 'Running tool: ',
+      assistApprovalWaiting: 'Waiting for approval or prompt…',
+      assistApprovalNotice: 'This action is waiting for DSH permission approval or a modal prompt, which cannot pop up in the sidebar. Open the full session to handle it.',
+      assistOpenFullToApprove: 'Open Full Session',
+      assistChoicesHint: 'Click an option to reply:',
         assistWriting: 'Writing reply…',
         assistMention: 'Mention file (@)',
         assistMentionEmpty: 'No files to mention',
@@ -973,6 +1053,8 @@ window.__ModuleLoader__.load({
         vaultMediaOpened: 'Handed to the system player',
         vaultMediaFailed: 'Could not open: ',
         vaultEmptyDir: 'This folder is empty',
+      vaultAutoDirBadge: 'Auto',
+      vaultAutoDirTip: 'Auto-created and maintained by the plugin for embedded note images. If deleted, it is automatically recreated on next image insert or restart. Avoid moving or renaming files inside to prevent broken Markdown links.',
         vaultSelectFirst: 'Pick a file on the left',
         ok: 'OK',
         vaultEmptySub: 'The left column lists every file in the library. Open a .md to read or edit it here.',
@@ -1226,6 +1308,48 @@ window.__ModuleLoader__.load({
         writeStatChapters: 'Total chapters',
         writeStatChaptersDesc: 'Last opened: ',
         writeNeedProjectHint: 'Create or select a writing project first',
+      wbMenuLabel: 'Workbench',
+      wbMenuAria: 'Workbench menu',
+      wbMenuPickRoot: 'Choose Workspace Library',
+      wbMenuPickRootSub: 'Current: ',
+      wbMenuPickRootEmpty: 'No workspace selected',
+      wbMenuScratch: 'Assistant Scratch Files',
+      wbMenuScratchSub: 'Preview and edit staged files',
+      wbMenuTrash: 'Trash',
+      scratchBack: 'Back to Workbench',
+      scratchOpenFolder: 'Open Scratch Folder',
+      scratchAreaVault: 'Vault Scratch (.scratch/素材)',
+      scratchAreaCopy: 'Copy Desk Scratch (.scratch/文案)',
+      scratchAreaWrite: 'Writing Desk Scratch (.scratch/写作)',
+      scratchAreaSelectAria: 'Switch scratch board folder',
+      scratchSearchPlaceholder: 'Search scratch files or folders...',
+      scratchDirCount: ' folders',
+      scratchFileCount: ' files',
+      scratchEmptyTree: 'No staged files in this board yet',
+      scratchEmptySearch: 'No matching scratch files',
+      scratchEmptyPick: 'Select a staged file on the left to preview',
+      scratchEmptyPickHint: 'Assistant drafts, temporary scripts, and intermediate outputs stay here without cluttering your main boards.',
+      scratchCopyBody: 'Copy',
+      scratchCopied: 'Copied',
+      scratchEdit: 'Edit',
+      scratchSave: 'Save',
+      scratchSaving: 'Saving...',
+      scratchSaved: 'Saved',
+      scratchUnsupportedTitle: 'Preview not supported for this file type',
+      scratchUnsupportedDesc: 'Only supported text, image, audio/video, and ebook formats can be previewed here. Open the folder in your file manager to inspect it.',
+      scratchOpenInExplorer: 'Open in File Manager',
+      scratchOpenWithPlayer: 'Open with System Player',
+      scratchLoading: 'Loading...',
+      scratchCharsUnit: ' chars',
+      scratchSourcePrefix: 'Source: ',
+      scratchSourceVault: 'Vault Assistant Scratch',
+      scratchSourceCopy: 'Copy Assistant Scratch',
+      scratchSourceWrite: 'Writing Assistant Scratch',
+      wsOnboardTitle: 'Choose a Workspace Folder First',
+      wsOnboardDesc: 'Select a local folder to initialize the Vault, Copy Desk, Writing Desk, and .scratch/ staging directories shared across all boards and assistants.',
+      wsOnboardPickBtn: 'Choose Workspace Folder',
+      wsOnboardManualToggle: 'Enter path manually',
+      trashBackHome: 'Back to Home',
       },
     }
 
@@ -1886,6 +2010,123 @@ function useScrollMemo(bucket, selector, ready) {
       const mb = kb / 1024
       if (mb < 1024) return (mb < 10 ? mb.toFixed(1) : String(Math.round(mb))) + ' MB'
       return (mb / 1024).toFixed(2) + ' GB'
+    }
+
+    function formatSnapshotStamp(stamp) {
+      const raw = String(stamp || '')
+      const m = raw.match(/^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})(?:-(\d+))?(Z)?$/i)
+      if (m) {
+        const iso = m[1] + 'T' + m[2] + ':' + m[3] + ':' + m[4] + (m[5] ? '.' + m[5] : '') + (m[6] || 'Z')
+        const dt = new Date(iso)
+        if (!Number.isNaN(dt.getTime())) {
+          const pad = (n) => (n < 10 ? '0' + n : String(n))
+          return pad(dt.getMonth() + 1) + '-' + pad(dt.getDate()) + ' ' + pad(dt.getHours()) + ':' + pad(dt.getMinutes())
+        }
+      }
+      return raw.replace('T', ' ').slice(5, 16)
+    }
+
+    function formatSnapshotLabel(item) {
+      const when = formatSnapshotStamp(item && item.stamp)
+      const sz = typeof (item && item.size) === 'number' ? vaultSizeLabel(item.size) : ''
+      return sz ? when + ' · ' + sz : when
+    }
+
+    function SnapshotPreviewModal(props) {
+      const { open, items, activeName, docTitle, loading, content, error, restoring, onSelect, onClose, onRestore, t } = props
+      const [copied, setCopied] = useState(false)
+      useEffect(() => {
+        if (!open) return undefined
+        const onKey = (e) => {
+          if (e.key === 'Escape' && !restoring) onClose()
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [open, restoring, onClose])
+      useEffect(() => { setCopied(false) }, [activeName, open])
+      if (!open) return null
+      const list = Array.isArray(items) ? items : []
+      const curItem = list.find((it) => it && it.name === activeName) || null
+      const whenText = curItem ? formatSnapshotStamp(curItem.stamp) : formatSnapshotStamp(activeName)
+      const sizeText = curItem && typeof curItem.size === 'number' ? vaultSizeLabel(curItem.size) : ''
+      const charCount = typeof content === 'string' ? content.length : 0
+      const doCopy = () => {
+        if (typeof content !== 'string' || content === '') return
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            void navigator.clipboard.writeText(content)
+          }
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1600)
+        } catch {}
+      }
+      return h(
+        'div',
+        {
+          className: 'vp-snap-mask',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': t('vaultSnapshotPreviewTitle'),
+          onMouseDown: (e) => { if (e.target === e.currentTarget && !restoring) onClose() },
+        },
+        h('div', { className: 'vp-snap-modal' },
+          h('div', { className: 'vp-snap-head' },
+            h('div', { className: 'vp-snap-title' },
+              h('strong', null, t('vaultSnapshotPreviewTitle')),
+              docTitle ? h('span', { className: 'vp-snap-doc' }, docTitle) : null,
+            ),
+            h('button', {
+              type: 'button',
+              className: 'vp-snap-close',
+              disabled: restoring,
+              onClick: onClose,
+              'aria-label': t('cancel'),
+            }, '×'),
+          ),
+          h('div', { className: 'vp-snap-meta' },
+            list.length > 1
+              ? h('select', {
+                  className: 'vp-snap-select',
+                  value: activeName || '',
+                  disabled: restoring,
+                  onChange: (e) => { if (typeof onSelect === 'function') onSelect(e.target.value) },
+                }, list.map((it) => h('option', { key: it.name, value: it.name }, formatSnapshotLabel(it))))
+              : h('span', { className: 'vp-snap-stamp' }, whenText),
+            h('span', { className: 'vp-snap-stats' },
+              (sizeText ? sizeText + ' · ' : '') + charCount + t('vaultSnapshotChars'),
+            ),
+          ),
+          h('div', { className: 'vp-snap-body' },
+            loading
+              ? h('div', { className: 'vp-snap-state' }, t('vaultSnapshotLoading'))
+              : error
+                ? h('div', { className: 'vp-snap-state is-err' }, error)
+                : h('pre', { className: 'vp-snap-pre' }, content || ''),
+          ),
+          h('div', { className: 'vp-snap-foot' },
+            h('button', {
+              type: 'button',
+              className: 'vp-snap-btn',
+              disabled: loading || Boolean(error) || !content,
+              onClick: doCopy,
+            }, copied ? t('vaultSnapshotCopied') : t('vaultSnapshotCopy')),
+            h('div', { className: 'vp-snap-actions' },
+              h('button', {
+                type: 'button',
+                className: 'vp-snap-btn',
+                disabled: restoring,
+                onClick: onClose,
+              }, t('cancel')),
+              h('button', {
+                type: 'button',
+                className: 'vp-snap-btn is-primary',
+                disabled: loading || Boolean(error) || restoring,
+                onClick: () => { if (typeof onRestore === 'function') onRestore(activeName) },
+              }, restoring ? t('vaultSnapshotRestoring') : t('vaultSnapshotRestoreNow')),
+            ),
+          ),
+        ),
+      )
     }
     /** 把目录树摊平成「路径集合」，用于校验最近打开里的条目是否还存在。 */
     function collectPaths(nodes, out) {
@@ -3071,7 +3312,7 @@ function useScrollMemo(bucket, selector, ready) {
         if (raw === '') return null
         if (/^(https?:|data:|blob:)/i.test(raw)) return raw
         if (raw.startsWith('/')) return raw
-        if (/^(素材|文案|写作)\//.test(raw)) return VAULT_API + '/raw?path=' + encodeURIComponent(raw) + suffix
+        if (/^(素材|文案|写作|\.scratch)\//.test(raw)) return VAULT_API + '/raw?path=' + encodeURIComponent(raw) + suffix
         const base = typeof docPath === 'string' && docPath.includes('/') ? docPath.slice(0, docPath.lastIndexOf('/')) : ''
         const parts = (base === '' ? [] : base.split('/')).concat(raw.split('/'))
         const out = []
@@ -4197,7 +4438,10 @@ function useScrollMemo(bucket, selector, ready) {
       const [localTreeHidden, setLocalTreeHidden] = useState(false)
       const treeHidden = typeof props.leftHidden === 'boolean' ? props.leftHidden : localTreeHidden
       const setTreeHidden = (next) => {
-        if (typeof props.onToggleLeft === 'function') { props.onToggleLeft(); return }
+        if (typeof props.onToggleLeft === 'function') {
+          props.onToggleLeft(typeof next === 'boolean' ? next : undefined)
+          return
+        }
         setLocalTreeHidden(next)
       }
       const [moveOpen, setMoveOpen] = useState(false)
@@ -4995,6 +5239,8 @@ function useScrollMemo(bucket, selector, ready) {
         const parts = path.split('/')
         return parts.length === 2 && parts[0] === MATERIAL_ROOT && MATERIAL_GROUPS.includes(parts[1])
       }
+      /** 判断某个路径是不是插件自动维护的「插入图片」目录。 */
+      const isInsertedImageDirPath = (path) => typeof path === 'string' && path === IMAGE_PASTE_DIR
 
       /** 某个目录下已用的名字（给新建项取不撞车的默认名）。dirPath 为空时取顶层。 */
       const namesInDir = (dirPath) => {
@@ -5315,20 +5561,34 @@ function useScrollMemo(bucket, selector, ready) {
         }
       }
 
+      const [snapPreview, setSnapPreview] = useState(null)
+
+      const openSnapshotPreview = async (name) => {
+        if (!name) return
+        setSnapPreview({ name, loading: true, content: '', error: '', restoring: false })
+        try {
+          const data = await vaultApiGet(`/snapshot-get?name=${encodeURIComponent(name)}`)
+          setSnapPreview((prev) => prev && prev.name === name ? { ...prev, loading: false, content: String((data && data.content) || '') } : prev)
+        } catch (err) {
+          setSnapPreview((prev) => prev && prev.name === name ? { ...prev, loading: false, error: messageOf(err) } : prev)
+        }
+      }
+
       const restoreSnapshot = async (name) => {
         const target = openedFile || selected
-        if (!target) return
-        /* 与文案区/写作区保持一致：恢复是不可撤销的覆盖，先问一句 */
-        if (!(await confirmDialog(t('vaultSnapshotRestoreConfirm'), { danger: true }))) return
+        if (!target || !name) return
+        setSnapPreview((prev) => prev ? { ...prev, restoring: true, error: '' } : prev)
         try {
-          const saved = await vaultApiPost('/snapshot-restore', { path: target.path, name })
+          await vaultApiPost('/snapshot-restore', { path: target.path, name })
           const fresh = await vaultApiGet(`/file?path=${encodeURIComponent(target.path)}`)
           setDoc({ path: target.path, title: vaultTitleOf(target.path), text: fresh.text, mtime: fresh.mtime, dirty: false })
           setDraft(fresh.text)
+          setSnapPreview(null)
           flashMessage(t('vaultSnapshotRestored'))
           await refreshHistory()
         } catch (err) {
           setHistoryError(messageOf(err))
+          setSnapPreview((prev) => prev ? { ...prev, restoring: false, error: messageOf(err) } : prev)
         }
       }
 
@@ -5792,12 +6052,14 @@ function useScrollMemo(bucket, selector, ready) {
           const dirActive = selected !== null && selected.path === node.path
           /* 三个固定库：图标换成库别、样式加粗、不可删（见下方工具栏的禁用逻辑） */
           const fixedLib = isFixedLib(node.path)
-          /* 库级图标分开（Lucide）：素材=archive 文案=pen 写作=bookOpen；普通目录=folder */
+          const insertedImgDir = isInsertedImageDirPath(node.path)
+          /* 库级图标分开（Lucide）：素材=archive 文案=pen 写作=bookOpen；插入图片=image；普通目录=folder */
           const libIconName = node.path === '素材' ? 'archive'
             : node.path === '文案' ? 'pen'
             : node.path === '写作' ? 'bookOpen'
+            : insertedImgDir ? 'image'
             : 'folder'
-          const canDragDir = !fixedLib && !isMaterialGroupPath(node.path)
+          const canDragDir = !fixedLib && !isMaterialGroupPath(node.path) && !insertedImgDir
           const isDraggingDir = dragFolder !== null && dragFolder.path === node.path
           const dropPos = dropHint !== null && dropHint.path === node.path ? dropHint.pos : undefined
           const renamingDirThis = renaming && renameTargetRef.current !== null && renameTargetRef.current.path === node.path
@@ -5830,6 +6092,7 @@ function useScrollMemo(bucket, selector, ready) {
                 className: 'vp-tree-row',
                 'data-active': dirActive,
                 'data-kind': 'dir',
+                'data-auto-dir': insertedImgDir ? 'true' : undefined,
                 'data-dragging': isDraggingDir ? 'true' : undefined,
                 'data-drop': dropPos,
                 draggable: canDragDir,
@@ -5878,7 +6141,7 @@ function useScrollMemo(bucket, selector, ready) {
                 },
                 /* 右键菜单：重命名 / 移动到… / 删除 */
                 onContextMenu: (event) => openCtxMenu(event, node),
-                title: node.path,
+                title: insertedImgDir ? t('vaultAutoDirTip') : node.path,
               },
               /* 缩进参考线（2026-11-26 大王要求）：深一层画一根竖线，绝对定位不吃 flex 布局 */
               depth > 0 ? h('span', { className: 'vp-guides', style: { left: '12px', width: (depth * 14) + 'px' } }, Array.from({ length: depth }, (ignored, guideIndex) => h('i', { key: guideIndex, className: 'vp-guide' }))) : null,
@@ -5886,6 +6149,7 @@ function useScrollMemo(bucket, selector, ready) {
               /* 库节点用库别图标，一眼能分清是素材库还是文案库/写作库 */
               h('span', { className: fixedLib ? 'vp-tree-icon vp-tree-icon-lib' : 'vp-tree-icon vp-tree-icon-dir' }, h(BoardIcon, { name: libIconName, className: 'wb-ic' })),
               h('span', { className: 'vp-tree-name' }, node.name),
+              insertedImgDir ? h('span', { className: 'vp-tree-badge-auto', title: t('vaultAutoDirTip') }, t('vaultAutoDirBadge')) : null,
             ),
             confirmDelete && selected !== null && selected.path === node.path
               ? h('div', {
@@ -6207,22 +6471,34 @@ function useScrollMemo(bucket, selector, ready) {
                     ? [{ id: '__empty__', label: t('vaultHistoryEmpty') }]
                     : history.map((item) => ({
                         id: item.name,
-                        label:
-                          String(item.stamp).replace('T', ' ').slice(5, 16) +
-                          ' · ' +
-                          Math.max(1, Math.round((item.size || 0) / 1024)) +
-                          ' KB',
+                        label: formatSnapshotLabel(item),
                       })),
                 '',
                 (id) => {
                   if (id === '__empty__' || id === '__err__') return
-                  void restoreSnapshot(id)
+                  void openSnapshotPreview(id)
                 },
                 'history',
                 'right',
               )
             : null,
         ),
+        snapPreview
+          ? h(SnapshotPreviewModal, {
+              open: true,
+              items: history,
+              activeName: snapPreview.name,
+              docTitle: doc ? doc.title : '',
+              loading: snapPreview.loading,
+              content: snapPreview.content,
+              error: snapPreview.error,
+              restoring: snapPreview.restoring,
+              onSelect: (nextName) => { void openSnapshotPreview(nextName) },
+              onClose: () => setSnapPreview(null),
+              t,
+              onRestore: (targetName) => { void restoreSnapshot(targetName) },
+            })
+          : null,
       )
 
       const editorContent = (() => {
@@ -6912,7 +7188,7 @@ function useScrollMemo(bucket, selector, ready) {
               onRefreshSubagents: () => void refreshVaultSubagents(),
               onDispatch: dispatchVault,
               onBackToEditor: () => setVaultConsoleOpen(false),
-              onSwitchBoardConsole: props.onSwitchBoardConsole,
+              onSwitchBoardConsole: props.onSwitchBoardConsole, onJumpToMaterialAssistant: props.onJumpToMaterialAssistant,
               flash: (msg) => setMessage(msg),
               steps: [],
             })
@@ -7130,14 +7406,22 @@ function useScrollMemo(bucket, selector, ready) {
         const raw = item && typeof item.name === 'string' ? item.name : ''
         const parts = TB_STAMP_PARTS.exec(raw)
         const stamp = parts ? parts[1] + '-' + parts[2] + '-' + parts[3] + ' ' + parts[4] + ':' + parts[5] : ''
-        const rest = raw.replace(TB_STAMP_PREFIX, '')
-        const cleaned = rest === '' ? raw : rest
+        /*
+         * Host 现在把原始相对路径存在 .trash-meta.json 里一起回传（item.original），
+         * 有它就用它分组 —— 文件名里的 / 早在落盘前就被吃掉了，靠文件名拆不出目录。
+         * 旧条目没有 original，退回按文件名拆。
+         */
+        const origin = item && typeof item.original === 'string' ? item.original : ''
+        const isSkill = /^__skill__(write|copy|vault)__(lead|subagent)__/.test(raw.replace(TB_STAMP_PREFIX, ''))
+        const cleaned = origin !== '' ? origin : (raw.replace(TB_STAMP_PREFIX, '') || raw)
         const slash = cleaned.lastIndexOf('/')
         return {
           name: raw,
           stamp,
           dir: slash >= 0 ? cleaned.slice(0, slash) : '',
           file: slash >= 0 ? cleaned.slice(slash + 1) : cleaned,
+          isDir: Boolean(item && item.isDir),
+          noOrigin: origin === '' && !isSkill,
         }
       }
 
@@ -7177,8 +7461,25 @@ function useScrollMemo(bucket, selector, ready) {
         const [confirmClear, setConfirmClear] = useState(false)
         /** 清空中：防连点，也用来把确认按钮换成「加载中…」 */
         const [clearing, setClearing] = useState(false)
+        /** 恢复成功后的短提示（1.8 秒自动消失，跟文案区 toast 一致） */
+        const [toast, setToast] = useState('')
+        const toastTimer = useRef(null)
         /** 挂载时先拉一次，之后只在 refreshTick 真的变了才重拉。 */
         const seenTick = useRef(null)
+
+        const flash = (text) => {
+          setToast(text)
+          if (toastTimer.current) clearTimeout(toastTimer.current)
+          toastTimer.current = setTimeout(() => {
+            toastTimer.current = null
+            setToast('')
+          }, 1800)
+        }
+
+        /* 卸载时清掉定时器，别在已卸载的组件上 setState */
+        useEffect(() => () => {
+          if (toastTimer.current) clearTimeout(toastTimer.current)
+        }, [])
 
         const loadTrash = async () => {
           setLoading(true)
@@ -7196,8 +7497,16 @@ function useScrollMemo(bucket, selector, ready) {
         const restoreOne = async (name) => {
           setError('')
           try {
-            await vaultApiPost('/trash-restore', { name })
+            const res = await vaultApiPost('/trash-restore', { name })
             await loadTrash()
+            /*
+             * 恢复成功必须给可见反馈（2026-12-07 大王「回收站里我看不到啊」）：
+             * 原来只是静默重拉列表，用户根本不知道文件去哪了。
+             * 现在提示它落到了哪个路径，并让别的板块知道库变了。
+             */
+            const landed = res && typeof res.path === 'string' ? res.path : ''
+            flash(landed !== '' ? t('trashRestoredTo') + ' ' + landed : t('trashRestored'))
+            if (typeof props.onVaultMutated === 'function') props.onVaultMutated()
           } catch (err) {
             setError(messageOf(err))
           }
@@ -7255,117 +7564,183 @@ function useScrollMemo(bucket, selector, ready) {
         return h(
           'div',
           { className: 'tb-root' },
-          h(
-            'div',
-            { className: 'tb-head' },
-            h(
+          typeof props.onBack === 'function'
+            ? h(
               'div',
-              { className: 'tb-head-main' },
-              h('span', { className: 'tb-title' }, t('tabTrash')),
-              h('p', { className: 'tb-hint' }, t('trashHint')),
-              h(
-                'div',
-                { className: 'tb-rootline' },
-                h('span', { className: 'tb-root-k' }, t('trashRootLabel')),
-                h('span', { className: 'tb-root-path', title: root || '' }, root || '—'),
-              ),
-            ),
-            h(
-              'div',
-              { className: 'tb-actions' },
+              { className: 'tb-topbar' },
               h(
                 'button',
                 {
                   type: 'button',
-                  className: 'tb-btn',
-                  title: t('vaultReload'),
-                  'aria-label': t('vaultReload'),
-                  onClick: () => void loadTrash(),
+                  className: 'wb-sc-back-btn',
+                  onClick: () => props.onBack(),
                 },
-                '⟳ ',
-                t('vaultReload'),
+                h(BoardIcon, { name: 'arrowLeft', className: 'wb-ic-sm' }),
+                h('span', null, t('trashBackHome')),
               ),
-              confirmClear
-                ? h(
-                  'span',
-                  { className: 'tb-confirm' },
+              h(
+                'div',
+                { className: 'tb-topbar-stat', 'data-empty': total === 0 ? 'true' : 'false' },
+                h('i', { className: 'tb-topbar-dot', 'aria-hidden': 'true' }),
+                h('span', null, total > 0 ? (t('trashRecoverablePrefix') + String(total) + t('trashRecoverableSuffix')) : t('vaultTrashEmpty')),
+              ),
+            )
+            : null,
+          h(
+            'div',
+            { className: 'tb-scroll' },
+            h(
+              'div',
+              { className: 'tb-container' },
+              h(
+                'div',
+                { className: 'tb-head' },
+                h(
+                  'div',
+                  { className: 'tb-hero-ic', 'aria-hidden': 'true' },
+                  h(BoardIcon, { name: 'trash', className: 'wb-ic' }),
+                ),
+                h(
+                  'div',
+                  { className: 'tb-head-main' },
+                  h('span', { className: 'tb-title' }, t('tabTrash')),
+                  h('p', { className: 'tb-hint' }, t('trashHint')),
+                  h(
+                    'div',
+                    { className: 'tb-rootline' },
+                    h('span', { className: 'tb-root-k' }, t('trashRootLabel')),
+                    h('span', { className: 'tb-root-path', title: root || '' }, root || '—'),
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'tb-actions' },
                   h(
                     'button',
                     {
                       type: 'button',
-                      className: 'tb-btn tb-btn-danger',
-                      disabled: clearing,
-                      onClick: () => void clearAll(),
+                      className: 'tb-btn',
+                      title: t('vaultReload'),
+                      'aria-label': t('vaultReload'),
+                      onClick: () => void loadTrash(),
                     },
-                    clearing ? t('loading') : t('trashClearConfirm'),
+                    h(BoardIcon, { name: 'refresh', className: 'wb-ic-xs' }),
+                    h('span', null, t('vaultReload')),
                   ),
-                  h(
-                    'button',
-                    { type: 'button', className: 'tb-btn', onClick: () => setConfirmClear(false) },
-                    t('cancel'),
-                  ),
-                )
-                : h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tb-btn tb-btn-danger',
-                    disabled: total === 0,
-                    onClick: () => setConfirmClear(true),
-                  },
-                  t('vaultTrashClear'),
+                  confirmClear
+                    ? h(
+                      'span',
+                      { className: 'tb-confirm' },
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tb-btn tb-btn-danger is-confirm',
+                          disabled: clearing,
+                          onClick: () => void clearAll(),
+                        },
+                        clearing ? t('loading') : t('trashClearConfirm'),
+                      ),
+                      h(
+                        'button',
+                        { type: 'button', className: 'tb-btn', onClick: () => setConfirmClear(false) },
+                        t('cancel'),
+                      ),
+                    )
+                    : h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tb-btn tb-btn-danger',
+                        disabled: total === 0,
+                        onClick: () => setConfirmClear(true),
+                      },
+                      h(BoardIcon, { name: 'trash', className: 'wb-ic-xs' }),
+                      h('span', null, t('vaultTrashClear')),
+                    ),
                 ),
-            ),
-          ),
-          error !== '' ? h('div', { className: 'tb-error' }, error) : null,
-          h(
-            'div',
-            { className: 'tb-scroll' },
-            total === 0 && loading ? h('div', { className: 'tb-empty' }, t('loading')) : null,
-            total === 0 && !loading ? h('div', { className: 'tb-empty' }, t('vaultTrashEmpty')) : null,
-            groups.map((group) =>
-              h(
-                'div',
-                { className: 'tb-group', key: group.key },
+              ),
+              error !== '' ? h('div', { className: 'tb-error' }, error) : null,
+              total === 0 && loading
+                ? h(
+                  'div',
+                  { className: 'tb-empty' },
+                  h('div', { className: 'tb-empty-ic' }, h(BoardIcon, { name: 'refresh', className: 'wb-ic' })),
+                  h('div', { className: 'tb-empty-txt' }, t('loading')),
+                )
+                : null,
+              total === 0 && !loading
+                ? h(
+                  'div',
+                  { className: 'tb-empty' },
+                  h('div', { className: 'tb-empty-ic' }, h(BoardIcon, { name: 'trash', className: 'wb-ic' })),
+                  h('div', { className: 'tb-empty-txt' }, t('vaultTrashEmpty')),
+                  h('div', { className: 'tb-empty-sub' }, t('trashHint')),
+                )
+                : null,
+              groups.map((group) =>
                 h(
                   'div',
-                  { className: 'tb-group-h' },
-                  h('span', { className: 'tb-group-t' }, group.label),
-                  h('span', { className: 'tb-group-n' }, String(group.entries.length)),
-                ),
-                group.entries.map((entry) =>
+                  { className: 'tb-group', key: group.key },
                   h(
                     'div',
-                    { className: 'tb-row', key: entry.name },
-                    h(
-                      'svg',
-                      {
-                        className: 'tb-row-ic',
-                        viewBox: '0 0 24 24',
-                        'aria-hidden': 'true',
-                        focusable: false,
-                      },
-                      h('path', { d: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z' }),
-                      h('path', { d: 'M14 3v5h5' }),
-                    ),
+                    { className: 'tb-group-h' },
+                    h(BoardIcon, { name: group.key === '' ? 'house' : 'folderOpen', className: 'wb-ic-sm tb-group-ic' }),
+                    h('span', { className: 'tb-group-t' }, group.label),
+                    h('span', { className: 'tb-group-n' }, String(group.entries.length) + t('trashCountUnit')),
+                  ),
+                  group.entries.map((entry) =>
                     h(
                       'div',
-                      { className: 'tb-row-t' },
-                      h('span', { className: 'tb-row-name', title: entry.name }, entry.file),
-                      entry.stamp !== ''
-                        ? h('span', { className: 'tb-row-time' }, t('trashDeletedAt') + ' ' + entry.stamp)
-                        : null,
-                    ),
-                    h(
-                      'button',
-                      { type: 'button', className: 'tb-restore', onClick: () => void restoreOne(entry.name) },
-                      t('vaultTrashRestore'),
+                      { className: 'tb-row', key: entry.name },
+                      h(
+                        'div',
+                        { className: 'tb-row-icbox', 'data-dir': entry.isDir ? 'true' : 'false' },
+                        h(
+                          'svg',
+                          {
+                            className: 'tb-row-ic',
+                            viewBox: '0 0 24 24',
+                            'aria-hidden': 'true',
+                            focusable: false,
+                          },
+                          /* 文件夹条目用文件夹图标，跟正文里的文件一眼分开 */
+                          entry.isDir
+                            ? h('path', { d: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z' })
+                            : h('path', { d: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z' }),
+                          entry.isDir ? null : h('path', { d: 'M14 3v5h5' }),
+                        ),
+                      ),
+                      h(
+                        'div',
+                        { className: 'tb-row-t' },
+                        h(
+                          'div',
+                          { className: 'tb-row-headline' },
+                          h('span', { className: 'tb-row-name', title: entry.name }, entry.file),
+                          entry.isDir ? h('span', { className: 'tb-row-tag' }, t('trashFolderTag')) : null,
+                        ),
+                        (entry.stamp !== '' || entry.noOrigin)
+                          ? h('span', { className: 'tb-row-time' },
+                              (entry.stamp !== '' ? t('trashDeletedAt') + ' ' + entry.stamp : '') +
+                              (entry.stamp !== '' && entry.noOrigin ? ' · ' : '') +
+                              (entry.noOrigin ? t('trashNoOrigin') : ''),
+                            )
+                          : null,
+                      ),
+                      h(
+                        'button',
+                        { type: 'button', className: 'tb-restore', onClick: () => void restoreOne(entry.name) },
+                        h(BoardIcon, { name: 'history', className: 'wb-ic-xs' }),
+                        h('span', null, t('vaultTrashRestore')),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
+          toast !== '' ? h('div', { className: 'tb-toast' }, toast) : null,
         )
       }
 
@@ -7383,6 +7758,725 @@ function useScrollMemo(bucket, selector, ready) {
        *
        * 这里存 id 不存文案：文案走 t()，换语言不用动数据。
        */
+      const SCRATCH_AREAS = [
+        { id: '素材', labelKey: 'scratchAreaVault', sourceKey: 'scratchSourceVault' },
+        { id: '文案', labelKey: 'scratchAreaCopy', sourceKey: 'scratchSourceCopy' },
+        { id: '写作', labelKey: 'scratchAreaWrite', sourceKey: 'scratchSourceWrite' },
+      ]
+
+      const SCRATCH_TEXT_EXT = /\.(md|markdown|txt|json|ya?ml|csv|tsv|log|ini|toml|xml|html?|css|scss|less|js|mjs|cjs|jsx|ts|tsx|py|sh|bash|zsh|ps1|bat|cmd|sql|r|go|rs|java|c|cpp|h|hpp|vue|svelte|env|gitignore|patch|diff)$/i
+      const SCRATCH_EBOOK_EXT = /\.(mobi|azw3|azw)$/i
+
+      function scratchFileKind(node) {
+        if (!node || typeof node.path !== 'string') return 'unsupported'
+        if (node.image) return 'image'
+        const name = String(node.name || node.path)
+        if (/\.(png|jpe?g|gif|webp|svg|bmp|ico|avif)$/i.test(name)) return 'image'
+        if (isPlayablePath(name)) return isAudioPath(name) ? 'audio' : 'video'
+        if (SCRATCH_EBOOK_EXT.test(name)) return 'ebook'
+        if (SCRATCH_TEXT_EXT.test(name)) return 'text'
+        return 'unsupported'
+      }
+
+      function scratchFormatTime(ms) {
+        if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return ''
+        try {
+          const d = new Date(ms)
+          const pad = (n) => (n < 10 ? '0' + n : String(n))
+          return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+        } catch {
+          return ''
+        }
+      }
+
+      function filterScratchNodes(nodes, kw) {
+        if (!Array.isArray(nodes)) return []
+        const q = String(kw || '').trim().toLowerCase()
+        if (q === '') return nodes
+        const out = []
+        for (const node of nodes) {
+          if (!node) continue
+          const hitSelf = String(node.name || '').toLowerCase().includes(q)
+          if (node.type === 'dir') {
+            const kids = hitSelf ? (node.children || []) : filterScratchNodes(node.children || [], q)
+            if (hitSelf || kids.length > 0) {
+              out.push({ ...node, children: kids })
+            }
+          } else if (hitSelf) {
+            out.push(node)
+          }
+        }
+        return out
+      }
+
+      function countScratchNodes(nodes) {
+        let dirs = 0
+        let files = 0
+        const walk = (list) => {
+          if (!Array.isArray(list)) return
+          for (const n of list) {
+            if (!n) continue
+            if (n.type === 'dir') {
+              dirs += 1
+              walk(n.children)
+            } else {
+              files += 1
+            }
+          }
+        }
+        walk(nodes)
+        return { dirs, files }
+      }
+
+      function firstScratchFile(nodes) {
+        if (!Array.isArray(nodes)) return null
+        for (const n of nodes) {
+          if (!n) continue
+          if (n.type === 'file') return n
+          if (n.type === 'dir') {
+            const found = firstScratchFile(n.children)
+            if (found) return found
+          }
+        }
+        return null
+      }
+
+      function findScratchNodeByPath(nodes, targetPath) {
+        if (!Array.isArray(nodes) || !targetPath) return null
+        for (const n of nodes) {
+          if (!n) continue
+          if (n.path === targetPath) return n
+          if (n.type === 'dir') {
+            const hit = findScratchNodeByPath(n.children, targetPath)
+            if (hit) return hit
+          }
+        }
+        return null
+      }
+
+      /**
+       * 助手暂存文件预览页（全屏覆盖，隐藏顶栏，只能通过「返回工作台」退出）。
+       * 支持切换 素材 / 文案 / 写作 三个暂存目录，预览支持格式，文本可编辑保存，
+       * 不支持的格式在目录树保留标题并在正文区提示暂不支持预览。
+       */
+      function ScratchBoard(props) {
+        const t = props.t
+        const onBack = typeof props.onBack === 'function' ? props.onBack : () => {}
+        const [area, setArea] = useState(() => {
+          const init = typeof props.initialArea === 'string' ? props.initialArea : '素材'
+          return SCRATCH_AREAS.some((a) => a.id === init) ? init : '素材'
+        })
+        const [tree, setTree] = useState([])
+        const [loadingTree, setLoadingTree] = useState(true)
+        const [treeError, setTreeError] = useState('')
+        const [search, setSearch] = useState('')
+        const [expanded, setExpanded] = useState({})
+        const [selected, setSelected] = useState(null)
+        const [archOpen, setArchOpen] = useState(false)
+        const [archTree, setArchTree] = useState([])
+        const [archLoading, setArchLoading] = useState(false)
+        const [archDest, setArchDest] = useState('')
+        const [archExpanded, setArchExpanded] = useState({})
+        const [archCopyOnly, setArchCopyOnly] = useState(false)
+        const [archBusy, setArchBusy] = useState(false)
+        const [archErr, setArchErr] = useState('')
+        const [fileLoading, setFileLoading] = useState(false)
+        const [fileError, setFileError] = useState('')
+        const [fileText, setFileText] = useState('')
+        const [fileMtime, setFileMtime] = useState(undefined)
+        const [fileKind, setFileKind] = useState('none')
+        const [editing, setEditing] = useState(false)
+        const [draft, setDraft] = useState('')
+        const [saving, setSaving] = useState(false)
+        const [saveNotice, setSaveNotice] = useState('')
+        const [copyDone, setCopyDone] = useState(false)
+        const [mediaTick, setMediaTick] = useState(0)
+
+        const loadTree = async (targetArea, keepPath) => {
+          setLoadingTree(true)
+          setTreeError('')
+          try {
+            const data = await vaultApiGet('/scratch-tree?area=' + encodeURIComponent(targetArea))
+            const nextTree = Array.isArray(data && data.tree) ? data.tree : []
+            setTree(nextTree)
+            // 默认展开第一层目录
+            setExpanded((prev) => {
+              const next = { ...prev }
+              for (const n of nextTree) {
+                if (n && n.type === 'dir' && next[n.path] === undefined) {
+                  next[n.path] = true
+                }
+              }
+              return next
+            })
+            const kept = keepPath ? findScratchNodeByPath(nextTree, keepPath) : null
+            const pick = (kept && kept.type === 'file')
+              ? kept
+              : (kept && kept.type === 'dir' ? firstScratchFile(kept.children) : null) || firstScratchFile(nextTree)
+            if (keepPath) {
+              const segs = keepPath.split('/')
+              setExpanded((prev) => {
+                const next = { ...prev }
+                for (let idx = 3; idx <= segs.length; idx++) {
+                  next[segs.slice(0, idx).join('/')] = true
+                }
+                return next
+              })
+            }
+            setSelected(pick || null)
+          } catch (err) {
+            setTree([])
+            setSelected(null)
+            setTreeError(messageOf(err))
+          } finally {
+            setLoadingTree(false)
+          }
+        }
+
+        useEffect(() => {
+          setEditing(false)
+          setSaveNotice('')
+          setSearch('')
+          const initP = typeof props.initialPath === 'string' ? props.initialPath : ''
+          const keep = initP.startsWith('.scratch/' + area + '/') ? initP : ''
+          void loadTree(area, keep)
+        }, [area, props.initialPath, props.root, props.refreshTick])
+
+        useEffect(() => {
+          let alive = true
+          setEditing(false)
+          setSaveNotice('')
+          setCopyDone(false)
+          setFileError('')
+          if (!selected || selected.type !== 'file') {
+            setFileKind('none')
+            setFileText('')
+            setFileMtime(undefined)
+            setFileLoading(false)
+            return () => { alive = false }
+          }
+          const kind = scratchFileKind(selected)
+          setFileKind(kind)
+          if (kind === 'image' || kind === 'audio' || kind === 'video' || kind === 'unsupported') {
+            setFileText('')
+            setFileMtime(selected.mtime)
+            setFileLoading(false)
+            return () => { alive = false }
+          }
+          setFileLoading(true)
+          const req = kind === 'ebook'
+            ? vaultApiGet('/ebook-text?path=' + encodeURIComponent(selected.path))
+            : vaultApiGet('/file?path=' + encodeURIComponent(selected.path))
+          req.then((data) => {
+            if (!alive) return
+            const txt = kind === 'ebook'
+              ? (typeof (data && data.text) === 'string' ? data.text : '')
+              : (typeof (data && data.text) === 'string' ? data.text : '')
+            setFileText(txt)
+            setDraft(txt)
+            setFileMtime(data && typeof data.mtime === 'number' ? data.mtime : selected.mtime)
+          }).catch((err) => {
+            if (!alive) return
+            const msg = messageOf(err)
+            if (/二进制|超过 5MB|暂不支持/.test(msg)) {
+              setFileKind('unsupported')
+              setFileError('')
+            } else {
+              setFileError(msg)
+            }
+          }).finally(() => {
+            if (alive) setFileLoading(false)
+          })
+          return () => { alive = false }
+        }, [selected && selected.path])
+
+        const handleSave = async () => {
+          if (!selected || saving) return
+          setSaving(true)
+          setFileError('')
+          setSaveNotice('')
+          try {
+            const res = await vaultApiPost('/file', {
+              path: selected.path,
+              content: draft,
+              expectedMtime: fileMtime,
+            })
+            setFileText(draft)
+            if (res && typeof res.mtime === 'number') setFileMtime(res.mtime)
+            setEditing(false)
+            setSaveNotice(t('scratchSaved'))
+            setTimeout(() => setSaveNotice(''), 2000)
+          } catch (err) {
+            setFileError(messageOf(err))
+          } finally {
+            setSaving(false)
+          }
+        }
+
+        const handleCopy = async () => {
+          if (!fileText) return
+          const ok = await writeClipboard(fileText)
+          if (ok) {
+            setCopyDone(true)
+            setTimeout(() => setCopyDone(false), 1600)
+          }
+        }
+
+        const filteredTree = filterScratchNodes(tree, search)
+        const counts = countScratchNodes(filteredTree)
+        const areaMeta = SCRATCH_AREAS.find((a) => a.id === area) || SCRATCH_AREAS[0]
+        const displayRelPath = selected && typeof selected.path === 'string'
+          ? selected.path.replace(new RegExp('^\\.scratch/' + area + '/'), '').replaceAll('/', ' / ')
+          : ''
+
+        const renderTreeNodes = (nodes, depth) => {
+          if (!Array.isArray(nodes) || nodes.length === 0) return null
+          return nodes.map((node) => {
+            if (!node) return null
+            if (node.type === 'dir') {
+              const isOpen = search.trim() !== '' ? true : expanded[node.path] === true
+              const childCount = Array.isArray(node.children) ? node.children.length : 0
+              return h(
+                'div',
+                { key: node.path, className: 'wb-sc-dir' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'wb-sc-dir-btn',
+                    style: { paddingLeft: (8 + depth * 14) + 'px' },
+                    onClick: () => setExpanded((prev) => ({ ...prev, [node.path]: !isOpen })),
+                  },
+                  h('span', { className: 'wb-sc-dir-left' },
+                    h(BoardIcon, { name: isOpen ? 'chevronDown' : 'chevronRight', className: 'wb-ic-xs wb-sc-chev' }),
+                    h(BoardIcon, { name: isOpen ? 'folderOpen' : 'folder', className: 'wb-ic-sm wb-sc-folder-ic' }),
+                    h('span', { className: 'wb-sc-name' }, node.name),
+                  ),
+                  h('span', { className: 'wb-sc-count' }, String(childCount)),
+                ),
+                isOpen ? h('div', { className: 'wb-sc-children' }, renderTreeNodes(node.children, depth + 1)) : null,
+              )
+            }
+            const isSel = selected && selected.path === node.path
+            const k = scratchFileKind(node)
+            const iconName = k === 'image' ? 'image' : k === 'audio' ? 'music' : k === 'video' ? 'video' : k === 'ebook' ? 'ebook' : k === 'text' ? 'fileText' : 'file'
+            const dotIdx = typeof node.name === 'string' ? node.name.lastIndexOf('.') : -1
+            const extTag = dotIdx > 0 && dotIdx < node.name.length - 1 ? node.name.slice(dotIdx + 1).toUpperCase().slice(0, 5) : ''
+            return h(
+              'button',
+              {
+                key: node.path,
+                type: 'button',
+                className: 'wb-sc-file-btn',
+                'data-active': isSel ? 'true' : 'false',
+                style: { paddingLeft: (22 + depth * 14) + 'px' },
+                title: node.name,
+                onClick: () => setSelected(node),
+              },
+              h('span', { className: 'wb-sc-file-left' },
+                h(BoardIcon, { name: iconName, className: 'wb-ic-sm wb-sc-file-ic' }),
+                h('span', { className: 'wb-sc-name' }, node.name),
+              ),
+              extTag !== '' ? h('span', { className: 'wb-sc-ext', 'data-kind': k }, extTag) : null,
+            )
+          })
+        }
+
+        const rawUrl = selected ? (VAULT_API + '/raw?path=' + encodeURIComponent(selected.path) + '&tick=' + mediaTick) : ''
+        const metaParts = []
+        if (fileKind === 'text' || fileKind === 'ebook') {
+          metaParts.push(String(fileText.length) + t('scratchCharsUnit'))
+        } else if (selected && typeof selected.size === 'number') {
+          const sz = vaultSizeLabel(selected.size)
+          if (sz) metaParts.push(sz)
+        }
+        const timeStr = scratchFormatTime(fileMtime || (selected && selected.mtime))
+        if (timeStr) metaParts.push(timeStr)
+
+        return h(
+          'div',
+          { className: 'wb-sc-page' },
+          /* 顶部子栏：返回工作台 + 板块切换 + 打开暂存文件夹 */
+          h(
+            'div',
+            { className: 'wb-sc-bar' },
+            h(
+              'div',
+              { className: 'wb-sc-bar-left' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'wb-sc-back-btn',
+                  onClick: () => onBack(),
+                },
+                h(BoardIcon, { name: 'arrowLeft', className: 'wb-ic-sm' }),
+                h('span', null, t('scratchBack')),
+              ),
+              h('span', { className: 'wb-sc-slash', 'aria-hidden': 'true' }, '/'),
+              h(
+                'select',
+                {
+                  className: 'wb-sc-area-select',
+                  'aria-label': t('scratchAreaSelectAria'),
+                  value: area,
+                  onChange: (e) => setArea(e.target.value),
+                },
+                SCRATCH_AREAS.map((opt) => h('option', { key: opt.id, value: opt.id }, t(opt.labelKey))),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'wb-sc-bar-right' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'wb-iconbtn',
+                  title: t('vaultReload'),
+                  'aria-label': t('vaultReload'),
+                  onClick: () => {
+                    setMediaTick((tk) => tk + 1)
+                    void loadTree(area, selected ? selected.path : '')
+                  },
+                },
+                h(BoardIcon, { name: 'refresh', className: 'wb-ic' }),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'wb-sc-open-btn',
+                  onClick: () => void openFolderAt('.scratch/' + area),
+                },
+                h(BoardIcon, { name: 'externalLink', className: 'wb-ic-sm' }),
+                h('span', null, t('scratchOpenFolder')),
+              ),
+            ),
+          ),
+          /* 主体两栏：左目录树 + 右预览/编辑 */
+          h(
+            'div',
+            { className: 'wb-sc-grid' },
+            h(
+              'aside',
+              { className: 'wb-sc-aside' },
+              h(
+                'label',
+                { className: 'wb-sc-search-wrap' },
+                h(BoardIcon, { name: 'search', className: 'wb-ic-xs wb-sc-search-ic' }),
+                h('input', {
+                  type: 'search',
+                  className: 'wb-sc-search',
+                  value: search,
+                  placeholder: t('scratchSearchPlaceholder'),
+                  onChange: (e) => setSearch(e.target.value),
+                }),
+              ),
+              h(
+                'div',
+                { className: 'wb-sc-tree-hd' },
+                h('span', { className: 'wb-sc-tree-title', title: '.scratch/' + area }, '.scratch / ' + area),
+                h('span', { className: 'wb-sc-tree-stat' },
+                  (counts.dirs > 0 ? String(counts.dirs) + t('scratchDirCount') + ' · ' : '') + String(counts.files) + t('scratchFileCount'),
+                ),
+              ),
+              h(
+                'nav',
+                { className: 'wb-sc-tree', 'aria-label': '.scratch/' + area },
+                loadingTree
+                  ? h('div', { className: 'wb-sc-empty-tree' }, t('scratchLoading'))
+                  : treeError !== ''
+                    ? h('div', { className: 'wb-sc-err' }, treeError)
+                    : filteredTree.length === 0
+                      ? h('div', { className: 'wb-sc-empty-tree' }, search.trim() !== '' ? t('scratchEmptySearch') : t('scratchEmptyTree'))
+                      : renderTreeNodes(filteredTree, 0),
+              ),
+            ),
+            h(
+              'main',
+              { className: 'wb-sc-main' },
+              !selected
+                ? h(
+                  'div',
+                  { className: 'wb-sc-placeholder' },
+                  h(BoardIcon, { name: 'folderOpen', className: 'wb-ic-lg' }),
+                  h('div', { className: 'wb-sc-placeholder-title' }, t('scratchEmptyPick')),
+                  h('div', { className: 'wb-sc-placeholder-hint' }, t('scratchEmptyPickHint')),
+                )
+                : h(
+                  'div',
+                  { className: 'wb-sc-doc' },
+                  h(
+                    'div',
+                    { className: 'wb-sc-docbar' },
+                    h(
+                      'div',
+                      { className: 'wb-sc-docmeta' },
+                      h(BoardIcon, { name: 'folderOpen', className: 'wb-ic-xs wb-sc-meta-ic' }),
+                      h('span', { className: 'wb-sc-docpath' }, displayRelPath),
+                      metaParts.map((part, idx) => h('span', { key: idx, className: 'wb-sc-meta-pill' }, part)),
+                      saveNotice !== '' ? h('span', { className: 'wb-sc-saved-tag' }, saveNotice) : null,
+                    ),
+                    h(
+                      'div',
+                      { className: 'wb-sc-docactions' },
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'wb-sc-btn',
+                          onClick: async () => {
+                            if (!selected) return
+                            setArchErr('')
+                            setArchCopyOnly(false)
+                            setArchOpen(true)
+                            setArchLoading(true)
+                            const k = scratchFileKind(selected)
+                            const defDest = k === 'image'
+                              ? '素材/图片'
+                              : k === 'video'
+                                ? '素材/视频'
+                                : k === 'audio'
+                                  ? '素材/音频'
+                                  : k === 'ebook'
+                                    ? '素材/电子书'
+                                    : (area === '文案' ? '文案' : area === '写作' ? '写作' : '素材/笔记')
+                            setArchDest(defDest)
+                            const parts = defDest.split('/')
+                            const exp = {}
+                            for (let idx = 1; idx <= parts.length; idx++) exp[parts.slice(0, idx).join('/')] = true
+                            setArchExpanded(exp)
+                            try {
+                              const res = await vaultApiGet('/archive-dirs')
+                              setArchTree(Array.isArray(res && res.tree) ? res.tree : [])
+                            } catch (err) {
+                              setArchErr(messageOf(err))
+                            } finally {
+                              setArchLoading(false)
+                            }
+                          },
+                        },
+                        h(BoardIcon, { name: 'folderOpen', className: 'wb-ic-xs' }),
+                        h('span', null, '归档到正式区'),
+                      ),
+                      fileKind === 'text' && !editing
+                        ? h(
+                          'button',
+                          { type: 'button', className: 'wb-sc-btn', onClick: () => void handleCopy() },
+                          h(BoardIcon, { name: copyDone ? 'check' : 'copy', className: 'wb-ic-xs' }),
+                          h('span', null, copyDone ? t('scratchCopied') : t('scratchCopyBody')),
+                        )
+                        : null,
+                      fileKind === 'text' && !editing
+                        ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'wb-sc-btn wb-sc-btn-primary',
+                            onClick: () => {
+                              setDraft(fileText)
+                              setEditing(true)
+                            },
+                          },
+                          h(BoardIcon, { name: 'edit', className: 'wb-ic-xs' }),
+                          h('span', null, t('scratchEdit')),
+                        )
+                        : null,
+                      fileKind === 'text' && editing
+                        ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'wb-sc-btn',
+                            disabled: saving,
+                            onClick: () => {
+                              setEditing(false)
+                              setDraft(fileText)
+                            },
+                          },
+                          t('cancel'),
+                        )
+                        : null,
+                      fileKind === 'text' && editing
+                        ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'wb-sc-btn wb-sc-btn-save',
+                            disabled: saving,
+                            onClick: () => void handleSave(),
+                          },
+                          h(BoardIcon, { name: 'check', className: 'wb-ic-xs' }),
+                          h('span', null, saving ? t('scratchSaving') : t('scratchSave')),
+                        )
+                        : null,
+                    ),
+                  ),
+                  fileError !== '' ? h('div', { className: 'wb-sc-err' }, fileError) : null,
+                  fileLoading
+                    ? h('div', { className: 'wb-sc-placeholder' }, t('scratchLoading'))
+                    : fileKind === 'image'
+                      ? h(
+                        'div',
+                        { className: 'wb-sc-media-wrap' },
+                        h('img', { src: rawUrl, alt: selected.name, className: 'wb-sc-img' }),
+                      )
+                      : fileKind === 'audio'
+                        ? h(
+                          'div',
+                          { className: 'wb-sc-media-card' },
+                          h(BoardIcon, { name: 'music', className: 'wb-ic-lg' }),
+                          h('div', { className: 'wb-sc-placeholder-title' }, selected.name),
+                          h('audio', { controls: true, src: rawUrl, className: 'wb-sc-audio' }),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'wb-sc-btn',
+                              onClick: () => void vaultApiPost('/open-file', { path: selected.path }),
+                            },
+                            h(BoardIcon, { name: 'externalLink', className: 'wb-ic-xs' }),
+                            h('span', null, t('scratchOpenWithPlayer')),
+                          ),
+                        )
+                        : fileKind === 'video'
+                          ? h(
+                            'div',
+                            { className: 'wb-sc-media-wrap' },
+                            h('video', { controls: true, src: rawUrl, className: 'wb-sc-video' }),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'wb-sc-btn',
+                                onClick: () => void vaultApiPost('/open-file', { path: selected.path }),
+                              },
+                              h(BoardIcon, { name: 'externalLink', className: 'wb-ic-xs' }),
+                              h('span', null, t('scratchOpenWithPlayer')),
+                            ),
+                          )
+                          : fileKind === 'unsupported'
+                            ? h(
+                              'div',
+                              { className: 'wb-sc-placeholder' },
+                              h(BoardIcon, { name: 'file', className: 'wb-ic-lg' }),
+                              h('div', { className: 'wb-sc-placeholder-title' }, t('scratchUnsupportedTitle')),
+                              h('div', { className: 'wb-sc-placeholder-hint' }, selected.name + (metaParts.length > 0 ? ' · ' + metaParts.join(' · ') : '')),
+                              h('div', { className: 'wb-sc-placeholder-hint' }, t('scratchUnsupportedDesc')),
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'wb-sc-btn wb-sc-btn-primary',
+                                  onClick: () => void openFolderAt(selected.path),
+                                },
+                                h(BoardIcon, { name: 'externalLink', className: 'wb-ic-xs' }),
+                                h('span', null, t('scratchOpenInExplorer')),
+                              ),
+                            )
+                            : editing
+                              ? h(
+                                'div',
+                                { className: 'wb-sc-editor-wrap' },
+                                h('textarea', {
+                                  className: 'wb-sc-textarea',
+                                  value: draft,
+                                  onChange: (e) => setDraft(e.target.value),
+                                }),
+                              )
+                              : h(
+                                'article',
+                                { className: 'wb-sc-article' },
+                                h(
+                                  'div',
+                                  { className: 'wb-sc-source' },
+                                  h('i', { className: 'wb-sc-source-dot', 'aria-hidden': 'true' }),
+                                  h('span', null, t('scratchSourcePrefix') + t(areaMeta.sourceKey)),
+                                ),
+                                h('h2', { className: 'wb-sc-title' }, selected.name),
+                                h('pre', { className: 'wb-sc-body' }, fileText),
+                              ),
+                ),
+            ),
+          ),
+          archOpen && selected
+            ? h('div', { className: 'wbg-mcp-overlay', onClick: () => !archBusy && setArchOpen(false) },
+              h('div', { className: 'wbg-mcp-modal', onClick: (e) => e.stopPropagation() },
+                h('div', { className: 'wbg-mcp-modal-h' },
+                  h('span', { className: 'wbg-mcp-modal-title' }, '归档到正式区'),
+                  h('button', { type: 'button', className: 'wbg-mcp-close', disabled: archBusy, onClick: () => setArchOpen(false) }, '×'),
+                ),
+                h('div', { className: 'wbg-mcp-modal-desc' }, '已根据文件类型自动匹配默认目录（当前选中：' + (archDest || '未选择') + '），也可以展开选择任意子文件夹：'),
+                archErr ? h('div', { className: 'wb-sc-err' }, archErr) : null,
+                h('div', { className: 'wb-arch-tree' },
+                  archLoading
+                    ? h('div', { className: 'wbg-skill-empty-slot' }, '正在加载正式区目录...')
+                    : (() => {
+                      const renderArchNodes = (nodes, depth) => (Array.isArray(nodes) ? nodes : []).map((nd) => {
+                        if (!nd || nd.type !== 'dir') return null
+                        const hasKids = Array.isArray(nd.children) && nd.children.length > 0
+                        const isOpen = archExpanded[nd.path] === true
+                        const isPick = archDest === nd.path
+                        return h('div', { key: nd.path, className: 'wb-arch-node' },
+                          h('div', {
+                            className: isPick ? 'wb-arch-row is-pick' : 'wb-arch-row',
+                            style: { paddingLeft: (8 + depth * 16) + 'px' },
+                            onClick: () => setArchDest(nd.path),
+                          },
+                            hasKids
+                              ? h('button', {
+                                type: 'button',
+                                className: 'wb-arch-exp',
+                                onClick: (e) => {
+                                  e.stopPropagation()
+                                  setArchExpanded((prev) => ({ ...prev, [nd.path]: !isOpen }))
+                                },
+                              }, isOpen ? '▾' : '▸')
+                              : h('span', { className: 'wb-arch-exp-pad' }),
+                            h(BoardIcon, { name: isOpen ? 'folderOpen' : 'folder', className: 'wb-ic-xs wb-sc-folder-ic' }),
+                            h('span', { className: 'wb-sc-name' }, nd.name),
+                          ),
+                          hasKids && isOpen ? renderArchNodes(nd.children, depth + 1) : null,
+                        )
+                      })
+                      return renderArchNodes(archTree, 0)
+                    })(),
+                ),
+                h('label', { className: 'wb-arch-copy-opt' },
+                  h('input', { type: 'checkbox', checked: archCopyOnly, onChange: (e) => setArchCopyOnly(e.target.checked) }),
+                  h('span', null, '仅复制过去（保留暂存区原件）'),
+                ),
+                h('div', { className: 'wbg-mcp-modal-foot' },
+                  h('button', { type: 'button', className: 'wb-sc-btn', disabled: archBusy, onClick: () => setArchOpen(false) }, '取消'),
+                  h('button', {
+                    type: 'button',
+                    className: 'wb-sc-btn wb-sc-btn-primary',
+                    disabled: archBusy || !archDest,
+                    onClick: async () => {
+                      if (archBusy || !selected || !archDest) return
+                      setArchBusy(true)
+                      setArchErr('')
+                      try {
+                        await vaultApiPost('/move', { path: selected.path, targetDir: archDest, copyOnly: archCopyOnly })
+                        setArchOpen(false)
+                        setSaveNotice('已归档到 ' + archDest)
+                        setTimeout(() => setSaveNotice(''), 2600)
+                        void loadTree(area, '')
+                      } catch (err) {
+                        setArchErr(messageOf(err))
+                      } finally {
+                        setArchBusy(false)
+                      }
+                    },
+                  }, archBusy ? '归档中...' : '确认归档'),
+                ),
+              ),
+            )
+            : null,
+        )
+      }
+
       const SORT_OPTIONS = [
         { id: 'name', labelKey: 'vaultSortName' },
         { id: 'date', labelKey: 'vaultSortDate' },
@@ -7570,6 +8664,35 @@ function useScrollMemo(bucket, selector, ready) {
         ],
         // Lucide check —— 勾选态
         check: ['M20 6 9 17l-5-5'],
+        // Material workspaces —— 品字形三圆点（对齐参考图）
+        workspaces: [
+          'M12 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
+          'M6.5 14a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
+          'M17.5 14a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
+        ],
+        // Lucide arrow-left —— 返回工作台
+        arrowLeft: [
+          'm12 19-7-7 7-7',
+          'M19 12H5',
+        ],
+        // Lucide external-link —— 打开资源管理器
+        externalLink: [
+          'M15 3h6v6',
+          'M10 14 21 3',
+          'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
+        ],
+        // Lucide folder-open —— 展开文件夹
+        folderOpen: [
+          'm6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2',
+        ],
+        // Lucide chevron-down / chevron-right —— 折叠箭头
+        chevronDown: ['m6 9 6 6 6-6'],
+        chevronRight: ['m9 18 6-6-6-6'],
+        // Lucide eye —— 预览图标
+        eye: [
+          'M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0',
+          'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+        ],
         // Lucide a-large-small —— 字体（Aa）。字体下拉用它当按钮图标：
         // ① 「主题默认」四个字写在按钮上会被误读成「换主题」；
         // ② 旁边的复制 / 标注都是文本类动作，用 T 字形会混淆，Aa 才是字体选择器的通用符号。
@@ -8694,15 +9817,30 @@ function useScrollMemo(bucket, selector, ready) {
           return () => { alive = false }
         }, [openMenu, docPath])
 
-        /* 用某一份快照覆盖当前文件；先确认，成功后让父组件重读正文 */
+        const [snapPreview, setSnapPreview] = useState(null)
+
+        const openSnapPreview = async (name) => {
+          if (!name) return
+          setSnapPreview({ name, loading: true, content: '', error: '', restoring: false })
+          try {
+            const data = await vaultApiGet(`/snapshot-get?name=${encodeURIComponent(name)}`)
+            setSnapPreview((prev) => prev && prev.name === name ? { ...prev, loading: false, content: String((data && data.content) || '') } : prev)
+          } catch (err) {
+            setSnapPreview((prev) => prev && prev.name === name ? { ...prev, loading: false, error: messageOf(err) } : prev)
+          }
+        }
+
+        /* 用某一份快照覆盖当前文件；从预览弹窗确认后执行，成功后让父组件重读正文 */
         const restoreSnap = async (name) => {
-          if (docPath === '') return
-          if (!(await confirmDialog(t('vaultSnapshotRestoreConfirm'), { danger: true }))) return
+          if (docPath === '' || !name) return
+          setSnapPreview((prev) => prev ? { ...prev, restoring: true, error: '' } : prev)
           try {
             await vaultApiPost('/snapshot-restore', { path: docPath, name })
+            setSnapPreview(null)
             if (typeof props.onRestored === 'function') await props.onRestored()
           } catch (err) {
             setSnapError(messageOf(err))
+            setSnapPreview((prev) => prev ? { ...prev, restoring: false, error: messageOf(err) } : prev)
           }
         }
 
@@ -8901,22 +10039,34 @@ function useScrollMemo(bucket, selector, ready) {
                       ? [{ id: '__empty__', label: t('vaultHistoryEmpty') }]
                       : snaps.map((item) => ({
                           id: item.name,
-                          label:
-                            String(item.stamp).replace('T', ' ').slice(5, 16) +
-                            ' · ' +
-                            Math.max(1, Math.round((item.size || 0) / 1024)) +
-                            ' KB',
+                          label: formatSnapshotLabel(item),
                         })),
                   '',
                   (id) => {
                     if (id === '__empty__' || id === '__err__') return
-                    void restoreSnap(id)
+                    void openSnapPreview(id)
                   },
                   'history',
                   'right',
                 )
               : null,
           ),
+          snapPreview
+            ? h(SnapshotPreviewModal, {
+                open: true,
+                items: snaps,
+                activeName: snapPreview.name,
+                docTitle: docPath ? vaultTitleOf(docPath) : '',
+                loading: snapPreview.loading,
+                content: snapPreview.content,
+                error: snapPreview.error,
+                restoring: snapPreview.restoring,
+                onSelect: (nextName) => { void openSnapPreview(nextName) },
+                onClose: () => setSnapPreview(null),
+                t,
+                onRestore: (targetName) => { void restoreSnap(targetName) },
+              })
+            : null,
         )
       }
       /**
@@ -9083,29 +10233,60 @@ function useScrollMemo(bucket, selector, ready) {
         /** 顶栏 ⟳ 的计数器：+1 时由当前板块自己决定刷新什么。 */
         const [refreshTick, setRefreshTick] = useState(0)
         const [boardConsoleOpen, setBoardConsoleOpen] = useState({ vault: false, copy: false, write: false })
-        const readFoldMap = (key) => {
-          const def = { vault: false, copy: false, write: false }
+        const readFoldState = (key) => {
           try {
             const raw = window.localStorage.getItem(key)
-            if (!raw) return def
+            if (!raw) return false
+            if (raw === 'true') return true
+            if (raw === 'false') return false
             const parsed = JSON.parse(raw)
-            if (!parsed || typeof parsed !== 'object') return def
-            return { vault: parsed.vault === true, copy: parsed.copy === true, write: parsed.write === true }
-          } catch { return def }
+            if (typeof parsed === 'boolean') return parsed
+            if (parsed && typeof parsed === 'object') {
+              return parsed.vault === true || parsed.copy === true || parsed.write === true
+            }
+            return false
+          } catch { return false }
         }
-        const [leftHiddenMap, setLeftHiddenMap] = useState(() => readFoldMap('dsh-notes:leftHidden'))
-        const [rightHiddenMap, setRightHiddenMap] = useState(() => readFoldMap('dsh-notes:rightHidden'))
+        const [leftHidden, setLeftHidden] = useState(() => readFoldState('dsh-notes:leftHidden'))
+        const [rightHidden, setRightHidden] = useState(() => readFoldState('dsh-notes:rightHidden'))
+        const toggleLeftHidden = (next) => {
+          setLeftHidden((prev) => (typeof next === 'boolean' ? next : !prev))
+        }
+        const toggleRightHidden = (next) => {
+          setRightHidden((prev) => (typeof next === 'boolean' ? next : !prev))
+        }
         useEffect(() => {
-          try { window.localStorage.setItem('dsh-notes:leftHidden', JSON.stringify(leftHiddenMap)) } catch {}
-        }, [leftHiddenMap])
+          try { window.localStorage.setItem('dsh-notes:leftHidden', JSON.stringify(leftHidden)) } catch {}
+        }, [leftHidden])
         useEffect(() => {
-          try { window.localStorage.setItem('dsh-notes:rightHidden', JSON.stringify(rightHiddenMap)) } catch {}
-        }, [rightHiddenMap])
+          try { window.localStorage.setItem('dsh-notes:rightHidden', JSON.stringify(rightHidden)) } catch {}
+        }, [rightHidden])
+        const [assistantPrefill, setAssistantPrefill] = useState(null)
+        const [scratchInitPath, setScratchInitPath] = useState('')
         const switchToBoardConsole = (targetBoard) => {
           if (!targetBoard || targetBoard === 'trash') return
           setTab(targetBoard)
           setMounted((prev) => (prev[targetBoard] === true ? prev : { ...prev, [targetBoard]: true }))
           setBoardConsoleOpen((prev) => ({ ...prev, [targetBoard]: true }))
+        }
+        const jumpToScratch = (targetPath) => {
+          const clean = typeof targetPath === 'string' ? targetPath.trim().replaceAll('\\', '/') : ''
+          const m = /^\.scratch\/(素材|文案|写作)(?:\/|$)/.exec(clean)
+          const area = m ? m[1] : (tab === 'copy' ? '文案' : tab === 'write' ? '写作' : '素材')
+          const backTo = tab === 'copy' || tab === 'write' ? tab : 'vault'
+          setBoardConsoleOpen({ vault: false, copy: false, write: false })
+          setScratchReturnTab(backTo)
+          setScratchInitArea(area)
+          setScratchInitPath(clean)
+          setTab('scratch')
+        }
+        const jumpToMaterialAssistant = (promptText) => {
+          setBoardConsoleOpen({ vault: false, copy: false, write: false })
+          setTab('vault')
+          setRightHidden(false)
+          if (typeof promptText === 'string' && promptText.trim() !== '') {
+            setAssistantPrefill({ board: 'vault', text: promptText, tick: Date.now() })
+          }
         }
         /* 多套工作台主题（墨枢暖色 / 青瓷墨绿 / 群青砚蓝 / 松烟青瓷·浅色 / DSH 原生）并持久化 */
         const SKIN_OPTIONS = [
@@ -9143,10 +10324,34 @@ function useScrollMemo(bucket, selector, ready) {
             document.removeEventListener('keydown', onKey)
           }
         }, [skinMenuOpen])
-        // ── 顶栏工作区选择器 ──
+        // ── 顶栏工作台三合一菜单（库根 / 暂存 / 回收站）──
         const [wsOpen, setWsOpen] = useState(false)
         const [wsDraft, setWsDraft] = useState('')
         const [wsError, setWsError] = useState('')
+        const [rootLoaded, setRootLoaded] = useState(false)
+        const [onboardManual, setOnboardManual] = useState(false)
+        const [wbMenuOpen, setWbMenuOpen] = useState(false)
+        const wbMenuBoxRef = useRef(null)
+        const [scratchReturnTab, setScratchReturnTab] = useState('vault')
+        const [scratchInitArea, setScratchInitArea] = useState('素材')
+        const [trashReturnTab, setTrashReturnTab] = useState('vault')
+        useEffect(() => {
+          if (!wbMenuOpen) return undefined
+          const onDown = (e) => {
+            if (wbMenuBoxRef.current && !wbMenuBoxRef.current.contains(e.target)) {
+              setWbMenuOpen(false)
+            }
+          }
+          const onKey = (e) => {
+            if (e.key === 'Escape') setWbMenuOpen(false)
+          }
+          document.addEventListener('mousedown', onDown)
+          document.addEventListener('keydown', onKey)
+          return () => {
+            document.removeEventListener('mousedown', onDown)
+            document.removeEventListener('keydown', onKey)
+          }
+        }, [wbMenuOpen])
         /** 换库根：写服务端成功后更新本地 root，并 ++refreshTick 让板块重拉。 */
         const applyRootTo = async (nextInput) => {
           setWsError('')
@@ -9221,21 +10426,29 @@ function useScrollMemo(bucket, selector, ready) {
               if (data && typeof data.root === "string") setRoot(data.root)
             })
             .catch(() => {
-              // 读不到库根不影响界面，选择器退化成提示文案
+              // 读不到库根不影响界面，触发首次选择工作区引导
+            })
+            .finally(() => {
+              if (alive) setRootLoaded(true)
             })
           return () => {
             alive = false
           }
         }, [])
 
-        const activeBoardConsole = tab !== 'trash' && boardConsoleOpen[tab] === true
-        const curLeftHidden = tab !== 'trash' && leftHiddenMap[tab] === true
-        const curRightHidden = tab !== 'trash' && rightHiddenMap[tab] === true
+        const needsWorkspaceSetup = rootLoaded && (typeof root !== 'string' || root.trim() === '')
+        const activeBoardConsole = !needsWorkspaceSetup && tab !== 'trash' && tab !== 'scratch' && boardConsoleOpen[tab] === true
+        const hideTopHeader = activeBoardConsole || tab === 'scratch' || tab === 'trash'
+        const curLeftHidden = tab !== 'trash' && tab !== 'scratch' && leftHidden === true
+        const curRightHidden = tab !== 'trash' && tab !== 'scratch' && rightHidden === true
         const curSkinOpt = SKIN_OPTIONS.find((item) => item.id === skin) || SKIN_OPTIONS[0]
+        const rootBaseName = typeof root === 'string' && root.trim() !== ''
+          ? root.trim().replace(/[\\/]+$/, '').split(/[\\/]/).pop() || root.trim()
+          : ''
         return h(
           'div',
-          { className: 'dn-root wb-root', 'data-skin': skin, 'data-tone': skin !== 'native' ? 'studio' : 'native', 'data-console': activeBoardConsole ? 'true' : 'false' },
-          activeBoardConsole
+          { className: 'dn-root wb-root', 'data-skin': skin, 'data-tone': skin !== 'native' ? 'studio' : 'native', 'data-console': hideTopHeader ? 'true' : 'false' },
+          hideTopHeader
             ? null
             : h(
             'header',
@@ -9249,7 +10462,7 @@ function useScrollMemo(bucket, selector, ready) {
                   'data-active': curLeftHidden ? 'true' : 'false',
                   title: curLeftHidden ? t('panelLeftExpand') : t('panelLeftCollapse'),
                   'aria-label': curLeftHidden ? t('panelLeftExpand') : t('panelLeftCollapse'),
-                  onClick: () => setLeftHiddenMap((prev) => ({ ...prev, [tab]: !prev[tab] })),
+                  onClick: () => toggleLeftHidden(),
                 },
                 h(BoardIcon, { name: 'panelLeft', className: 'wb-ic' }),
               )
@@ -9313,25 +10526,130 @@ function useScrollMemo(bucket, selector, ready) {
                 h('span', null, t('consoleBtnLabel')),
               )
               : null,
-            h(WorkspacePicker, {
-              t,
-              root,
-              open: wsOpen,
-              draft: wsDraft,
-              error: wsError,
-              /* 点一下直接弹系统选目录；拿不到原生选择器才展开手工输入弹层 */
-              onToggle: () => {
-                if (wsOpen) {
-                  setWsOpen(false)
-                  setWsError('')
-                  return
-                }
-                void pickRoot()
-              },
-              onDraft: (value) => setWsDraft(value),
-              onApply: () => void applyRoot(),
-              onPick: () => void pickRoot(),
-            }),
+            h(
+              'div',
+              { className: 'wb-ws-wrap wb-menu-wrap', ref: wbMenuBoxRef },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'wb-menu-btn',
+                  'data-open': wbMenuOpen ? 'true' : 'false',
+                  'data-active': tab === 'trash' ? 'true' : 'false',
+                  'aria-expanded': wbMenuOpen ? 'true' : 'false',
+                  'aria-haspopup': 'menu',
+                  'aria-label': t('wbMenuAria'),
+                  title: root ? `${t('wsLabel')}：${root}` : t('wbMenuAria'),
+                  onClick: () => setWbMenuOpen((open) => !open),
+                },
+                h(BoardIcon, { name: 'workspaces', className: 'wb-ic-sm' }),
+                h('span', { className: 'wb-menu-btn-label' }, t('wbMenuLabel')),
+                h(BoardIcon, { name: 'chevronDown', className: 'wb-ic-xs wb-menu-caret' }),
+              ),
+              wbMenuOpen
+                ? h(
+                  'div',
+                  { className: 'wb-menu-pop', role: 'menu', 'aria-label': t('wbMenuAria') },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      role: 'menuitem',
+                      className: 'wb-menu-item',
+                      title: root || t('wbMenuPickRootEmpty'),
+                      onClick: () => {
+                        setWbMenuOpen(false)
+                        void pickRoot()
+                      },
+                    },
+                    h(BoardIcon, { name: 'folder', className: 'wb-ic-sm wb-menu-ic' }),
+                    h(
+                      'span',
+                      { className: 'wb-menu-item-body' },
+                      h('span', { className: 'wb-menu-item-title' }, t('wbMenuPickRoot')),
+                      h('span', { className: 'wb-menu-item-sub' }, rootBaseName ? (t('wbMenuPickRootSub') + rootBaseName) : t('wbMenuPickRootEmpty')),
+                    ),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      role: 'menuitem',
+                      className: 'wb-menu-item',
+                      onClick: () => {
+                        setWbMenuOpen(false)
+                        const backTo = tab === 'copy' || tab === 'write' ? tab : 'vault'
+                        setScratchReturnTab(backTo)
+                        setScratchInitArea(backTo === 'copy' ? '文案' : backTo === 'write' ? '写作' : '素材')
+                        setScratchInitPath('')
+                        setTab('scratch')
+                      },
+                    },
+                    h(BoardIcon, { name: 'eye', className: 'wb-ic-sm wb-menu-ic' }),
+                    h(
+                      'span',
+                      { className: 'wb-menu-item-body' },
+                      h('span', { className: 'wb-menu-item-title' }, t('wbMenuScratch')),
+                      h('span', { className: 'wb-menu-item-sub' }, t('wbMenuScratchSub')),
+                    ),
+                  ),
+                  h('div', { className: 'wb-menu-sep', role: 'separator' }),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      role: 'menuitem',
+                      className: 'wb-menu-item',
+                      'data-active': tab === 'trash' ? 'true' : 'false',
+                      onClick: () => {
+                        setWbMenuOpen(false)
+                        const backTo = tab === 'copy' || tab === 'write' ? tab : 'vault'
+                        setTrashReturnTab(backTo)
+                        setTab('trash')
+                      },
+                    },
+                    h(BoardIcon, { name: 'trash', className: 'wb-ic-sm wb-menu-ic' }),
+                    h(
+                      'span',
+                      { className: 'wb-menu-item-body' },
+                      h('span', { className: 'wb-menu-item-title' }, t('wbMenuTrash')),
+                    ),
+                  ),
+                )
+                : null,
+              wsOpen
+                ? h(
+                  'div',
+                  { className: 'wb-ws-pop' },
+                  h('div', { className: 'wb-ws-pop-h' }, t('wsPickHint')),
+                  h('input', {
+                    className: 'wb-ws-input',
+                    autoFocus: true,
+                    value: wsDraft,
+                    placeholder: t('vaultPickPlaceholder'),
+                    onChange: (event) => setWsDraft(event.target.value),
+                    onKeyDown: (event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        void applyRoot()
+                      } else if (event.key === 'Escape') {
+                        event.preventDefault()
+                        setWsOpen(false)
+                        setWsError('')
+                      }
+                    },
+                  }),
+                  wsError !== '' ? h('div', { className: 'wb-ws-err' }, wsError) : null,
+                  h(
+                    'div',
+                    { className: 'wb-ws-actions' },
+                    h('button', { type: 'button', className: 'wb-ws-btn', onClick: () => void pickRoot() }, t('wsPickManual')),
+                    h('button', { type: 'button', className: 'wb-ws-btn wb-ws-btn-primary', onClick: () => void applyRoot() }, t('vaultSwitchConfirm')),
+                    h('button', { type: 'button', className: 'wb-ws-btn', onClick: () => { setWsOpen(false); setWsError('') } }, t('cancel')),
+                  ),
+                )
+                : null,
+            ),
             h(
               'div',
               { className: 'wb-skin-wrap', ref: skinBoxRef },
@@ -9392,20 +10710,7 @@ function useScrollMemo(bucket, selector, ready) {
               },
               h(BoardIcon, { name: 'refresh', className: 'wb-ic' }),
             ),
-            /* 回收站：「去处」不是板块，竖线隔开、单独靠右 */
-            h('i', { className: 'wb-hsep' }),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'wb-iconbtn',
-                'data-active': tab === 'trash',
-                title: t('tabTrashDesc'),
-                'aria-label': t('tabTrash'),
-                onClick: () => setTab(tab === 'trash' ? 'vault' : 'trash'),
-              },
-              h(BoardIcon, { name: 'trash', className: 'wb-ic' }),
-            ),
+
             tab !== 'trash' && !activeBoardConsole
               ? h(
                 'button',
@@ -9415,7 +10720,7 @@ function useScrollMemo(bucket, selector, ready) {
                   'data-active': curRightHidden ? 'true' : 'false',
                   title: curRightHidden ? t('panelRightExpand') : t('panelRightCollapse'),
                   'aria-label': curRightHidden ? t('panelRightExpand') : t('panelRightCollapse'),
-                  onClick: () => setRightHiddenMap((prev) => ({ ...prev, [tab]: !prev[tab] })),
+                  onClick: () => toggleRightHidden(),
                 },
                 h(BoardIcon, { name: 'panelRight', className: 'wb-ic' }),
               )
@@ -9424,20 +10729,98 @@ function useScrollMemo(bucket, selector, ready) {
           h(
             'div',
             { className: 'wb-body' },
-            h(
+            needsWorkspaceSetup
+              ? h(
+                'div',
+                { className: 'wb-onboard' },
+                h(
+                  'div',
+                  { className: 'wb-onboard-card' },
+                  h('div', { className: 'wb-onboard-icon' }, h(BoardIcon, { name: 'workspaces', className: 'wb-ic-lg' })),
+                  h('h2', { className: 'wb-onboard-title' }, t('wsOnboardTitle')),
+                  h('p', { className: 'wb-onboard-desc' }, t('wsOnboardDesc')),
+                  h(
+                    'div',
+                    { className: 'wb-onboard-actions' },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'wb-onboard-primary',
+                        onClick: () => void pickRoot(),
+                      },
+                      h(BoardIcon, { name: 'folderOpen', className: 'wb-ic-sm' }),
+                      h('span', null, t('wsOnboardPickBtn')),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'wb-onboard-secondary',
+                        onClick: () => {
+                          setOnboardManual((v) => !v)
+                          setWsError('')
+                        },
+                      },
+                      t('wsOnboardManualToggle'),
+                    ),
+                  ),
+                  (onboardManual || wsOpen)
+                    ? h(
+                      'div',
+                      { className: 'wb-onboard-manual' },
+                      h('input', {
+                        className: 'wb-ws-input',
+                        autoFocus: true,
+                        value: wsDraft,
+                        placeholder: t('vaultPickPlaceholder'),
+                        onChange: (event) => setWsDraft(event.target.value),
+                        onKeyDown: (event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault()
+                            void applyRoot()
+                          }
+                        },
+                      }),
+                      wsError !== '' ? h('div', { className: 'wb-ws-err' }, wsError) : null,
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'wb-onboard-confirm',
+                          onClick: () => void applyRoot(),
+                        },
+                        t('vaultSwitchConfirm'),
+                      ),
+                    )
+                    : (wsError !== '' ? h('div', { className: 'wb-ws-err' }, wsError) : null),
+                ),
+              )
+              : null,
+            needsWorkspaceSetup ? null : h(
               'div',
               { className: 'wb-pane', hidden: tab !== 'vault' },
-              h(VaultPage, { t, ctx, embedded: true, root, refreshTick, onVaultMutated: () => setRefreshTick((tk) => tk + 1), onOpenTrash: () => setTab('trash'), consoleOpen: boardConsoleOpen.vault, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, vault: Boolean(v) })), onSwitchBoardConsole: switchToBoardConsole, leftHidden: leftHiddenMap.vault, onToggleLeft: () => setLeftHiddenMap((p) => ({ ...p, vault: !p.vault })), rightHidden: rightHiddenMap.vault, onToggleRight: () => setRightHiddenMap((p) => ({ ...p, vault: !p.vault })) }),
+              h(VaultPage, { t, ctx, embedded: true, root, refreshTick, onVaultMutated: () => setRefreshTick((tk) => tk + 1), onOpenTrash: () => { setTrashReturnTab('vault'); setTab('trash') }, consoleOpen: boardConsoleOpen.vault, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, vault: Boolean(v) })), onSwitchBoardConsole: switchToBoardConsole, onJumpToMaterialAssistant: jumpToMaterialAssistant, onJumpToScratch: jumpToScratch, assistantPrefill, leftHidden, onToggleLeft: toggleLeftHidden, rightHidden, onToggleRight: toggleRightHidden }),
             ),
-            tab === 'trash' ? h(TrashBoard, { t, root, refreshTick }) : null,
+            !needsWorkspaceSetup && tab === 'trash' ? h(TrashBoard, { t, root, refreshTick, onVaultMutated: () => setRefreshTick((tk) => tk + 1), onBack: () => setTab(trashReturnTab || 'vault') }) : null,
+            !needsWorkspaceSetup && tab === 'scratch'
+              ? h(ScratchBoard, {
+                t,
+                root,
+                refreshTick,
+                initialArea: scratchInitArea,
+                initialPath: scratchInitPath,
+                onBack: () => setTab(scratchReturnTab || 'vault'),
+              })
+              : null,
             /*
              * 文案区 / 写作区：首次进入后常驻挂载（2026-11-19 大王报「切回去又是首页」）。
              * 原来写 tab === 'copy' ? h(CopyBoard…) : null —— 一离开就卸载，
              * 打开的稿件、草稿、阅读/编辑模式、写作项目与章节全丢，只剩一个路径空壳。
              * 现在首次访问后不再卸载，只用 hidden 切显隐（素材区一直这么做）。
              */
-            mounted.copy ? h(CopyBoard, { t, ctx, root, refreshTick, onVaultMutated: () => setRefreshTick((tk) => tk + 1), hidden: tab !== 'copy', consoleOpen: boardConsoleOpen.copy, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, copy: Boolean(v) })), onSwitchBoardConsole: switchToBoardConsole, leftHidden: leftHiddenMap.copy, onToggleLeft: () => setLeftHiddenMap((p) => ({ ...p, copy: !p.copy })), rightHidden: rightHiddenMap.copy, onToggleRight: () => setRightHiddenMap((p) => ({ ...p, copy: !p.copy })) }) : null,
-            mounted.write ? h(WritingBoard, { t, ctx, root, refreshTick, onVaultMutated: () => setRefreshTick((tk) => tk + 1), hidden: tab !== 'write', consoleOpen: boardConsoleOpen.write, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, write: Boolean(v) })), onSwitchBoardConsole: switchToBoardConsole, leftHidden: leftHiddenMap.write, onToggleLeft: () => setLeftHiddenMap((p) => ({ ...p, write: !p.write })), rightHidden: rightHiddenMap.write, onToggleRight: () => setRightHiddenMap((p) => ({ ...p, write: !p.write })) }) : null,
+            !needsWorkspaceSetup && mounted.copy ? h(CopyBoard, { t, ctx, root, refreshTick, onVaultMutated: () => setRefreshTick((tk) => tk + 1), hidden: tab !== 'copy', consoleOpen: boardConsoleOpen.copy, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, copy: Boolean(v) })), onSwitchBoardConsole: switchToBoardConsole, onJumpToMaterialAssistant: jumpToMaterialAssistant, onJumpToScratch: jumpToScratch, assistantPrefill, leftHidden, onToggleLeft: toggleLeftHidden, rightHidden, onToggleRight: toggleRightHidden }) : null,
+            !needsWorkspaceSetup && mounted.write ? h(WritingBoard, { t, ctx, root, refreshTick, onVaultMutated: () => setRefreshTick((tk) => tk + 1), hidden: tab !== 'write', consoleOpen: boardConsoleOpen.write, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, write: Boolean(v) })), onSwitchBoardConsole: switchToBoardConsole, onJumpToMaterialAssistant: jumpToMaterialAssistant, onJumpToScratch: jumpToScratch, assistantPrefill, leftHidden, onToggleLeft: toggleLeftHidden, rightHidden, onToggleRight: toggleRightHidden }) : null,
           ),
           h(ConfirmModal, { t }),
         )
@@ -10107,6 +11490,15 @@ function useScrollMemo(bucket, selector, ready) {
       const [globalQuery, setGlobalQuery] = useState('')
       const [globalPreview, setGlobalPreview] = useState(null)
       const [globalBusy, setGlobalBusy] = useState(false)
+      const [mcpJsonOpen, setMcpJsonOpen] = useState(false)
+      const [mcpJsonText, setMcpJsonText] = useState('')
+      const [mcpBusy, setMcpBusy] = useState(false)
+      const [resetBusy, setResetBusy] = useState(false)
+      const [mcpError, setMcpError] = useState('')
+      const [mcpLocalOpen, setMcpLocalOpen] = useState(false)
+      const [mcpLocalLoading, setMcpLocalLoading] = useState(false)
+      const [mcpLocalList, setMcpLocalList] = useState([])
+      const [mcpLocalSource, setMcpLocalSource] = useState('')
       const netCanvasRef = useRef(null)
       const leadNodeRef = useRef(null)
       const subNodeRefs = useRef({})
@@ -10122,6 +11514,7 @@ function useScrollMemo(bucket, selector, ready) {
             availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : [],
             globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : [],
             availableTools: Array.isArray(res.availableTools) ? res.availableTools : [],
+            defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : [],
             restartPending: res.restartPending === true,
           })
           const targetId = preferId || activeExpertId || 'lead'
@@ -10357,6 +11750,12 @@ function useScrollMemo(bucket, selector, ready) {
             isNew: true,
           })
         }
+        const DISPATCH_SKILL_SET = new Set(['subagent-dispatch', 'write-pipeline'])
+        const REQUIRED_DISPATCH_TOOLS = ['tool-subagent', 'tool-subagent-control']
+        const hasAllDispatchTools = (tools) => {
+          const list = Array.isArray(tools) ? tools : []
+          return REQUIRED_DISPATCH_TOOLS.every((id) => list.includes(id))
+        }
         const toggleSkill = async (skillName) => {
           if (!cur) return
           const has = (cur.skills || []).includes(skillName)
@@ -10368,10 +11767,21 @@ function useScrollMemo(bucket, selector, ready) {
             const ok = await confirmDialog(warnText, { danger: true, confirmLabel: t('confirmUnbindCoreOk'), cancelLabel: t('confirmUnbindCoreKeep') })
             if (!ok) return
           }
+          let nextTools = Array.isArray(cur.tools) ? [...cur.tools] : []
+          if (!has && cur.kind === 'lead' && DISPATCH_SKILL_SET.has(skillName) && !hasAllDispatchTools(nextTools)) {
+            const syncOk = await confirmDialog(
+              '「' + skillName + '」依赖「子智能体派发 (subagent)」和「子智能体控制 (send_message / wait)」工具。\n是否同步勾选这两个工具？（保存后需重启 DSH 生效）',
+              { confirmLabel: '同步勾选', cancelLabel: '暂不启用' },
+            )
+            if (!syncOk) return
+            for (const tid of REQUIRED_DISPATCH_TOOLS) {
+              if (!nextTools.includes(tid)) nextTools.push(tid)
+            }
+          }
           const nextSkills = has
             ? cur.skills.filter((s) => s !== skillName)
             : [...(cur.skills || []), skillName]
-          setExpertDraft({ ...cur, skills: nextSkills })
+          setExpertDraft({ ...cur, skills: nextSkills, tools: nextTools })
         }
         const doImportGlobal = async (gs) => {
           if (!gs || globalBusy) return
@@ -10384,13 +11794,15 @@ function useScrollMemo(bucket, selector, ready) {
                 availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
                 globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
                 availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
+              defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
                 restartPending: res.restartPending === true,
               })
             }
             if (cur && !(cur.skills || []).includes(gs.name)) {
               setExpertDraft({ ...cur, skills: [...(cur.skills || []), gs.name] })
             }
-            if (typeof props.flash === 'function') props.flash('已导入并勾选「' + gs.name + '」，点击「保存配置」生效')
+            void loadDiskSkills()
+            if (typeof props.flash === 'function') props.flash('已复制到本区「通用技能」并勾选「' + gs.name + '」，点击「保存配置」生效')
           } catch (err) {
             if (typeof props.flash === 'function') props.flash('导入失败：' + messageOf(err))
           } finally {
@@ -10410,6 +11822,7 @@ function useScrollMemo(bucket, selector, ready) {
                 availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
                 globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
                 availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
+              defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
                 restartPending: res.restartPending === true,
               })
             }
@@ -10417,7 +11830,8 @@ function useScrollMemo(bucket, selector, ready) {
               setExpertDraft({ ...cur, skills: (cur.skills || []).filter((n) => n !== skillName) })
             }
             if (previewSkill && previewSkill.name === skillName) setPreviewSkill(null)
-            if (typeof props.flash === 'function') props.flash('已将「' + skillName + '」移出本区')
+            void loadDiskSkills()
+            if (typeof props.flash === 'function') props.flash('已将「' + skillName + '」移入工作区回收站并从本区删除')
           } catch (err) {
             if (typeof props.flash === 'function') props.flash('移出失败：' + messageOf(err))
           } finally {
@@ -10430,7 +11844,17 @@ function useScrollMemo(bucket, selector, ready) {
           const nextTools = has
             ? cur.tools.filter((tId) => tId !== toolId)
             : [...(cur.tools || []), toolId]
-          setExpertDraft({ ...cur, tools: nextTools })
+          let nextSkills = Array.isArray(cur.skills) ? [...cur.skills] : []
+          if (has && REQUIRED_DISPATCH_TOOLS.includes(toolId)) {
+            const removed = nextSkills.filter((s) => DISPATCH_SKILL_SET.has(s))
+            if (removed.length > 0) {
+              nextSkills = nextSkills.filter((s) => !DISPATCH_SKILL_SET.has(s))
+              if (typeof props.flash === 'function') {
+                props.flash('已停用派发相关工具，同步取消依赖技能：' + removed.join('、'))
+              }
+            }
+          }
+          setExpertDraft({ ...cur, tools: nextTools, skills: nextSkills })
         }
         const doSaveExpert = async () => {
           if (!cur || expertSaving) return
@@ -10462,6 +11886,7 @@ function useScrollMemo(bucket, selector, ready) {
                 availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
                 globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
                 availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
+              defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
                 restartPending: res.restartPending === true,
               })
               const saved = res.expert || res.experts.find((e) => e.id === cur.id)
@@ -10503,6 +11928,7 @@ function useScrollMemo(bucket, selector, ready) {
                 availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
                 globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
                 availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
+              defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
                 restartPending: res.restartPending === true,
               })
               const first = res.experts[0] || null
@@ -10524,21 +11950,22 @@ function useScrollMemo(bucket, selector, ready) {
 
         const isLeadCur = !cur || cur.kind === 'lead'
         const curCoreSet = new Set(cur && Array.isArray(cur.coreSkills) ? cur.coreSkills : [])
-        const leadLabelByBoard = { write: '写作主控技能（预设注入）', copy: '文案主控技能（预设注入）', vault: '素材主控技能（预设注入）' }
-        const leadSkills = avail.filter((sk) => sk && sk.scope === 'lead')
-        const subSkills = avail.filter((sk) => sk && sk.scope === 'subagent').slice().sort((a, b) => {
+        const leadSkills = avail.filter((sk) => sk && sk.scope === 'lead').slice().sort((a, b) => {
           const ac = curCoreSet.has(a.name) ? 0 : 1
           const bc = curCoreSet.has(b.name) ? 0 : 1
           return ac - bc
         })
-        const importedSkills = avail.filter((sk) => sk && sk.scope === 'imported')
+        const sharedSkills = avail.filter((sk) => sk && (sk.scope === 'shared' || sk.scope === 'subagent' || sk.scope === 'imported')).slice().sort((a, b) => {
+          const ac = curCoreSet.has(a.name) ? 0 : 1
+          const bc = curCoreSet.has(b.name) ? 0 : 1
+          return ac - bc
+        })
         const skillGroups = []
         if (isLeadCur) {
-          skillGroups.push([leadLabelByBoard[boardKey] || '主控技能', leadSkills, 'lead'])
-          if (importedSkills.length > 0) skillGroups.push(['已从全局导入（按需挂载）', importedSkills, 'imported'])
+          skillGroups.push(['主控技能（仅主控可用）', leadSkills, 'lead'])
+          skillGroups.push(['通用技能（主控与子智能体共用）', sharedSkills, 'shared'])
         } else {
-          skillGroups.push(['子智能体技能（核心优先）', subSkills, 'subagent'])
-          if (importedSkills.length > 0) skillGroups.push(['已从全局导入（按需挂载）', importedSkills, 'imported'])
+          skillGroups.push(['通用技能（核心优先）', sharedSkills, 'shared'])
         }
         /* 统计本板块内哪些技能同时挂载在多个 Agent 上 */
         const sharedOwnersOf = (skillName) => {
@@ -10582,6 +12009,20 @@ function useScrollMemo(bucket, selector, ready) {
                 h('div', { className: 'wbg-exp-sec', 'data-sec': 'info' },
                   h('div', { className: 'wbg-exp-sec-h' },
                     h('span', { className: 'wbg-exp-sec-title' }, '基础信息'),
+                    (cur.isNew || cur.kind === 'subagent') && typeof props.onJumpToMaterialAssistant === 'function'
+                      ? h('button', {
+                        type: 'button',
+                        className: 'wbg-import-btn',
+                        title: '直接跳转到素材助手，调用 doclib-agent-builder 帮你定制提示词与配套技能',
+                        onClick: () => {
+                          const boardTitle = boardKey === 'copy' ? '文案台' : boardKey === 'vault' ? '素材' : '写作台'
+                          const hint = cur.isNew
+                            ? '请加载 doclib-agent-builder，帮我在「' + boardTitle + '」板块新建一个自定义子智能体（顺便如有需要可联动 doclib-skill-builder 建配套技能）。需求如下：'
+                            : '请加载 doclib-agent-builder，帮我优化或定制「' + boardTitle + '」板块的子智能体「' + (cur.name || cur.id) + '」（id: ' + cur.id + '）。需求如下：'
+                          props.onJumpToMaterialAssistant(hint)
+                        },
+                      }, '去素材助手定制')
+                      : null,
                   ),
                   h('div', { className: 'wbg-exp-sec-body' },
                     h('div', { className: 'wbg-exp-form-row' },
@@ -10634,26 +12075,271 @@ function useScrollMemo(bucket, selector, ready) {
                   ),
                 ),
                 cur.kind === 'lead'
-                  ? h('div', { className: 'wbg-exp-sec', 'data-sec': 'tools' },
-                    h('div', { className: 'wbg-exp-sec-h' },
-                      h('span', { className: 'wbg-exp-sec-title' }, '挂载工具（Tools）'),
-                      h('span', { className: 'wbg-exp-muted' }, '写入 cordis.patch.yml · 增减后需重启 DSH 生效 · 悬停查看详情'),
-                    ),
-                    h('div', { className: 'wbg-exp-sec-body' },
-                      h('div', { className: 'wbg-exp-tools-compact' },
-                        availTools.map((tl) => {
-                          const checked = (cur.tools || []).includes(tl.id)
-                          const activeList = Array.isArray(cur.activeTools) ? cur.activeTools : null
-                          const pendingRestart = activeList !== null && checked !== activeList.includes(tl.id)
-                          return h('label', { key: tl.id, className: checked ? 'wbg-exp-tool-mini is-on' : 'wbg-exp-tool-mini', title: tl.desc || tl.label },
-                            h('input', { type: 'checkbox', checked, onChange: () => toggleTool(tl.id) }),
-                            h('span', { className: 'wbg-exp-tool-mini-t' }, tl.label),
-                            pendingRestart ? h('span', { className: 'wbg-exp-pending' }, '待重启') : null,
-                          )
-                        }),
+                  ? (() => {
+                    const fallbackDefaults = boardKey === 'copy'
+                      ? ['doclib-tools', 'tool-web', 'tool-session-query']
+                      : boardKey === 'vault'
+                        ? availTools.map((x) => x.id)
+                        : ['doclib-tools', 'tool-subagent', 'tool-subagent-control', 'tool-goal', 'tool-web', 'tool-session-query']
+                    const defaultToolIds = Array.isArray(expertsData.defaultTools) && expertsData.defaultTools.length > 0 ? expertsData.defaultTools : fallbackDefaults
+                    const restoreDefaultTools = () => {
+                      if (!cur) return
+                      const curSet = new Set(Array.isArray(cur.tools) ? cur.tools : [])
+                      const same = curSet.size === defaultToolIds.length && defaultToolIds.every((id) => curSet.has(id))
+                      if (same) {
+                        if (typeof props.flash === 'function') props.flash('当前已是本区默认工具配置')
+                        return
+                      }
+                      const nextTools = [...defaultToolIds]
+                      const hasAllDisp = REQUIRED_DISPATCH_TOOLS.every((id) => nextTools.includes(id))
+                      let nextSkills = Array.isArray(cur.skills) ? [...cur.skills] : []
+                      let removed = []
+                      if (!hasAllDisp) {
+                        removed = nextSkills.filter((s) => DISPATCH_SKILL_SET.has(s))
+                        nextSkills = nextSkills.filter((s) => !DISPATCH_SKILL_SET.has(s))
+                      }
+                      setExpertDraft({ ...cur, tools: nextTools, skills: nextSkills })
+                      if (typeof props.flash === 'function') {
+                        props.flash(
+                          '已恢复本区默认工具勾选（点击「保存配置」后生效）'
+                          + (removed.length > 0 ? '，已同步取消依赖技能：' + removed.join('、') : '')
+                        )
+                      }
+                    }
+                    const mcpList = Array.isArray(cur.mcpServers) ? cur.mcpServers : []
+                    const activeMcpSet = new Set(Array.isArray(cur.activeMcpIds) ? cur.activeMcpIds : [])
+
+                    const applyMcpResponse = (res) => {
+                      if (!res || !Array.isArray(res.experts)) return
+                      setExpertsData({
+                        experts: res.experts,
+                        availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
+                        globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
+                        availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
+                        defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
+                        restartPending: res.restartPending === true,
+                      })
+                      const leadRow = res.experts.find((e) => e && e.id === 'lead')
+                      if (leadRow) {
+                        setExpertDraft((prev) => ({
+                          ...(prev || leadRow),
+                          mcpServers: Array.isArray(leadRow.mcpServers) ? leadRow.mcpServers : [],
+                          activeMcpIds: Array.isArray(leadRow.activeMcpIds) ? leadRow.activeMcpIds : [],
+                        }))
+                      }
+                    }
+
+                    const openLocalMcpModal = async () => {
+                      setMcpError('')
+                      setMcpLocalOpen(true)
+                      setMcpLocalLoading(true)
+                      try {
+                        const res = await vaultApiGet('/studio-mcp-local')
+                        setMcpLocalList(Array.isArray(res && res.servers) ? res.servers : [])
+                        setMcpLocalSource(res && typeof res.sourcePath === 'string' ? res.sourcePath : '')
+                      } catch (err) {
+                        setMcpLocalList([])
+                        setMcpError(messageOf(err))
+                      } finally {
+                        setMcpLocalLoading(false)
+                      }
+                    }
+
+                    const handleImportLocalMcp = async (srv) => {
+                      if (mcpBusy) return
+                      setMcpBusy(true)
+                      setMcpError('')
+                      try {
+                        const res = await vaultApiPost('/studio-mcp-save', { board: boardKey, server: { ...srv, source: 'local' } })
+                        applyMcpResponse(res)
+                        if (typeof props.flash === 'function') props.flash('已将本机 MCP「' + srv.serverName + '」挂载到当前助手（重启 DSH 生效）')
+                      } catch (err) {
+                        setMcpError(messageOf(err))
+                      } finally {
+                        setMcpBusy(false)
+                      }
+                    }
+
+                    const handleSaveJsonMcp = async () => {
+                      if (mcpBusy) return
+                      setMcpBusy(true)
+                      setMcpError('')
+                      try {
+                        const res = await vaultApiPost('/studio-mcp-save', { board: boardKey, json: mcpJsonText })
+                        applyMcpResponse(res)
+                        setMcpJsonOpen(false)
+                        setMcpJsonText('')
+                        if (typeof props.flash === 'function') props.flash('已添加 ' + (res.added || 1) + ' 个 MCP 到当前助手（重启 DSH 生效）')
+                      } catch (err) {
+                        setMcpError(messageOf(err))
+                      } finally {
+                        setMcpBusy(false)
+                      }
+                    }
+
+                    const handleToggleMcp = async (m) => {
+                      if (mcpBusy) return
+                      setMcpBusy(true)
+                      try {
+                        const res = await vaultApiPost('/studio-mcp-toggle', { board: boardKey, id: m.id, enabled: m.enabled === false })
+                        applyMcpResponse(res)
+                      } catch (err) {
+                        if (typeof props.flash === 'function') props.flash('切换 MCP 失败：' + messageOf(err))
+                      } finally {
+                        setMcpBusy(false)
+                      }
+                    }
+
+                    const handleDeleteMcp = async (m) => {
+                      if (mcpBusy) return
+                      setMcpBusy(true)
+                      try {
+                        const res = await vaultApiPost('/studio-mcp-delete', { board: boardKey, id: m.id })
+                        applyMcpResponse(res)
+                        if (typeof props.flash === 'function') props.flash('已移出 MCP「' + m.serverName + '」（重启 DSH 生效）')
+                      } catch (err) {
+                        if (typeof props.flash === 'function') props.flash('删除 MCP 失败：' + messageOf(err))
+                      } finally {
+                        setMcpBusy(false)
+                      }
+                    }
+
+                    const renderToolChip = (tl) => {
+                      const checked = (cur.tools || []).includes(tl.id)
+                      const activeList = Array.isArray(cur.activeTools) ? cur.activeTools : null
+                      const pendingRestart = activeList !== null && checked !== activeList.includes(tl.id)
+                      return h('label', { key: tl.id, className: checked ? 'wbg-exp-tool-mini is-on' : 'wbg-exp-tool-mini', title: tl.desc || tl.label },
+                        h('input', { type: 'checkbox', checked, onChange: () => toggleTool(tl.id) }),
+                        h('span', { className: 'wbg-exp-tool-mini-t' }, tl.label),
+                        pendingRestart ? h('span', { className: 'wbg-exp-pending' }, '待重启') : null,
+                      )
+                    }
+
+                    return h('div', { className: 'wbg-exp-sec', 'data-sec': 'tools' },
+                      h('div', { className: 'wbg-exp-sec-h' },
+                        h('span', { className: 'wbg-exp-sec-title' }, '挂载工具（Tools）'),
+                        h('span', { className: 'wbg-exp-muted' }, '写入 cordis.patch.yml · 增减后需重启 DSH 生效 · 悬停查看详情'),
                       ),
-                    ),
-                  )
+                      h('div', { className: 'wbg-exp-sec-body wbg-tools-split' },
+                        /* 1. 内置工具（合并默认与可选工具，支持一键恢复默认） */
+                        h('div', { className: 'wbg-tool-group', 'data-tool-group': 'builtin' },
+                          h('div', { className: 'wbg-tool-group-h' },
+                            h('span', { className: 'wbg-tool-group-t' }, '内置工具'),
+                            h('div', { className: 'wbg-exp-sec-actions' },
+                              h('span', { className: 'wbg-exp-muted' }, availTools.length + ' 项'),
+                              h('button', {
+                                type: 'button',
+                                className: 'wbg-import-btn',
+                                title: '恢复当前板块的默认内置工具勾选',
+                                onClick: restoreDefaultTools,
+                              }, '恢复默认'),
+                            ),
+                          ),
+                          h('div', { className: 'wbg-exp-tools-compact' }, availTools.map(renderToolChip)),
+                        ),
+                        /* 3. MCP 工具（按助手隔离） */
+                        h('div', { className: 'wbg-tool-group', 'data-tool-group': 'mcp' },
+                          h('div', { className: 'wbg-tool-group-h' },
+                            h('span', { className: 'wbg-tool-group-t' }, 'MCP 工具（仅当前助手生效）'),
+                            h('div', { className: 'wbg-exp-sec-actions' },
+                              h('button', {
+                                type: 'button',
+                                className: 'wbg-import-btn',
+                                onClick: () => void openLocalMcpModal(),
+                              }, '从本机导入 MCP'),
+                              h('button', {
+                                type: 'button',
+                                className: 'wbg-import-btn',
+                                onClick: () => { setMcpError(''); setMcpJsonOpen(true) },
+                              }, '+ 粘贴 JSON 添加'),
+                            ),
+                          ),
+                          mcpList.length > 0
+                            ? h('div', { className: 'wbg-exp-tools-compact' },
+                              mcpList.map((m) => {
+                                const isOn = m.enabled !== false
+                                const pendingRestart = isOn !== activeMcpSet.has(m.id)
+                                const tip = (m.transport || 'stdio') + ' · ' + (m.command || m.url || '')
+                                return h('div', { key: m.id, className: isOn ? 'wbg-exp-tool-mini wbg-mcp-chip is-on' : 'wbg-exp-tool-mini wbg-mcp-chip', title: tip },
+                                  h('label', { className: 'wbg-mcp-chip-lbl' },
+                                    h('input', { type: 'checkbox', checked: isOn, disabled: mcpBusy, onChange: () => void handleToggleMcp(m) }),
+                                    h('span', { className: 'wbg-exp-tool-mini-t' }, m.serverName),
+                                    h('span', { className: 'wbg-mcp-tag' }, m.transport || 'stdio'),
+                                    pendingRestart ? h('span', { className: 'wbg-exp-pending' }, '待重启') : null,
+                                  ),
+                                  h('button', {
+                                    type: 'button',
+                                    className: 'wbg-mcp-del',
+                                    title: '移除此 MCP',
+                                    disabled: mcpBusy,
+                                    onClick: () => void handleDeleteMcp(m),
+                                  }, '×'),
+                                )
+                              }),
+                            )
+                            : h('div', { className: 'wbg-skill-empty-slot' }, '暂未挂载 MCP；DSH 全局 MCP 可保持关闭，在这里导入或粘贴 JSON 仅对当前助手生效，不注入其他会话。'),
+                        ),
+                      ),
+                      /* 从本机导入 MCP 弹窗 */
+                      mcpLocalOpen
+                        ? h('div', { className: 'wbg-mcp-overlay', onClick: () => setMcpLocalOpen(false) },
+                          h('div', { className: 'wbg-mcp-modal', onClick: (e) => e.stopPropagation() },
+                            h('div', { className: 'wbg-mcp-modal-h' },
+                              h('span', { className: 'wbg-mcp-modal-title' }, '从本机 DSH 配置导入 MCP'),
+                              h('button', { type: 'button', className: 'wbg-mcp-close', onClick: () => setMcpLocalOpen(false) }, '×'),
+                            ),
+                            h('div', { className: 'wbg-mcp-modal-desc' }, '自动读取本机 DSH 全局配置里的 @deepseek-ai/dsh-mcp-client 实例（不会改动全局禁用状态），导入后仅挂载给当前助手。'),
+                            mcpError ? h('div', { className: 'wb-sc-err' }, mcpError) : null,
+                            mcpLocalLoading
+                              ? h('div', { className: 'wbg-skill-empty-slot' }, '正在扫描本机 MCP 配置...')
+                              : mcpLocalList.length === 0
+                                ? h('div', { className: 'wbg-skill-empty-slot' }, '未在本机 DSH 配置中扫描到 MCP 实例，你可以改用「+ 粘贴 JSON 添加」。')
+                                : h('div', { className: 'wbg-mcp-local-list' },
+                                  mcpLocalList.map((srv) => {
+                                    const already = mcpList.some((m) => String(m.serverName).toLowerCase() === String(srv.serverName).toLowerCase())
+                                    return h('div', { key: srv.id, className: 'wbg-mcp-local-row' },
+                                      h('div', { className: 'wbg-mcp-local-info' },
+                                        h('div', { className: 'wbg-mcp-local-name' }, srv.serverName, h('span', { className: 'wbg-mcp-tag' }, srv.transport || 'stdio')),
+                                        h('div', { className: 'wbg-mcp-local-cmd', title: srv.command || srv.url || '' }, srv.command || srv.url || ''),
+                                      ),
+                                      h('button', {
+                                        type: 'button',
+                                        className: already ? 'wb-sc-btn' : 'wb-sc-btn wb-sc-btn-primary',
+                                        disabled: mcpBusy,
+                                        onClick: () => void handleImportLocalMcp(srv),
+                                      }, already ? '重新导入' : '一键导入'),
+                                    )
+                                  }),
+                                ),
+                          ),
+                        )
+                        : null,
+                      /* 粘贴 JSON 添加 MCP 弹窗 */
+                      mcpJsonOpen
+                        ? h('div', { className: 'wbg-mcp-overlay', onClick: () => setMcpJsonOpen(false) },
+                          h('div', { className: 'wbg-mcp-modal', onClick: (e) => e.stopPropagation() },
+                            h('div', { className: 'wbg-mcp-modal-h' },
+                              h('span', { className: 'wbg-mcp-modal-title' }, '粘贴 mcpServers JSON 添加 MCP'),
+                              h('button', { type: 'button', className: 'wbg-mcp-close', onClick: () => setMcpJsonOpen(false) }, '×'),
+                            ),
+                            h('div', { className: 'wbg-mcp-modal-desc' }, '支持标准 { "mcpServers": { "name": { "command": "...", "args": [...], "env": {...} } } } 格式，自动转换为 DSH 隔离配置并默认开启 failOnStartupError: false。'),
+                            h('textarea', {
+                              className: 'wbg-mcp-json-ta',
+                              rows: 10,
+                              value: mcpJsonText,
+                              placeholder: '{\n  "mcpServers": {\n    "comfy": {\n      "command": "E:\\\\tools\\\\MCP\\\\comfyui\\\\...\\\\python.exe",\n      "args": ["..."],\n      "env": {}\n    }\n  }\n}',
+                              onChange: (e) => setMcpJsonText(e.target.value),
+                            }),
+                            mcpError ? h('div', { className: 'wb-sc-err' }, mcpError) : null,
+                            h('div', { className: 'wbg-mcp-modal-foot' },
+                              h('button', { type: 'button', className: 'wb-sc-btn', disabled: mcpBusy, onClick: () => setMcpJsonOpen(false) }, '取消'),
+                              h('button', { type: 'button', className: 'wb-sc-btn wb-sc-btn-primary', disabled: mcpBusy, onClick: () => void handleSaveJsonMcp() }, mcpBusy ? '添加中...' : '添加并挂载'),
+                            ),
+                          ),
+                        )
+                        : null,
+                    )
+                  })()
                   : null,
                 h('div', { className: 'wbg-exp-sec', 'data-sec': 'skills' },
                   h('div', { className: 'wbg-exp-sec-h' },
@@ -10668,7 +12354,7 @@ function useScrollMemo(bucket, selector, ready) {
                     ),
                   ),
                   h('div', { className: 'wbg-exp-sec-body' },
-                    h('div', { className: 'wbg-exp-muted' }, isLeadCur ? '勾选只在本助手生效；未注入全局技能，如需复用请点右上角「+ 从全局导入」。' : '子智能体仅可挂载子智能体专属技能或从全局导入的技能（不显示主控技能）。'),
+                    h('div', { className: 'wbg-exp-muted' }, isLeadCur ? '所有技能仅对本区助手生效，不影响其他板块。主控可按需勾选「主控技能」与本区「通用技能」；点右上角可从全局导入到本区「通用技能」。' : '所有技能仅对本区助手生效，不影响其他板块。子智能体可按需挂载本区「通用技能」（不显示主控专用调度技能）。'),
                     curSharedAlerts.length > 0
                       ? h('div', { className: 'wbg-shared-warn', role: 'status' },
                         h('strong', null, '⚠ 技能共用提醒：'),
@@ -10679,22 +12365,27 @@ function useScrollMemo(bucket, selector, ready) {
                       skillGroups.map(([gName, items, gScope]) => h('div', { key: gName, className: 'wbg-exp-group' },
                         h('div', { className: 'wbg-exp-group-t' }, gName),
                         items.length === 0
-                          ? h('div', { className: 'wbg-skill-empty-slot' }, gScope === 'lead' ? '当前板块暂未内置主控技能，可点击右上角「+ 从全局导入」按需挂载。' : '当前板块暂未内置子智能体技能，可点击右上角「+ 从全局导入」按需挂载。')
+                          ? h('div', { className: 'wbg-skill-empty-slot' }, gScope === 'lead' ? '当前板块暂未内置主控技能。' : '当前板块暂无通用技能，可点击右上角「+ 从全局导入」或用素材助手新建技能。')
                           : h('div', { className: 'wbg-skill-grid' },
                             items.map((sk) => {
                               const on = (cur.skills || []).includes(sk.name)
                               const isPrev = previewSkill && previewSkill.name === sk.name
                               const isCore = curCoreSet.has(sk.name)
+                              const isDispatch = sk.name === 'subagent-dispatch'
+                              const missingDispatchTools = cur.kind === 'lead' && DISPATCH_SKILL_SET.has(sk.name) && !hasAllDispatchTools(cur.tools)
                               const sharedWith = sharedOwnersOf(sk.name)
                               const summary = sk.description || sk.inactiveReason || '暂无简介'
                               const tipParts = []
+                              if (sk.builtin) tipParts.push('插件默认技能（手动编辑后，插件更新可能会覆盖）')
                               if (isCore) tipParts.push('核心技能（取消挂载前会弹出防呆确认）')
+                              if (missingDispatchTools) tipParts.push('需先在上方勾选「子智能体派发」与「子智能体控制」工具')
                               if (sharedWith.length > 0) tipParts.push('同时挂载于：' + sharedWith.join('、'))
                               if (sk.workshopGroup) tipParts.push('工坊分组: ' + sk.workshopGroup)
                               if (sk.description) tipParts.push(sk.description); else if (sk.path) tipParts.push(sk.path)
+                              const cardCls = 'wbg-skill-card' + (on ? ' is-on' : '') + (isDispatch ? ' is-dispatch' : '')
                               return h('div', {
                                 key: gName + ':' + sk.name,
-                                className: on ? 'wbg-skill-card is-on' : 'wbg-skill-card',
+                                className: cardCls,
                                 title: tipParts.join("\n") || sk.name,
                                 role: 'button',
                                 tabIndex: 0,
@@ -10707,13 +12398,15 @@ function useScrollMemo(bucket, selector, ready) {
                                   h('span', { className: 'wbg-skill-card-mark' }, on ? '✓' : '+'),
                                   h('strong', { className: 'wbg-skill-card-name' }, sk.name),
                                   isCore ? h('span', { className: 'wbg-skill-core-tag' }, '核心') : null,
-                                  sk.scope === 'imported'
+                                  sk.builtin ? h('span', { className: 'wbg-skill-builtin-tag', title: '插件默认内置技能：手动编辑后，插件更新可能会覆盖' }, '插件默认') : null,
+                                  missingDispatchTools ? h('span', { className: 'wbg-skill-needtool-tag', title: '点击勾选时会询问同步开启派发与控制工具' }, '需派发工具') : null,
+                                  (sk.imported || sk.scope === 'imported')
                                     ? h('button', {
                                       type: 'button',
                                       className: 'wbg-skill-card-rm',
-                                      title: t('skillRemoveImportedTip'),
+                                      title: '移入工作区回收站并从本区删除（不影响全局原技能）',
                                       onClick: (e) => { e.stopPropagation(); void doUnimportGlobal(sk.name) },
-                                    }, '移出')
+                                    }, '删除')
                                     : null,
                                   h('button', {
                                     type: 'button',
@@ -10757,9 +12450,10 @@ function useScrollMemo(bucket, selector, ready) {
                     },
                       h('div', { className: 'wbg-gskill-modal' },
                         h('div', { className: 'wbg-gskill-head' },
-                          h('strong', null, '从全局技能工坊按需导入'),
+                          h('strong', null, '从全局技能工坊复制到本区「通用技能」'),
                           h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setGlobalOpen(false) }, '关闭'),
                         ),
+                        h('div', { className: 'wbg-mcp-modal-desc' }, '说明：导入会将技能目录真实复制一份到当前板块的「通用技能」目录（skills/<板块>-agents/），主控与子智能体均可按需勾选，且仅在本板块生效，不影响全局原件。'),
                         h('input', {
                           type: 'search',
                           className: 'wbg-exp-input',
@@ -10838,6 +12532,52 @@ function useScrollMemo(bucket, selector, ready) {
         )
       }
 
+      const handleResetBoard = async () => {
+        if (resetBusy) return
+        const ok = await confirmDialog(
+          '确定将「' + boardTitle + '」恢复到初始化状态？\n\n'
+          + '将会重置：\n'
+          + '1. 主控与内置子智能体的提示词、工具勾选与本区 MCP\n'
+          + '2. 所有插件内置技能恢复出厂原版，并重置技能挂载状态\n'
+          + '3. 清空自定义子智能体（非内置技能文件保留在磁盘，仅取消挂载）\n\n'
+          + '（仅作用于当前板块，不影响其他板块与全局技能库）'
+        )
+        if (!ok) return
+        setResetBusy(true)
+        try {
+          const res = await vaultApiPost('/studio-board-reset', { board: boardKey })
+          if (res && Array.isArray(res.experts)) {
+            setExpertsData({
+              experts: res.experts,
+              availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : [],
+              globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : [],
+              availableTools: Array.isArray(res.availableTools) ? res.availableTools : [],
+              defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : [],
+              restartPending: res.restartPending === true,
+            })
+            const leadRow = res.experts.find((e) => e && e.id === 'lead') || res.experts[0] || null
+            if (leadRow) {
+              setActiveExpertId(leadRow.id)
+              setExpertDraft({
+                ...leadRow,
+                skills: Array.isArray(leadRow.skills) ? [...leadRow.skills] : [],
+                tools: Array.isArray(leadRow.tools) ? [...leadRow.tools] : [],
+                isNew: false,
+              })
+            }
+          }
+          setPreviewSkill(null)
+          void loadDiskSkills()
+          if (typeof props.flash === 'function') {
+            props.flash('已恢复「' + boardTitle + '」初始化配置' + (res && res.restartPending ? '（主控预设或工具已重置，重启 DSH 后生效）' : ''))
+          }
+        } catch (err) {
+          if (typeof props.flash === 'function') props.flash('恢复初始化失败：' + messageOf(err))
+        } finally {
+          setResetBusy(false)
+        }
+      }
+
       return h('div', { className: 'wbg-console' },
         h('div', { className: 'wbg-console-topbar' },
           h('div', { className: 'wbg-console-top-l' },
@@ -10913,6 +12653,13 @@ function useScrollMemo(bucket, selector, ready) {
           ),
           h('div', { className: 'wbg-console-top-r' },
             h('span', { className: leadRunning ? 'wbg-cpill is-run' : 'wbg-cpill' }, leadRunning ? '助手运行中…' : '助手空闲'),
+            h('button', {
+              type: 'button',
+              className: 'wbg-console-reset',
+              disabled: resetBusy,
+              title: '将当前板块恢复到初始化预设（提示词、工具、MCP、技能挂载与已修改的内置技能）',
+              onClick: () => void handleResetBoard(),
+            }, resetBusy ? '恢复中...' : '恢复初始化'),
             h('button', {
               type: 'button',
               className: 'wbg-console-back',
@@ -11018,10 +12765,11 @@ function useScrollMemo(bucket, selector, ready) {
                               const isCardFocus = hasFocus && focusNodeSet.has(sk.name)
                               const isCardDim = hasFocus && !isCardFocus
                               const isSelected = selSkill && selSkill.name === sk.name
+                              const isDispatch = sk.name === 'subagent-dispatch'
                               return h('div', {
                                 key: sk.relDir,
                                 ref: (el) => { if (el) skillNodeRefs.current[sk.name] = el; else delete skillNodeRefs.current[sk.name] },
-                                className: 'wbg-dskill-card',
+                                className: isDispatch ? 'wbg-dskill-card is-dispatch' : 'wbg-dskill-card',
                                 'data-route-color': rColor !== undefined ? String(rColor) : undefined,
                                 'data-focus': isCardFocus ? 'true' : undefined,
                                 'data-dim': isCardDim ? 'true' : undefined,
@@ -11037,6 +12785,12 @@ function useScrollMemo(bucket, selector, ready) {
                                 ),
                                 sk.description ? h('div', { className: 'wbg-dskill-desc' }, sk.description) : null,
                                 h('div', { className: 'wbg-dskill-meta' },
+                                  sk.builtin
+                                    ? h('span', { className: 'wbg-skill-builtin-tag', title: '插件默认内置技能：手动编辑后，插件更新可能会覆盖' }, '插件默认')
+                                    : null,
+                                  sk.imported
+                                    ? h('span', { className: 'wbg-dskill-tag' }, '全局导入')
+                                    : null,
                                   sk.mountedOn && sk.mountedOn.length > 0
                                     ? h('span', { className: 'wbg-dskill-tag is-mounted' }, '已挂载：' + sk.mountedOn.join('、'))
                                     : h('span', { className: 'wbg-dskill-tag' }, '未挂载'),
@@ -11365,7 +13119,31 @@ function useScrollMemo(bucket, selector, ready) {
         const [sessionId, setSessionId] = useState('')
         const [title, setTitle] = useState('')
         const [running, setRunning] = useState(false)
+        const [waitingInput, setWaitingInput] = useState(false)
         const [activated, setActivated] = useState(false)
+
+        useEffect(() => {
+          setWaitingInput(false)
+        }, [sessionId])
+
+        /** 解析助手回复末尾的 :::choices ... ::: 选项块，拆成正文与可点击选项数组。 */
+        const parseAssistantChoices = (rawText) => {
+          const src = String(rawText || '')
+          const choices = []
+          const seen = new Set()
+          const bodyText = src.replace(/(?:^|\r?\n)[ \t]*:::choices[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*:::[ \t]*(?=\r?\n|$)/g, (_whole, block) => {
+            const lines = String(block || '').split(/\r?\n/)
+            for (const line of lines) {
+              const cleaned = line.trim().replace(/^(?:[-*•]|(?:\d+[.)、]))\s+/, '').trim()
+              if (cleaned && !seen.has(cleaned) && choices.length < 8) {
+                seen.add(cleaned)
+                choices.push(cleaned)
+              }
+            }
+            return ''
+          }).trimEnd()
+          return { bodyText, choices }
+        }
         const [draft, setDraft] = useState('')
         const [busy, setBusy] = useState(false)
         const [error, setError] = useState('')
@@ -11401,6 +13179,8 @@ function useScrollMemo(bucket, selector, ready) {
         const [skillOpen, setSkillOpen] = useState(false)
         const skillBoxRef = useRef(null)
         const [toolOpen, setToolOpen] = useState(false)
+        const [hoverTool, setHoverTool] = useState(null)
+        useEffect(() => { if (!toolOpen) setHoverTool(null) }, [toolOpen])
         const toolBoxRef = useRef(null)
         const [leadSkills, setLeadSkills] = useState([])
         const loadLeadSkills = async () => {
@@ -11409,7 +13189,7 @@ function useScrollMemo(bucket, selector, ready) {
             const res = await vaultApiGet('/studio-experts?board=' + encodeURIComponent(bk))
             if (!res || !Array.isArray(res.experts)) { setLeadSkills([]); return }
             const lead = res.experts.find((e) => e && e.id === 'lead')
-            const mounted = lead && Array.isArray(lead.skills) ? lead.skills : []
+            const mounted = (lead && Array.isArray(lead.skills) ? lead.skills : []).filter((n) => n !== 'subagent-dispatch')
             const catalog = Array.isArray(res.availableSkills) ? res.availableSkills : []
             const byName = new Map(catalog.map((s) => [s && s.name, s]))
             const list = mounted.map((name) => {
@@ -11428,6 +13208,15 @@ function useScrollMemo(bucket, selector, ready) {
         useEffect(() => {
           void loadLeadSkills()
         }, [props.boardKey])
+        const seenPrefillTickRef = useRef(0)
+        useEffect(() => {
+          const pf = props.assistantPrefill
+          if (!pf || pf.board !== boardKey || !pf.tick || pf.tick === seenPrefillTickRef.current) return
+          seenPrefillTickRef.current = pf.tick
+          if (typeof pf.text === 'string' && pf.text !== '') {
+            setDraft(pf.text)
+          }
+        }, [props.assistantPrefill && props.assistantPrefill.tick, boardKey])
         /*
          * 聊天记录（2026-11-18）：原来右栏只有输入框，看不到聊了什么。
          * 从 Host /ai-history 读整段历史，只读。
@@ -11506,7 +13295,10 @@ function useScrollMemo(bucket, selector, ready) {
         const [localCollapsed, setLocalCollapsed] = useState(false)
         const collapsed = typeof props.collapsed === 'boolean' ? props.collapsed : localCollapsed
         const setCollapsed = (next) => {
-          if (typeof props.onToggleCollapse === 'function') { props.onToggleCollapse(); return }
+          if (typeof props.onToggleCollapse === 'function') {
+            props.onToggleCollapse(typeof next === 'boolean' ? next : undefined)
+            return
+          }
           setLocalCollapsed(next)
         }
         /*
@@ -12032,6 +13824,7 @@ function useScrollMemo(bucket, selector, ready) {
           setError('')
           setActivated(true)
           setOptimisticUser({ role: 'user', text: raw })
+          setWaitingInput(false)
           setPendingInfo({ active: true, phase: 'thinking', toolName: '', reasoning: '' })
           if (typeof overrideText !== 'string') setDraft('')
 
@@ -12080,11 +13873,21 @@ function useScrollMemo(bucket, selector, ready) {
               const lastMsg = got.messages.length > 0 ? got.messages[got.messages.length - 1] : null
               if (lastMsg && lastMsg.role === 'user' && lastMsg.text === raw) setOptimisticUser(null)
               const now = got.messages.filter((m) => m && m.role === 'assistant').length
+              if (got.pending && got.pending.awaitingInput) {
+                setWaitingInput(true)
+              } else if (waited % 2250 === 0) {
+                const stPoll = await api.sessionState(id).catch(() => null)
+                if (stPoll) {
+                  setWaitingInput(stPoll.waitingInput === true)
+                  if (stPoll.active || stPoll.running) setActivated(true)
+                }
+              }
               if (now > before && !got.pending) break
               if (now > before) {
                 const st = await api.sessionState(id)
                 if (st && (st.active || st.running)) setActivated(true)
-                if (st && st.running !== true) break
+                if (st) setWaitingInput(st.waitingInput === true)
+                if (st && st.running !== true && st.waitingInput !== true) break
               }
             }
           } catch {
@@ -12093,6 +13896,7 @@ function useScrollMemo(bucket, selector, ready) {
             if (pollTokenRef.current === myPollToken) {
               setOptimisticUser(null)
               setPendingInfo(null)
+              setWaitingInput(false)
               setBusy(false)
               if (id) void loadHistory(id)
               if (typeof props.onTurnEnd === 'function') props.onTurnEnd()
@@ -12510,8 +14314,10 @@ function useScrollMemo(bucket, selector, ready) {
                 h('span', null, scopeBlocked ? t('assistNeedProject') : t('assistHistoryEmpty')))
               : null,
             historyMore ? h('div', { className: 'cb-chat-hint' }, t('assistHistoryMore')) : null,
-            messages.map((msg, index) =>
-              h(
+            messages.map((msg, index) => {
+              const parsedMsg = msg.role === 'assistant' ? parseAssistantChoices(msg.text) : null
+              const isLatestAssistant = msg.role === 'assistant' && index === messages.length - 1
+              return h(
                 'div',
                 {
                   key: 'm-' + (msg.seq !== undefined ? msg.seq : index),
@@ -12525,12 +14331,66 @@ function useScrollMemo(bucket, selector, ready) {
                     h('span', { className: 'cb-msg-ai-name' }, t(props.titleKey || 'assistAi')),
                   ),
                 msg.role === 'assistant'
-                  ? h('div', { className: 'cb-msg-text cb-msg-md' }, renderVaultMarkdown(msg.text, () => null))
+                  ? h('div', { className: 'cb-msg-text cb-msg-md' }, renderVaultMarkdown(parsedMsg ? parsedMsg.bodyText : msg.text, (rawSrc) => {
+                      const clean = String(rawSrc || '').trim().replaceAll('\\', '/')
+                      if (/^(素材|文案|写作|\.scratch)\//.test(clean)) {
+                        return VAULT_API + '/raw?path=' + encodeURIComponent(clean)
+                      }
+                      return null
+                    }))
                   : h('div', { className: 'cb-msg-text' }, msg.text),
+                parsedMsg && parsedMsg.choices.length > 0
+                  ? h(
+                    'div',
+                    {
+                      className: 'cb-choices',
+                      'data-stale': isLatestAssistant ? 'false' : 'true',
+                    },
+                    isLatestAssistant
+                      ? h('div', { className: 'cb-choices-hint' }, t('assistChoicesHint'))
+                      : null,
+                    h(
+                      'div',
+                      { className: 'cb-choices-list' },
+                      parsedMsg.choices.map((opt, optIdx) =>
+                        h(
+                          'button',
+                          {
+                            key: 'choice-' + optIdx,
+                            type: 'button',
+                            className: 'cb-choice-btn',
+                            disabled: !isLatestAssistant || busy || scopeBlocked,
+                            onClick: () => {
+                              if (!isLatestAssistant || busy || scopeBlocked) return
+                              void send(opt)
+                            },
+                          },
+                          opt,
+                        ),
+                      ),
+                    ),
+                  )
+                  : null,
                 msg.role === 'assistant'
                   ? h(
                     'div',
                     { className: 'cb-msg-actions' },
+                    (() => {
+                      const m = /\.scratch\/(?:素材|文案|写作)(?:\/[^\s`"'<>()（）\n]+)?/.exec(String(msg.text || ''))
+                      if (!m || typeof props.onJumpToScratch !== 'function') return null
+                      const hitPath = m[0].replace(/[.,;!?，。；！？、\]]+$/, '')
+                      return h(
+                        'button',
+                        {
+                          key: 'scratch-jump',
+                          type: 'button',
+                          className: 'cb-msg-act',
+                          title: '跳转到暂存预览页并定位到：' + hitPath,
+                          onClick: () => props.onJumpToScratch(hitPath),
+                        },
+                        '查看暂存文件',
+                      )
+                    })(),
                     h('button', {
                       key: 'cp',
                       type: 'button',
@@ -12562,8 +14422,8 @@ function useScrollMemo(bucket, selector, ready) {
                       : null,
                   )
                   : null,
-              ),
-            ),
+              )
+            }),
             optimisticUser
               ? h('div', { className: 'cb-msg cb-msg-user cb-msg-opt' },
                 h('div', { className: 'cb-msg-who' }, t('assistYou')),
@@ -12580,16 +14440,35 @@ function useScrollMemo(bucket, selector, ready) {
                   h('div', { className: 'cb-thinking-row' },
                     h('span', { className: 'cb-thinking-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
                     h('span', { className: 'cb-thinking-label' },
-                      pendingInfo && pendingInfo.phase === 'tool' && pendingInfo.toolName
-                        ? t('assistToolRunning') + pendingInfo.toolName
-                        : pendingInfo && pendingInfo.phase === 'writing'
-                          ? t('assistWriting')
-                          : t('assistThinking')),
+                      (waitingInput || (pendingInfo && pendingInfo.awaitingInput))
+                        ? t('assistApprovalWaiting')
+                        : pendingInfo && pendingInfo.phase === 'tool' && pendingInfo.toolName
+                          ? t('assistToolRunning') + pendingInfo.toolName
+                          : pendingInfo && pendingInfo.phase === 'writing'
+                            ? t('assistWriting')
+                            : t('assistThinking')),
                   ),
                   pendingInfo && pendingInfo.reasoning
                     ? h('div', { className: 'cb-thinking-reason' }, pendingInfo.reasoning)
                     : null,
                 ))
+              : null,
+            (waitingInput || (pendingInfo && pendingInfo.awaitingInput))
+              ? h('div', { className: 'cb-approval-banner', role: 'alert' },
+                h('div', { className: 'cb-approval-text' },
+                  t('assistApprovalNotice'),
+                  pendingInfo && pendingInfo.awaitingReason ? '（' + pendingInfo.awaitingReason + '）' : ''),
+                sessionId !== ''
+                  ? h('button', {
+                    type: 'button',
+                    className: 'cb-approval-btn',
+                    onClick: () => api.openSession(sessionId),
+                  },
+                    h(BoardIcon, { name: 'externalLink', className: 'wb-ic-xs' }),
+                    h('span', null, t('assistOpenFullToApprove')),
+                  )
+                  : null,
+              )
               : null,
           ),
           chatFolded || props.activeRef === undefined
@@ -12803,23 +14682,41 @@ function useScrollMemo(bucket, selector, ready) {
                     toolOpen && hasTools
                       ? h(
                         'div',
-                        { className: 'cb-ptool-menu', role: 'menu' },
-                        leadSkills.map((sk) => h(
-                          'button',
-                          {
-                            key: sk.name,
-                            type: 'button',
-                            role: 'menuitem',
-                            className: 'cb-ptool-item',
-                            title: '/' + sk.name + (sk.desc ? ' — ' + sk.desc : ''),
-                            onClick: () => insertLeadSkill(sk.name),
-                          },
-                          h('div', { className: 'cb-ptool-head' },
-                            h('strong', null, sk.cnTitle || sk.name),
-                            h('code', { className: 'cb-ptool-skill' }, '/' + sk.name),
-                          ),
-                          sk.desc ? h('small', null, sk.desc) : null,
-                        )),
+                        {
+                          className: 'cb-ptool-wrap',
+                          onMouseLeave: () => setHoverTool(null),
+                        },
+                        hoverTool && hoverTool.desc
+                          ? h(
+                            'div',
+                            { className: 'cb-ptool-tip', role: 'tooltip' },
+                            h('div', { className: 'cb-ptool-tip-head' },
+                              h('strong', null, hoverTool.cnTitle || hoverTool.name),
+                              h('code', { className: 'cb-ptool-skill' }, '/' + hoverTool.name),
+                            ),
+                            h('p', { className: 'cb-ptool-tip-desc' }, hoverTool.desc),
+                          )
+                          : null,
+                        h(
+                          'div',
+                          { className: 'cb-ptool-menu', role: 'menu' },
+                          leadSkills.map((sk) => h(
+                            'button',
+                            {
+                              key: sk.name,
+                              type: 'button',
+                              role: 'menuitem',
+                              className: 'cb-ptool-item',
+                              onMouseEnter: () => setHoverTool(sk),
+                              onFocus: () => setHoverTool(sk),
+                              onClick: () => { setHoverTool(null); insertLeadSkill(sk.name) },
+                            },
+                            h('div', { className: 'cb-ptool-head' },
+                              h('strong', null, sk.cnTitle || sk.name),
+                              h('code', { className: 'cb-ptool-skill' }, '/' + sk.name),
+                            ),
+                          )),
+                        ),
                       )
                       : null,
                   )
@@ -13589,7 +15486,10 @@ function useScrollMemo(bucket, selector, ready) {
         const [localPanelHidden, setLocalPanelHidden] = useState(false)
         const panelHidden = typeof props.leftHidden === 'boolean' ? props.leftHidden : localPanelHidden
         const setPanelHidden = (next) => {
-          if (typeof props.onToggleLeft === 'function') { props.onToggleLeft(); return }
+          if (typeof props.onToggleLeft === 'function') {
+            props.onToggleLeft(typeof next === 'boolean' ? next : undefined)
+            return
+          }
           setLocalPanelHidden(next)
         }
         /* 章节目录里当前点亮的那一条（2026-11-24 方案 B）：点了才亮，跟着指针走 */
@@ -14487,7 +16387,7 @@ function useScrollMemo(bucket, selector, ready) {
               onRefreshSubagents: () => void refreshCopySubagents(),
               onDispatch: dispatchCopy,
               onBackToEditor: () => setCopyConsoleOpen(false),
-              onSwitchBoardConsole: props.onSwitchBoardConsole,
+              onSwitchBoardConsole: props.onSwitchBoardConsole, onJumpToMaterialAssistant: props.onJumpToMaterialAssistant,
               flash,
               steps: [],
             })
@@ -16170,7 +18070,10 @@ function useScrollMemo(bucket, selector, ready) {
         const [localHeadHidden, setLocalHeadHidden] = useState(false)
         const headHidden = typeof props.leftHidden === 'boolean' ? props.leftHidden : localHeadHidden
         const setHeadHidden = (next) => {
-          if (typeof props.onToggleLeft === 'function') { props.onToggleLeft(); return }
+          if (typeof props.onToggleLeft === 'function') {
+            props.onToggleLeft(typeof next === 'boolean' ? next : undefined)
+            return
+          }
           setLocalHeadHidden(next)
         }
         /* 新建项目的自绘输入条（不用 window.prompt：Electron 不支持） */
@@ -17509,7 +19412,7 @@ function useScrollMemo(bucket, selector, ready) {
                   t,
                   boardKey: 'write',
                   boardTitle: t('consoleTitleWrite'),
-                  onSwitchBoardConsole: props.onSwitchBoardConsole,
+                  onSwitchBoardConsole: props.onSwitchBoardConsole, onJumpToMaterialAssistant: props.onJumpToMaterialAssistant,
                   flowTitle: t('writeFlowTitle'),
                   backLabel: t('writeBackLabel'),
                   showProjects: true,
@@ -17527,7 +19430,7 @@ function useScrollMemo(bucket, selector, ready) {
                     {
                       key: 'step0', num: '0', title: t('wStep0Title'), target: t('wStep0Target'),
                       badge: hasInspiration ? t('wStep0BadgeHas') : t('wStep0BadgeOpt'), badgeKind: 'opt', locked: false,
-                      actions: [{ label: t('wStep0Act'), prompt: '请加载 write-inspiration 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）开启开书前期灵感启发对话。请先向我抛出开场白，邀请我丢出一句话、一个画面、一个人物或任何想法，不要一次性甩问卷，也不要现在派发子智能体。' }],
+                      actions: [{ label: t('wStep0Act'), prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【Step 0：前期准备】。请派发设定官（agent-outline）并加载 write-inspiration（前期准备）技能，与我轻快讨论并确认正式设定前的题材、卖点与大方向（若未开启子智能体派发，可由你直接加载 write-inspiration 陪我讨论），不要一次性甩问卷，方向确认后再由你落盘至 设定/00-灵感碎片.md 并无缝衔接 Step 1。' }],
                     },
                     {
                       key: 'step1', num: '1', title: t('wStep1Title'), target: t('wStep1Target'),
@@ -17535,7 +19438,7 @@ function useScrollMemo(bucket, selector, ready) {
                       checks: [
                         { label: t('wStep1Check'), ok: hasConcept },
                       ],
-                      actions: [{ label: t('wStep1Act'), prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第1步：立意与定位】。请在当前会话内通过 subagent 派发命名为 agent-outline 的子智能体起草立意与定位（落盘目标：设定/00-立意与定位.md），等它回报后由你汇总给我确认，确认前不要写盘。' }],
+                      actions: [{ label: t('wStep1Act'), prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第1步：立意与定位】。先检查并带入 设定/00-灵感碎片.md（如有），再通过 subagent 派发设定官（agent-outline）起草立意与定位（落盘目标：设定/00-立意与定位.md），等它回报后由你汇总给我确认，确认前不要写盘。' }],
                     },
                     {
                       key: 'step2', num: '2', title: t('wStep2Title'), target: t('wStep2Target'),
@@ -17571,7 +19474,7 @@ function useScrollMemo(bucket, selector, ready) {
                       locked: !step3Ok,
                       lockReason: !step3Ok ? (t('wStep4LockPre') + (step3Missing.length > 0 ? step3Missing.join('、') : t('wStepLockFallback'))) : '',
                       actions: [
-                        { label: t('wStep4Act'), prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第4步：滚动章纲】。先核验前三步文件齐备，派发 agent-outline 一次只出接下来 5 章细纲，再派发 agent-critic 检查冲突与钩子，汇总给我确认后再落盘。' },
+                        { label: t('wStep4Act'), prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第4步：滚动章纲】。先核验前三步文件齐备，派发设定官（agent-outline）一次只出接下来 5 章细纲，再派发审稿官（agent-critic）检查冲突与钩子，汇总给我确认后再落盘。' },
                       ],
                     },
                     {
@@ -18136,6 +20039,19 @@ body.dsh-resizing, body.dsh-resizing * {
 .vp-tree-caret { flex: 0 0 auto; width: 12px; font-size: 10px; color: var(--dsw-alias-label-secondary); }
 .vp-tree-icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 16px; color: var(--dsw-alias-label-tertiary); }
 .vp-tree-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-tree-row[data-auto-dir="true"] .vp-tree-icon-dir { color: var(--dsw-alias-brand-primary); }
+.vp-tree-badge-auto {
+  flex: 0 0 auto;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  font-size: 10px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent);
+}
 /* 缩进参考线（2026-11-26 大王要求）：文件夹套文件夹时分不清层级，
    所以每深一层画一根 1px 竖线。线用绝对定位的 span 画在行内左侧，
    不吃 flex 布局、不影响各行现有的 paddingLeft 缩进公式。 */
@@ -19833,40 +21749,56 @@ mark.df-hit[data-active="true"] {
 /* .wb-trash .wb-sw-icon:hover 已删（同上） */
 
 /* .wb-reload 已删：打开文件夹/刷新改用 .wb-action（圆形图标+文字，2026-11-18）。 */
-/* 2. 板块外壳：说明 + 库根 + 按钮 一行头，下面整块可滚 */
-.tb-root { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--dsw-alias-bg-base); }
-.tb-head { flex: none; display: flex; align-items: flex-start; gap: 12px; padding: 12px 24px 12px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
-.tb-head-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.tb-title { font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--dsw-alias-label-primary); }
-.tb-hint { margin: 0; font-size: 12px; line-height: 1.7; color: var(--dsw-alias-label-secondary); }
-.tb-rootline { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.tb-root-k { flex: none; font-size: 10px; color: var(--dsw-alias-label-secondary); }
-.tb-root-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: Consolas, monospace; font-size: 10px; color: var(--dsw-alias-label-secondary); }
-.tb-actions { flex: none; display: flex; align-items: center; gap: 6px; }
+/* 2. 板块外壳：居中卡片化容器（Moshu Studio 层次感布局） */
+.tb-root { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--ms-bg, var(--dsw-alias-bg-base)); }
+.tb-topbar-stat { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2)); background: var(--ms-surf-lowest, var(--dsw-alias-bg-base)); font-size: 12px; font-weight: 500; color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary)); font-variant-numeric: tabular-nums; }
+.tb-topbar-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--ms-primary, var(--dsw-alias-brand-primary)); flex: none; }
+.tb-topbar-stat[data-empty="true"] .tb-topbar-dot { background: var(--ms-outline, var(--dsw-alias-label-secondary)); opacity: 0.6; }
+.tb-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 24px 28px 40px; }
+.tb-container { width: 100%; max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.tb-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 18px 22px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 65%, transparent); background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1)); }
+.tb-hero-ic { flex: none; width: 42px; height: 42px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 14%, var(--ms-surf-high, var(--dsw-alias-bg-layer-2))); color: var(--ms-primary, var(--dsw-alias-brand-primary)); border: 1px solid color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 22%, transparent); }
+.tb-head-main { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.tb-title { font-size: 17px; font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; color: var(--ms-on-surface, var(--dsw-alias-label-primary)); }
+.tb-hint { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary)); }
+.tb-rootline { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; width: fit-content; margin-top: 2px; padding: 3px 10px; border-radius: 7px; border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 55%, transparent); background: var(--ms-surf-lowest, var(--dsw-alias-bg-base)); min-width: 0; }
+.tb-root-k { flex: none; font-size: 11px; font-weight: 600; color: var(--ms-outline, var(--dsw-alias-label-secondary)); }
+.tb-root-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary)); }
+.tb-actions { flex: none; display: flex; align-items: center; gap: 8px; }
 .tb-confirm { display: flex; align-items: center; gap: 6px; }
-.tb-btn { height: 26px; padding: 0 8px; display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
-.tb-btn:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-.tb-btn:disabled { opacity: .45; cursor: default; }
-.tb-btn:disabled:hover { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); }
-.tb-btn-danger { color: var(--dsw-alias-state-error-primary); }
-.tb-btn-danger:hover { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
-.tb-error { flex: none; margin: 8px 24px 0; padding: 6px 8px; border-radius: 6px; background: var(--dsw-alias-bg-layer-1); font-size: 12px; line-height: 1.6; color: var(--dsw-alias-state-error-primary); }
-/* 3. 分组列表：一组一张卡，组头深一档；条目行 = 图标 + 名字/时间 + 恢复 */
-.tb-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 12px 24px 24px; }
-.tb-empty { padding: 40px 0; text-align: center; font-size: 12px; color: var(--dsw-alias-label-secondary); }
-.tb-group { flex: none; display: flex; flex-direction: column; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-sm, 8px); background: var(--dsw-alias-bg-layer-1); overflow: hidden; box-sizing: border-box; }
-.tb-group-h { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--dsw-alias-bg-layer-2); font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.tb-btn { height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2)); background: var(--ms-surf-lowest, var(--dsw-alias-bg-layer-1)); color: var(--ms-on-surface, var(--dsw-alias-label-secondary)); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+.tb-btn:hover { background: var(--ms-surf-high, var(--dsw-alias-interactive-bg-hover)); color: var(--ms-on-surface, var(--dsw-alias-label-primary)); }
+.tb-btn:disabled { opacity: .42; cursor: default; }
+.tb-btn:disabled:hover { background: var(--ms-surf-lowest, var(--dsw-alias-bg-layer-1)); color: var(--ms-on-surface, var(--dsw-alias-label-secondary)); }
+.tb-btn-danger { color: var(--ms-error, var(--dsw-alias-state-error-primary)); border-color: color-mix(in srgb, var(--ms-error, var(--dsw-alias-state-error-primary)) 35%, transparent); background: color-mix(in srgb, var(--ms-error-container, var(--dsw-alias-bg-layer-2)) 38%, transparent); }
+.tb-btn-danger:hover { background: color-mix(in srgb, var(--ms-error-container, var(--dsw-alias-bg-layer-2)) 75%, transparent); border-color: var(--ms-error, var(--dsw-alias-state-error-primary)); color: var(--ms-on-error-container, var(--dsw-alias-state-error-primary)); }
+.tb-btn-danger.is-confirm { background: var(--ms-error-container, var(--dsw-alias-state-error-primary)); color: var(--ms-on-error-container, var(--dsw-alias-label-primary-inverted)); border-color: transparent; }
+.tb-error { flex: none; padding: 10px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--ms-error, var(--dsw-alias-state-error-primary)) 35%, transparent); background: color-mix(in srgb, var(--ms-error-container, var(--dsw-alias-bg-layer-1)) 60%, transparent); font-size: 12.5px; line-height: 1.6; color: var(--ms-on-error-container, var(--dsw-alias-state-error-primary)); }
+/* 3. 分组列表：一组一张圆角卡片，组头 + 数量徽章；条目行 = 图标方框 + 名称/标签/时间 + 恢复胶囊 */
+.tb-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 56px 24px; border-radius: 14px; border: 1px dashed color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 70%, transparent); background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1)); text-align: center; }
+.tb-empty-ic { width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--ms-surf, var(--dsw-alias-bg-layer-2)); color: var(--ms-outline, var(--dsw-alias-label-secondary)); }
+.tb-empty-txt { font-size: 14px; font-weight: 600; color: var(--ms-on-surface, var(--dsw-alias-label-primary)); }
+.tb-empty-sub { max-width: 420px; font-size: 12.5px; line-height: 1.6; color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary)); }
+.tb-group { flex: none; display: flex; flex-direction: column; border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l1)) 60%, transparent); border-radius: 12px; background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1)); overflow: hidden; box-sizing: border-box; }
+.tb-group-h { display: flex; align-items: center; gap: 8px; padding: 11px 16px; background: var(--ms-surf, var(--dsw-alias-bg-layer-2)); font-size: 12.5px; font-weight: 600; color: var(--ms-on-surface, var(--dsw-alias-label-primary)); }
+.tb-group-ic { flex: none; color: var(--ms-primary, var(--dsw-alias-brand-primary)); }
 .tb-group-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tb-group-n { flex: none; font-size: 10px; font-weight: 400; color: var(--dsw-alias-label-secondary); }
-.tb-row { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--dsw-alias-border-l1); box-sizing: border-box; }
-.tb-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
-.tb-row-ic { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--dsw-alias-label-secondary); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.tb-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.tb-row-name { font-size: 12px; line-height: 1.45; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tb-row-time { font-size: 10px; line-height: 1.5; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
-.tb-restore { flex: none; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 11px; white-space: nowrap; cursor: pointer; }
-.tb-restore:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
-.tb-restore:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+.tb-group-n { flex: none; padding: 2px 9px; border-radius: 999px; background: var(--ms-surf-lowest, var(--dsw-alias-bg-base)); border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 55%, transparent); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary)); }
+.tb-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l1)) 45%, transparent); box-sizing: border-box; transition: background .14s ease; }
+.tb-row:hover { background: var(--ms-surf, var(--dsw-alias-interactive-bg-hover)); }
+.tb-row-icbox { flex: none; width: 34px; height: 34px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: var(--ms-surf-lowest, var(--dsw-alias-bg-base)); border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 50%, transparent); color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary)); }
+.tb-row-icbox[data-dir="true"] { background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 12%, var(--ms-surf-lowest, var(--dsw-alias-bg-base))); color: var(--ms-primary, var(--dsw-alias-brand-primary)); border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 24%, transparent); }
+.tb-row-ic { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.tb-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tb-row-headline { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tb-row-name { font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--ms-on-surface, var(--dsw-alias-label-primary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-row-tag { flex: none; padding: 1px 7px; border-radius: 5px; background: var(--ms-surf-high, var(--dsw-alias-bg-layer-2)); border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 50%, transparent); font-size: 10.5px; font-weight: 600; color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary)); }
+.tb-row-time { font-size: 11.5px; line-height: 1.45; color: var(--ms-outline, var(--dsw-alias-label-secondary)); font-variant-numeric: tabular-nums; }
+.tb-restore { flex: none; height: 30px; padding: 0 12px; display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; border: 1px solid transparent; background: var(--ms-primary, var(--dsw-alias-brand-primary)); color: var(--ms-on-primary, var(--dsw-alias-label-primary-inverted)); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: opacity .15s ease, transform .1s ease; }
+/* 恢复成功的短提示（1.8 秒后消失），与文案区 / 写作区 toast 同一套观感 */
+.tb-toast { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 70; max-width: 70%; padding: 8px 16px; border-radius: 999px; background: var(--ms-surf-high, var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1))); border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2)); color: var(--ms-on-surface, var(--dsw-alias-label-primary)); font-size: 12.5px; font-weight: 500; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 10px 28px rgba(0, 0, 0, .32); pointer-events: none; }
+.tb-restore:hover { opacity: 0.9; }
+.tb-restore:focus-visible { outline: 2px solid var(--ms-primary, var(--dsw-alias-brand-primary)); outline-offset: 2px; }
 
 /* ── 文档工具条美化（2026-11-16）：对齐文案台 .cb-toolbar 观感 ─────────────── */
 /* 整条：圆角描边 pill 容器。宽度 fit-content，窄了横向滚；有下拉展开时 overflow 放开
@@ -20422,6 +22354,9 @@ mark.df-hit[data-active="true"] {
 .wbg-console-seg-btn.is-active { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-brand-primary); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .14); }
 .wbg-console-back { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
 .wbg-console-back:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-hover); }
+.wbg-console-reset { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.wbg-console-reset:hover:not(:disabled) { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, var(--dsw-alias-bg-layer-1)); }
+.wbg-console-reset:disabled { opacity: 0.5; cursor: not-allowed; }
 /* 素材区就地删除确认条 */
 .vp-inline-del { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 5px 8px; margin: 2px 4px 4px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 45%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 10%, var(--dsw-alias-bg-layer-1)); font-size: 11.5px; }
 .vp-inline-del-t { flex: 1 1 auto; min-width: 0; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -21078,6 +23013,60 @@ body.dsh-resizing-y * {
 .cb-msg:hover .cb-msg-actions { opacity: 1; }
 .cb-msg-act { height: 20px; padding: 0 6px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 4px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 10.5px; cursor: pointer; }
 .cb-msg-act:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
+.cb-choices { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.cb-choices-hint { font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.cb-choices-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.cb-choice-btn {
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 36%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent);
+  color: var(--dsw-alias-brand-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.cb-choice-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent);
+  border-color: var(--dsw-alias-brand-primary);
+}
+.cb-choice-btn:disabled {
+  opacity: .52;
+  cursor: default;
+  color: var(--dsw-alias-label-secondary);
+  border-color: var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.cb-approval-banner {
+  margin: 6px 0 2px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warning-primary, var(--dsw-alias-brand-primary)) 45%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-warning-primary, var(--dsw-alias-brand-primary)) 10%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cb-approval-text { font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-primary); }
+.cb-approval-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-bg-layer-1);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.cb-approval-btn:hover { opacity: .92; }
 .cb-ptool { position: static; display: inline-flex; flex: none; }
 .cb-ptool-btn {
   display: inline-flex;
@@ -21100,15 +23089,18 @@ body.dsh-resizing-y * {
   background: var(--dsw-alias-interactive-bg-hover);
 }
 .cb-ptool-btn:disabled { opacity: .45; cursor: default; }
-.cb-ptool-menu {
+.cb-ptool-wrap {
   position: absolute;
   left: 0;
   right: 0;
   bottom: calc(100% + 10px);
   z-index: 80;
+}
+.cb-ptool-menu {
+  width: 100%;
   max-width: 100%;
   box-sizing: border-box;
-  max-height: min(300px, calc(100vh - 160px));
+  max-height: min(260px, calc(100vh - 160px));
   overflow-y: auto;
   padding: 4px;
   border-radius: var(--dsw-radius-sm, 8px);
@@ -21119,6 +23111,24 @@ body.dsh-resizing-y * {
   flex-direction: column;
   gap: 2px;
 }
+.cb-ptool-tip {
+  position: absolute;
+  right: calc(100% + 8px);
+  bottom: 0;
+  width: 248px;
+  max-width: min(260px, 42vw);
+  padding: 10px 12px;
+  border-radius: var(--dsw-radius-sm, 8px);
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .28);
+  pointer-events: none;
+  z-index: 85;
+}
+.cb-ptool-tip-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; min-width: 0; }
+.cb-ptool-tip-head strong { font-size: 12.5px; font-weight: 600; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-ptool-tip-desc { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--dsw-alias-label-secondary); white-space: pre-wrap; word-break: break-word; }
 .cb-ptool-item {
   width: 100%;
   text-align: left;
@@ -21130,14 +23140,132 @@ body.dsh-resizing-y * {
   font: inherit;
   cursor: pointer;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
 }
 .cb-ptool-item:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
 .cb-ptool-item:disabled { opacity: .45; cursor: default; }
-.cb-ptool-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.cb-ptool-item strong { font-size: 12.5px; font-weight: 500; }
-.cb-ptool-skill { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; padding: 1px 5px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.cb-ptool-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 1; min-width: 0; }
+.cb-ptool-item strong { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-ptool-skill { flex: none; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; padding: 1px 5px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+
+/* 历史版本预览弹窗 */
+.vp-snap-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 960;
+  background: rgba(0, 0, 0, .48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.vp-snap-modal {
+  width: min(680px, 92vw);
+  max-height: min(80vh, 720px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .34);
+  overflow: hidden;
+}
+.vp-snap-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+.vp-snap-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.vp-snap-title strong { font-size: 14px; font-weight: 600; flex: none; }
+.vp-snap-doc { font-size: 12px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-snap-close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.vp-snap-close:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.vp-snap-meta {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 16px;
+  background: var(--dsw-alias-bg-layer-2);
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+.vp-snap-select {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+}
+.vp-snap-stamp { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+.vp-snap-stats { font-size: 12px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.vp-snap-body {
+  flex: 1;
+  min-height: 180px;
+  overflow: auto;
+  padding: 14px 16px;
+  background: var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1));
+}
+.vp-snap-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--dsw-alias-label-primary);
+}
+.vp-snap-state { padding: 36px 12px; text-align: center; font-size: 13px; color: var(--dsw-alias-label-secondary); }
+.vp-snap-state.is-err { color: var(--dsw-alias-state-error-primary); }
+.vp-snap-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+.vp-snap-actions { display: flex; align-items: center; gap: 8px; }
+.vp-snap-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.vp-snap-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+.vp-snap-btn:disabled { opacity: .45; cursor: default; }
+.vp-snap-btn.is-primary {
+  border-color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-layer-1));
+}
 .md-ctxmenu-img { min-width: 132px; }
 .md-ctx-danger { color: var(--dsw-alias-state-error-primary, #e5484d); }
 .md-img { cursor: zoom-in; }
@@ -22250,6 +24378,7 @@ html.dark .wb-root[data-skin="indigo"],
   background: color-mix(in srgb, var(--ms-primary) 18%, transparent);
   color: var(--ms-primary);
 }
+.wb-root[data-tone="studio"] .wbg-console-reset,
 .wb-root[data-tone="studio"] .wbg-console-back,
 .wb-root[data-tone="studio"] .wbg-crefresh,
 .wb-root[data-tone="studio"] .wbg-import-btn {
@@ -22258,6 +24387,7 @@ html.dark .wb-root[data-skin="indigo"],
   border: none;
   border-radius: 8px;
 }
+.wb-root[data-tone="studio"] .wbg-console-reset:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 14%, var(--ms-surf-high)); color: var(--dsw-alias-state-error-primary); }
 .wb-root[data-tone="studio"] .wbg-console-back:hover,
 .wb-root[data-tone="studio"] .wbg-crefresh:hover,
 .wb-root[data-tone="studio"] .wbg-import-btn:hover {
@@ -22672,6 +24802,8 @@ html.dark .wb-root[data-skin="indigo"],
 
 /* 全工作台弹层 / 下拉菜单 / 弹窗 / 原生下拉框全面同步墨枢暖色调 */
 .wb-root[data-tone="studio"] .cb-ptool-menu,
+.wb-root[data-tone="studio"] .cb-ptool-tip,
+.wb-root[data-tone="studio"] .vp-snap-modal,
 .wb-root[data-tone="studio"] .cb-sess-menu,
 .wb-root[data-tone="studio"] .cb-skill-picker,
 .wb-root[data-tone="studio"] .cb-model-menu,
@@ -23531,6 +25663,1015 @@ html.dark .wb-root[data-skin="songyan"],
 }
 .wb-root .wb-move-foot {
   margin-top: 2px;
+}
+
+/* ── v4.7：顶栏「工作台 ▾」三合一菜单 + 助手暂存文件预览页（末尾追加） ── */
+.wb-root .wb-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.wb-root .wb-console-btn,
+.wb-root .wb-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+}
+.wb-root .wb-menu-btn {
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.22));
+  background: var(--dsw-alias-bg-layer-1, transparent);
+  color: var(--dsw-alias-label-primary, inherit);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.wb-root .wb-menu-btn:hover,
+.wb-root .wb-menu-btn[data-open="true"] {
+  background: var(--dsw-alias-bg-hover, rgba(128, 128, 128, 0.12));
+}
+.wb-root[data-tone="studio"] .wb-console-btn,
+.wb-root[data-tone="studio"] .wb-menu-btn {
+  border: none;
+  background: var(--ms-surf-high);
+  color: var(--ms-on-surface);
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.wb-root[data-tone="studio"] .wb-console-btn:hover,
+.wb-root[data-tone="studio"] .wb-menu-btn:hover,
+.wb-root[data-tone="studio"] .wb-menu-btn[data-open="true"] {
+  background: var(--ms-surf-highest);
+}
+.wb-root[data-tone="studio"] .wb-menu-btn svg:first-child {
+  color: var(--ms-primary);
+}
+.wb-root .wb-menu-btn-label {
+  white-space: nowrap;
+}
+.wb-root .wb-menu-caret {
+  opacity: 0.78;
+}
+.wb-root .wb-menu-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: 244px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2));
+  background: var(--ms-surf-lowest, var(--dsw-alias-bg-base));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wb-root .wb-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.wb-root .wb-menu-item:hover,
+.wb-root .wb-menu-item[data-active="true"] {
+  background: var(--ms-surf, var(--dsw-alias-bg-layer-2));
+}
+.wb-root .wb-menu-ic {
+  flex-shrink: 0;
+  color: var(--ms-primary, var(--dsw-alias-state-business-primary));
+}
+.wb-root .wb-menu-item-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wb-root .wb-menu-item-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.wb-root .wb-menu-item-sub {
+  font-size: 11px;
+  color: var(--ms-outline, var(--dsw-alias-label-secondary));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb-root .wb-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--ms-outline-variant, var(--dsw-alias-border-l2));
+}
+
+/* 助手暂存页（全屏覆盖，隐藏顶栏 · Moshu Studio 美化布局） */
+.wb-root .wb-sc-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ms-bg, var(--dsw-alias-bg-base));
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+}
+.wb-root .wb-sc-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 55%, transparent);
+  background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1));
+}
+.wb-root .wb-sc-bar-left,
+.wb-root .wb-sc-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wb-root .wb-sc-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 70%, transparent);
+  background: var(--ms-surf, var(--dsw-alias-bg-layer-2));
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.wb-root .wb-sc-back-btn:hover {
+  background: var(--ms-surf-high, var(--dsw-alias-bg-layer-3));
+}
+.wb-root .wb-sc-slash {
+  color: var(--ms-outline, var(--dsw-alias-border-l2));
+  opacity: 0.65;
+  font-size: 14px;
+}
+.wb-root .wb-sc-area-select {
+  height: 32px;
+  padding: 0 28px 0 12px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 70%, transparent);
+  background: var(--ms-surf-lowest, var(--dsw-alias-bg-base));
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wb-root .wb-sc-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: none;
+  background: var(--ms-primary, var(--dsw-alias-state-business-primary));
+  color: var(--ms-on-primary, var(--dsw-alias-label-primary-inverted));
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity .15s ease;
+}
+.wb-root .wb-sc-open-btn:hover {
+  opacity: 0.9;
+}
+.wb-root .wb-sc-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 292px 1fr;
+}
+.wb-root .wb-sc-aside {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 14px;
+  border-right: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 55%, transparent);
+  background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1));
+  overflow: hidden;
+}
+.wb-root .wb-sc-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.wb-root .wb-sc-search-ic {
+  position: absolute;
+  left: 12px;
+  color: var(--ms-outline, var(--dsw-alias-label-secondary));
+  pointer-events: none;
+}
+.wb-root .wb-sc-search {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px 0 34px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 70%, transparent);
+  background: var(--ms-surf-lowest, var(--dsw-alias-bg-base));
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  font-size: 12.5px;
+  transition: border-color .15s ease;
+}
+.wb-root .wb-sc-search:focus {
+  outline: none;
+  border-color: var(--ms-primary, var(--dsw-alias-brand-primary));
+}
+.wb-root .wb-sc-tree-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px;
+}
+.wb-root .wb-sc-tree-title {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--ms-surf-lowest, var(--dsw-alias-bg-base));
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 50%, transparent);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb-root .wb-sc-tree-stat {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ms-outline, var(--dsw-alias-label-secondary));
+  white-space: nowrap;
+}
+.wb-root .wb-sc-tree {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.wb-root .wb-sc-dir {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wb-root .wb-sc-dir-btn,
+.wb-root .wb-sc-file-btn {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background .12s ease, color .12s ease;
+}
+.wb-root .wb-sc-dir-btn {
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  font-weight: 600;
+}
+.wb-root .wb-sc-dir-left,
+.wb-root .wb-sc-file-left {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.wb-root .wb-sc-dir-btn:hover,
+.wb-root .wb-sc-file-btn:hover {
+  background: var(--ms-surf, var(--dsw-alias-bg-layer-2));
+}
+.wb-root .wb-sc-file-btn[data-active="true"] {
+  background: color-mix(in srgb, var(--ms-primary-container, var(--dsw-alias-bg-layer-3)) 22%, var(--ms-surf, var(--dsw-alias-bg-layer-2)));
+  color: var(--ms-primary, var(--dsw-alias-label-primary));
+  font-weight: 600;
+}
+.wb-root .wb-sc-file-btn[data-active="true"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--ms-primary, var(--dsw-alias-brand-primary));
+}
+.wb-root .wb-sc-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wb-root .wb-sc-count {
+  flex: none;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ms-outline, var(--dsw-alias-label-secondary));
+}
+.wb-root .wb-sc-ext {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--ms-surf-lowest, var(--dsw-alias-bg-base));
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 55%, transparent);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ms-outline, var(--dsw-alias-label-secondary));
+}
+.wb-root .wb-sc-ext[data-kind="image"] {
+  color: var(--ms-tertiary, var(--dsw-alias-state-done-primary));
+  border-color: color-mix(in srgb, var(--ms-tertiary, var(--dsw-alias-state-done-primary)) 35%, transparent);
+}
+.wb-root .wb-sc-file-btn[data-active="true"] .wb-sc-ext {
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 35%, transparent);
+}
+.wb-root .wb-sc-folder-ic {
+  color: var(--ms-primary, var(--dsw-alias-state-business-primary));
+  flex-shrink: 0;
+}
+.wb-root .wb-sc-file-ic,
+.wb-root .wb-sc-chev {
+  flex-shrink: 0;
+}
+.wb-root .wb-sc-empty-tree {
+  padding: 28px 12px;
+  font-size: 12px;
+  color: var(--ms-outline, var(--dsw-alias-label-secondary));
+  text-align: center;
+}
+.wb-root .wb-sc-main {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 28px 32px;
+  background: var(--ms-surf-lowest, var(--dsw-alias-bg-base));
+  overflow-y: auto;
+}
+.wb-root .wb-sc-doc {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.wb-root .wb-sc-docbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 60%, transparent);
+  background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1));
+}
+.wb-root .wb-sc-docmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ms-outline, var(--dsw-alias-label-secondary));
+}
+.wb-root .wb-sc-meta-ic {
+  color: var(--ms-tertiary, var(--dsw-alias-state-done-primary));
+  flex: none;
+}
+.wb-root .wb-sc-docpath {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  font-weight: 600;
+}
+.wb-root .wb-sc-meta-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ms-surf-lowest, var(--dsw-alias-bg-base));
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 55%, transparent);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+}
+.wb-root .wb-sc-saved-tag {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ms-tertiary, var(--dsw-alias-state-done-primary)) 16%, transparent);
+  color: var(--ms-tertiary, var(--dsw-alias-state-done-primary));
+  font-size: 11px;
+  font-weight: 600;
+}
+.wb-root .wb-sc-docactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.wb-root .wb-sc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 31px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 75%, transparent);
+  background: var(--ms-surf-lowest, var(--dsw-alias-bg-base));
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s ease, opacity .15s ease;
+}
+.wb-root .wb-sc-btn:hover {
+  background: var(--ms-surf, var(--dsw-alias-bg-layer-2));
+}
+.wb-root .wb-sc-btn-primary {
+  border-color: transparent;
+  background: var(--ms-primary, var(--dsw-alias-state-business-primary));
+  color: var(--ms-on-primary, var(--dsw-alias-label-primary-inverted));
+}
+.wb-root .wb-sc-btn-primary:hover {
+  background: var(--ms-primary, var(--dsw-alias-state-business-primary));
+  opacity: 0.9;
+}
+.wb-root .wb-sc-btn-save {
+  border-color: transparent;
+  background: var(--ms-tertiary, var(--dsw-alias-state-done-primary));
+  color: var(--ms-on-tertiary, var(--dsw-alias-label-primary-inverted));
+}
+.wb-root .wb-sc-btn-save:hover {
+  background: var(--ms-tertiary, var(--dsw-alias-state-done-primary));
+  opacity: 0.9;
+}
+.wb-root .wb-sc-article {
+  width: 100%;
+  max-width: 840px;
+  margin: 0 auto;
+  padding: 28px 34px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 60%, transparent);
+  background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+}
+.wb-root .wb-sc-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ms-tertiary, var(--dsw-alias-state-done-primary)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ms-tertiary, var(--dsw-alias-state-done-primary)) 26%, transparent);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ms-tertiary, var(--dsw-alias-state-done-primary));
+}
+.wb-root .wb-sc-source-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  flex: none;
+}
+.wb-root .wb-sc-title {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+}
+.wb-root .wb-sc-body {
+  margin: 6px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 40%, transparent);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+}
+.wb-root .wb-sc-editor-wrap {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 840px;
+  margin: 0 auto;
+  min-height: 380px;
+  display: flex;
+  flex-direction: column;
+}
+.wb-root .wb-sc-textarea {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 400px;
+  padding: 18px 22px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 70%, transparent);
+  background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1));
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.75;
+  resize: vertical;
+  box-sizing: border-box;
+}
+.wb-root .wb-sc-textarea:focus {
+  outline: none;
+  border-color: var(--ms-primary, var(--dsw-alias-state-business-primary));
+}
+.wb-root .wb-sc-placeholder {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 680px;
+  margin: 24px auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 48px 28px;
+  border-radius: 14px;
+  border: 1px dashed color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 65%, transparent);
+  background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1));
+  text-align: center;
+  color: var(--ms-outline, var(--dsw-alias-label-secondary));
+}
+.wb-root .wb-sc-placeholder-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+}
+.wb-root .wb-sc-placeholder-hint {
+  max-width: 440px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+}
+.wb-root .wb-sc-media-wrap {
+  width: 100%;
+  max-width: 840px;
+  margin: 0 auto;
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 60%, transparent);
+  background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  box-sizing: border-box;
+}
+.wb-root .wb-sc-img {
+  max-width: 100%;
+  max-height: 70vh;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 60%, transparent);
+}
+.wb-root .wb-sc-video {
+  max-width: 100%;
+  max-height: 65vh;
+  border-radius: 10px;
+}
+.wb-root .wb-sc-media-card {
+  width: 100%;
+  max-width: 680px;
+  margin: 16px auto;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 60%, transparent);
+  background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 40px 28px;
+  box-sizing: border-box;
+}
+.wb-root .wb-sc-audio {
+  width: 340px;
+  max-width: 100%;
+}
+.wb-root .wb-sc-err {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ms-error-container, var(--dsw-alias-bg-layer-2));
+  color: var(--ms-on-error-container, var(--dsw-alias-state-error-primary));
+  font-size: 13px;
+}
+
+/* 首次安装未绑定工作区防呆引导页 */
+.wb-root .wb-onboard {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 20px;
+  background: var(--ms-bg, var(--dsw-alias-bg-base));
+}
+.wb-root .wb-onboard-card {
+  width: 100%;
+  max-width: 460px;
+  padding: 32px 28px;
+  border-radius: 12px;
+  border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2));
+  background: var(--ms-surf-lowest, var(--dsw-alias-bg-layer-1));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+.wb-root .wb-onboard-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-state-business-primary)) 14%, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)));
+  color: var(--ms-primary, var(--dsw-alias-state-business-primary));
+}
+.wb-root .wb-onboard-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+}
+.wb-root .wb-onboard-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+}
+.wb-root .wb-onboard-actions {
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.wb-root .wb-onboard-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 8px;
+  border: none;
+  background: var(--ms-primary, var(--dsw-alias-state-business-primary));
+  color: var(--ms-on-primary, var(--dsw-alias-label-primary-inverted));
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wb-root .wb-onboard-primary:hover {
+  opacity: 0.92;
+}
+.wb-root .wb-onboard-secondary {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2));
+  background: transparent;
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.wb-root .wb-onboard-secondary:hover {
+  background: var(--ms-surf, var(--dsw-alias-bg-layer-2));
+}
+.wb-root .wb-onboard-manual {
+  width: 100%;
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+.wb-root .wb-onboard-confirm {
+  align-self: flex-end;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: none;
+  background: var(--ms-primary, var(--dsw-alias-state-business-primary));
+  color: var(--ms-on-primary, var(--dsw-alias-label-primary-inverted));
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── v4.8：回收站全屏返回栏 + 控制台工具三分区（默认 / 可选 / MCP） ── */
+.wb-root .tb-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 55%, transparent);
+  background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1));
+}
+.wb-root .wbg-tools-split {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wb-root .wbg-tool-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2));
+  background: var(--ms-surf-lowest, var(--dsw-alias-bg-base));
+}
+.wb-root .wbg-tool-group-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wb-root .wbg-tool-group-t {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+}
+.wb-root .wbg-mcp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 6px;
+}
+.wb-root .wbg-mcp-chip-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.wb-root .wbg-mcp-tag {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--ms-surf-high, var(--dsw-alias-bg-layer-2));
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+  font-size: 10.5px;
+  font-weight: 500;
+}
+.wb-root .wbg-mcp-del {
+  border: none;
+  background: transparent;
+  color: var(--ms-outline, var(--dsw-alias-label-secondary));
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.wb-root .wbg-mcp-del:hover {
+  background: var(--ms-error-container, var(--dsw-alias-bg-layer-2));
+  color: var(--ms-on-error-container, var(--dsw-alias-state-error-primary));
+}
+.wb-root .wbg-mcp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.45);
+}
+.wb-root .wbg-mcp-modal {
+  width: 100%;
+  max-width: 560px;
+  max-height: 82vh;
+  overflow-y: auto;
+  padding: 18px 20px;
+  border-radius: 12px;
+  border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2));
+  background: var(--ms-surf-lowest, var(--dsw-alias-bg-base));
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wb-root .wbg-mcp-modal-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.wb-root .wbg-mcp-modal-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+.wb-root .wbg-mcp-close {
+  border: none;
+  background: transparent;
+  color: var(--ms-outline, var(--dsw-alias-label-secondary));
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.wb-root .wbg-mcp-close:hover {
+  background: var(--ms-surf, var(--dsw-alias-bg-layer-2));
+}
+.wb-root .wbg-mcp-modal-desc {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+}
+.wb-root .wbg-mcp-local-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wb-root .wbg-mcp-local-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2));
+  background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1));
+}
+.wb-root .wbg-mcp-local-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wb-root .wbg-mcp-local-name {
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wb-root .wbg-mcp-local-cmd {
+  font-size: 11.5px;
+  color: var(--ms-outline, var(--dsw-alias-label-secondary));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb-root .wbg-mcp-json-ta {
+  width: 100%;
+  min-height: 180px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2));
+  background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1));
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  resize: vertical;
+}
+.wb-root .wbg-mcp-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ── v4.11：插件默认标签 + 需派发工具标签 + 调度技能区分边框 ── */
+.wb-root .wbg-skill-builtin-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2));
+  background: var(--ms-surf, var(--dsw-alias-bg-layer-2));
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.wb-root .wbg-skill-needtool-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--ms-secondary-container, var(--dsw-alias-bg-layer-2));
+  color: var(--ms-on-secondary-container, var(--dsw-alias-state-warn-primary));
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wb-root .wbg-skill-card.is-dispatch,
+.wb-root .wbg-dskill-card.is-dispatch {
+  border-style: dashed;
+  border-width: 1.5px;
+  border-color: var(--ms-tertiary, var(--dsw-alias-state-done-primary));
+}
+.wb-root .wbg-skill-card.is-dispatch.is-on {
+  border-style: dashed;
+  border-color: var(--ms-tertiary, var(--dsw-alias-state-done-primary));
+}
+
+/* ── v4.12：暂存归档弹窗目录树 + 聊天图片自适应 ── */
+.wb-root .cb-msg-md img {
+  max-width: 100%;
+  max-height: 260px;
+  border-radius: 8px;
+  margin: 6px 0;
+  border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2));
+  display: block;
+}
+.wb-root .wb-arch-tree {
+  max-height: 240px;
+  overflow-y: auto;
+  border-radius: 8px;
+  border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2));
+  background: var(--ms-surf-low, var(--dsw-alias-bg-layer-1));
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wb-root .wb-arch-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.wb-root .wb-arch-row:hover {
+  background: var(--ms-surf, var(--dsw-alias-bg-layer-2));
+}
+.wb-root .wb-arch-row.is-pick {
+  background: var(--ms-primary-container, var(--dsw-alias-bg-layer-3));
+  color: var(--ms-on-primary-container, var(--dsw-alias-label-primary));
+  font-weight: 600;
+}
+.wb-root .wb-arch-exp {
+  border: none;
+  background: transparent;
+  color: inherit;
+  width: 16px;
+  padding: 0;
+  font-size: 11px;
+  cursor: pointer;
+}
+.wb-root .wb-arch-exp-pad {
+  display: inline-block;
+  width: 16px;
+  flex-shrink: 0;
+}
+.wb-root .wb-arch-copy-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+  cursor: pointer;
 }
 `
 
