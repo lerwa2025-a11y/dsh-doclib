@@ -36,7 +36,7 @@ import {
 } from './write-desk.js'
 import { readTail, waitReply } from './ai-edit.js'
 import { readHistory, readSubagentActivity } from './history.js'
-import { deleteBoardMcp, deleteExpert, discoverLocalMcpServers, importGlobalSkill, isTrashSkillEntry, deleteBoardDiskSkill, listBoardDiskSkills, listExperts, removeImportedSkill, resetBoardToDefault, resolveWorkshopSkills, restoreBoardDiskSkill, saveBoardDiskSkill, saveBoardMcp, saveExpert, toggleBoardMcp } from './write-experts.js'
+import { deleteBoardMcp, deleteExpert, discoverLocalMcpServers, importGlobalSkill, isTrashSkillEntry, deleteBoardDiskSkill, listBoardDiskSkills, listExperts, listPatchBackups, removeImportedSkill, resetBoardToDefault, resolveWorkshopSkills, restoreBoardDiskSkill, restorePatchBackup, saveBoardDiskSkill, saveBoardMcp, saveExpert, toggleBoardMcp } from './write-experts.js'
 import { abortSession, awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, isSessionActivated, isSessionArchived, startArchiveWatcher, warmSession } from './studio-session.js'
 import { LIBRARY_NAMES, SCRATCH_DIR, ensureLibraries, ensureScratchDirs, insideLibraries, insideScratch, listLibraries, requireInside, requireInsideScratch, treeOf } from './libraries.js'
 import { MATERIAL_GROUPS, MATERIAL_NOTE_GROUP, ensureMaterialGroups, groupOfName, isMaterialGroupName, migrateMaterialGroups } from './material-groups.js'
@@ -952,6 +952,17 @@ export function apply(ctx) {
                 sendJson(res, 200, await saveBoardDiskSkill(body && body.board, body && body.scope, body && body.dirName, body && body.content))
                 return
               }
+              /* cordis.patch.yml 写回安全闸（2026-12-09 第四条加固）：备份列表 / 一键还原 */
+              if (route === '/studio-patch-backups' && req.method === 'GET') {
+                sendJson(res, 200, await listPatchBackups())
+                return
+              }
+              if (route === '/studio-patch-restore' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, await restorePatchBackup(body && body.name))
+                return
+              }
+
               if (route === '/studio-experts' || route === '/studio-experts-delete' || route === '/studio-experts-import' || route === '/studio-experts-unimport' || route === '/studio-mcp-local' || route === '/studio-mcp-save' || route === '/studio-mcp-toggle' || route === '/studio-mcp-delete' || route === '/studio-board-reset') {
                 const body = req.method === 'POST' ? JSON.parse(await readBody(req, BODY_LIMIT)) : null
                 const board = (body && typeof body.board === 'string' && body.board) || query.get('board') || 'write'

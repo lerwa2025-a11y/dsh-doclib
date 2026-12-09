@@ -580,6 +580,128 @@ async function anyBoardRestartPending() {
   return false
 }
 
+/* ── cordis.patch.yml 写回安全闸（2026-12-09 第四条加固）──────────────────
+ *
+ * 控制台「AGENT 配置」会直接覆盖这份 yml，写坏了 DSH 可能起不来。
+ * 因此每次写盘：
+ *   1) 先把当前内容整份备份到 dataDir()/patch-backups/（只留最近 10 份）；
+ *   2) 写完立刻自检 —— 三个预设节点必须都还在，且三个板块都能解析出
+ *      prefix / 工具清单 / MCP 清单；
+ *   3) 任何一项不过 → 用刚那份备份原地回滚，并抛错让界面显示原因。
+ */
+const PATCH_BACKUP_DIR_NAME = 'patch-backups'
+const PATCH_BACKUP_KEEP = 10
+
+function patchBackupDir() {
+  return join(dataDir(), PATCH_BACKUP_DIR_NAME)
+}
+
+function backupStamp() {
+  return new Date().toISOString().replace(/[:.]/g, '-')
+}
+
+/** 备份当前 yml，返回备份文件绝对路径（失败返回 ''，不阻断写盘）。 */
+async function backupPatchFile(rawYml) {
+  try {
+    const dir = patchBackupDir()
+    await mkdir(dir, { recursive: true })
+    const file = join(dir, `cordis.patch.yml-${backupStamp()}-${process.pid}.bak`)
+    await writeFile(file, rawYml, 'utf8')
+    /* 只留最近 PATCH_BACKUP_KEEP 份，避免无限增长 */
+    try {
+      const names = (await readdir(dir)).filter((n) => n.endsWith('.bak')).sort()
+      for (const stale of names.slice(0, Math.max(0, names.length - PATCH_BACKUP_KEEP))) {
+        try { await rm(join(dir, stale), { force: true }) } catch {}
+      }
+    } catch {}
+    return file
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * 写后自检。返回 null 表示通过；返回字符串表示失败原因。
+ * 只做「结构是否完好」的判断，不判断内容是否符合用户预期。
+ */
+function verifyPatchFile(ymlRaw) {
+  if (typeof ymlRaw !== 'string' || ymlRaw.trim() === '') return '写回后的 cordis.patch.yml 为空'
+  const yml = ymlRaw.replace(/\r\n/g, '\n')
+  for (const b of VALID_BOARDS) {
+    const leadMeta = BOARD_LEAD_META[b]
+    if (!leadMeta) continue
+    const range = extractPresetRange(yml, leadMeta.presetId)
+    if (!range) return `预设节点 ${leadMeta.presetId} 丢失`
+    const block = yml.slice(range.sIdx, range.eIdx)
+    if (block.indexOf('                  prefix: |-') < 0) {
+      return `预设 ${leadMeta.presetId} 的 prefix 段落丢失`
+    }
+    if (block.indexOf('              - id: skill-filesystem') < 0) {
+      return `预设 ${leadMeta.presetId} 的 skill-filesystem 段落丢失`
+    }
+    let parsed
+    try { parsed = parsePresetBlock(yml, b) } catch (err) {
+      return `预设 ${leadMeta.presetId} 解析失败：${err && err.message ? err.message : err}`
+    }
+    if (typeof parsed.persona !== 'string') return `预设 ${leadMeta.presetId} 的 persona 不是字符串`
+    if (!Array.isArray(parsed.tools)) return `预设 ${leadMeta.presetId} 的工具清单不是数组`
+  }
+  return null
+}
+
+/** 列出备份（新的在前）。 */
+export async function listPatchBackups() {
+  try {
+    const dir = patchBackupDir()
+    const names = (await readdir(dir)).filter((n) => n.endsWith('.bak'))
+    const rows = []
+    for (const name of names) {
+      const full = join(dir, name)
+      let size = 0
+      let mtimeMs = 0
+      try {
+        const st = await stat(full)
+        size = st.size
+        mtimeMs = st.mtimeMs
+      } catch { continue }
+      rows.push({ name, size, mtimeMs })
+    }
+    rows.sort((a, b) => b.mtimeMs - a.mtimeMs)
+    return { dir, backups: rows.slice(0, PATCH_BACKUP_KEEP) }
+  } catch {
+    return { dir: patchBackupDir(), backups: [] }
+  }
+}
+
+/**
+ * 用某份备份还原 cordis.patch.yml。
+ * 还原前先给当前内容也拍一份备份（万一用户点错了）。
+ */
+export async function restorePatchBackup(nameInput) {
+  const name = typeof nameInput === 'string' ? nameInput.trim() : ''
+  if (name === '' || name.includes('/') || name.includes('\\') || !name.endsWith('.bak')) {
+    throw new Error('备份名不合法')
+  }
+  const full = join(patchBackupDir(), name)
+  let backupRaw = ''
+  try {
+    backupRaw = await readFile(full, 'utf8')
+  } catch {
+    throw new Error('找不到这份备份：' + name)
+  }
+  const problem = verifyPatchFile(backupRaw)
+  if (problem) throw new Error('这份备份本身已损坏，拒绝还原：' + problem)
+
+  const currentRaw = await readFile(PATCH_FILE, 'utf8')
+  await backupPatchFile(currentRaw)
+  const eol = currentRaw.includes('\r\n') ? '\r\n' : '\n'
+  const next = eol === '\r\n' ? backupRaw.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n') : backupRaw.replace(/\r\n/g, '\n')
+  /* 原地写：cordis.patch.yml 在开发目录与运行目录之间是 pnpm 硬链接，
+   * tmp+rename 会把链接替换成独立文件，两边从此分叉。必须 writeFile 保 inode。 */
+  await writeFile(PATCH_FILE, next, 'utf8')
+  return { ok: true, restoredFrom: name, restartRequired: true }
+}
+
 async function writePresetToPatch(board, { persona, tools, mcpServers }) {
   const leadMeta = BOARD_LEAD_META[board]
   const rawYml = await readFile(PATCH_FILE, 'utf8')
@@ -609,7 +731,46 @@ async function writePresetToPatch(board, { persona, tools, mcpServers }) {
   const nextBlock = block.slice(0, pStart) + nextPersonaBlock + '\n' + (combinedTools ? combinedTools + '\n' : '') + block.slice(skStart)
   const nextYml = yml.slice(0, range.sIdx) + nextBlock + yml.slice(range.eIdx)
   if (nextYml !== yml) {
-    await writeFile(PATCH_FILE, eol === '\r\n' ? nextYml.replace(/\n/g, '\r\n') : nextYml, 'utf8')
+    /* ① 先备份当前内容（写坏了有回滚点） */
+    const backupFile = await backupPatchFile(rawYml)
+    const payload = eol === '\r\n' ? nextYml.replace(/\n/g, '\r\n') : nextYml
+
+    /* ② 自检在写盘前做：内容不过关就不落盘，避免把坏 yml 写进磁盘 */
+    const problem = verifyPatchFile(nextYml)
+    if (problem) {
+      throw new Error('已取消写入并保留原配置：' + problem)
+    }
+
+    /* ③ 原地写：cordis.patch.yml 与运行目录是 pnpm 硬链接，tmp+rename 会断链，
+     * 导致开发目录与运行目录的 yml 分叉。必须 writeFile 保 inode。 */
+    try {
+      await writeFile(PATCH_FILE, payload, 'utf8')
+    } catch (err) {
+      /* 写盘失败：确认原文件没被动过；被动过就回滚 */
+      try {
+        const nowRaw = await readFile(PATCH_FILE, 'utf8')
+        if (nowRaw.replace(/\r\n/g, '\n') !== yml && backupFile !== '') {
+          await writeFile(PATCH_FILE, rawYml, 'utf8')
+        }
+      } catch {}
+      throw err
+    }
+
+    /* ④ 写后再读回自检一遍：磁盘上的东西必须真的完好 */
+    let readBack = ''
+    try {
+      readBack = await readFile(PATCH_FILE, 'utf8')
+    } catch (err) {
+      if (backupFile !== '') await writeFile(PATCH_FILE, rawYml, 'utf8')
+      throw err
+    }
+    const afterProblem = verifyPatchFile(readBack)
+    if (afterProblem) {
+      if (backupFile !== '') {
+        try { await writeFile(PATCH_FILE, rawYml, 'utf8') } catch {}
+      }
+      throw new Error('写回后自检不通过，已自动还原：' + afterProblem)
+    }
   }
 }
 
