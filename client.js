@@ -109,7 +109,7 @@ window.__ModuleLoader__.load({
         consoleTitleWrite: '写作台控制台',
         consoleBtnLabel: '控制台',
         consoleBtnTipBack: '返回主页',
-        consoleBtnTipOpen: '打开当前板块控制台（Agent 配置、技能管理、运行概览）',
+        consoleBtnTipOpen: '打开当前板块控制台（Agent 配置、技能管理）',
         skinTipMoshu: '当前皮肤：墨枢暖色（点击切回 DSH 原生）',
         skinTipNative: '当前皮肤：DSH 原生（点击切换墨枢暖色）',
         skinToggleAria: '切换工作台皮肤',
@@ -171,54 +171,12 @@ window.__ModuleLoader__.load({
         copyFlowTitle: '文案流程',
         copyEmptyFlowHint: '文案台不强套固定流程图，改写润色 / 精简压缩等快捷技能请直接使用助手输入框左下角的「专属技能」菜单。',
         copyBackLabel: '返回主页',
-        writeFlowTitle: '五步创作流程',
         writeBackLabel: '返回主页',
         editorInsertImageTip: '插入图片（默认打开素材/图片）',
         editorAutoFormatTip: '自动排版（段首加两空格）',
         editorAutoFormatAria: '自动排版',
         splitterResizeWidthTip: '拖动调整宽度',
         splitterResizeOutlineTip: '拖动调整目录与助手高度',
-        wStepMissingVolOutline: '单卷卷纲',
-        wStepMissingPlotline: '情节线',
-        wStep0Title: '前期准备（正式设定前讨论与方向确认）',
-        wStep0Target: '设定/00-灵感碎片.md（可选）',
-        wStep0BadgeHas: '已有方向',
-        wStep0BadgeOpt: '可选起点',
-        wStep0Act: '派设定官做前期准备',
-        wStep1Title: '立意与定位',
-        wStep1Target: '设定/00-立意与定位.md',
-        wStepBadgeDone: '已验收',
-        wStepBadgeTodo: '待验收',
-        wStepBadgeLock: '前置未验收',
-        wStepBadgeReuse: '实时复用',
-        wStep1Check: '设定/00-立意与定位.md (≥30字)',
-        wStep1Act: '派设定官起草立意',
-        wStep2Title: '核心设定、总纲与人物',
-        wStep2Target: '总纲 + 设定 + 主角与必要配角',
-        wStep2LockReason: '请先完成 Step 1 验收（设定/00-立意与定位.md ≥ 30 字）',
-        wStep2CheckOutline: '总纲/大纲',
-        wStep2CheckWorld: '核心设定',
-        wStep2CheckChars: '主角+必要配角',
-        wStep2ActMain: '派设定官+人物官出总纲/设定与人设',
-        wStep2ActSide: '补充必要配角档案',
-        wStep3Title: '单卷卷纲与情节线',
-        wStep3Target: '设定/02-卷纲-*.md + 设定/情节线.md',
-        wStep3LockPre: '请先完成 Step 2 验收，尚缺：',
-        wStep3LockNeedStep1: 'Step 1 立意与定位、',
-        wStep3CheckVol: '单卷卷纲 (02-卷纲-*.md)',
-        wStep3CheckPlot: '情节线 (设定/情节线.md)',
-        wStep3Act: '派设定官出本卷卷纲与情节线',
-        wStep4Title: '滚动章纲（每次 5 章）',
-        wStep4Target: '设定/03-章纲-*.md',
-        wStep4LockPre: '请先完成 Step 1~3 验收，Step 3 尚缺：',
-        wStepLockFallback: '前置步骤',
-        wStep4Act: '派设定官+审稿官出 5 章细纲',
-        wStep5Title: '单章正文与三方会审',
-        wStep5VolUnit: ' 卷 / ',
-        wStep5ChapUnit: ' 章',
-        wStep5ActWrite: '派主笔写 1 章 + 三方会审',
-        wStep5ActReview: '三方会审当前章',
-        wStep5ActFinalize: '定稿更新前情',
         trashRootGroup: '库根目录',
         trashDeletedAt: '删除于',
         trashNoOrigin: '未记录原路径（将还原至库根目录）',
@@ -350,6 +308,19 @@ window.__ModuleLoader__.load({
         assistAbort: '中断当前回复',
         assistAborted: '已中断',
         assistAbortFailed: '中断失败：',
+        /* 中断提示（2026-12-13） */
+        assistInterruptedTitle: '本轮任务中断',
+        assistInterruptedNoAnswer: '助手没有给出回复，这一轮已经结束。',
+        assistInterruptedContext: '对话内容过长，超出了模型能接受的篇幅。',
+        assistInterruptedUpstream: '模型服务拒绝了这次请求。',
+        assistInterruptedUnknown: '模型服务返回了错误。',
+        assistInterruptedManual: '你手动中断了这一轮，助手没有说完。',
+        assistInterruptedSwitched: '切换会话时上一轮被中断，助手没有说完。',
+        assistInterruptedNewSession: '新建会话时上一轮被中断，助手没有说完。',
+        assistInterruptedArchived: '归档会话时上一轮被中断，助手没有说完。',
+        assistInterruptedTimeout: '等待回复超时（3 分钟），助手没有给出回复。',
+        assistInterruptedDetail: '详情：',
+        assistNoticeDismiss: '知道了',
         assistApplyAppendTip: '将这条回复空两行追加到当前打开的正文末尾（支持 Ctrl+Z 撤销）',
         assistApplyNoDocTip: '请先在左侧打开一个可编辑的正文或稿件',
         assistCopyTip: '复制这条回复的纯文本到剪贴板',
@@ -492,12 +463,23 @@ window.__ModuleLoader__.load({
         wsPickHint: '粘贴一个文件夹的完整路径作为工作台区域（四个板块共用）：',        // ── [素材库三栏] ──
         vaultFootWords: '字',
         vaultFootPara: '段落',
+        // ── [分章阅读] 长书一次只渲染一章 ──
+        vaultFootChap: '章',
+        vaultFootReading: '第',
+        vaultFootReadingOf: '章',
+        readOnlyNoSave: '只读，不需要保存',
+        chapPrev: '上一章',
+        chapNext: '下一章',
+        chapLoading: '正在取这一章…',
+        chapAutoNext: '本章完 · 点下面按钮或按 → 接下一章',
+        chapLast: '已经是最后一章',
         // ── [写作台 · 排版占位版] ──
         writeSearch: '搜索章节、人物、设定…',
         // ── [写作台 · 接真实数据] ──
         writeLoading: '读取项目…',
         writeNoDir: '库里还没有「写作」文件夹',
-        writeNoDirSub: '新建一个项目，会自动建好 项目.md 与 正文、人物、地点、情节线 四个目录',
+        writeNoDirSub: '新建一个项目，会自动建好 正文 / 设定 / 人物 三个目录和一份「项目信息」',
+        writeProjectInfo: '项目信息',
         writeNoProject: '还没有项目',
         writeNewProject: '新建项目',
         /* 项目删除（2026-11-18） */
@@ -542,6 +524,18 @@ window.__ModuleLoader__.load({
         writeSettingKindDeleted: '分类已移入回收站',
         writeDeleteSettingKindConfirm: '确定删除这个设定分类？',
         writeDeleteSettingKindSub: '这一篇会移入回收站，之后可以恢复。',
+        /* 固定设定组（2026-12-11 大王要求：加一组固定设定，是文件夹不是单个文件） */
+        writeAddSettingEntryTip: '在这一组里新建一条',
+        writeRenameSettingEntry: '重命名条目',
+        writeRenameSettingEntryPrompt: '条目名',
+        writeSettingEntryDefault: '调研',
+        writeSettingEntryDefaultIdea: '灵感',
+        writeSettingEntryPlaceholder: '条目名',
+        writeSettingEntryAdded: '已在组里新建一条',
+        writeSettingEntryRenamed: '条目名已改',
+        writeSettingEntryDeleted: '条目已移入回收站',
+        writeDeleteSettingEntryConfirm: '确定删除这条？',
+        writeDeleteSettingEntrySub: '这一篇会移入回收站，之后可以恢复。',
         writeCharacters: '人物',
         writeAddCharacterTip: '新建一个人物',
         writeCharacterDefault: '新人物',
@@ -777,7 +771,7 @@ window.__ModuleLoader__.load({
         consoleTitleWrite: 'Writing Console',
         consoleBtnLabel: 'Console',
         consoleBtnTipBack: 'Back to Home',
-        consoleBtnTipOpen: 'Open board console (Agents, Skills, Overview)',
+        consoleBtnTipOpen: 'Open board console (Agents, Skills)',
         skinTipMoshu: 'Skin: Moshu Warm (click for DSH Native)',
         skinTipNative: 'Skin: DSH Native (click for Moshu Warm)',
         skinToggleAria: 'Toggle workbench skin',
@@ -839,54 +833,12 @@ window.__ModuleLoader__.load({
         copyFlowTitle: 'Copy Workflow',
         copyEmptyFlowHint: 'Copy does not enforce a fixed pipeline. Use the "Preset skills" menu at the bottom-left of the assistant input for rewriting, condensing, titles, or deconstruction.',
         copyBackLabel: 'Back to Home',
-        writeFlowTitle: '5-Step Writing Pipeline',
         writeBackLabel: 'Back to Home',
         editorInsertImageTip: 'Insert image (opens Vault/Images by default)',
         editorAutoFormatTip: 'Auto-format paragraphs (indent first line)',
         editorAutoFormatAria: 'Auto-format',
         splitterResizeWidthTip: 'Drag to resize width',
         splitterResizeOutlineTip: 'Drag to resize outline & assistant height',
-        wStepMissingVolOutline: 'Volume outline',
-        wStepMissingPlotline: 'Plotline',
-        wStep0Title: 'Pre-writing Prep (Discuss & Align)',
-        wStep0Target: '设定/00-灵感碎片.md (optional)',
-        wStep0BadgeHas: 'Has notes',
-        wStep0BadgeOpt: 'Optional',
-        wStep0Act: 'Start Pre-writing Prep',
-        wStep1Title: 'Premise & Positioning',
-        wStep1Target: '设定/00-立意与定位.md',
-        wStepBadgeDone: 'Approved',
-        wStepBadgeTodo: 'Pending',
-        wStepBadgeLock: 'Locked',
-        wStepBadgeReuse: 'Reusable',
-        wStep1Check: '设定/00-立意与定位.md (≥30 chars)',
-        wStep1Act: 'Draft premise (Outline Agent)',
-        wStep2Title: 'World, Master Outline & Cast',
-        wStep2Target: 'Master outline + World + Lead & key cast',
-        wStep2LockReason: 'Complete Step 1 first (设定/00-立意与定位.md ≥ 30 chars)',
-        wStep2CheckOutline: 'Master outline',
-        wStep2CheckWorld: 'Core worldbuilding',
-        wStep2CheckChars: 'Lead & key cast',
-        wStep2ActMain: 'Draft outline, world & cast',
-        wStep2ActSide: 'Add supporting cast profiles',
-        wStep3Title: 'Volume Outline & Plotlines',
-        wStep3Target: '设定/02-卷纲-*.md + 设定/情节线.md',
-        wStep3LockPre: 'Complete Step 2 first. Missing: ',
-        wStep3LockNeedStep1: 'Step 1 Premise, ',
-        wStep3CheckVol: 'Volume outline (02-卷纲-*.md)',
-        wStep3CheckPlot: 'Plotlines (设定/情节线.md)',
-        wStep3Act: 'Draft volume outline & plotlines',
-        wStep4Title: 'Rolling Chapter Outlines (5 chaps)',
-        wStep4Target: '设定/03-章纲-*.md',
-        wStep4LockPre: 'Complete Steps 1–3 first. Missing: ',
-        wStepLockFallback: 'previous steps',
-        wStep4Act: 'Draft next 5 chapter outlines',
-        wStep5Title: 'Chapter Drafting & 3-Way Review',
-        wStep5VolUnit: ' vols / ',
-        wStep5ChapUnit: ' chaps',
-        wStep5ActWrite: 'Write 1 chapter + 3-way review',
-        wStep5ActReview: '3-way review current chapter',
-        wStep5ActFinalize: 'Finalize & update recap',
         trashRootGroup: 'Vault root',
         trashDeletedAt: 'Deleted',
         trashNoOrigin: 'Original path unrecorded (will restore to vault root)',
@@ -1016,6 +968,19 @@ window.__ModuleLoader__.load({
         assistAbort: 'Stop generating',
         assistAborted: 'Stopped',
         assistAbortFailed: 'Stop failed: ',
+        /* Interruption notices (2026-12-13) */
+        assistInterruptedTitle: 'Turn interrupted',
+        assistInterruptedNoAnswer: 'The assistant gave no reply; this turn has ended.',
+        assistInterruptedContext: 'The conversation is too long for the model to accept.',
+        assistInterruptedUpstream: 'The model service rejected this request.',
+        assistInterruptedUnknown: 'The model service returned an error.',
+        assistInterruptedManual: 'You stopped this turn; the assistant did not finish.',
+        assistInterruptedSwitched: 'Switching sessions interrupted the previous turn.',
+        assistInterruptedNewSession: 'Starting a new session interrupted the previous turn.',
+        assistInterruptedArchived: 'Archiving the session interrupted the previous turn.',
+        assistInterruptedTimeout: 'Timed out waiting for a reply (3 minutes).',
+        assistInterruptedDetail: 'Details: ',
+        assistNoticeDismiss: 'Got it',
         assistApplyAppendTip: 'Append this reply to the end of the open document (Ctrl+Z to undo)',
         assistApplyNoDocTip: 'Open an editable file on the left first',
         assistCopyTip: 'Copy plain text to clipboard',
@@ -1154,11 +1119,21 @@ window.__ModuleLoader__.load({
         wsPickHint: 'Paste a folder path to use as the workbench area (shared by all four boards):',        // ── [Library three columns] ──
         vaultFootWords: 'chars',
         vaultFootPara: 'paragraphs',
+        vaultFootChap: 'chapters',
+        vaultFootReading: 'ch.',
+        vaultFootReadingOf: '/',
+        readOnlyNoSave: 'Read-only, no save needed',
+        chapPrev: 'Prev',
+        chapNext: 'Next',
+        chapLoading: 'Loading this chapter…',
+        chapAutoNext: 'End of chapter — use the button below or press →',
+        chapLast: 'This is the last chapter',
         // ── [Writing desk · layout placeholder] ──
         writeSearch: 'Search chapters, characters, settings…',
         writeLoading: 'Loading projects…',
         writeNoDir: 'No "写作" folder in this library yet',
-        writeNoDirSub: 'Create a project — it sets up 项目.md plus the 正文 / 人物 / 地点 / 情节线 folders',
+        writeNoDirSub: 'Create a project — it sets up the 正文 / 设定 / 人物 folders plus one "项目信息" file',
+        writeProjectInfo: 'Project info',
         writeNoProject: 'No projects yet',
         writeNewProject: 'New project',
         /* 项目删除（2026-11-18） */
@@ -1202,6 +1177,18 @@ window.__ModuleLoader__.load({
         writeSettingKindDeleted: 'Category moved to trash',
         writeDeleteSettingKindConfirm: 'Delete this setting category?',
         writeDeleteSettingKindSub: 'This page will be moved to trash and can be restored.',
+        /* Fixed setting group (folder, not a single file) */
+        writeAddSettingEntryTip: 'New entry in this group',
+        writeRenameSettingEntry: 'Rename entry',
+        writeRenameSettingEntryPrompt: 'Entry name',
+        writeSettingEntryDefault: 'Research',
+        writeSettingEntryDefaultIdea: 'Idea',
+        writeSettingEntryPlaceholder: 'Entry name',
+        writeSettingEntryAdded: 'Entry added to the group',
+        writeSettingEntryRenamed: 'Entry renamed',
+        writeSettingEntryDeleted: 'Entry moved to trash',
+        writeDeleteSettingEntryConfirm: 'Delete this entry?',
+        writeDeleteSettingEntrySub: 'This page will be moved to trash and can be restored.',
         writeCharacters: 'Characters',
         writeAddCharacterTip: 'New character',
         writeCharacterDefault: 'New character',
@@ -2157,13 +2144,36 @@ function useScrollMemo(bucket, selector, ready) {
      */
     function buildDocOutline(book, doc, mode) {
       if (book && Array.isArray(book.toc) && book.toc.length > 0) {
-        return book.toc.map((node, index) => ({
-          id: node.id,
-          title: node.title,
-          level: node.level || 1,
-          ordinal: index,
-          source: 'book',
-        }))
+        /* ⚠️ book.toc 是**树**（服务端 buildToc 按 level 折出来的），不是扁平表。
+           2026-12-13 修：原来直接 book.toc.map() 只拿到根节点 —— 也就是只有「卷」，
+           卷二层的「章」全在 children 里被丢掉，右栏看上去「只有卷没有章节」。
+           这里做深度优先拍平，level 原样带出去给面板做缩进。 */
+        const rows = []
+        /* 同一个 id 可能在目录里出现多次（azw3 常见：CHAPTER 01/02/03 都在同一个
+           spine 文件里，解析出来 id 完全一样）。第一个出现的算「主条目」，用来
+           做高亮 —— 否则读一章时三条会一起亮，看着像坏了；点任意一条仍然跳到
+           那一个章节，因为这个 id 对应的确实是同一章。 */
+        const seen = new Set()
+        const walk = (nodes) => {
+          if (!Array.isArray(nodes)) return
+          for (const node of nodes) {
+            if (!node) continue
+            const id = node.id
+            const primary = !seen.has(id)
+            seen.add(id)
+            rows.push({
+              id,
+              title: node.title,
+              level: node.level || 1,
+              ordinal: rows.length,
+              source: 'book',
+              primary,
+            })
+            if (Array.isArray(node.children) && node.children.length > 0) walk(node.children)
+          }
+        }
+        walk(book.toc)
+        return rows
       }
       if (!doc || typeof doc.text !== 'string') return []
 
@@ -2237,27 +2247,6 @@ function useScrollMemo(bucket, selector, ready) {
       return nodes
     }
 
-    function syncReadFolding(container) {
-      if (!container) return
-      const children = Array.from(container.children)
-      const foldStack = []
-      for (const el of children) {
-        const m = /^H([1-6])$/.exec(el.tagName || '')
-        if (m) {
-          const lv = Number(m[1])
-          while (foldStack.length > 0 && foldStack[foldStack.length - 1] >= lv) {
-            foldStack.pop()
-          }
-          if (foldStack.length > 0) el.setAttribute('data-fold-hidden', 'true')
-          else el.removeAttribute('data-fold-hidden')
-          if (el.getAttribute('data-folded') === 'true') foldStack.push(lv)
-        } else {
-          if (foldStack.length > 0) el.setAttribute('data-fold-hidden', 'true')
-          else el.removeAttribute('data-fold-hidden')
-        }
-      }
-    }
-
     function syncEditFolding(editor) {
       if (!editor) return
       const lines = Array.from(editor.querySelectorAll('.md-line'))
@@ -2285,36 +2274,11 @@ function useScrollMemo(bucket, selector, ready) {
       }
     }
 
-    function onReadHeadingClick(event) {
-      if (typeof window !== 'undefined' && typeof window.getSelection === 'function') {
-        const sel = window.getSelection()
-        if (sel && sel.toString() !== '') return
-      }
-      const target = event && event.target
-      const heading = target && typeof target.closest === 'function'
-        ? target.closest('.v-h, .md-read-h1, .md-read-h2, .md-read-h3, .md-read-h4, .md-read-h5, .md-read-h6')
-        : null
-      if (!heading) return
-      const container = heading.parentElement
-      if (!container) return
-      const next = heading.getAttribute('data-folded') !== 'true'
-      if (next) heading.setAttribute('data-folded', 'true')
-      else heading.removeAttribute('data-folded')
-      syncReadFolding(container)
-    }
-
+    /* 折叠只服务编辑器实时预览（2026-12-13 大王定案：只读阅读态不给折叠）。
+       阅读态容器 .vp-read / .cb-prose / .wbg-prose 只在 readOnly 文档时才渲染，
+       既然那里已经没有折叠入口，这里也只处理 .md-line。 */
     function toggleAllHeadings(docBox, foldAll) {
       if (!docBox) return
-      const readBox = docBox.querySelector('.vp-read, .cb-prose, .wbg-prose')
-      if (readBox) {
-        const headings = readBox.querySelectorAll('.v-h, .md-read-h1, .md-read-h2, .md-read-h3, .md-read-h4, .md-read-h5, .md-read-h6')
-        headings.forEach((el) => {
-          if (foldAll) el.setAttribute('data-folded', 'true')
-          else el.removeAttribute('data-folded')
-        })
-        syncReadFolding(readBox)
-        return
-      }
       const editBox = docBox.querySelector('.vp-editor-surface, .cb-editor-surface, .wbg-editor-surface')
       if (editBox) {
         const headings = editBox.querySelectorAll('.md-line[data-kind^="h"]')
@@ -4306,30 +4270,6 @@ function useScrollMemo(bucket, selector, ready) {
       const [rootDraft, setRootDraft] = useState('')
       const vaultConsoleOpen = embedded && props.consoleOpen === true
       const setVaultConsoleOpen = (v) => { if (typeof props.onSetConsoleOpen === 'function') props.onSetConsoleOpen(Boolean(v)) }
-      const vaultAssistRef = useRef(null)
-      const [vaultAssistStatus, setVaultAssistStatus] = useState({ sessionId: '', busy: false, running: false, pendingInfo: null })
-      const [vaultSubagents, setVaultSubagents] = useState({ lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] })
-      const refreshVaultSubagents = async (sid) => {
-        const id = typeof sid === 'string' ? sid : vaultAssistStatus.sessionId
-        if (!id) { setVaultSubagents({ lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] }); return }
-        try {
-          const res = await vaultApiGet('/studio-subagents?session=' + encodeURIComponent(id))
-          if (res && typeof res === 'object') setVaultSubagents(res)
-        } catch {}
-      }
-      useEffect(() => {
-        if (!vaultConsoleOpen) return undefined
-        void refreshVaultSubagents(vaultAssistStatus.sessionId)
-        if (!vaultAssistStatus.sessionId) return undefined
-        const timer = setInterval(() => { void refreshVaultSubagents(vaultAssistStatus.sessionId) }, vaultAssistStatus.busy ? 1500 : 5000)
-        return () => clearInterval(timer)
-      }, [vaultConsoleOpen, vaultAssistStatus.sessionId, vaultAssistStatus.busy])
-      const dispatchVault = (promptText) => {
-        if (!vaultAssistRef.current || typeof vaultAssistRef.current.fill !== 'function') { setMessage('素材助手尚未就绪'); return }
-        setVaultConsoleOpen(false)
-        vaultAssistRef.current.fill(promptText)
-        flashMessage('已填入素材助手输入框，修改或补充后即可发送')
-      }
       const [asideW, setAsideW] = useState(() => {
         try {
           const raw = Number(window.localStorage.getItem('dsh-notes:vaultAsideW'))
@@ -4489,6 +4429,20 @@ function useScrollMemo(bucket, selector, ready) {
       /** 大纲轨是否收起。跟 reader-settings 的 tocCollapsed 同步。
        *  初始 true = 与 reader-settings 的默认值一致，避免「先展开一帧再收起」的闪烁。 */
       const [outlineCollapsed, setOutlineCollapsed] = useState(true)
+
+      // ── [分章懒加载] 大书一次只渲染一章 ──────────────────────────────────
+      // 15MB 的 txt（《凡人修仙传》776 万字）如果整本一次渲染，就是 3.4 万个段落块
+      // 同时挂进 DOM，浏览器直接卡死。服务端对超过 PAGED_CHARS 的书只发目录，
+      // 正文走 /ebook-chapter 一章一章取 —— 这里存的就是这本「分章书」的整本元信息。
+      /** 当前章下标（0 起）；分章书才有意义。 */
+      const [chapterIndex, setChapterIndex] = useState(0)
+      /** 当前章的正文：{ id, title, level, index, total, chapters:[{blocks}] }；null = 还没取回来。 */
+      const [chapterBody, setChapterBody] = useState(null)
+      /** 取章中 / 取章失败。 */
+      const [chapterBusy, setChapterBusy] = useState(false)
+      const [chapterErr, setChapterErr] = useState('')
+      /** 各章的阅读位置记忆（滚到哪儿）：换回来时不用重新翻。 */
+      const chapterPosRef = useRef({})
 
       /** 文档工具条自绘下拉的互斥开关：'' = 全收起；否则是当前打开的那个（font / line / bg）。
        *  docBar 是常量 JSX（不是组件），不能在里面调 hook，所以展开状态必须提到这里。 */
@@ -4751,6 +4705,10 @@ function useScrollMemo(bucket, selector, ready) {
         setBook(null)
         setTocError('')
         setTocActive('')
+        setChapterIndex(0)
+        setChapterBody(null)
+        setChapterErr('')
+        chapterPosRef.current = {}
         if (!doc || !doc.path) return undefined
         const path = doc.path
         const lower = path.toLowerCase()
@@ -4775,8 +4733,74 @@ function useScrollMemo(bucket, selector, ready) {
          相关 state（docFindOpen / docFindQuery / docFindHits / docFindCursor / docFindInputRef）
          与查找条一并删除。 */
 
+      /* 分章书：按当前章下标去取正文。book.paged 为真时 chapters 只有章名，
+         正文必须一章一章拿 —— 这就是「不卡」的全部机制。 */
+      const pagedBook = book !== null && book.paged === true
+      useEffect(() => {
+        if (!pagedBook || !doc || !doc.path) return undefined
+        if (!Array.isArray(book.chapters) || book.chapters.length === 0) return undefined
+        const wanted = book.chapters[chapterIndex]
+        if (!wanted) return undefined
+        let alive = true
+        setChapterBusy(true)
+        setChapterErr('')
+        vaultApiGet(`/ebook-chapter?path=${encodeURIComponent(doc.path)}&id=${encodeURIComponent(wanted.id)}`)
+          .then((data) => {
+            if (!alive || !data) return
+            setChapterBody(data)
+            setTocActive(wanted.id)
+            setChapterBusy(false)
+          })
+          .catch((err) => {
+            if (!alive) return
+            setChapterErr((err && err.message) || '这一章取不到')
+            setChapterBusy(false)
+          })
+        return () => { alive = false }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [pagedBook, doc && doc.path, book, chapterIndex])
+
+      /** 换章：记住当前章的滚动位置，取新章，回到顶部。 */
+      const gotoChapter = (nextIndex, options) => {
+        if (!pagedBook || !Array.isArray(book.chapters)) return
+        const total = book.chapters.length
+        const clamped = Math.max(0, Math.min(total - 1, nextIndex))
+        if (clamped === chapterIndex) return
+        const container = readerRef.current ? readerRef.current.querySelector('.vp-read') : null
+        if (container) chapterPosRef.current[chapterIndex] = container.scrollTop
+        setChapterIndex(clamped)
+        setTocActive(book.chapters[clamped].id)
+        if (container) container.scrollTop = 0
+        if (options && options.focus === true && readerRef.current) {
+          const panel = readerRef.current.querySelector('.vp-read')
+          if (panel) panel.scrollTop = 0
+        }
+      }
+
+      /* 键盘翻章：← / → 上一章下一章（PageUp/PageDown 之外的顺手键）。
+         只在分章书 + 阅读态 + 焦点不在输入框时接管，绝不抢编辑器与查找框的按键。 */
+      useEffect(() => {
+        if (!pagedBook || mode !== 'read') return undefined
+        const onKey = (event) => {
+          if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+          const node = event.target
+          const tag = node && node.tagName ? String(node.tagName).toUpperCase() : ''
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || (node && node.isContentEditable)) return
+          if (event.key === 'ArrowLeft') { event.preventDefault(); gotoChapter(chapterIndex - 1) }
+          else if (event.key === 'ArrowRight') { event.preventDefault(); gotoChapter(chapterIndex + 1) }
+        }
+        document.addEventListener('keydown', onKey)
+        return () => document.removeEventListener('keydown', onKey)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [pagedBook, mode, chapterIndex, book])
+
       /** 点章节：滚到该章起始块（精确 DOM 定位，不靠文本猜）。 */
       const jumpToChapter = (chapterId) => {
+        // 分章书：目标章不在 DOM 里，只能换章
+        if (pagedBook && Array.isArray(book.chapters)) {
+          const at = book.chapters.findIndex((chapter) => chapter.id === chapterId)
+          if (at >= 0) { gotoChapter(at); return }
+        }
         const panel = readerRef.current
         if (!panel) return
         const container = panel.querySelector('.vp-read')
@@ -4992,9 +5016,12 @@ function useScrollMemo(bucket, selector, ready) {
             text: data.text,
             mtime: data.mtime,
             dirty: false,
-            // 电子书（mobi/azw3）由服务端解析后返回 readOnly，前端据此禁用编辑与保存。
-            // 它们是二进制格式，写回会把书写坏。
+            // 只读由「分区」决定（2026-12-13）：素材\电子书 下的 txt 也是只读，
+            // 服务端按目录判定后返回 readOnly，前端据此走阅读态、禁用编辑与保存。
             readOnly: data.readOnly === true,
+            // 分章书：正文不在 text 里，按章从 /ebook-chapter 取
+            paged: data.paged === true,
+            totalChars: typeof data.totalChars === 'number' ? data.totalChars : undefined,
           })
           setDraft(data.text)
           setSaveState('idle')
@@ -5156,9 +5183,17 @@ function useScrollMemo(bucket, selector, ready) {
       }
 
       const chapterNodes = useMemo(() => {
-        if (mode !== 'read' || !doc || !book || !Array.isArray(book.chapters) || book.chapters.length === 0) return null
+        if (mode !== 'read' || !doc || !book) return null
+        /* 分章书（book.paged）：整本正文不在前端，只有当前这一章。
+           本书目录由 book.chapters（只有章名）提供，正文由 chapterBody 提供。
+           一次只渲染一章 —— 这是长书不卡的关键。 */
+        const paged = book.paged === true
+        const source = paged
+          ? (chapterBody && Array.isArray(chapterBody.chapters) ? chapterBody.chapters : [])
+          : (Array.isArray(book.chapters) ? book.chapters : [])
+        if (source.length === 0) return null
         const out = []
-        for (const chapter of book.chapters) {
+        for (const chapter of source) {
           // ── 目录页：逐行渲染，能对上章节的行做成可点击 ──
           // 必须逐行拆开渲染：renderVaultMarkdown 会把连续非空行合并成一个 <p>，
           // 那样整页变成一大段纯文本，没法逐项点击。
@@ -5207,7 +5242,7 @@ function useScrollMemo(bucket, selector, ready) {
         }
         return out.length > 0 ? out : null
         // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [mode, doc, book, imageTick, selected])
+      }, [mode, doc, book, chapterBody, imageTick, selected])
 
       /** 阅读区最终渲染的内容：电子书用分章节点，其余用整篇 blocks。 */
       const readNodes = chapterNodes || blocks
@@ -6370,6 +6405,25 @@ function useScrollMemo(bucket, selector, ready) {
         },
         /* 左组：阅读排版四件套；右组：查找 / 复制 / 历史版本（2026-11-27 2B 极简底线分栏） */
         h('div', { className: 'vpb-grp' }, renderReaderControls()),
+        // ── [分章翻页] 只在分章书上出现：上一章 / 当前章 / 下一章 ──
+        pagedBook ? h('div', { className: 'vpb-grp vpb-chapnav' },
+          h('button', {
+            type: 'button',
+            className: 'vpb-pill vpb-chapbtn',
+            disabled: chapterBusy || chapterIndex <= 0,
+            title: t('chapPrev'),
+            onClick: () => gotoChapter(chapterIndex - 1),
+          }, '‹ ' + t('chapPrev')),
+          h('span', { className: 'vpb-chapnow', title: book.chapters[chapterIndex] ? book.chapters[chapterIndex].title : '' },
+            (chapterIndex + 1) + ' / ' + book.chapters.length),
+          h('button', {
+            type: 'button',
+            className: 'vpb-pill vpb-chapbtn',
+            disabled: chapterBusy || chapterIndex >= book.chapters.length - 1,
+            title: t('chapNext'),
+            onClick: () => gotoChapter(chapterIndex + 1),
+          }, t('chapNext') + ' ›'),
+        ) : null,
         h('span', { className: 'vpb-spacer' }),
         saveState === 'saving'
           ? h('span', { className: 'vpb-state', 'data-state': 'saving' }, t('vaultSaving'))
@@ -6379,23 +6433,26 @@ function useScrollMemo(bucket, selector, ready) {
         h(
           'div',
           { className: 'vpb-grp' },
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'vpb-pill vpb-ib vpb-ib-icon',
-              disabled: !doc,
-              'data-active': allFolded ? 'true' : 'false',
-              title: allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
-              'aria-label': allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
-              onClick: (event) => {
-                const next = !allFolded
-                toggleAllHeadings(event.currentTarget.closest('.vp-doc'), next)
-                setAllFolded(next)
+          /* 只读文档（电子书）不给折叠入口（2026-12-13 大王要求）：
+             阅读态没有折叠箭头、标题不可点，工具条也不该留一颗点不动的按钮。 */
+          doc !== null && doc.readOnly !== true
+            ? h(
+              'button',
+              {
+                type: 'button',
+                className: 'vpb-pill vpb-ib vpb-ib-icon',
+                'data-active': allFolded ? 'true' : 'false',
+                title: allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
+                'aria-label': allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
+                onClick: (event) => {
+                  const next = !allFolded
+                  toggleAllHeadings(event.currentTarget.closest('.vp-doc'), next)
+                  setAllFolded(next)
+                },
               },
-            },
-            h(BoardIcon, { name: allFolded ? 'chevronsUpDown' : 'chevronsDownUp', className: 'wb-ic' }),
-          ),
+              h(BoardIcon, { name: allFolded ? 'chevronsUpDown' : 'chevronsDownUp', className: 'wb-ic' }),
+            )
+            : null,
           h(
             'button',
             {
@@ -6715,8 +6772,31 @@ function useScrollMemo(bucket, selector, ready) {
                 null,
                 h(
                   'div',
-                  { className: 'vp-read', onClick: onReadHeadingClick },
+                  {
+                    className: 'vp-read',
+                  },
+                  pagedBook && chapterErr !== ''
+                    ? h('div', { className: 'vp-chapnote', 'data-state': 'error' }, chapterErr)
+                    : null,
+                  pagedBook && chapterBusy
+                    ? h('div', { className: 'vp-chapnote' }, t('chapLoading'))
+                    : null,
                   readNodes,
+                  // 章末：一个「下一章」大按钮 + 本书共几章，读到末尾不用回去找工具条
+                  pagedBook
+                    ? h('div', { className: 'vp-chapfoot' },
+                      h('span', { className: 'vp-chapfoot-hint' },
+                        chapterIndex >= book.chapters.length - 1 ? t('chapLast') : t('chapAutoNext')),
+                      chapterIndex < book.chapters.length - 1
+                        ? h('button', {
+                          type: 'button',
+                          className: 'vp-chapnext',
+                          disabled: chapterBusy,
+                          onClick: () => gotoChapter(chapterIndex + 1),
+                        }, t('chapNext') + ' ›')
+                        : null,
+                    )
+                    : null,
                 ),
               )
               : h(
@@ -6983,16 +7063,12 @@ function useScrollMemo(bucket, selector, ready) {
              * 顶部那个 ＋ 已删除（2026-11-26 大王要求：只保留五个固定分组行上的 ＋，
              * 否则「新建文件」的落点会因为「当前有没有选中」而变得猜不透）。
              */
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'vp-treehead-btn',
-                  onClick: allExpanded ? collapseAll : expandAll,
-                  title: allExpanded ? t('vaultCollapseAll') : t('vaultExpandAll'),
-                },
-                allExpanded ? t('vaultCollapseAll') : t('vaultExpandAll'),
-              ),
+              h('button', {
+                type: 'button',
+                className: 'vp-treehead-btn',
+                onClick: allExpanded ? collapseAll : expandAll,
+                title: allExpanded ? t('vaultCollapseAll') : t('vaultExpandAll'),
+              }, allExpanded ? t('vaultCollapseAll') : t('vaultExpandAll')),
               /*
                * 排序切换。原来这里只有一个「重置为名称排序」——只能回退，不能选。
                * 现在点开是三种方式 + 一条「清除手动排序」，两件事分开：
@@ -7179,18 +7255,10 @@ function useScrollMemo(bucket, selector, ready) {
               t,
               boardKey: 'vault',
               boardTitle: t('consoleTitleVault'),
-              flowTitle: t('vaultFlowTitle'),
-              emptyFlowHint: t('vaultEmptyFlowHint'),
               backLabel: t('vaultBackLabel'),
-              showProjects: false,
-              assistantStatus: vaultAssistStatus,
-              subagentData: vaultSubagents,
-              onRefreshSubagents: () => void refreshVaultSubagents(),
-              onDispatch: dispatchVault,
               onBackToEditor: () => setVaultConsoleOpen(false),
               onSwitchBoardConsole: props.onSwitchBoardConsole, onJumpToMaterialAssistant: props.onJumpToMaterialAssistant,
               flash: (msg) => setMessage(msg),
-              steps: [],
             })
             : null,
           h(
@@ -7232,15 +7300,23 @@ function useScrollMemo(bucket, selector, ready) {
               ? h(
                   'div',
                   { className: 'vp-docfoot' },
-                  h('span', null, h('b', null, String(doc.text ? doc.text.length : 0)), ' ' + t('vaultFootWords')),
-                  h('span', null, t('vaultFootPara') + ' ', h('b', null, String(doc.text ? doc.text.split(/\n\s*\n/).filter((part) => part.trim() !== '').length : 0))),
-                  h('span', null, t('copyMinutesPrefix'), h('b', null, String(Math.max(1, Math.round((doc.text ? doc.text.length : 0) / 320)))), t('copyMinutesUnit')),
+                  /* 分章书：正文不在 doc.text 里，字数用服务端给的 totalChars，
+                     否则这里会显示 0 字（整本就一个空串）。 */
+                  h('span', null, h('b', null, String(doc.paged === true && typeof doc.totalChars === 'number' ? doc.totalChars : (doc.text ? doc.text.length : 0))), ' ' + t('vaultFootWords')),
+                  doc.paged === true
+                    ? h('span', null, t('vaultFootChap') + ' ', h('b', null, String(Array.isArray(book && book.chapters) ? book.chapters.length : 0)))
+                    : h('span', null, t('vaultFootPara') + ' ', h('b', null, String(doc.text ? doc.text.split(/\n\s*\n/).filter((part) => part.trim() !== '').length : 0))),
+                  doc.paged === true
+                    ? h('span', null, t('vaultFootReading'), h('b', null, String(chapterIndex + 1)), t('vaultFootReadingOf'), ' / ', h('b', null, String(Array.isArray(book && book.chapters) ? book.chapters.length : 0)))
+                    : h('span', null, t('copyMinutesPrefix'), h('b', null, String(Math.max(1, Math.round((doc.text ? doc.text.length : 0) / 320)))), t('copyMinutesUnit')),
                   h('span', { className: 'dn-spacer' }),
-                  saveState === 'saving'
-                    ? h('span', { className: 'vp-savestate', 'data-state': 'saving' }, t('vaultSaving'))
-                    : saveState === 'error'
-                      ? h('span', { className: 'vp-savestate', 'data-state': 'error' }, t('vaultSaveFailed'))
-                      : h('span', { className: 'vp-savestate', 'data-state': 'saved' }, t('vaultSaved')),
+                  doc.readOnly === true
+                    ? h('span', { className: 'vp-savestate', 'data-state': 'saved' }, t('readOnlyNoSave'))
+                    : saveState === 'saving'
+                      ? h('span', { className: 'vp-savestate', 'data-state': 'saving' }, t('vaultSaving'))
+                      : saveState === 'error'
+                        ? h('span', { className: 'vp-savestate', 'data-state': 'error' }, t('vaultSaveFailed'))
+                        : h('span', { className: 'vp-savestate', 'data-state': 'saved' }, t('vaultSaved')),
                 )
               : null,
           ),
@@ -7290,10 +7366,15 @@ function useScrollMemo(bucket, selector, ready) {
                     outline.map((node, index) => h(
                       'button',
                       {
-                        key: node.id || ('toc-' + index),
+                        /* key 不能只用 node.id：电子书目录里同一个 id 会挂好几条
+                           （azw3 常见：一个 spine 文件里塞了 CHAPTER 01/02/03，
+                           解析出来 id 都是「书.mobi#9」）。重复 key 会让 React 报警
+                           并按错位复用 DOM，所以拼上序号。 */
+                        key: (node.id || 'toc') + '-' + index,
                         type: 'button',
                         className: 'vp-toc-item',
-                        'data-active': tocActive === node.id ? 'true' : 'false',
+                        // 只让「主条目」亮：同 id 的冗余项一起亮会看着像选错了行
+                        'data-active': tocActive === node.id && node.primary !== false ? 'true' : 'false',
                         'data-level': String(node.level || 1),
                         style: { paddingLeft: (9 + ((node.level || 1) - 1) * 11) + 'px' },
                         onClick: () => jumpToOutline(node),
@@ -7333,8 +7414,6 @@ function useScrollMemo(bucket, selector, ready) {
               t,
               ctx,
               root: typeof root === 'string' ? root : '',
-              actionRef: vaultAssistRef,
-              onStatusChange: setVaultAssistStatus,
               boardKey: 'vault',
               hideSkillPicker: true,
               titleKey: 'vaultAssistant',
@@ -9958,23 +10037,26 @@ function useScrollMemo(bucket, selector, ready) {
           h(
             'div',
             { className: 'vpb-grp' },
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'vpb-pill vpb-ib vpb-ib-icon',
-                disabled: !hasDoc,
-                'data-active': allFolded ? 'true' : 'false',
-                title: allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
-                'aria-label': allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
-                onClick: (event) => {
-                  const next = !allFolded
-                  toggleAllHeadings(event.currentTarget.closest('.cb-doc, .wbg-doc, .vp-doc'), next)
-                  setAllFolded(next)
+            /* 只读文档（电子书）不给折叠入口（2026-12-13 大王要求）：
+               只读时正文走 .cb-prose / .wbg-prose 阅读态，那里已无折叠能力。 */
+            hasDoc && props.readOnly !== true
+              ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'vpb-pill vpb-ib vpb-ib-icon',
+                  'data-active': allFolded ? 'true' : 'false',
+                  title: allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
+                  'aria-label': allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
+                  onClick: (event) => {
+                    const next = !allFolded
+                    toggleAllHeadings(event.currentTarget.closest('.cb-doc, .wbg-doc, .vp-doc'), next)
+                    setAllFolded(next)
+                  },
                 },
-              },
-              h(BoardIcon, { name: allFolded ? 'chevronsUpDown' : 'chevronsDownUp', className: 'wb-ic' }),
-            ),
+                h(BoardIcon, { name: allFolded ? 'chevronsUpDown' : 'chevronsDownUp', className: 'wb-ic' }),
+              )
+              : null,
             h(
               'button',
               {
@@ -10843,6 +10925,8 @@ function useScrollMemo(bucket, selector, ready) {
         /* 助手栏收起/展开箭头（2026-11-18 补：原来缺这两个 key，按钮渲染成空白）*/
         chevronRight: ['m9 6 6 6-6 6'],
         chevronLeft: ['m15 6-6 6 6 6'],
+        /* 中断提示用的感叹号三角（2026-12-13） */
+        alert: ['M12 4 2.5 20h19Z', 'M12 10v4', 'M12 17.5h.01'],
       }
 
       function CbIcon(props) {
@@ -11303,10 +11387,93 @@ function useScrollMemo(bucket, selector, ready) {
      *   activeId  当前高亮项（文案区=大纲 id，写作区=ch.file）
      *   onPick    点某项要干什么（文案区滚动、写作区打开那一章）
      */
+    /*
+     * 章节目录按层次折叠（2026-12-13 大王要求）。
+     *
+     * 之前那一版改错了地方（改的是三个左栏的目录树），已按大王要求整段撤回；
+     * 这次动的是右栏上半区这个章节目录本身。
+     *
+     * 规则：
+     *   · 全部展开也不超过 OUTLINE_ROW_LIMIT 行 → 默认全展开，不画箭头、不给按钮
+     *   · 超过 → 默认只披露第一层（卷 / 一级标题），下级收起；每行带箭头逐层披露，
+     *     标题行给一颗「全部展开 / 全部收起」按钮
+     *
+     * 状态按「行键」记，不按行号：行号是标题所在行，正文里插一行就全错位了。
+     * 行键 = id + 出现次序（电子书目录里同一个 id 会重复出现，必须区分）。
+     */
+    const OUTLINE_ROW_LIMIT = 15
+
+    /** 给扁平大纲每一行算唯一键。 */
+    function outlineRowKeys(items) {
+      const seen = {}
+      return items.map((item, index) => {
+        /*
+         * 键用「标题文本 + 层级 + 同名第几个」，不用 id：Markdown 大纲的 id 是
+         * 标题所在行号，正文里插一行就整体错位，用户刚展开的层会被重新收起。
+         */
+        const base = item.kind === 'vol'
+          ? 'vol:' + item.label
+          : (item.level || 1) + ':' + String(item.label === undefined ? item.title : item.label)
+        const n = seen[base] === undefined ? 0 : seen[base] + 1
+        seen[base] = n
+        return base + '#' + n
+      })
+    }
+
+    /** 这一行有没有下级（紧挨着的下一行层级更深）。 */
+    function outlineHasChild(items, index) {
+      const next = items[index + 1]
+      if (!next) return false
+      const cur = items[index]
+      if (cur.kind === 'vol') return next.kind !== 'vol'
+      if (next.kind === 'vol') return false
+      return (next.level || 1) > (cur.level || 1)
+    }
+
+    /** 每一行是否可见：任一上级被收起，这一行就藏起来。 */
+    function outlineVisibleRows(items, openOf) {
+      const visible = []
+      const stack = []
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i]
+        const level = item.kind === 'vol' ? 0 : (item.level || 1)
+        while (stack.length > 0 && stack[stack.length - 1].level >= level) stack.pop()
+        const hidden = stack.some((entry) => entry.hidden || !entry.open)
+        visible.push(!hidden)
+        if (outlineHasChild(items, i)) {
+          stack.push({ level, open: openOf(i), hidden })
+        }
+      }
+      return visible
+    }
+
     function BoardOutline(props) {
       const t = props.t
       const items = Array.isArray(props.items) ? props.items : []
       const count = items.filter((item) => item.kind !== 'vol').length
+      /*
+       * 折叠状态（行键 → 是否展开）。没记过的行按「收起」处理，
+       * 所以换文档、改正文都不会把用户已经展开的层又弹回去。
+       */
+      const [openState, setOpenState] = useState({})
+      const rowKeys = useMemo(() => outlineRowKeys(items), [items])
+      const parentKeys = useMemo(
+        () => items.map((_, i) => (outlineHasChild(items, i) ? rowKeys[i] : '')).filter((key) => key !== ''),
+        [items, rowKeys]
+      )
+      const crowded = items.length > OUTLINE_ROW_LIMIT && parentKeys.length > 0
+      const openOf = (index) => openState[rowKeys[index]] === true
+      const visibleRows = crowded ? outlineVisibleRows(items, openOf) : null
+      const allOpen = crowded && parentKeys.every((key) => openState[key] === true)
+      const toggleRow = (key) => setOpenState((prev) => ({ ...prev, [key]: prev[key] !== true }))
+      const toggleAll = () => {
+        const target = !allOpen
+        setOpenState((prev) => {
+          const next = { ...prev }
+          for (const key of parentKeys) next[key] = target
+          return next
+        })
+      }
       /*
        * 单段收起（2026-11-25 大王要求）：目录这一块可以自己往上收掉，
        * 只留标题行；助手那块不动、自动占满剩下的高度。
@@ -11330,6 +11497,16 @@ function useScrollMemo(bucket, selector, ready) {
           props.fold !== undefined && props.fold !== null ? props.fold : null,
           h('span', { className: 'cb-outline-k' }, t(props.titleKey)),
           count > 0 ? h('span', { className: 'cb-outline-n' }, String(count)) : null,
+          /* 超过 15 行才给「全部展开 / 全部收起」；短文档本来一眼看完，不占位置 */
+          crowded
+            ? h('button', {
+              type: 'button',
+              className: 'cb-fold cb-outline-all',
+              title: allOpen ? t('vaultCollapseAll') : t('vaultExpandAll'),
+              'aria-label': allOpen ? t('vaultCollapseAll') : t('vaultExpandAll'),
+              onClick: toggleAll,
+            }, allOpen ? t('vaultCollapseAll') : t('vaultExpandAll'))
+            : null,
           /* 单段收起按钮：靠行尾，和标题行内的另外一颗（侧边栏）分开 */
           h('button', {
             type: 'button',
@@ -11345,8 +11522,30 @@ function useScrollMemo(bucket, selector, ready) {
           : count === 0
           ? h('div', { className: 'cb-outline-empty' }, t(props.emptyKey))
           : h('div', { className: 'cb-outline-body' },
-            items.map((item, index) => item.kind === 'vol'
-              ? h('div', { key: 'v' + index, className: 'cb-outline-vol' }, item.label)
+            items.map((item, index) => {
+              if (visibleRows !== null && visibleRows[index] !== true) return null
+              const hasChild = crowded && outlineHasChild(items, index)
+              const rowOpen = openOf(index)
+              /* 箭头不能做成 button：外层已经是 button，嵌套非法。用 span + role */
+              const caret = hasChild
+                ? h('span', {
+                  className: 'cb-outline-caret',
+                  role: 'button',
+                  tabIndex: 0,
+                  title: rowOpen ? t('tocCollapse') : t('tocExpand'),
+                  'aria-label': rowOpen ? t('tocCollapse') : t('tocExpand'),
+                  'aria-expanded': rowOpen ? 'true' : 'false',
+                  onClick: (event) => { event.stopPropagation(); toggleRow(rowKeys[index]) },
+                  onKeyDown: (event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return
+                    event.preventDefault()
+                    event.stopPropagation()
+                    toggleRow(rowKeys[index])
+                  },
+                }, h(BoardIcon, { name: rowOpen ? 'chevronDown' : 'chevronRight', className: 'wb-ic-xs' }))
+                : null
+              return item.kind === 'vol'
+              ? h('div', { key: 'v' + index, className: 'cb-outline-vol' }, caret, item.label)
               : h('button', {
                 key: 'i' + index,
                 type: 'button',
@@ -11357,31 +11556,25 @@ function useScrollMemo(bucket, selector, ready) {
                 title: item.label,
                 onClick: () => props.onPick(item),
               },
+              caret,
               h('span', { className: 'cb-outline-t' }, item.label),
-              item.meta ? h('span', { className: 'cb-outline-m' }, item.meta) : null)),
-          ),
+              item.meta ? h('span', { className: 'cb-outline-m' }, item.meta) : null)
+            })),
       )
     }
 
     /**
      * 通用板块控制台（素材区 / 文案区 / 写作区共用）：
-     *   · 顶栏：创作控制台 | AGENT配置 | （写作区可选项目下拉） | 助手状态
-     *   · 总览：Agent 网络 + 创作流程（含切回编辑按钮） + 跨 Agent 协作事件
+     *   · 顶栏：创作控制台（可切三区） | 切换其他板块控制台 | Agent 配置 | 技能管理 | 恢复初始化 / 切回正文
      *   · AGENT配置：左栏 Agent 列表 + 右栏基础信息/预设提示词/挂载技能（含内容预览）/主控工具
+     *   · 技能管理：本区磁盘技能路由图 + 技能检查器/编辑/预览 + 从全局导入
      */
     function BoardConsole(props) {
       const t = typeof props.t === 'function' ? props.t : (k) => k
       const boardKey = props.boardKey || 'write'
       const boardTitle = props.boardTitle || '创作控制台'
       const backLabel = props.backLabel || '切回正文'
-      const showProjects = props.showProjects === true
-      const projects = Array.isArray(props.projects) ? props.projects : []
-      const activeProject = typeof props.activeProject === 'string' ? props.activeProject : ''
-      const projectLabel = props.projectLabel || ''
-      const steps = Array.isArray(props.steps) ? props.steps : []
-      const assistantStatus = props.assistantStatus || { sessionId: '', busy: false, running: false, pendingInfo: null }
-      const subagentData = props.subagentData || { lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] }
-      const [view, setView] = useState('overview')
+      const [view, setView] = useState('experts')
       const [switcherOpen, setSwitcherOpen] = useState(false)
       const switcherRef = useRef(null)
       useEffect(() => {
@@ -11394,8 +11587,6 @@ function useScrollMemo(bucket, selector, ready) {
         document.addEventListener('mousedown', onDown)
         return () => document.removeEventListener('mousedown', onDown)
       }, [switcherOpen])
-      const [eventFilter, setEventFilter] = useState('all')
-      const [eventsExpanded, setEventsExpanded] = useState(false)
       const [expertsData, setExpertsData] = useState({ experts: [], availableSkills: [], globalSkills: [], availableTools: [], restartPending: false })
       const [diskSkills, setDiskSkills] = useState([])
       const [diskSkillsLoading, setDiskSkillsLoading] = useState(false)
@@ -11490,20 +11681,7 @@ function useScrollMemo(bucket, selector, ready) {
       const [globalQuery, setGlobalQuery] = useState('')
       const [globalPreview, setGlobalPreview] = useState(null)
       const [globalBusy, setGlobalBusy] = useState(false)
-      const [mcpJsonOpen, setMcpJsonOpen] = useState(false)
-      const [mcpJsonText, setMcpJsonText] = useState('')
-      const [mcpBusy, setMcpBusy] = useState(false)
       const [resetBusy, setResetBusy] = useState(false)
-      const [mcpError, setMcpError] = useState('')
-      const [mcpLocalOpen, setMcpLocalOpen] = useState(false)
-      const [mcpLocalLoading, setMcpLocalLoading] = useState(false)
-      const [mcpLocalList, setMcpLocalList] = useState([])
-      const [mcpLocalSource, setMcpLocalSource] = useState('')
-      const netCanvasRef = useRef(null)
-      const leadNodeRef = useRef(null)
-      const subNodeRefs = useRef({})
-      const prevNetLinesJsonRef = useRef('')
-      const [netLines, setNetLines] = useState([])
 
       const loadExperts = async (preferId) => {
         try {
@@ -11537,61 +11715,6 @@ function useScrollMemo(bucket, selector, ready) {
         void loadExperts()
       }, [boardKey])
 
-      const leadExpert = (expertsData.experts || []).find((e) => e && e.kind === 'lead')
-      const subExperts = (expertsData.experts || []).filter((e) => e && e.kind !== 'lead')
-      const liveByName = Object.fromEntries((subagentData.agents || []).map((a) => [a.name, a]))
-      const matchedLiveNames = new Set()
-      const roster = subExperts.map((e) => {
-        const live = liveByName[e.id] || liveByName[e.name]
-        if (live) matchedLiveNames.add(live.name)
-        return {
-          id: e.id, label: e.name, role: e.role || e.id, status: live ? live.status : 'unstarted',
-          created: Boolean(live), communicating: Boolean(live && live.communicating), commKind: live ? (live.commKind || '') : '',
-          reportedInActiveTurn: Boolean(live && live.reportedInActiveTurn), lastSummary: live ? (live.lastSummary || '') : '',
-        }
-      })
-      for (const live of (subagentData.agents || [])) {
-        if (!live || !live.name || matchedLiveNames.has(live.name)) continue
-        roster.push({
-          id: live.name, label: live.name, role: '会话动态拉起的子智能体', status: live.status || 'done',
-          created: true, communicating: Boolean(live.communicating), commKind: live.commKind || '',
-          reportedInActiveTurn: Boolean(live.reportedInActiveTurn), lastSummary: live.lastSummary || '',
-        })
-      }
-      const leadCreated = Boolean(assistantStatus.sessionId)
-      const leadRunning = Boolean(assistantStatus.busy || assistantStatus.running || (subagentData.lead && subagentData.lead.active))
-      const leadActivated = Boolean(leadRunning || assistantStatus.activated || (subagentData.lead && subagentData.lead.activated))
-      const runningCount = (leadRunning ? 1 : 0) + roster.filter((r) => r.status === 'running').length
-      const activeCount = (leadActivated ? 1 : 0) + roster.filter((r) => r.status !== 'unstarted').length
-      const commTargets = roster.filter((r) => r.communicating || r.reportedInActiveTurn)
-      const statusTextOf = (ag) => ag.status === 'running' ? '运行中' : ag.reportedInActiveTurn ? '刚回报' : (ag.status === 'done' || ag.status === 'idle') ? '已创建 · 空闲' : '未创建'
-      const leadStatusText = !leadCreated ? '未创建' : leadRunning ? (assistantStatus.pendingInfo && assistantStatus.pendingInfo.toolName ? '调用 ' + assistantStatus.pendingInfo.toolName : '运行中') : leadActivated ? '已激活' : '未激活'
-      const netSig = view + '|' + (leadCreated ? 1 : 0) + '|' + (leadActivated ? 1 : 0) + '|' + (leadRunning ? 1 : 0) + '|' + roster.map((r) => r.id + ':' + r.status + ':' + (r.communicating ? 1 : 0) + ':' + (r.reportedInActiveTurn ? 1 : 0)).join(',')
-      useLayoutEffect(() => {
-        if (view !== 'overview') { if (prevNetLinesJsonRef.current !== '[]') { prevNetLinesJsonRef.current = '[]'; setNetLines([]) } return undefined }
-        const measure = () => {
-          const canvas = netCanvasRef.current; const leadEl = leadNodeRef.current
-          if (!canvas || !leadEl || typeof canvas.getBoundingClientRect !== 'function') return
-          const cRect = canvas.getBoundingClientRect(); const lRect = leadEl.getBoundingClientRect()
-          if (cRect.width === 0 || lRect.width === 0) return
-          const x1 = lRect.left - cRect.left + lRect.width / 2; const y1 = lRect.bottom - cRect.top
-          const next = []
-          for (const ag of roster) {
-            const subEl = subNodeRefs.current[ag.id]
-            if (!subEl || typeof subEl.getBoundingClientRect !== 'function') continue
-            const sRect = subEl.getBoundingClientRect(); if (sRect.width === 0) continue
-            const x2 = sRect.left - cRect.left + sRect.width / 2; const y2 = sRect.top - cRect.top; const midY = y1 + (y2 - y1) * 0.5
-            const d = 'M ' + Math.round(x1) + ' ' + Math.round(y1) + ' C ' + Math.round(x1) + ' ' + Math.round(midY) + ', ' + Math.round(x2) + ' ' + Math.round(midY) + ', ' + Math.round(x2) + ' ' + Math.round(y2)
-            next.push({ id: ag.id, d, x1: Math.round(x1), y1: Math.round(y1), x2: Math.round(x2), y2: Math.round(y2), mx: Math.round((x1 + x2) / 2), my: Math.round(midY), active: ag.communicating === true || ag.reportedInActiveTurn === true, commKind: ag.commKind || (ag.reportedInActiveTurn ? 'report' : ''), created: ag.status !== 'unstarted' })
-          }
-          const json = JSON.stringify(next)
-          if (json !== prevNetLinesJsonRef.current) { prevNetLinesJsonRef.current = json; setNetLines(next) }
-        }
-        measure()
-        let ro; if (typeof ResizeObserver === 'function' && netCanvasRef.current) { ro = new ResizeObserver(measure); ro.observe(netCanvasRef.current) }
-        window.addEventListener('resize', measure)
-        return () => { if (ro) ro.disconnect(); window.removeEventListener('resize', measure) }
-      }, [netSig])
       const skillGraph = useMemo(() => {
         const list = Array.isArray(diskSkills) ? diskSkills : []
         const byName = new Map(list.map((sk) => [sk.name, sk]))
@@ -11629,9 +11752,9 @@ function useScrollMemo(bucket, selector, ready) {
         if (tier2.length > 0) tiers.push({ key: 'sub2', title: t('skillTierRefFallback'), items: tier2 })
         return { routers, routerColorMap, edges, tiers }
       }, [diskSkills])
-      const skillNetSig = view + '|' + skillGraph.edges.map((e) => e.key).join(',') + '|' + (diskPreview ? diskPreview.relDir : '')
+      const skillNetSig = skillGraph.edges.map((e) => e.key).join(',') + '|' + (diskPreview ? diskPreview.relDir : '')
       useLayoutEffect(() => {
-        if (view !== 'skills' || skillGraph.edges.length === 0) {
+        if (skillGraph.edges.length === 0) {
           if (prevSkillLinesJsonRef.current !== '[]') { prevSkillLinesJsonRef.current = '[]'; setSkillLines([]) }
           return undefined
         }
@@ -11709,8 +11832,6 @@ function useScrollMemo(bucket, selector, ready) {
         window.addEventListener('resize', measure)
         return () => { if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId); if (ro) ro.disconnect(); window.removeEventListener('resize', measure) }
       }, [skillNetSig])
-      const allEvents = Array.isArray(subagentData.events) ? subagentData.events : []
-      const filteredEvents = eventFilter === 'all' ? allEvents : allEvents.filter((ev) => ev.kind === eventFilter)
 
       const renderExpertsPanel = () => {
         const list = expertsData.experts || []
@@ -11724,64 +11845,19 @@ function useScrollMemo(bucket, selector, ready) {
           isNew: false,
         } : null)
 
-        const selectExpert = (exp) => {
-          setActiveExpertId(exp.id)
-          setPreviewSkill(null)
-          setExpertDraft({
-            ...exp,
-            skills: Array.isArray(exp.skills) ? [...exp.skills] : [],
-            tools: Array.isArray(exp.tools) ? [...exp.tools] : [],
-            isNew: false,
-          })
-        }
-        const startNewExpert = () => {
-          const newId = 'agent-' + boardKey + '-' + String(Date.now()).slice(-4)
-          setActiveExpertId(newId)
-          setPreviewSkill(null)
-          setExpertDraft({
-            id: newId,
-            name: '新建 Agent',
-            kind: 'subagent',
-            builtin: false,
-            role: '自定义专业子智能体',
-            persona: '你是「新建 Agent」（' + newId + '），由当前板块主控派发唤醒，只向主控汇报、不直接写盘。\n请在这里写明你的角色定位、思考原则与回报格式。',
-            skills: [],
-            tools: [],
-            isNew: true,
-          })
-        }
-        const DISPATCH_SKILL_SET = new Set(['subagent-dispatch', 'write-pipeline'])
-        const REQUIRED_DISPATCH_TOOLS = ['tool-subagent', 'tool-subagent-control']
-        const hasAllDispatchTools = (tools) => {
-          const list = Array.isArray(tools) ? tools : []
-          return REQUIRED_DISPATCH_TOOLS.every((id) => list.includes(id))
-        }
         const toggleSkill = async (skillName) => {
           if (!cur) return
           const has = (cur.skills || []).includes(skillName)
           const coreList = Array.isArray(cur.coreSkills) ? cur.coreSkills : []
           if (has && coreList.includes(skillName)) {
-            const warnText = cur.kind === 'lead'
-              ? '「' + skillName + '」' + t('confirmUnbindCoreLead')
-              : '「' + skillName + '」' + t('confirmUnbindCoreSub')
+            const warnText = '「' + skillName + '」' + t('confirmUnbindCoreLead')
             const ok = await confirmDialog(warnText, { danger: true, confirmLabel: t('confirmUnbindCoreOk'), cancelLabel: t('confirmUnbindCoreKeep') })
             if (!ok) return
-          }
-          let nextTools = Array.isArray(cur.tools) ? [...cur.tools] : []
-          if (!has && cur.kind === 'lead' && DISPATCH_SKILL_SET.has(skillName) && !hasAllDispatchTools(nextTools)) {
-            const syncOk = await confirmDialog(
-              '「' + skillName + '」依赖「子智能体派发 (subagent)」和「子智能体控制 (send_message / wait)」工具。\n是否同步勾选这两个工具？（保存后需重启 DSH 生效）',
-              { confirmLabel: '同步勾选', cancelLabel: '暂不启用' },
-            )
-            if (!syncOk) return
-            for (const tid of REQUIRED_DISPATCH_TOOLS) {
-              if (!nextTools.includes(tid)) nextTools.push(tid)
-            }
           }
           const nextSkills = has
             ? cur.skills.filter((s) => s !== skillName)
             : [...(cur.skills || []), skillName]
-          setExpertDraft({ ...cur, skills: nextSkills, tools: nextTools })
+          setExpertDraft({ ...cur, skills: nextSkills })
         }
         const doImportGlobal = async (gs) => {
           if (!gs || globalBusy) return
@@ -11794,7 +11870,7 @@ function useScrollMemo(bucket, selector, ready) {
                 availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
                 globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
                 availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
-              defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
+                defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
                 restartPending: res.restartPending === true,
               })
             }
@@ -11802,7 +11878,7 @@ function useScrollMemo(bucket, selector, ready) {
               setExpertDraft({ ...cur, skills: [...(cur.skills || []), gs.name] })
             }
             void loadDiskSkills()
-            if (typeof props.flash === 'function') props.flash('已复制到本区「通用技能」并勾选「' + gs.name + '」，点击「保存配置」生效')
+            if (typeof props.flash === 'function') props.flash('已复制到本区「扩展技能」并勾选「' + gs.name + '」，点击「保存配置」生效')
           } catch (err) {
             if (typeof props.flash === 'function') props.flash('导入失败：' + messageOf(err))
           } finally {
@@ -11822,7 +11898,7 @@ function useScrollMemo(bucket, selector, ready) {
                 availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
                 globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
                 availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
-              defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
+                defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
                 restartPending: res.restartPending === true,
               })
             }
@@ -11844,17 +11920,7 @@ function useScrollMemo(bucket, selector, ready) {
           const nextTools = has
             ? cur.tools.filter((tId) => tId !== toolId)
             : [...(cur.tools || []), toolId]
-          let nextSkills = Array.isArray(cur.skills) ? [...cur.skills] : []
-          if (has && REQUIRED_DISPATCH_TOOLS.includes(toolId)) {
-            const removed = nextSkills.filter((s) => DISPATCH_SKILL_SET.has(s))
-            if (removed.length > 0) {
-              nextSkills = nextSkills.filter((s) => !DISPATCH_SKILL_SET.has(s))
-              if (typeof props.flash === 'function') {
-                props.flash('已停用派发相关工具，同步取消依赖技能：' + removed.join('、'))
-              }
-            }
-          }
-          setExpertDraft({ ...cur, tools: nextTools, skills: nextSkills })
+          setExpertDraft({ ...cur, tools: nextTools })
         }
         const doSaveExpert = async () => {
           if (!cur || expertSaving) return
@@ -11863,11 +11929,8 @@ function useScrollMemo(bucket, selector, ready) {
             : null
           const prevTools = Array.isArray(savedBefore && savedBefore.tools) ? savedBefore.tools : []
           const nextTools = Array.isArray(cur.tools) ? cur.tools : []
-          const toolsChanged = cur.kind === 'lead' && (
-            prevTools.length !== nextTools.length ||
-            prevTools.some((t, i) => t !== nextTools[i])
-          )
-          const personaChanged = cur.kind === 'lead' && String(cur.persona || '') !== String((savedBefore && savedBefore.persona) || '')
+          const toolsChanged = prevTools.length !== nextTools.length || prevTools.some((t, i) => t !== nextTools[i])
+          const personaChanged = String(cur.persona || '') !== String((savedBefore && savedBefore.persona) || '')
           const needRestartNotice = toolsChanged || personaChanged
           setExpertSaving(true)
           try {
@@ -11878,7 +11941,7 @@ function useScrollMemo(bucket, selector, ready) {
               role: cur.role,
               persona: cur.persona || '',
               skills: cur.skills || [],
-              tools: cur.kind === 'lead' ? (cur.tools || []) : undefined,
+              tools: cur.tools || [],
             })
             if (res && Array.isArray(res.experts)) {
               setExpertsData({
@@ -11886,7 +11949,7 @@ function useScrollMemo(bucket, selector, ready) {
                 availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
                 globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
                 availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
-              defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
+                defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
                 restartPending: res.restartPending === true,
               })
               const saved = res.expert || res.experts.find((e) => e.id === cur.id)
@@ -11901,13 +11964,9 @@ function useScrollMemo(bucket, selector, ready) {
               }
             }
             if (typeof props.flash === 'function') {
-              if (cur.kind === 'lead') {
-                props.flash(needRestartNotice
-                  ? '主控预设已保存（人设或工具改动需重启 DSH 生效）'
-                  : '主控技能已保存，下一轮对话立即生效')
-              } else {
-                props.flash('Agent 配置已保存，下一轮派发立即生效')
-              }
+              props.flash(needRestartNotice
+                ? '助手预设已保存（人设或工具改动需重启 DSH 生效）'
+                : '助手技能已保存，下一轮对话立即生效')
             }
           } catch (err) {
             if (typeof props.flash === 'function') props.flash('保存失败：' + messageOf(err))
@@ -11915,40 +11974,7 @@ function useScrollMemo(bucket, selector, ready) {
             setExpertSaving(false)
           }
         }
-        const doDeleteExpert = async () => {
-          if (!cur || cur.builtin || expertSaving) return
-          const ok = await confirmDialog('确定删除自定义 Agent「' + cur.name + '」？')
-          if (!ok) return
-          setExpertSaving(true)
-          try {
-            const res = await vaultApiPost('/studio-experts-delete', { board: boardKey, id: cur.id })
-            if (res && Array.isArray(res.experts)) {
-              setExpertsData({
-                experts: res.experts,
-                availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
-                globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
-                availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
-              defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
-                restartPending: res.restartPending === true,
-              })
-              const first = res.experts[0] || null
-              setActiveExpertId(first ? first.id : '')
-              setExpertDraft(first ? {
-                ...first,
-                skills: Array.isArray(first.skills) ? [...first.skills] : [],
-                tools: Array.isArray(first.tools) ? [...first.tools] : [],
-                isNew: false,
-              } : null)
-            }
-            if (typeof props.flash === 'function') props.flash('已删除自定义 Agent')
-          } catch (err) {
-            if (typeof props.flash === 'function') props.flash('删除失败：' + messageOf(err))
-          } finally {
-            setExpertSaving(false)
-          }
-        }
 
-        const isLeadCur = !cur || cur.kind === 'lead'
         const curCoreSet = new Set(cur && Array.isArray(cur.coreSkills) ? cur.coreSkills : [])
         const leadSkills = avail.filter((sk) => sk && sk.scope === 'lead').slice().sort((a, b) => {
           const ac = curCoreSet.has(a.name) ? 0 : 1
@@ -11960,74 +11986,24 @@ function useScrollMemo(bucket, selector, ready) {
           const bc = curCoreSet.has(b.name) ? 0 : 1
           return ac - bc
         })
-        const skillGroups = []
-        if (isLeadCur) {
-          skillGroups.push(['主控技能（仅主控可用）', leadSkills, 'lead'])
-          skillGroups.push(['通用技能（主控与子智能体共用）', sharedSkills, 'shared'])
-        } else {
-          skillGroups.push(['通用技能（核心优先）', sharedSkills, 'shared'])
-        }
-        /* 统计本板块内哪些技能同时挂载在多个 Agent 上 */
-        const sharedOwnersOf = (skillName) => {
-          const owners = []
-          for (const exp of list) {
-            if (!exp || (cur && exp.id === cur.id)) continue
-            if (Array.isArray(exp.skills) && exp.skills.includes(skillName)) owners.push(exp.name || exp.id)
-          }
-          return owners
-        }
-        const curSharedAlerts = cur
-          ? (cur.skills || []).map((sn) => ({ name: sn, owners: sharedOwnersOf(sn) })).filter((x) => x.owners.length > 0)
-          : []
+        const skillGroups = [
+          ['主控技能（本板块专属）', leadSkills, 'lead'],
+          ['扩展技能（可按需挂载）', sharedSkills, 'shared'],
+        ]
 
         return h('div', { className: 'wbg-exp-wrap' },
-          h('aside', { className: 'wbg-exp-list' },
-            h('div', { className: 'wbg-exp-list-h' },
-              h('span', null, 'AGENT 列表'),
-              h('button', { type: 'button', className: 'wbg-crefresh', onClick: startNewExpert }, '+ 新建 Agent'),
-            ),
-            h('div', { className: 'wbg-exp-items' },
-              list.map((exp) => h('button', {
-                key: exp.id,
-                type: 'button',
-                className: 'wbg-exp-item',
-                'data-active': cur && cur.id === exp.id ? 'true' : 'false',
-                onClick: () => selectExpert(exp),
-              },
-                h('div', { className: 'wbg-exp-item-top' },
-                  h('strong', null, exp.name),
-                  h('span', { className: exp.kind === 'lead' ? 'wbg-exp-kind is-lead' : 'wbg-exp-kind' }, exp.kind === 'lead' ? '主控预设' : (exp.builtin ? '子智能体' : '自定义')),
-                ),
-                h('div', { className: 'wbg-exp-item-role' }, exp.role || exp.id),
-              )),
-            ),
-          ),
           h('section', { className: 'wbg-exp-detail' },
             !cur
-              ? h('div', { className: 'wbg-console-empty' }, '请从左侧选择一个 Agent 进行配置')
+              ? h('div', { className: 'wbg-console-empty' }, '正在加载助手预设配置…')
               : h(Fragment, null,
                 h('div', { className: 'wbg-exp-sec', 'data-sec': 'info' },
                   h('div', { className: 'wbg-exp-sec-h' },
                     h('span', { className: 'wbg-exp-sec-title' }, '基础信息'),
-                    (cur.isNew || cur.kind === 'subagent') && typeof props.onJumpToMaterialAssistant === 'function'
-                      ? h('button', {
-                        type: 'button',
-                        className: 'wbg-import-btn',
-                        title: '直接跳转到素材助手，调用 doclib-agent-builder 帮你定制提示词与配套技能',
-                        onClick: () => {
-                          const boardTitle = boardKey === 'copy' ? '文案台' : boardKey === 'vault' ? '素材' : '写作台'
-                          const hint = cur.isNew
-                            ? '请加载 doclib-agent-builder，帮我在「' + boardTitle + '」板块新建一个自定义子智能体（顺便如有需要可联动 doclib-skill-builder 建配套技能）。需求如下：'
-                            : '请加载 doclib-agent-builder，帮我优化或定制「' + boardTitle + '」板块的子智能体「' + (cur.name || cur.id) + '」（id: ' + cur.id + '）。需求如下：'
-                          props.onJumpToMaterialAssistant(hint)
-                        },
-                      }, '去素材助手定制')
-                      : null,
                   ),
                   h('div', { className: 'wbg-exp-sec-body' },
                     h('div', { className: 'wbg-exp-form-row' },
                       h('label', { className: 'wbg-exp-field' },
-                        h('span', null, 'Agent 名称'),
+                        h('span', null, '助手名称'),
                         h('input', {
                           type: 'text',
                           className: 'wbg-exp-input', spellCheck: false,
@@ -12036,15 +12012,8 @@ function useScrollMemo(bucket, selector, ready) {
                         }),
                       ),
                       h('label', { className: 'wbg-exp-field' },
-                        h('span', null, cur.isNew ? 'Agent ID（英文标识）' : 'Agent ID'),
-                        cur.isNew
-                          ? h('input', {
-                            type: 'text',
-                            className: 'wbg-exp-input', spellCheck: false,
-                            value: cur.id || '',
-                            onChange: (e) => setExpertDraft({ ...cur, id: e.target.value }),
-                          })
-                          : h('code', { className: 'wbg-exp-path' }, cur.id || ''),
+                        h('span', null, '预设 ID'),
+                        h('code', { className: 'wbg-exp-path' }, cur.id || ''),
                       ),
                     ),
                     h('label', { className: 'wbg-exp-field' },
@@ -12061,8 +12030,8 @@ function useScrollMemo(bucket, selector, ready) {
                 ),
                 h('div', { className: 'wbg-exp-sec', 'data-sec': 'persona' },
                   h('div', { className: 'wbg-exp-sec-h' },
-                    h('span', { className: 'wbg-exp-sec-title' }, cur.kind === 'lead' ? '预设提示词（主控 persona.prefix）' : '预设提示词（主控派发时注入）'),
-                    h('span', { className: 'wbg-exp-muted' }, cur.kind === 'lead' ? '写回 cordis.patch.yml' : '与技能分离，保存后下轮派发立即生效'),
+                    h('span', { className: 'wbg-exp-sec-title' }, '预设提示词（persona.prefix）'),
+                    h('span', { className: 'wbg-exp-muted' }, '写回 cordis.patch.yml · 修改后需重启 DSH 生效'),
                   ),
                   h('div', { className: 'wbg-exp-sec-body' },
                     h('textarea', {
@@ -12074,273 +12043,34 @@ function useScrollMemo(bucket, selector, ready) {
                     }),
                   ),
                 ),
-                cur.kind === 'lead'
-                  ? (() => {
-                    const fallbackDefaults = boardKey === 'copy'
-                      ? ['doclib-tools', 'tool-web', 'tool-session-query']
-                      : boardKey === 'vault'
-                        ? availTools.map((x) => x.id)
-                        : ['doclib-tools', 'tool-subagent', 'tool-subagent-control', 'tool-goal', 'tool-web', 'tool-session-query']
-                    const defaultToolIds = Array.isArray(expertsData.defaultTools) && expertsData.defaultTools.length > 0 ? expertsData.defaultTools : fallbackDefaults
-                    const restoreDefaultTools = () => {
-                      if (!cur) return
-                      const curSet = new Set(Array.isArray(cur.tools) ? cur.tools : [])
-                      const same = curSet.size === defaultToolIds.length && defaultToolIds.every((id) => curSet.has(id))
-                      if (same) {
-                        if (typeof props.flash === 'function') props.flash('当前已是本区默认工具配置')
-                        return
-                      }
-                      const nextTools = [...defaultToolIds]
-                      const hasAllDisp = REQUIRED_DISPATCH_TOOLS.every((id) => nextTools.includes(id))
-                      let nextSkills = Array.isArray(cur.skills) ? [...cur.skills] : []
-                      let removed = []
-                      if (!hasAllDisp) {
-                        removed = nextSkills.filter((s) => DISPATCH_SKILL_SET.has(s))
-                        nextSkills = nextSkills.filter((s) => !DISPATCH_SKILL_SET.has(s))
-                      }
-                      setExpertDraft({ ...cur, tools: nextTools, skills: nextSkills })
-                      if (typeof props.flash === 'function') {
-                        props.flash(
-                          '已恢复本区默认工具勾选（点击「保存配置」后生效）'
-                          + (removed.length > 0 ? '，已同步取消依赖技能：' + removed.join('、') : '')
-                        )
-                      }
-                    }
-                    const mcpList = Array.isArray(cur.mcpServers) ? cur.mcpServers : []
-                    const activeMcpSet = new Set(Array.isArray(cur.activeMcpIds) ? cur.activeMcpIds : [])
-
-                    const applyMcpResponse = (res) => {
-                      if (!res || !Array.isArray(res.experts)) return
-                      setExpertsData({
-                        experts: res.experts,
-                        availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
-                        globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
-                        availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
-                        defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
-                        restartPending: res.restartPending === true,
-                      })
-                      const leadRow = res.experts.find((e) => e && e.id === 'lead')
-                      if (leadRow) {
-                        setExpertDraft((prev) => ({
-                          ...(prev || leadRow),
-                          mcpServers: Array.isArray(leadRow.mcpServers) ? leadRow.mcpServers : [],
-                          activeMcpIds: Array.isArray(leadRow.activeMcpIds) ? leadRow.activeMcpIds : [],
-                        }))
-                      }
-                    }
-
-                    const openLocalMcpModal = async () => {
-                      setMcpError('')
-                      setMcpLocalOpen(true)
-                      setMcpLocalLoading(true)
-                      try {
-                        const res = await vaultApiGet('/studio-mcp-local')
-                        setMcpLocalList(Array.isArray(res && res.servers) ? res.servers : [])
-                        setMcpLocalSource(res && typeof res.sourcePath === 'string' ? res.sourcePath : '')
-                      } catch (err) {
-                        setMcpLocalList([])
-                        setMcpError(messageOf(err))
-                      } finally {
-                        setMcpLocalLoading(false)
-                      }
-                    }
-
-                    const handleImportLocalMcp = async (srv) => {
-                      if (mcpBusy) return
-                      setMcpBusy(true)
-                      setMcpError('')
-                      try {
-                        const res = await vaultApiPost('/studio-mcp-save', { board: boardKey, server: { ...srv, source: 'local' } })
-                        applyMcpResponse(res)
-                        if (typeof props.flash === 'function') props.flash('已将本机 MCP「' + srv.serverName + '」挂载到当前助手（重启 DSH 生效）')
-                      } catch (err) {
-                        setMcpError(messageOf(err))
-                      } finally {
-                        setMcpBusy(false)
-                      }
-                    }
-
-                    const handleSaveJsonMcp = async () => {
-                      if (mcpBusy) return
-                      setMcpBusy(true)
-                      setMcpError('')
-                      try {
-                        const res = await vaultApiPost('/studio-mcp-save', { board: boardKey, json: mcpJsonText })
-                        applyMcpResponse(res)
-                        setMcpJsonOpen(false)
-                        setMcpJsonText('')
-                        if (typeof props.flash === 'function') props.flash('已添加 ' + (res.added || 1) + ' 个 MCP 到当前助手（重启 DSH 生效）')
-                      } catch (err) {
-                        setMcpError(messageOf(err))
-                      } finally {
-                        setMcpBusy(false)
-                      }
-                    }
-
-                    const handleToggleMcp = async (m) => {
-                      if (mcpBusy) return
-                      setMcpBusy(true)
-                      try {
-                        const res = await vaultApiPost('/studio-mcp-toggle', { board: boardKey, id: m.id, enabled: m.enabled === false })
-                        applyMcpResponse(res)
-                      } catch (err) {
-                        if (typeof props.flash === 'function') props.flash('切换 MCP 失败：' + messageOf(err))
-                      } finally {
-                        setMcpBusy(false)
-                      }
-                    }
-
-                    const handleDeleteMcp = async (m) => {
-                      if (mcpBusy) return
-                      setMcpBusy(true)
-                      try {
-                        const res = await vaultApiPost('/studio-mcp-delete', { board: boardKey, id: m.id })
-                        applyMcpResponse(res)
-                        if (typeof props.flash === 'function') props.flash('已移出 MCP「' + m.serverName + '」（重启 DSH 生效）')
-                      } catch (err) {
-                        if (typeof props.flash === 'function') props.flash('删除 MCP 失败：' + messageOf(err))
-                      } finally {
-                        setMcpBusy(false)
-                      }
-                    }
-
-                    const renderToolChip = (tl) => {
-                      const checked = (cur.tools || []).includes(tl.id)
-                      const activeList = Array.isArray(cur.activeTools) ? cur.activeTools : null
-                      const pendingRestart = activeList !== null && checked !== activeList.includes(tl.id)
-                      return h('label', { key: tl.id, className: checked ? 'wbg-exp-tool-mini is-on' : 'wbg-exp-tool-mini', title: tl.desc || tl.label },
-                        h('input', { type: 'checkbox', checked, onChange: () => toggleTool(tl.id) }),
-                        h('span', { className: 'wbg-exp-tool-mini-t' }, tl.label),
-                        pendingRestart ? h('span', { className: 'wbg-exp-pending' }, '待重启') : null,
-                      )
-                    }
-
-                    return h('div', { className: 'wbg-exp-sec', 'data-sec': 'tools' },
-                      h('div', { className: 'wbg-exp-sec-h' },
-                        h('span', { className: 'wbg-exp-sec-title' }, '挂载工具（Tools）'),
-                        h('span', { className: 'wbg-exp-muted' }, '写入 cordis.patch.yml · 增减后需重启 DSH 生效 · 悬停查看详情'),
-                      ),
-                      h('div', { className: 'wbg-exp-sec-body wbg-tools-split' },
-                        /* 1. 内置工具（合并默认与可选工具，支持一键恢复默认） */
-                        h('div', { className: 'wbg-tool-group', 'data-tool-group': 'builtin' },
-                          h('div', { className: 'wbg-tool-group-h' },
-                            h('span', { className: 'wbg-tool-group-t' }, '内置工具'),
-                            h('div', { className: 'wbg-exp-sec-actions' },
-                              h('span', { className: 'wbg-exp-muted' }, availTools.length + ' 项'),
-                              h('button', {
-                                type: 'button',
-                                className: 'wbg-import-btn',
-                                title: '恢复当前板块的默认内置工具勾选',
-                                onClick: restoreDefaultTools,
-                              }, '恢复默认'),
-                            ),
-                          ),
-                          h('div', { className: 'wbg-exp-tools-compact' }, availTools.map(renderToolChip)),
-                        ),
-                        /* 3. MCP 工具（按助手隔离） */
-                        h('div', { className: 'wbg-tool-group', 'data-tool-group': 'mcp' },
-                          h('div', { className: 'wbg-tool-group-h' },
-                            h('span', { className: 'wbg-tool-group-t' }, 'MCP 工具（仅当前助手生效）'),
-                            h('div', { className: 'wbg-exp-sec-actions' },
-                              h('button', {
-                                type: 'button',
-                                className: 'wbg-import-btn',
-                                onClick: () => void openLocalMcpModal(),
-                              }, '从本机导入 MCP'),
-                              h('button', {
-                                type: 'button',
-                                className: 'wbg-import-btn',
-                                onClick: () => { setMcpError(''); setMcpJsonOpen(true) },
-                              }, '+ 粘贴 JSON 添加'),
-                            ),
-                          ),
-                          mcpList.length > 0
-                            ? h('div', { className: 'wbg-exp-tools-compact' },
-                              mcpList.map((m) => {
-                                const isOn = m.enabled !== false
-                                const pendingRestart = isOn !== activeMcpSet.has(m.id)
-                                const tip = (m.transport || 'stdio') + ' · ' + (m.command || m.url || '')
-                                return h('div', { key: m.id, className: isOn ? 'wbg-exp-tool-mini wbg-mcp-chip is-on' : 'wbg-exp-tool-mini wbg-mcp-chip', title: tip },
-                                  h('label', { className: 'wbg-mcp-chip-lbl' },
-                                    h('input', { type: 'checkbox', checked: isOn, disabled: mcpBusy, onChange: () => void handleToggleMcp(m) }),
-                                    h('span', { className: 'wbg-exp-tool-mini-t' }, m.serverName),
-                                    h('span', { className: 'wbg-mcp-tag' }, m.transport || 'stdio'),
-                                    pendingRestart ? h('span', { className: 'wbg-exp-pending' }, '待重启') : null,
-                                  ),
-                                  h('button', {
-                                    type: 'button',
-                                    className: 'wbg-mcp-del',
-                                    title: '移除此 MCP',
-                                    disabled: mcpBusy,
-                                    onClick: () => void handleDeleteMcp(m),
-                                  }, '×'),
-                                )
-                              }),
-                            )
-                            : h('div', { className: 'wbg-skill-empty-slot' }, '暂未挂载 MCP；DSH 全局 MCP 可保持关闭，在这里导入或粘贴 JSON 仅对当前助手生效，不注入其他会话。'),
-                        ),
-                      ),
-                      /* 从本机导入 MCP 弹窗 */
-                      mcpLocalOpen
-                        ? h('div', { className: 'wbg-mcp-overlay', onClick: () => setMcpLocalOpen(false) },
-                          h('div', { className: 'wbg-mcp-modal', onClick: (e) => e.stopPropagation() },
-                            h('div', { className: 'wbg-mcp-modal-h' },
-                              h('span', { className: 'wbg-mcp-modal-title' }, '从本机 DSH 配置导入 MCP'),
-                              h('button', { type: 'button', className: 'wbg-mcp-close', onClick: () => setMcpLocalOpen(false) }, '×'),
-                            ),
-                            h('div', { className: 'wbg-mcp-modal-desc' }, '自动读取本机 DSH 全局配置里的 @deepseek-ai/dsh-mcp-client 实例（不会改动全局禁用状态），导入后仅挂载给当前助手。'),
-                            mcpError ? h('div', { className: 'wb-sc-err' }, mcpError) : null,
-                            mcpLocalLoading
-                              ? h('div', { className: 'wbg-skill-empty-slot' }, '正在扫描本机 MCP 配置...')
-                              : mcpLocalList.length === 0
-                                ? h('div', { className: 'wbg-skill-empty-slot' }, '未在本机 DSH 配置中扫描到 MCP 实例，你可以改用「+ 粘贴 JSON 添加」。')
-                                : h('div', { className: 'wbg-mcp-local-list' },
-                                  mcpLocalList.map((srv) => {
-                                    const already = mcpList.some((m) => String(m.serverName).toLowerCase() === String(srv.serverName).toLowerCase())
-                                    return h('div', { key: srv.id, className: 'wbg-mcp-local-row' },
-                                      h('div', { className: 'wbg-mcp-local-info' },
-                                        h('div', { className: 'wbg-mcp-local-name' }, srv.serverName, h('span', { className: 'wbg-mcp-tag' }, srv.transport || 'stdio')),
-                                        h('div', { className: 'wbg-mcp-local-cmd', title: srv.command || srv.url || '' }, srv.command || srv.url || ''),
-                                      ),
-                                      h('button', {
-                                        type: 'button',
-                                        className: already ? 'wb-sc-btn' : 'wb-sc-btn wb-sc-btn-primary',
-                                        disabled: mcpBusy,
-                                        onClick: () => void handleImportLocalMcp(srv),
-                                      }, already ? '重新导入' : '一键导入'),
-                                    )
-                                  }),
-                                ),
-                          ),
-                        )
-                        : null,
-                      /* 粘贴 JSON 添加 MCP 弹窗 */
-                      mcpJsonOpen
-                        ? h('div', { className: 'wbg-mcp-overlay', onClick: () => setMcpJsonOpen(false) },
-                          h('div', { className: 'wbg-mcp-modal', onClick: (e) => e.stopPropagation() },
-                            h('div', { className: 'wbg-mcp-modal-h' },
-                              h('span', { className: 'wbg-mcp-modal-title' }, '粘贴 mcpServers JSON 添加 MCP'),
-                              h('button', { type: 'button', className: 'wbg-mcp-close', onClick: () => setMcpJsonOpen(false) }, '×'),
-                            ),
-                            h('div', { className: 'wbg-mcp-modal-desc' }, '支持标准 { "mcpServers": { "name": { "command": "...", "args": [...], "env": {...} } } } 格式，自动转换为 DSH 隔离配置并默认开启 failOnStartupError: false。'),
-                            h('textarea', {
-                              className: 'wbg-mcp-json-ta',
-                              rows: 10,
-                              value: mcpJsonText,
-                              placeholder: '{\n  "mcpServers": {\n    "comfy": {\n      "command": "E:\\\\tools\\\\MCP\\\\comfyui\\\\...\\\\python.exe",\n      "args": ["..."],\n      "env": {}\n    }\n  }\n}',
-                              onChange: (e) => setMcpJsonText(e.target.value),
-                            }),
-                            mcpError ? h('div', { className: 'wb-sc-err' }, mcpError) : null,
-                            h('div', { className: 'wbg-mcp-modal-foot' },
-                              h('button', { type: 'button', className: 'wb-sc-btn', disabled: mcpBusy, onClick: () => setMcpJsonOpen(false) }, '取消'),
-                              h('button', { type: 'button', className: 'wb-sc-btn wb-sc-btn-primary', disabled: mcpBusy, onClick: () => void handleSaveJsonMcp() }, mcpBusy ? '添加中...' : '添加并挂载'),
-                            ),
-                          ),
-                        )
-                        : null,
+                (() => {
+                  const renderToolChip = (tl) => {
+                    const checked = (cur.tools || []).includes(tl.id)
+                    const activeList = Array.isArray(cur.activeTools) ? cur.activeTools : null
+                    const pendingRestart = activeList !== null && checked !== activeList.includes(tl.id)
+                    return h('label', { key: tl.id, className: checked ? 'wbg-exp-tool-mini is-on' : 'wbg-exp-tool-mini', title: tl.desc || tl.label },
+                      h('input', { type: 'checkbox', checked, onChange: () => toggleTool(tl.id) }),
+                      h('span', { className: 'wbg-exp-tool-mini-t' }, tl.label),
+                      pendingRestart ? h('span', { className: 'wbg-exp-pending' }, '待重启') : null,
                     )
-                  })()
-                  : null,
+                  }
+
+                  return h('div', { className: 'wbg-exp-sec', 'data-sec': 'tools' },
+                    h('div', { className: 'wbg-exp-sec-h' },
+                      h('span', { className: 'wbg-exp-sec-title' }, '挂载工具（Tools）'),
+                      h('span', { className: 'wbg-exp-muted' }, '写入 cordis.patch.yml · 默认全部开启 · 增减后需重启 DSH 生效'),
+                    ),
+                    h('div', { className: 'wbg-exp-sec-body' },
+                      h('div', { className: 'wbg-tool-group', 'data-tool-group': 'builtin' },
+                        h('div', { className: 'wbg-tool-group-h' },
+                          h('span', { className: 'wbg-tool-group-t' }, '内置工具'),
+                          h('span', { className: 'wbg-exp-muted' }, availTools.length + ' 项'),
+                        ),
+                        h('div', { className: 'wbg-exp-tools-compact' }, availTools.map(renderToolChip)),
+                      ),
+                    ),
+                  )
+                })(),
                 h('div', { className: 'wbg-exp-sec', 'data-sec': 'skills' },
                   h('div', { className: 'wbg-exp-sec-h' },
                     h('span', { className: 'wbg-exp-sec-title' }, '挂载技能（Skills）'),
@@ -12354,35 +12084,24 @@ function useScrollMemo(bucket, selector, ready) {
                     ),
                   ),
                   h('div', { className: 'wbg-exp-sec-body' },
-                    h('div', { className: 'wbg-exp-muted' }, isLeadCur ? '所有技能仅对本区助手生效，不影响其他板块。主控可按需勾选「主控技能」与本区「通用技能」；点右上角可从全局导入到本区「通用技能」。' : '所有技能仅对本区助手生效，不影响其他板块。子智能体可按需挂载本区「通用技能」（不显示主控专用调度技能）。'),
-                    curSharedAlerts.length > 0
-                      ? h('div', { className: 'wbg-shared-warn', role: 'status' },
-                        h('strong', null, '⚠ 技能共用提醒：'),
-                        h('span', null, curSharedAlerts.map((item) => '「' + item.name + '」同时挂在 ' + item.owners.join('、')).join('；') + '。多个智能体共用同一套技能可能导致职责重叠或指令冲突，请确认是否刻意复用。'),
-                      )
-                      : null,
+                    h('div', { className: 'wbg-exp-muted' }, '所有技能仅对本区助手生效，不影响其他板块。可按需勾选「主控技能」与「扩展技能」；点右上角可从全局导入到本区「扩展技能」。'),
                     h('div', { className: 'wbg-exp-groups' },
                       skillGroups.map(([gName, items, gScope]) => h('div', { key: gName, className: 'wbg-exp-group' },
                         h('div', { className: 'wbg-exp-group-t' }, gName),
                         items.length === 0
-                          ? h('div', { className: 'wbg-skill-empty-slot' }, gScope === 'lead' ? '当前板块暂未内置主控技能。' : '当前板块暂无通用技能，可点击右上角「+ 从全局导入」或用素材助手新建技能。')
+                          ? h('div', { className: 'wbg-skill-empty-slot' }, gScope === 'lead' ? '当前板块暂未内置主控技能。' : '当前板块暂无扩展技能，可点击右上角「+ 从全局导入」或用素材助手新建技能。')
                           : h('div', { className: 'wbg-skill-grid' },
                             items.map((sk) => {
                               const on = (cur.skills || []).includes(sk.name)
                               const isPrev = previewSkill && previewSkill.name === sk.name
                               const isCore = curCoreSet.has(sk.name)
-                              const isDispatch = sk.name === 'subagent-dispatch'
-                              const missingDispatchTools = cur.kind === 'lead' && DISPATCH_SKILL_SET.has(sk.name) && !hasAllDispatchTools(cur.tools)
-                              const sharedWith = sharedOwnersOf(sk.name)
                               const summary = sk.description || sk.inactiveReason || '暂无简介'
                               const tipParts = []
                               if (sk.builtin) tipParts.push('插件默认技能（手动编辑后，插件更新可能会覆盖）')
                               if (isCore) tipParts.push('核心技能（取消挂载前会弹出防呆确认）')
-                              if (missingDispatchTools) tipParts.push('需先在上方勾选「子智能体派发」与「子智能体控制」工具')
-                              if (sharedWith.length > 0) tipParts.push('同时挂载于：' + sharedWith.join('、'))
                               if (sk.workshopGroup) tipParts.push('工坊分组: ' + sk.workshopGroup)
                               if (sk.description) tipParts.push(sk.description); else if (sk.path) tipParts.push(sk.path)
-                              const cardCls = 'wbg-skill-card' + (on ? ' is-on' : '') + (isDispatch ? ' is-dispatch' : '')
+                              const cardCls = 'wbg-skill-card' + (on ? ' is-on' : '')
                               return h('div', {
                                 key: gName + ':' + sk.name,
                                 className: cardCls,
@@ -12399,7 +12118,6 @@ function useScrollMemo(bucket, selector, ready) {
                                   h('strong', { className: 'wbg-skill-card-name' }, sk.name),
                                   isCore ? h('span', { className: 'wbg-skill-core-tag' }, '核心') : null,
                                   sk.builtin ? h('span', { className: 'wbg-skill-builtin-tag', title: '插件默认内置技能：手动编辑后，插件更新可能会覆盖' }, '插件默认') : null,
-                                  missingDispatchTools ? h('span', { className: 'wbg-skill-needtool-tag', title: '点击勾选时会询问同步开启派发与控制工具' }, '需派发工具') : null,
                                   (sk.imported || sk.scope === 'imported')
                                     ? h('button', {
                                       type: 'button',
@@ -12416,9 +12134,6 @@ function useScrollMemo(bucket, selector, ready) {
                                   }, isPrev ? '收起' : '预览'),
                                 ),
                                 h('div', { className: 'wbg-skill-card-desc' }, summary),
-                                on && sharedWith.length > 0
-                                  ? h('div', { className: 'wbg-skill-shared-tag' }, '⚠ 与「' + sharedWith.join('、') + '」共用')
-                                  : null,
                               )
                             }),
                           ),
@@ -12450,10 +12165,10 @@ function useScrollMemo(bucket, selector, ready) {
                     },
                       h('div', { className: 'wbg-gskill-modal' },
                         h('div', { className: 'wbg-gskill-head' },
-                          h('strong', null, '从全局技能工坊复制到本区「通用技能」'),
+                          h('strong', null, '从全局技能工坊复制到本区「扩展技能」'),
                           h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setGlobalOpen(false) }, '关闭'),
                         ),
-                        h('div', { className: 'wbg-mcp-modal-desc' }, '说明：导入会将技能目录真实复制一份到当前板块的「通用技能」目录（skills/<板块>-agents/），主控与子智能体均可按需勾选，且仅在本板块生效，不影响全局原件。'),
+                        h('div', { className: 'wbg-mcp-modal-desc' }, '说明：导入会将技能目录真实复制一份到当前板块的「扩展技能」目录（skills/<板块>-agents/），当前助手可按需勾选，且仅在本板块生效，不影响全局原件。'),
                         h('input', {
                           type: 'search',
                           className: 'wbg-exp-input',
@@ -12518,14 +12233,6 @@ function useScrollMemo(bucket, selector, ready) {
                     disabled: expertSaving,
                     onClick: () => void doSaveExpert(),
                   }, expertSaving ? '保存中…' : '保存配置'),
-                  !cur.builtin && !cur.isNew
-                    ? h('button', {
-                      type: 'button',
-                      className: 'dn-btn wbg-exp-del',
-                      disabled: expertSaving,
-                      onClick: () => void doDeleteExpert(),
-                    }, '删除 Agent')
-                    : null,
                 ),
               ),
           ),
@@ -12537,9 +12244,8 @@ function useScrollMemo(bucket, selector, ready) {
         const ok = await confirmDialog(
           '确定将「' + boardTitle + '」恢复到初始化状态？\n\n'
           + '将会重置：\n'
-          + '1. 主控与内置子智能体的提示词、工具勾选与本区 MCP\n'
-          + '2. 所有插件内置技能恢复出厂原版，并重置技能挂载状态\n'
-          + '3. 清空自定义子智能体（非内置技能文件保留在磁盘，仅取消挂载）\n\n'
+          + '1. 助手预设提示词与全部默认工具勾选\n'
+          + '2. 所有插件内置技能恢复出厂原版，并重置技能挂载状态\n\n'
           + '（仅作用于当前板块，不影响其他板块与全局技能库）'
         )
         if (!ok) return
@@ -12618,13 +12324,6 @@ function useScrollMemo(bucket, selector, ready) {
               h('button', {
                 type: 'button',
                 role: 'tab',
-                'aria-selected': view === 'overview' ? 'true' : 'false',
-                className: view === 'overview' ? 'wbg-console-seg-btn is-active' : 'wbg-console-seg-btn',
-                onClick: () => setView('overview'),
-              }, '运行概览'),
-              h('button', {
-                type: 'button',
-                role: 'tab',
                 'aria-selected': view === 'experts' ? 'true' : 'false',
                 className: view === 'experts' ? 'wbg-console-seg-btn is-active' : 'wbg-console-seg-btn',
                 onClick: () => {
@@ -12643,16 +12342,13 @@ function useScrollMemo(bucket, selector, ready) {
                 },
               }, '技能管理'),
             ),
-            showProjects && projects.length > 0
-              ? h('select', {
-                className: 'wbg-console-select',
-                value: activeProject,
-                onChange: (event) => { if (typeof props.onSelectProject === 'function') props.onSelectProject(event.target.value) },
-              }, projects.map((item) => h('option', { key: item.path, value: item.path }, item.name)))
-              : null,
+            /*
+             * 2026-12-13 大王要求：去掉写作控制台的「切换项目」下拉。
+             * 助手能力不再按项目隔离，统一一套 —— 项目切换只在左栏做，
+             * 控制台里再放一个下拉只会让人以为切一下能换一套能力。
+             */
           ),
           h('div', { className: 'wbg-console-top-r' },
-            h('span', { className: leadRunning ? 'wbg-cpill is-run' : 'wbg-cpill' }, leadRunning ? '助手运行中…' : '助手空闲'),
             h('button', {
               type: 'button',
               className: 'wbg-console-reset',
@@ -12673,10 +12369,8 @@ function useScrollMemo(bucket, selector, ready) {
             h('span', null, '检测到主控预设或工具配置有未生效的改动，重启 DSH 后自动生效（此提示将在重启后消失）。'),
           )
           : null,
-        view === 'experts'
-          ? renderExpertsPanel()
-          : view === 'skills'
-            ? (() => {
+        view === 'skills'
+          ? (() => {
               const hasFocus = activeRouteSrc !== '' || hoverSkillName !== ''
               const isEdgeFocused = (ln) => {
                 if (activeRouteSrc !== '') return ln.from === activeRouteSrc
@@ -12765,11 +12459,10 @@ function useScrollMemo(bucket, selector, ready) {
                               const isCardFocus = hasFocus && focusNodeSet.has(sk.name)
                               const isCardDim = hasFocus && !isCardFocus
                               const isSelected = selSkill && selSkill.name === sk.name
-                              const isDispatch = sk.name === 'subagent-dispatch'
                               return h('div', {
                                 key: sk.relDir,
                                 ref: (el) => { if (el) skillNodeRefs.current[sk.name] = el; else delete skillNodeRefs.current[sk.name] },
-                                className: isDispatch ? 'wbg-dskill-card is-dispatch' : 'wbg-dskill-card',
+                                className: 'wbg-dskill-card',
                                 'data-route-color': rColor !== undefined ? String(rColor) : undefined,
                                 'data-focus': isCardFocus ? 'true' : undefined,
                                 'data-dim': isCardDim ? 'true' : undefined,
@@ -12965,135 +12658,7 @@ function useScrollMemo(bucket, selector, ready) {
                   : null,
               )
             })()
-            : h(Fragment, null,
-            h('div', { className: 'wbg-console-grid' },
-              h('section', { className: 'wbg-cpanel' },
-                h('div', { className: 'wbg-cpanel-h' },
-                  h('div', { className: 'wbg-cpanel-hl' },
-                    h('div', { className: 'wbg-cpanel-title' }, 'Agent 网络'),
-                    h('span', { className: 'wbg-cpanel-stat' }, activeCount + '/' + (roster.length + 1) + ' 已激活 · ' + runningCount + ' 运行中'),
-                  ),
-                  h('div', { className: 'wbg-cpanel-badges' },
-                    commTargets.length > 0 ? h('span', { className: 'wbg-cpill is-run' }, '通讯中: ' + commTargets.map((c) => c.label).join('、')) : null,
-                    h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => { if (typeof props.onRefreshSubagents === 'function') props.onRefreshSubagents() } }, '刷新'),
-                  ),
-                ),
-                h('div', { className: 'wbg-net-canvas', ref: netCanvasRef },
-                  netLines.length > 0 ? h(Fragment, null,
-                    h('svg', { className: 'wbg-net-svg', 'aria-hidden': 'true' },
-                      netLines.filter((ln) => ln.created || ln.active).map((ln) => h(Fragment, { key: ln.id },
-                        h('path', { className: ln.active ? 'wbg-net-link is-active' : 'wbg-net-link is-idle', d: ln.d }),
-                        ln.active ? h(Fragment, null, h('circle', { className: 'wbg-net-link-dot', cx: ln.x1, cy: ln.y1, r: 3 }), h('circle', { className: 'wbg-net-link-dot', cx: ln.x2, cy: ln.y2, r: 3 })) : null,
-                      )),
-                    ),
-                    netLines.filter((ln) => ln.active).map((ln) => h('span', { key: 'tag-' + ln.id, className: 'wbg-net-link-tag', style: { left: ln.mx + 'px', top: ln.my + 'px' } }, ln.commKind === 'report' ? '回报中' : ln.commKind === 'message' ? '对话中' : '委派中')),
-                  ) : null,
-                  h('div', { ref: leadNodeRef, className: 'wbg-net-lead', 'data-created': leadCreated ? 'true' : 'false', 'data-activated': leadActivated ? 'true' : 'false', 'data-run': leadRunning ? 'true' : 'false' },
-                    h('div', { className: 'wbg-net-row' }, h('span', { className: 'wbg-net-dot' }), h('strong', null, (leadExpert ? leadExpert.name : '主控助手') + (projectLabel ? ' · ' + projectLabel : '')), h('span', { className: 'wbg-net-tag' }, leadStatusText)),
-                    h('div', { className: 'wbg-net-meta' }, leadCreated ? ('会话：' + assistantStatus.sessionId.slice(0, 12) + '… · ' + (leadExpert ? leadExpert.role : '')) : '点击右侧步骤按钮或发消息后自动创建主控会话'),
-                  ),
-                  roster.length === 0
-                    ? h('div', { className: 'wbg-cevents-empty' }, '暂无子智能体 —— 点击上方「AGENT配置」→「+ 新建 Agent」即可添加专属专家。')
-                    : h('div', { className: 'wbg-net-children' },
-                      roster.map((ag) => h('div', { key: ag.id, ref: (el) => { if (el) subNodeRefs.current[ag.id] = el; else delete subNodeRefs.current[ag.id] }, className: 'wbg-net-node', 'data-status': ag.status, 'data-activated': ag.status !== 'unstarted' ? 'true' : 'false', 'data-comm': (ag.communicating || ag.reportedInActiveTurn) ? 'true' : 'false' },
-                        h('div', { className: 'wbg-net-row' }, h('span', { className: 'wbg-net-dot' }), h('strong', null, ag.label), h('span', { className: 'wbg-net-tag' }, statusTextOf(ag))),
-                        h('div', { className: 'wbg-net-meta' }, ag.lastSummary || (ag.status === 'unstarted' ? '尚未拉起 · ' + ag.role : ag.role)),
-                      )),
-                    ),
-                ),
-              ),
-              h('section', { className: 'wbg-cpanel' },
-                h('div', { className: 'wbg-cpanel-h' },
-                  h('div', { className: 'wbg-cpanel-title' }, props.flowTitle || '创作流程'),
-                  steps.length > 0 ? h('span', { className: 'wbg-cpanel-stat' }, steps.filter((s) => s && (s.badgeKind === 'done' || s.exists === true)).length + '/' + steps.length + ' 已完成') : null,
-                ),
-                steps.length === 0
-                  ? h('div', { className: 'wbg-flow-empty' },
-                    h('div', { className: 'wbg-flow-empty-t' }, '当前板块暂无固定流程'),
-                    h('div', { className: 'wbg-flow-empty-s' }, props.emptyFlowHint || '常用技能已收纳在助手输入框左下角的「专属技能」菜单中。'),
-                  )
-                  : h('div', { className: 'wbg-console-list' },
-                    steps.map((st) => {
-                      const isLocked = st.locked === true
-                      const badgeKind = st.badgeKind || (isLocked ? 'lock' : (st.exists === true ? 'done' : 'todo'))
-                      const badgeText = typeof st.badge === 'string' && st.badge !== '' ? st.badge : (isLocked ? '前置未验收' : (st.exists === true ? '已验收' : '待完成'))
-                      return h('div', { key: st.key, className: 'wbg-step-card', 'data-done': badgeKind === 'done' ? 'true' : undefined, 'data-locked': isLocked ? 'true' : undefined },
-                        h('div', { className: 'wbg-step-top' },
-                          h('span', { className: 'wbg-step-num' }, 'Step ' + st.num),
-                          h('strong', { className: 'wbg-step-name' }, st.title),
-                          st.target ? h('span', { className: 'wbg-step-target' }, st.target) : null,
-                          h('span', { className: 'wbg-step-badge wbg-step-badge-' + badgeKind }, badgeText),
-                        ),
-                        Array.isArray(st.checks) && st.checks.length > 0
-                          ? h('div', { className: 'wbg-step-checks' },
-                            st.checks.map((ck, ci) => h('span', { key: ci, className: ck.ok ? 'wbg-step-check is-ok' : 'wbg-step-check' }, (ck.ok ? '✓ ' : '○ ') + ck.label)),
-                          )
-                          : null,
-                        isLocked && st.lockReason
-                          ? h('div', { className: 'wbg-step-lock' }, st.lockReason)
-                          : null,
-                        h('div', { className: 'wbg-step-actions' },
-                          (st.actions || []).map((act, idx) => {
-                            const btnDisabled = isLocked || act.disabled === true
-                            const btnTitle = btnDisabled ? (st.lockReason || '前置步骤未验收通过，暂不可推进') : '点击填入助手输入框，可补充修改后再发送'
-                            const isPrimaryStep = !isLocked && badgeKind === 'todo' && idx === 0
-                            return h('button', {
-                              key: idx,
-                              type: 'button',
-                              className: isPrimaryStep ? 'dn-btn dn-btn-primary wbg-step-btn' : 'dn-btn wbg-step-btn',
-                              disabled: btnDisabled,
-                              title: btnTitle,
-                              onClick: () => { if (!btnDisabled && typeof props.onDispatch === 'function') props.onDispatch(act.prompt) },
-                            }, act.label)
-                          }),
-                        ),
-                      )
-                    }),
-                  ),
-              ),
-            ),
-            (() => {
-              const showBody = allEvents.length > 0 || eventsExpanded
-              return h('section', { className: showBody ? 'wbg-cpanel wbg-cevents' : 'wbg-cpanel wbg-cevents is-collapsed' },
-                h('div', { className: 'wbg-cpanel-h' },
-                  h('div', { className: 'wbg-cpanel-hl' },
-                    h('div', { className: 'wbg-cpanel-title' }, '跨 Agent 协作事件'),
-                    !showBody
-                      ? h('span', { className: 'wbg-cpanel-stat' }, '暂无协作事件，派发任务后自动展开')
-                      : h('span', { className: 'wbg-cpanel-stat' }, filteredEvents.length + ' 条'),
-                  ),
-                  h('div', { className: 'wbg-cpanel-badges' },
-                    showBody
-                      ? [['all', '全部'], ['delegate', '委派'], ['message', '消息'], ['report', '回报']].map(([k, lbl]) => h('button', {
-                        key: k,
-                        type: 'button',
-                        className: eventFilter === k ? 'wbg-cpill is-active' : 'wbg-cpill',
-                        onClick: () => setEventFilter(k),
-                      }, lbl))
-                      : null,
-                    allEvents.length === 0
-                      ? h('button', {
-                        type: 'button',
-                        className: 'wbg-crefresh',
-                        onClick: () => setEventsExpanded((v) => !v),
-                      }, eventsExpanded ? '收起' : '展开')
-                      : null,
-                  ),
-                ),
-                showBody
-                  ? (filteredEvents.length === 0
-                    ? h('div', { className: 'wbg-cevents-empty' }, '暂无匹配的跨 Agent 协作事件。')
-                    : h('div', { className: 'wbg-cevents-list' },
-                      filteredEvents.map((ev, i) => h('div', { key: String(ev.seq) + '-' + i, className: 'wbg-cevent-row', 'data-kind': ev.kind },
-                        h('span', { className: 'wbg-cevent-kind' }, ev.kind === 'delegate' ? '委派' : ev.kind === 'message' ? '消息' : '回报'),
-                        h('strong', { className: 'wbg-cevent-agent' }, ev.agent),
-                        h('span', { className: 'wbg-cevent-txt' }, ev.text),
-                      )),
-                    ))
-                  : null,
-              )
-            })(),
-          ),
+          : renderExpertsPanel(),
       )
     }
 
@@ -13147,6 +12712,14 @@ function useScrollMemo(bucket, selector, ready) {
         const [draft, setDraft] = useState('')
         const [busy, setBusy] = useState(false)
         const [error, setError] = useState('')
+        /*
+         * 中断提示（2026-12-13 大王报障：「助手任务中断的时候不会反馈到助手聊天框」）。
+         *
+         * 之前只有「发送段」出错才 setError；等待段失败、主动中断、切会话、
+         * 换新会话、归档会话全都静默收尾 —— 用户只能靠发送键变没变去猜。
+         * 现在任何一种收尾只要「模型没答上来」就往聊天区里写一条 notice。
+         */
+        const [notice, setNotice] = useState(null)
         const [models, setModels] = useState([])
         const [modelLabel, setModelLabel] = useState('')
         const [modelBusy, setModelBusy] = useState(false)
@@ -13189,7 +12762,11 @@ function useScrollMemo(bucket, selector, ready) {
             const res = await vaultApiGet('/studio-experts?board=' + encodeURIComponent(bk))
             if (!res || !Array.isArray(res.experts)) { setLeadSkills([]); return }
             const lead = res.experts.find((e) => e && e.id === 'lead')
-            const mounted = (lead && Array.isArray(lead.skills) ? lead.skills : []).filter((n) => n !== 'subagent-dispatch')
+            /* 路由/底座类技能不进「专属技能」菜单：它们是给别的技能打底用的，
+             * 由调研技能自己在正文里写明「先加载 research-core」拉起来，
+             * 摆在菜单里只会让人以为要点它才能调研（2026-12-11 大王指出）。 */
+            const ROUTER_SKILLS = new Set(['research-core'])
+            const mounted = (lead && Array.isArray(lead.skills) ? lead.skills : []).filter((n) => !ROUTER_SKILLS.has(n))
             const catalog = Array.isArray(res.availableSkills) ? res.availableSkills : []
             const byName = new Map(catalog.map((s) => [s && s.name, s]))
             const list = mounted.map((name) => {
@@ -13231,6 +12808,46 @@ function useScrollMemo(bucket, selector, ready) {
         const [copiedIdx, setCopiedIdx] = useState(-1)
         const abortReqRef = useRef(false)
         const pollTokenRef = useRef(0)
+        /*
+         * 本轮状态（2026-12-13）：用来判断「模型有没有答上来」。
+         *   active  —— 一轮已经发出去、还没收尾
+         *   answered —— 这一轮里已经出现过 assistant 的新回复
+         * 收尾时如果 active && !answered，就必须在聊天区给中断提示。
+         */
+        const turnRef = useRef({ active: false, answered: false })
+        /** 已经提示过的失败 seq，避免同一轮反复弹同一个提示。 */
+        const shownFailRef = useRef(-1)
+        /** 把 /ai-history 返回的 failure 翻译成一条人话提示。 */
+        const noticeOfFailure = (failure) => {
+          if (!failure || typeof failure !== 'object') return null
+          const code = typeof failure.code === 'string' ? failure.code : ''
+          const raw = typeof failure.message === 'string' ? failure.message : ''
+          let why = t('assistInterruptedUnknown')
+          if (code === 'CONTEXT_WINDOW_EXCEEDED' || /too long|context.window|oversize/i.test(raw)) why = t('assistInterruptedContext')
+          else if (typeof failure.status === 'number' && failure.status >= 400) why = t('assistInterruptedUpstream')
+          const detail = raw.replace(/\s+/g, ' ').trim()
+          return {
+            title: t('assistInterruptedTitle'),
+            body: t('assistInterruptedNoAnswer') + ' ' + why,
+            detail: detail === '' ? '' : (detail.length > 300 ? detail.slice(0, 300) + '…' : detail),
+          }
+        }
+        /** 手动触发的中断（点中断 / 切会话 / 新建 / 归档）统一走这里。 */
+        const noticeOfManual = (kind) => ({
+          title: t('assistInterruptedTitle'),
+          body: t(kind),
+          detail: '',
+        })
+        /**
+         * 主动掐断一轮（2026-12-13）：只有「模型还没答上来」时才提示。
+         * 已经答过话的轮次被打断不算事故，不打扰用户。
+         */
+        const cutTurn = (kind) => {
+          const mine = turnRef.current
+          turnRef.current = { active: false, answered: false }
+          if (!mine.active || mine.answered) return
+          setNotice(noticeOfManual(kind))
+        }
         const msgListRef = useRef(null)
         useEffect(() => {
           let alive = true
@@ -13374,6 +12991,7 @@ function useScrollMemo(bucket, selector, ready) {
           setOptimisticUser(null)
           setError('')
           setModelLabel('')
+          cutTurn('assistInterruptedSwitched')
         }, [scopeRoot])
 
         useEffect(() => {
@@ -13739,6 +13357,13 @@ function useScrollMemo(bucket, selector, ready) {
             setMessages(rows)
             setHistoryMore(data.more === true)
             setPendingInfo(data && data.pending ? data.pending : null)
+            /* 失败收场的一轮：历史里也带一条提示（切回来能看见「上次为什么没答」） */
+            const fail = data && data.failure ? data.failure : null
+            if (fail && typeof fail.seq === 'number' && shownFailRef.current !== fail.seq) {
+              shownFailRef.current = fail.seq
+              const n = noticeOfFailure(fail)
+              if (n) setNotice(n)
+            }
           } catch {
             setMessages([])
             setHistoryMore(false)
@@ -13748,17 +13373,18 @@ function useScrollMemo(bucket, selector, ready) {
           }
         }
 
-        /** 读一次聊天记录并返回 { messages, pending }。 */
+        /** 读一次聊天记录并返回 { messages, pending, failure }。 */
         const loadRows = async (id) => {
-          if (typeof id !== 'string' || id === '') return { messages: [], pending: null }
+          if (typeof id !== 'string' || id === '') return { messages: [], pending: null, failure: null }
           try {
             const data = await vaultApiGet('/ai-history?session=' + encodeURIComponent(id) + '&limit=80')
             return {
               messages: Array.isArray(data && data.messages) ? data.messages : [],
               pending: data && data.pending ? data.pending : null,
+              failure: data && data.failure ? data.failure : null,
             }
           } catch {
-            return { messages: [], pending: null }
+            return { messages: [], pending: null, failure: null }
           }
         }
 
@@ -13820,6 +13446,8 @@ function useScrollMemo(bucket, selector, ready) {
 
           abortReqRef.current = false
           const myPollToken = ++pollTokenRef.current
+          turnRef.current = { active: true, answered: false }
+          setNotice(null)
           setBusy(true)
           setError('')
           setActivated(true)
@@ -13850,13 +13478,17 @@ function useScrollMemo(bucket, selector, ready) {
             setOptimisticUser(null)
             setPendingInfo(null)
             setBusy(false)
+            turnRef.current = { active: false, answered: false }
             return
           }
           /* ── 第二段：等回复 + 实时刷新思考/工具进度 ── */
+          let lastFailure = null
+          let timedOut = false
           try {
             const first = await loadRows(id)
             setMessages(first.messages)
             if (first.pending) setPendingInfo(first.pending)
+            if (first.failure) lastFailure = first.failure
             const before = first.messages.filter((m) => m && m.role === 'assistant').length
             let waited = 0
             const STEP = 750
@@ -13870,9 +13502,11 @@ function useScrollMemo(bucket, selector, ready) {
               if (pollTokenRef.current !== myPollToken) break
               setMessages(got.messages)
               setPendingInfo(got.pending)
+              if (got.failure) lastFailure = got.failure
               const lastMsg = got.messages.length > 0 ? got.messages[got.messages.length - 1] : null
               if (lastMsg && lastMsg.role === 'user' && lastMsg.text === raw) setOptimisticUser(null)
               const now = got.messages.filter((m) => m && m.role === 'assistant').length
+              if (now > before) turnRef.current.answered = true
               if (got.pending && got.pending.awaitingInput) {
                 setWaitingInput(true)
               } else if (waited % 2250 === 0) {
@@ -13889,7 +13523,10 @@ function useScrollMemo(bucket, selector, ready) {
                 if (st) setWaitingInput(st.waitingInput === true)
                 if (st && st.running !== true && st.waitingInput !== true) break
               }
+              /* 模型明确报错了（请求被拒 / 超长），没必要再等到 3 分钟 */
+              if (lastFailure && !got.pending) break
             }
+            if (waited >= LIMIT && !turnRef.current.answered) timedOut = true
           } catch {
             /* 消息已经发出去了；这里失败只是刷新不到，不影响发送结果 */
           } finally {
@@ -13898,49 +13535,21 @@ function useScrollMemo(bucket, selector, ready) {
               setPendingInfo(null)
               setWaitingInput(false)
               setBusy(false)
+              const mine = turnRef.current
+              turnRef.current = { active: false, answered: false }
+              if (!mine.answered) {
+                const n = lastFailure ? noticeOfFailure(lastFailure) : timedOut ? noticeOfManual('assistInterruptedTimeout') : null
+                if (n) {
+                  if (lastFailure && typeof lastFailure.seq === 'number') shownFailRef.current = lastFailure.seq
+                  setNotice(n)
+                }
+              }
               if (id) void loadHistory(id)
               if (typeof props.onTurnEnd === 'function') props.onTurnEnd()
             }
           }
         }
 
-        /**
-         * 建一个新会话（2026-11-18 会话区常驻配套）。
-         *
-         * 两种入口都用它：
-         *   · 没会话时点「新建会话」
-         *   · 有会话时点「换一个新会话」（先解绑再建）
-         * 建完自动拉聊天记录。
-         */
-        useEffect(() => {
-          if (props.actionRef && typeof props.actionRef === 'object') {
-            props.actionRef.current = {
-              send: (overrideText) => send(overrideText),
-              fill: (promptText) => {
-                const text = typeof promptText === 'string' ? promptText.trim() : ''
-                if (text === '') return
-                setCollapsed(false)
-                setChatFolded(false)
-                setDraft((prev) => (prev.trim() === '' ? text : text + '\n' + prev))
-                requestAnimationFrame(() => {
-                  requestAnimationFrame(() => {
-                    const el = composerRef.current
-                    if (!el) return
-                    el.focus()
-                    try { const end = el.value.length; el.setSelectionRange(end, end) } catch {}
-                  })
-                })
-              },
-              getSessionId: () => sessionId,
-              isBusy: () => busy,
-            }
-          }
-        })
-        useEffect(() => {
-          if (typeof props.onStatusChange === 'function') {
-            props.onStatusChange({ sessionId, busy, running, activated, pendingInfo })
-          }
-        }, [sessionId, busy, running, activated, pendingInfo])
 
         const abortCurrent = async () => {
           if (aborting || sessionId === '') return
@@ -13953,6 +13562,7 @@ function useScrollMemo(bucket, selector, ready) {
             setBusy(false)
             setPendingInfo(null)
             setOptimisticUser(null)
+            cutTurn('assistInterruptedManual')
             void loadHistory(sessionId)
           } catch (err) {
             setError(t('assistAbortFailed') + messageOf(err))
@@ -13968,6 +13578,7 @@ function useScrollMemo(bucket, selector, ready) {
           setBusy(false)
           setPendingInfo(null)
           setOptimisticUser(null)
+          cutTurn('assistInterruptedNewSession')
           if (scopeRoot === '') {
             setError(needScopeMsg())
             return
@@ -14000,6 +13611,7 @@ function useScrollMemo(bucket, selector, ready) {
           setBusy(false)
           setPendingInfo(null)
           setOptimisticUser(null)
+          cutTurn('assistInterruptedSwitched')
           setSessionBusy(true)
           setSessMenuOpen(false)
           setConfirmSess('')
@@ -14047,6 +13659,7 @@ function useScrollMemo(bucket, selector, ready) {
           setBusy(false)
           setPendingInfo(null)
           setOptimisticUser(null)
+          cutTurn('assistInterruptedArchived')
           setDeletingSess(true)
           setError('')
           try {
@@ -14424,6 +14037,26 @@ function useScrollMemo(bucket, selector, ready) {
                   : null,
               )
             }),
+            /*
+             * 中断提示（2026-12-13 大王报障）：任务没答上来就在聊天区给一条。
+             * 不放进 error 槽（那行在聊天区上面，用户只盯聊天区看不见）。
+             */
+            notice
+              ? h('div', { className: 'cb-msg cb-msg-ai cb-notice', role: 'alert' },
+                h('div', { className: 'cb-notice-title' },
+                  h(CbIcon, { name: 'alert', small: true }),
+                  h('span', null, notice.title)),
+                h('div', { className: 'cb-notice-body' }, notice.body),
+                notice.detail
+                  ? h('div', { className: 'cb-notice-detail' }, t('assistInterruptedDetail') + notice.detail)
+                  : null,
+                h('button', {
+                  type: 'button',
+                  className: 'cb-notice-btn',
+                  onClick: () => setNotice(null),
+                }, t('assistNoticeDismiss')),
+              )
+              : null,
             optimisticUser
               ? h('div', { className: 'cb-msg cb-msg-user cb-msg-opt' },
                 h('div', { className: 'cb-msg-who' }, t('assistYou')),
@@ -15284,6 +14917,8 @@ function useScrollMemo(bucket, selector, ready) {
           h(ReaderBar, {
             t,
             hasDoc: true,
+            /* 只读稿件不给折叠按钮（2026-12-13 大王要求）：阅读态没有折叠能力 */
+            readOnly: doc.readOnly === true,
             /* 字数只在文档底部显示（2026-11-18 合并到一处） */
             infoText: '',
             saveState: props.saveState,
@@ -15308,7 +14943,8 @@ function useScrollMemo(bucket, selector, ready) {
           mode === 'read'
             ? h(
                 'div',
-                { className: 'cb-prose', onClick: onReadHeadingClick },
+                /* 只读阅读态不给折叠（2026-12-13 大王要求）：标题不可点、无箭头 */
+                { className: 'cb-prose' },
                 blocks.map((block, index) => {
                   if (/^h[1-6]$/.test(block.t)) return h(block.t, { key: index, className: 'md-read-' + block.t }, block.text)
                   if (block.t === 'quote') return h('p', { key: index, className: 'cb-quote' }, block.text)
@@ -15387,30 +15023,6 @@ function useScrollMemo(bucket, selector, ready) {
         const [copySort, setCopySort] = useState('name')
         const copyConsoleOpen = props.consoleOpen === true
         const setCopyConsoleOpen = (v) => { if (typeof props.onSetConsoleOpen === 'function') props.onSetConsoleOpen(Boolean(v)) }
-        const copyAssistRef = useRef(null)
-        const [copyAssistStatus, setCopyAssistStatus] = useState({ sessionId: '', busy: false, running: false, pendingInfo: null })
-        const [copySubagents, setCopySubagents] = useState({ lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] })
-        const refreshCopySubagents = async (sid) => {
-          const id = typeof sid === 'string' ? sid : copyAssistStatus.sessionId
-          if (!id) { setCopySubagents({ lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] }); return }
-          try {
-            const res = await vaultApiGet('/studio-subagents?session=' + encodeURIComponent(id))
-            if (res && typeof res === 'object') setCopySubagents(res)
-          } catch {}
-        }
-        useEffect(() => {
-          if (!copyConsoleOpen) return undefined
-          void refreshCopySubagents(copyAssistStatus.sessionId)
-          if (!copyAssistStatus.sessionId) return undefined
-          const timer = setInterval(() => { void refreshCopySubagents(copyAssistStatus.sessionId) }, copyAssistStatus.busy ? 1500 : 5000)
-          return () => clearInterval(timer)
-        }, [copyConsoleOpen, copyAssistStatus.sessionId, copyAssistStatus.busy])
-        const dispatchCopy = (promptText) => {
-          if (!copyAssistRef.current || typeof copyAssistRef.current.fill !== 'function') { flash('文案助手尚未就绪'); return }
-          setCopyConsoleOpen(false)
-          copyAssistRef.current.fill(promptText)
-          flash('已填入文案助手输入框，修改或补充后即可发送')
-        }
         /* 需求4：初始 n=1 触发一次全展开 —— 否则按钮显示「全部收起」但树是收起的 */
         const [expandSignal, setExpandSignal] = useState({ n: 0, mode: 'none' })
         /*
@@ -16378,18 +15990,10 @@ function useScrollMemo(bucket, selector, ready) {
               t,
               boardKey: 'copy',
               boardTitle: t('consoleTitleCopy'),
-              flowTitle: t('copyFlowTitle'),
-              emptyFlowHint: t('copyEmptyFlowHint'),
               backLabel: t('copyBackLabel'),
-              showProjects: false,
-              assistantStatus: copyAssistStatus,
-              subagentData: copySubagents,
-              onRefreshSubagents: () => void refreshCopySubagents(),
-              onDispatch: dispatchCopy,
               onBackToEditor: () => setCopyConsoleOpen(false),
               onSwitchBoardConsole: props.onSwitchBoardConsole, onJumpToMaterialAssistant: props.onJumpToMaterialAssistant,
               flash,
-              steps: [],
             })
             : h(CopyDoc, {
             t,
@@ -16493,8 +16097,6 @@ function useScrollMemo(bucket, selector, ready) {
             ctx: props.ctx,
             root,
             /* 板块标记：让文案台用自己独立的会话（2026-11-18 隔离） */
-            actionRef: copyAssistRef,
-            onStatusChange: setCopyAssistStatus,
             boardKey: 'copy',
             titleKey: 'copyAssistant',
             placeholderKey: 'copyAssistantInput',
@@ -16642,6 +16244,33 @@ function useScrollMemo(bucket, selector, ready) {
         return blocksOf(text, true)
       }
 
+      /**
+       * 项目.md 的 front-matter 拆成信息卡字段（2026-12-13 大王要求）。
+       *
+       * 这个文件在界面上是只读的，blocksOf 不认 front-matter，会把
+       * 「---」「书名: xxx」「---」画成三段（写作台还会把 --- 当场景分隔）。
+       * 这里单独拆出来，正文区画成一张「字段名 / 值」的信息卡。
+       */
+      function projectInfoOf(text) {
+        const src = String(text || '').replaceAll('\r\n', '\n')
+        const m = /^---\n([\s\S]*?)\n---[ \t]*\n?/.exec(src)
+        if (!m) return { fields: [], body: src }
+        const fields = []
+        for (const line of m[1].split('\n')) {
+          const kv = /^\s*([^:：]+?)\s*[:：]\s*(.*)$/.exec(line)
+          if (kv) fields.push({ k: kv[1].trim(), v: kv[2].trim() })
+        }
+        return { fields, body: src.slice(m[0].length) }
+      }
+
+      /** 这个路径是不是「项目信息」文件（写作/<项目>/项目.md）。 */
+      function isProjectInfoPath(path) {
+        if (typeof path !== 'string') return false
+        const parts = path.replaceAll('\\', '/').split('/').filter((seg) => seg !== '')
+        /* 正好三段：写作 / <项目名> / 项目.md —— 正文或设定里碰巧叫这名字的不算 */
+        return parts.length === 3 && parts[2] === '项目.md'
+      }
+
       /** 正文字数：与 Host 侧 write-desk 同一口径（剥掉 markdown 标记）。 */
       function writeWordCount(text) {
         return copyWordCount(text)
@@ -16668,6 +16297,10 @@ function useScrollMemo(bucket, selector, ready) {
        */
       function SETTING_ICON_OF(kind) {
         if (kind === '人物') return 'people'
+        /* 固定设定组「调研」（2026-12-11 大王要求）：一组 = 文件夹，用放大镜 */
+        if (kind === '调研') return 'search'
+        /* 固定设定组「灵感」（2026-12-13 大王要求）：用户自己维护的一组，用星星 */
+        if (kind === '灵感') return 'star'
         if (kind === '世界地图') return 'map'
         if (kind === '大纲') return 'grid'
         if (kind === '情节线') return 'flag'
@@ -16694,6 +16327,8 @@ function useScrollMemo(bucket, selector, ready) {
         /* 正文、设定、人物默认全部收起 */
         const [bodyOpen, setBodyOpen] = useState(false)
         const [settingOpen, setSettingOpen] = useState(false)
+        /* 固定设定组（2026-12-11 大王要求）的展开态：组名 → 是否展开 */
+        const [settingGroupOpen, setSettingGroupOpen] = useState({})
         const [charactersOpen, setCharactersOpen] = useState(false)
         /* v4.6：从写作台主页或快捷入口新建章节/卷/设定/人物时自动展开对应分组 */
         useEffect(() => {
@@ -16701,6 +16336,11 @@ function useScrollMemo(bucket, selector, ready) {
           if (!item) return
           if (item.kind === 'volume' || item.kind === 'chapter') setBodyOpen(true)
           else if (item.kind === 'setting') setSettingOpen(true)
+          else if (item.kind === 'setting-entry') {
+            setSettingOpen(true)
+            const gi = Number.isInteger(item.vi) ? item.vi : 0
+            setSettingGroupOpen((prev) => ({ ...prev, [gi]: true }))
+          }
           else if (item.kind === 'character') setCharactersOpen(true)
         }, [props.createItem && props.createItem.kind, props.createItem && props.createItem.vi])
 
@@ -16746,16 +16386,32 @@ function useScrollMemo(bucket, selector, ready) {
         const volumes = project ? (Array.isArray(project.volumes) ? project.volumes : []) : []
         const settings = project && Array.isArray(project.settings) ? project.settings : []
         /*
-         * 设定清单（2026-11-24 大王重做：平铺单文件，不再有分组和子文件）。
-         * 新建项目时固定铺 大纲 / 情节线 / 地图 三篇，之后可自建；
+         * 设定清单（2026-11-24 大王重做：平铺单文件，不再有分组和子文件；
+         * 2026-12-13 大王取消固定分类，设定按需求自建）。
          * 每篇就是一个 设定\<分类>.md，path 直接给出来，点一行开一篇。
          */
         const settingTotal = settings.length
+        /*
+         * 固定设定组（2026-12-11 大王要求：加一组固定设定，是文件夹不是单个文件）。
+         * 磁盘上是 设定\<组名>\<条目>.md；组本身固定（不可改名不可删），组里条目随便加。
+         * 空组也照样画出来 —— 否则用户看不出「有这一组、还没放东西」。
+         */
+        const settingGroups = project && Array.isArray(project.settingGroups) ? project.settingGroups : []
+        const settingGroupTotal = settingGroups.reduce((sum, g) => sum + (Array.isArray(g && g.entries) ? g.entries.length : 0), 0)
         /*
          * 人物清单（2026-11-24 大王新要求：人物单独做板块）。
          * 磁盘上是 人物\<人名>.md，与 正文\ / 设定\ 平级；阵营在 front-matter 里。
          */
         const characters = project && Array.isArray(project.characters) ? project.characters : []
+        /*
+         * 「项目信息」（2026-12-13 大王要求）：对应磁盘上的 项目.md。
+         * 这个文件以前左栏完全看不见，只有在磁盘上才看得到，像个隐形文件。
+         * 它不能改名也不能删（改项目名只动 front-matter 里的「书名」），所以这一行
+         * 没有右键菜单、点开后在右栏也不让改标题 —— 改了就会把固定文件名改坏。
+         */
+        const projectFile = project && project.projectFile && typeof project.projectFile.path === 'string' && project.projectFile.path !== ''
+          ? project.projectFile
+          : null
         /*
          * 新建输入行（2026-11-24 大王要求：确认才落盘）。
          * 点 ＋ 不建东西，先在这里摆一行「预填默认名的输入框 + 确定 / 取消」。
@@ -17102,6 +16758,8 @@ function useScrollMemo(bucket, selector, ready) {
                     if (typeof props.onRenameChapter === 'function') props.onRenameChapter(menu.vi, menu.ci, menu.title)
                   } else if (menu.kind === 'setting-kind' && typeof props.onRenameSettingKind === 'function') {
                     props.onRenameSettingKind(menu.settingKind)
+                  } else if (menu.kind === 'setting-entry' && typeof props.onRenameSettingEntry === 'function') {
+                    props.onRenameSettingEntry(menu.settingGroup, menu.settingEntry)
                   } else if (menu.kind === 'character' && typeof props.onRenameCharacter === 'function') {
                     props.onRenameCharacter(menu.characterRow)
                   }
@@ -17110,7 +16768,8 @@ function useScrollMemo(bucket, selector, ready) {
                 nodeMenu.kind === 'volume' ? 'writeRenameVolume'
                   : nodeMenu.kind === 'chapter' ? 'writeRenameChapter'
                     : nodeMenu.kind === 'character' ? 'writeRenameCharacter'
-                      : 'writeRenameSettingKind',
+                      : nodeMenu.kind === 'setting-entry' ? 'writeRenameSettingEntry'
+                        : 'writeRenameSettingKind',
               ))
                 : null,
               /* 复制绝对路径（2026-11-22）：卷 / 章 / 设定分类 / 设定条目 都支持 */
@@ -17158,6 +16817,8 @@ function useScrollMemo(bucket, selector, ready) {
                       if (typeof props.onDeleteChapter === 'function') props.onDeleteChapter(menu.vi, menu.ci, menu.title)
                     } else if (menu.kind === 'setting-kind' && typeof props.onDeleteSettingKind === 'function') {
                       props.onDeleteSettingKind(menu.settingKind)
+                    } else if (menu.kind === 'setting-entry' && typeof props.onDeleteSettingEntry === 'function') {
+                      props.onDeleteSettingEntry(menu.settingGroup, menu.settingEntry)
                     } else if (menu.kind === 'character' && typeof props.onDeleteCharacter === 'function') {
                       props.onDeleteCharacter(menu.characterRow)
                     }
@@ -17193,6 +16854,36 @@ function useScrollMemo(bucket, selector, ready) {
              * 可展开收起，各自的展开态独立。
              * 左栏三段顺序：正文 → 设定 → 人物。
              */
+            /*
+             * 「项目信息」行（2026-12-13 大王要求）：放在「正文」上面一行。
+             * 样式借用设定行的 wbg-set / wbg-set-sole，点一下在右栏打开 项目.md。
+             * 没有 onContextMenu —— 这个文件不能改名也不能删，右键给不出任何可用项。
+             */
+            projectFile
+              ? h(
+                  'div',
+                  {
+                    className: 'wbg-set wbg-set-sole wbg-project-info',
+                    'data-active': (typeof props.activeSettingPath === 'string' && props.activeSettingPath !== '' && props.activeSettingPath === projectFile.path) ? 'true' : 'false',
+                    role: 'button',
+                    tabIndex: 0,
+                    title: projectFile.path,
+                    onClick: () => {
+                      if (typeof props.onOpenSetting === 'function') props.onOpenSetting({ kind: t('writeProjectInfo'), name: projectFile.name, path: projectFile.path, noRename: true })
+                    },
+                    onKeyDown: (event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        if (typeof props.onOpenSetting === 'function') props.onOpenSetting({ kind: t('writeProjectInfo'), name: projectFile.name, path: projectFile.path, noRename: true })
+                      }
+                    },
+                  },
+                  h(WbgIcon, { name: 'fileText', className: 'wbg-set-ic' }),
+                  h('div', { className: 'wbg-set-t' }, h('b', null, t('writeProjectInfo'))),
+                  h('span', { className: 'wbg-set-w' }, (projectFile.words || 0) + ' ' + t('writeWordUnit')),
+                )
+              : null,
+            projectFile ? h('div', { className: 'wbg-sep' }) : null,
             project
               ? h(
                 'div',
@@ -17376,10 +17067,8 @@ function useScrollMemo(bucket, selector, ready) {
               ? h('div', { className: 'wbg-sep' })
               : null,
             /*
-             * 设定（2026-11-24 大王重做：平铺单文件，不要再分组和子文件）。
-             *
-             * 大王原话：「写作区的设定板块重做，不要分组和子文件了。新建项目的时候
-             * 固定的设定子文件为，大纲、情节线，地图。」
+             * 设定（2026-11-24 大王重做：平铺单文件，不要再分组和子文件；
+             * 2026-12-13 大王取消固定分类）：设定按需求自建，只有「调研」这一组固定。
              */
             project
               ? h(
@@ -17402,7 +17091,7 @@ function useScrollMemo(bucket, selector, ready) {
                   h(WbgIcon, { name: settingOpen ? 'caretDown' : 'caretRight', small: true, className: 'wbg-vol-caret' }),
                   h(WbgIcon, { name: 'layers', className: 'wbg-sect-ic' }),
                   h('span', { className: 'wbg-vol-t' }, t('writeSettings')),
-                  h('span', { className: 'wbg-vol-n' }, String(settingTotal)),
+                  h('span', { className: 'wbg-vol-n' }, String(settingTotal + settingGroupTotal)),
                   /*
                    * 新建设定分类（2026-11-24 大王要求：确认才落盘）。
                    * 点 ＋ 只在下面摆一行输入框（预填「新分类」），点确定 / 回车才建文件。
@@ -17439,7 +17128,8 @@ function useScrollMemo(bucket, selector, ready) {
                     'div',
                     {
                       key: row.path,
-                      className: row.fixed === true ? 'wbg-set wbg-set-sole wbg-set-core' : 'wbg-set wbg-set-sole',
+                      /* 2026-12-13 起没有固定设定分类，所有行一视同仁，不再有「核心」标和专属底色 */
+                      className: 'wbg-set wbg-set-sole',
                       'data-fixed': row.fixed === true ? 'true' : 'false',
                       'data-active': kindActive ? 'true' : 'false',
                       role: 'button',
@@ -17484,10 +17174,7 @@ function useScrollMemo(bucket, selector, ready) {
                           },
                           onBlur: () => props.editProj.commit(),
                         })
-                        : h(Fragment, null,
-                          h('b', null, kind),
-                          row.fixed === true ? h('span', { className: 'wbg-core-tag' }, '核心') : null,
-                        ),
+                        : h('b', null, kind),
                     ),
                     h('span', { className: 'wbg-set-w' }, row.words + ' ' + t('writeWordUnit')),
                   )
@@ -17496,6 +17183,142 @@ function useScrollMemo(bucket, selector, ready) {
               : null,
             /* 新建设定分类：输入行接在设定列表最后一行下面 */
             createRowFor('setting', -1, settingOpen),
+            /*
+             * 固定设定组（2026-12-11 大王要求：加一组固定设定，是文件夹不是单个文件）。
+             *
+             * 大王原话：「设定里面加一组固定设定（是组，不是单个设定文件，是文件夹），
+             * 调研都放组里。」
+             *
+             * 磁盘形态：设定\<组名>\<条目>.md。组本身固定（不可更名不可删，右键只给
+             * 复制路径 / 打开文件夹），组里条目随便加 / 改名 / 删。
+             */
+            project && settingOpen
+              ? settingGroups.map((group, gi) => {
+                const groupKind = group.kind
+                const entries = Array.isArray(group.entries) ? group.entries : []
+                const groupOpen = settingGroupOpen[gi] === true
+                const activePath = typeof props.activeSettingPath === 'string' ? props.activeSettingPath : ''
+                return h(
+                  'div',
+                  { key: group.path || ('__group__' + groupKind) },
+                  h(
+                    'div',
+                    {
+                      className: 'wbg-vol',
+                      style: { paddingLeft: '8px' },
+                      'data-kind': 'setting-group',
+                      'data-open': groupOpen ? 'true' : 'false',
+                      role: 'button',
+                      tabIndex: 0,
+                      title: group.path || groupKind,
+                      onClick: () => setSettingGroupOpen((prev) => ({ ...prev, [gi]: !prev[gi] })),
+                      onKeyDown: (event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          setSettingGroupOpen((prev) => ({ ...prev, [gi]: !prev[gi] }))
+                        }
+                      },
+                      onContextMenu: (event) => {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        setNodeMenu({
+                          kind: 'setting-kind',
+                          settingKind: groupKind,
+                          settingRow: { fixed: true },
+                          title: groupKind,
+                          path: group.path || '',
+                          x: event.clientX,
+                          y: event.clientY,
+                        })
+                      },
+                    },
+                    h(WbgIcon, { name: groupOpen ? 'caretDown' : 'caretRight', small: true, className: 'wbg-vol-caret' }),
+                    h(WbgIcon, { name: SETTING_ICON_OF(groupKind), className: 'wbg-set-ic' }),
+                    h('div', { className: 'wbg-set-t' },
+                      h('b', null, groupKind),
+                      h('span', { className: 'wbg-core-tag' }, '核心'),
+                    ),
+                    h('span', { className: 'wbg-set-w' }, String(entries.length)),
+                    h('button', {
+                      type: 'button',
+                      className: 'wbg-vol-add',
+                      title: t('writeAddSettingEntryTip'),
+                      'aria-label': t('writeAddSettingEntryTip'),
+                      onClick: (event) => {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        if (typeof props.onAddSettingEntry === 'function') props.onAddSettingEntry(groupKind, gi)
+                      },
+                    }, '＋'),
+                  ),
+                  groupOpen
+                    ? entries.map((entry) => {
+                      const entryActive = activePath !== '' && activePath === entry.path
+                      const entryRenaming = props.editProj
+                        && props.editProj.kind === 'rename-setting-entry'
+                        && props.editProj.settingGroup === groupKind
+                        && props.editProj.settingEntry === entry.name
+                      return h(
+                        'div',
+                        {
+                          key: entry.path,
+                          className: 'wbg-set wbg-set-sole',
+                          style: { paddingLeft: '22px' },
+                          'data-active': entryActive ? 'true' : 'false',
+                          role: 'button',
+                          tabIndex: 0,
+                          title: entry.path,
+                          onClick: () => {
+                            if (typeof props.onOpenSetting === 'function') props.onOpenSetting({ kind: entry.title, name: entry.name, path: entry.path })
+                          },
+                          onKeyDown: (event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault()
+                              if (typeof props.onOpenSetting === 'function') props.onOpenSetting({ kind: entry.title, name: entry.name, path: entry.path })
+                            }
+                          },
+                          onContextMenu: (event) => {
+                            event.preventDefault()
+                            event.stopPropagation()
+                            setNodeMenu({
+                              kind: 'setting-entry',
+                              settingGroup: groupKind,
+                              settingEntry: entry.name,
+                              settingEntryRow: entry,
+                              title: entry.title,
+                              path: entry.path,
+                              x: event.clientX,
+                              y: event.clientY,
+                            })
+                          },
+                        },
+                        h(WbgIcon, { name: 'fileText', className: 'wbg-set-ic' }),
+                        h('div', { className: 'wbg-set-t' },
+                          entryRenaming
+                            ? h('input', {
+                              className: 'wbg-nameinput wbg-setk-input',
+                              autoFocus: true,
+                              value: props.editProj.draft,
+                              onFocus: (event) => event.target.select(),
+                              onClick: (event) => event.stopPropagation(),
+                              onChange: (event) => props.editProj.onDraft(event.target.value),
+                              onKeyDown: (event) => {
+                                event.stopPropagation()
+                                if (event.key === 'Enter') { event.preventDefault(); props.editProj.commit() } else if (event.key === 'Escape') { event.preventDefault(); props.editProj.cancel() }
+                              },
+                              onBlur: () => props.editProj.commit(),
+                            })
+                            : h('b', null, entry.title),
+                        ),
+                        h('span', { className: 'wbg-set-w' }, entry.words + ' ' + t('writeWordUnit')),
+                      )
+                    })
+                    : null,
+                  /* 组内新建条目：输入行接在这一组最后一行下面 */
+                  createRowFor('setting-entry', gi, groupOpen),
+                )
+              })
+              : null,
             project
               ? h('div', { className: 'wbg-sep' })
               : null,
@@ -17741,7 +17564,9 @@ function useScrollMemo(bucket, selector, ready) {
           )
         }
 
-        const blocks = writeBlocksOf(file.text)
+        const isProjectInfo = isProjectInfoPath(file.path)
+        const info = isProjectInfo ? projectInfoOf(file.text) : null
+        const blocks = writeBlocksOf(isProjectInfo ? info.body : file.text)
         const words = writeWordCount(file.text)
 
         return h(
@@ -17818,6 +17643,8 @@ function useScrollMemo(bucket, selector, ready) {
           h(ReaderBar, {
             t,
             hasDoc: true,
+            /* 只读稿件不给折叠按钮（2026-12-13 大王要求）：阅读态没有折叠能力 */
+            readOnly: file.readOnly === true,
             /* 字数只在文档底部显示（2026-11-18 合并到一处） */
             infoText: '',
             saveState: props.saveState,
@@ -17842,7 +17669,20 @@ function useScrollMemo(bucket, selector, ready) {
           props.mode === 'read'
             ? h(
                 'div',
-                { className: 'wbg-prose', onClick: onReadHeadingClick },
+                /* 只读阅读态不给折叠（2026-12-13 大王要求）：标题不可点、无箭头 */
+                { className: 'wbg-prose' },
+                info && info.fields.length > 0
+                  ? h(
+                      'dl',
+                      { key: 'wbg-info-card', className: 'wbg-info-card' },
+                      info.fields.map((f, i) => h(
+                        Fragment,
+                        { key: i },
+                        h('dt', null, f.k),
+                        h('dd', null, f.v === '' ? '—' : f.v),
+                      )),
+                    )
+                  : null,
                 blocks.map((block, index) => {
                   if (block.t === 'sep') return h('div', { key: index, className: 'wbg-scene-sep' }, '◆')
                   if (/^h[1-6]$/.test(block.t)) return h(block.t, { key: index, className: 'md-read-' + block.t }, block.text)
@@ -17970,7 +17810,7 @@ function useScrollMemo(bucket, selector, ready) {
               title: item.title || item.name || item.path.split('/').pop(),
               text,
               mtime: data.mtime,
-              readOnly: data.readOnly === true,
+              readOnly: data.readOnly === true || isProjectInfoPath(item.path),
             })
             setActiveFile(item.fileName || '')
             setDraft(text)
@@ -18004,38 +17844,8 @@ function useScrollMemo(bucket, selector, ready) {
           else setLocalConsoleOpen(resolved)
         }
         const [pipelineState, setPipelineState] = useState({ confirmed: {} })
-        const assistantRef = useRef(null)
-        const [assistantStatus, setAssistantStatus] = useState({ sessionId: '', busy: false, running: false, pendingInfo: null })
-        const [subagentData, setSubagentData] = useState({ lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] })
         const consoleOpenRef = useRef(consoleOpen)
         consoleOpenRef.current = consoleOpen
-        const dispatchToAssistant = (promptText) => {
-          if (!assistantRef.current || typeof assistantRef.current.fill !== 'function') {
-            flash('写作助手尚未就绪，请先选中一个项目')
-            return
-          }
-          setConsoleOpen(false)
-          assistantRef.current.fill(promptText)
-          flash('已填入写作助手输入框，修改或补充后即可发送')
-        }
-        const refreshSubagents = async (sid) => {
-          const id = typeof sid === 'string' ? sid : assistantStatus.sessionId
-          if (!id) {
-            setSubagentData({ lead: { active: false, phase: 'idle', toolName: '' }, agents: [], events: [] })
-            return
-          }
-          try {
-            const res = await vaultApiGet('/studio-subagents?session=' + encodeURIComponent(id))
-            if (res && typeof res === 'object') setSubagentData(res)
-          } catch {}
-        }
-        useEffect(() => {
-          if (!consoleOpen) return undefined
-          void refreshSubagents(assistantStatus.sessionId)
-          if (!assistantStatus.sessionId) return undefined
-          const timer = setInterval(() => { void refreshSubagents(assistantStatus.sessionId) }, assistantStatus.busy ? 1500 : 5000)
-          return () => clearInterval(timer)
-        }, [consoleOpen, assistantStatus.sessionId, assistantStatus.busy])
         /*
          * 设定（2026-11-24 重做）已改成平铺单文件，不再需要「分类展开态」。
          */
@@ -18251,7 +18061,7 @@ function useScrollMemo(bucket, selector, ready) {
          * 磁盘上一个字节都不写。原来「一键建完再进改名态」那套全部撤掉：
          * 建完再改名等于先落盘一个错名字，正是大王要避免的。
          */
-        const openCreate = (kind, vi, value) => {
+        const openCreate = (kind, vi, value, group) => {
           if (!project) {
             setError(t('writePickProject'))
             return
@@ -18260,6 +18070,7 @@ function useScrollMemo(bucket, selector, ready) {
             volume: t('writeVolumeNamePrompt'),
             chapter: t('writeChapterNamePrompt'),
             setting: t('writeSettingKindDefault'),
+            'setting-entry': t('writeSettingEntryPlaceholder'),
             character: t('writeCharacterDefault'),
           }
           setError('')
@@ -18269,7 +18080,7 @@ function useScrollMemo(bucket, selector, ready) {
           if (props.leftHidden === true && typeof props.onToggleLeft === 'function') {
             props.onToggleLeft()
           }
-          setCreateItem({ kind, vi, value, placeholder: placeholderOf[kind] || '', tip: '' })
+          setCreateItem({ kind, vi, value, group: typeof group === 'string' ? group : '', placeholder: placeholderOf[kind] || '', tip: '' })
         }
 
         const closeCreate = () => setCreateItem(null)
@@ -18298,6 +18109,13 @@ function useScrollMemo(bucket, selector, ready) {
             } else if (kind === 'setting') {
               await vaultApiPost('/write-add-setting-kind', { path: project.path, kind: typed })
               flash(t('writeSettingKindAdded'))
+            } else if (kind === 'setting-entry') {
+              await vaultApiPost('/write-add-setting-entry', {
+                path: project.path,
+                group: createItem.group,
+                title: typed,
+              })
+              flash(t('writeSettingEntryAdded'))
             } else if (kind === 'character') {
               await vaultApiPost('/write-add-character', { path: project.path, title: typed })
               flash(t('writeCharacterAdded'))
@@ -18335,6 +18153,38 @@ function useScrollMemo(bucket, selector, ready) {
         }
 
         const openCreateSetting = () => openCreate('setting', -1, t('writeSettingKindDefault'))
+
+        /*
+         * 在固定设定组里新建一条（2026-12-11 大王要求：调研都放组里）。
+         * 默认名带当天日期 —— 调研是按次积累的，「调研-20261211」比「新条目」好认。
+         * 灵感组（2026-12-13 大王要求，用户自己维护）按组名给默认名，别都叫「调研」。
+         */
+        const openCreateSettingEntry = (group, gi) => {
+          const stamp = new Date().toISOString().slice(0, 10).replaceAll('-', '')
+          const base = group === '灵感' ? t('writeSettingEntryDefaultIdea') : t('writeSettingEntryDefault')
+          openCreate('setting-entry', Number.isInteger(gi) ? gi : -1, base + '-' + stamp, group)
+        }
+
+        const deleteSettingEntry = async (group, name) => {
+          if (!project || typeof group !== 'string' || group === '' || typeof name !== 'string' || name === '') return
+          const shown = name.replace(/\.md$/i, '')
+          if (!(await confirmDialog(t('writeDeleteSettingEntryConfirm') + shown + '？\n' + t('writeDeleteSettingEntrySub'), { danger: true }))) return
+          try {
+            await vaultApiPost('/write-del-setting-entry', { path: project.path, group, name })
+            /* 删掉的正好是当前打开的这一篇 → 清空右栏 */
+            const openPath = file && typeof file.path === 'string' ? file.path : ''
+            const entryPath = project.path + '/设定/' + group + '/' + name
+            if (openPath !== '' && openPath === entryPath) {
+              setFile(null)
+              setActiveFile('')
+              setDraft('')
+            }
+            await loadProject(project.path, { keepOpen: true })
+            flash(t('writeSettingEntryDeleted'))
+          } catch (err) {
+            flash(t('writeDeleteFailed') + messageOf(err))
+          }
+        }
 
         const openCreateCharacter = () => openCreate('character', -1, t('writeCharacterDefault'))
 
@@ -18608,7 +18458,11 @@ function useScrollMemo(bucket, selector, ready) {
               title: typeof row.kind === 'string' && row.kind !== '' ? row.kind : row.name,
               text,
               mtime: data.mtime,
-              readOnly: data.readOnly === true,
+              /* 项目.md 界面只读（2026-12-13 大王要求）：它是程序维护的元数据，
+                 书名走「重命名项目」改，界面上不给编辑入口。 */
+              readOnly: data.readOnly === true || isProjectInfoPath(row.path),
+              /* 项目.md 不能改名（文件名是固定的，改了项目名只动 front-matter 的「书名」） */
+              noRename: row.noRename === true,
             })
             setActiveFile('')
             setDraft(text)
@@ -18665,7 +18519,7 @@ function useScrollMemo(bucket, selector, ready) {
           return null
         }
         const startTitleEdit = () => {
-          if (!file || file.readOnly === true) return
+          if (!file || file.readOnly === true || file.noRename === true) return
           titleGuard.current = false
           setTitleEdit({ value: file.title !== '' ? file.title : file.name })
         }
@@ -18730,6 +18584,8 @@ function useScrollMemo(bucket, selector, ready) {
 
         const save = async (silent) => {
           if (!file) return
+          /* 只读文件（含 项目.md）一律不落盘（2026-12-13 大王要求） */
+          if (file.readOnly === true) return
           setSaveState('saving')
           try {
             const saved = await vaultApiPost('/file', { path: file.path, content: draft, expectedMtime: file.mtime }, 'PUT')
@@ -19033,6 +18889,7 @@ function useScrollMemo(bucket, selector, ready) {
           if (editPrompt.kind === 'rename-volume') return t('writeVolumeNamePrompt')
           if (editPrompt.kind === 'rename-chapter') return t('writeChapterNamePrompt')
           if (editPrompt.kind === 'rename-setting-kind') return t('writeRenameSettingKindPrompt')
+          if (editPrompt.kind === 'rename-setting-entry') return t('writeRenameSettingEntryPrompt')
           if (editPrompt.kind === 'rename-character') return t('writeCharacterNamePrompt')
           return ''
         }
@@ -19043,6 +18900,7 @@ function useScrollMemo(bucket, selector, ready) {
           if (editPrompt.kind === 'rename-volume') return t('writeRenameVolume')
           if (editPrompt.kind === 'rename-chapter') return t('writeRenameChapter')
           if (editPrompt.kind === 'rename-setting-kind') return t('writeRenameSettingKind')
+          if (editPrompt.kind === 'rename-setting-entry') return t('writeRenameSettingEntry')
           if (editPrompt.kind === 'rename-character') return t('writeRenameCharacter')
           return ''
         }
@@ -19126,6 +18984,24 @@ function useScrollMemo(bucket, selector, ready) {
               }
               await loadProject(project.path, { keepOpen: true })
               flash(t('writeSettingKindRenamed'))
+            } else if (kind === 'rename-setting-entry') {
+              const res = await vaultApiPost('/write-rename-setting-entry', {
+                path: project.path,
+                group: editPrompt.settingGroup,
+                from: editPrompt.settingEntry,
+                to: typed,
+              })
+              if (file && file.path === project.path + '/设定/' + editPrompt.settingGroup + '/' + editPrompt.settingEntry) {
+                const nextTitle = (res && res.title) || typed
+                setFile((cur) => (cur ? {
+                  ...cur,
+                  name: nextTitle + '.md',
+                  title: nextTitle,
+                  path: project.path + '/设定/' + editPrompt.settingGroup + '/' + nextTitle + '.md',
+                } : cur))
+              }
+              await loadProject(project.path, { keepOpen: true })
+              flash(t('writeSettingEntryRenamed'))
             } else if (kind === 'rename-character') {
               const res = await vaultApiPost('/write-rename-character', {
                 path: project.path,
@@ -19249,6 +19125,16 @@ function useScrollMemo(bucket, selector, ready) {
               const sets = Array.isArray(project.settings) ? project.settings : []
               const hitSet = sets.find((s) => s && (s.path === targetPath || targetPath.endsWith('/' + s.kind + '.md')))
               if (hitSet) { void openSetting(hitSet); return }
+              /* 固定设定组里的条目（2026-12-11 大王要求：调研都放组里） */
+              const groups = Array.isArray(project.settingGroups) ? project.settingGroups : []
+              for (let gi = 0; gi < groups.length; gi += 1) {
+                const entries = Array.isArray(groups[gi] && groups[gi].entries) ? groups[gi].entries : []
+                const hitEntry = entries.find((e) => e && e.path === targetPath)
+                if (hitEntry) {
+                  void openSetting({ kind: hitEntry.title, name: hitEntry.name, path: hitEntry.path })
+                  return
+                }
+              }
               void openSetting({ kind: item.name.replace(/\.md$/i, ''), path: targetPath })
             },
             onProject: (path) => void loadProject(path),
@@ -19269,6 +19155,14 @@ function useScrollMemo(bucket, selector, ready) {
             onAddSettingKind: () => openCreateSetting(),
             onRenameSettingKind: (kind) => openEdit('rename-setting-kind', { settingKind: kind }, kind),
             onDeleteSettingKind: (kind) => void deleteSettingKind(kind),
+            /* 固定设定组（2026-12-11 大王要求：调研都放组里）：组本身固定，组里条目随便加 */
+            onAddSettingEntry: (group, gi) => openCreateSettingEntry(group, gi),
+            onRenameSettingEntry: (group, name) => openEdit(
+              'rename-setting-entry',
+              { settingGroup: group, settingEntry: name },
+              String(name || '').replace(/\.md$/i, ''),
+            ),
+            onDeleteSettingEntry: (group, name) => void deleteSettingEntry(group, name),
             /* 人物板块（2026-11-24 新增）：一人一篇，点开就写，右键改名/删除 */
             onOpenCharacter: (row) => { setConsoleOpen(false); void openCharacter(row) },
             onAddCharacter: () => openCreateCharacter(),
@@ -19310,6 +19204,9 @@ function useScrollMemo(bucket, selector, ready) {
                 ci: editPrompt.chapterIndex,
                 path: editPrompt.path,
                 settingKind: editPrompt.settingKind,
+                /* 固定设定组里的条目原地改名要用（2026-12-11 大王要求） */
+                settingGroup: editPrompt.settingGroup,
+                settingEntry: editPrompt.settingEntry,
                 /* 人物原地改名要用：左栏拿它和 row.name 比，决定哪一行换成输入框 */
                 characterName: editPrompt.characterName,
                 label: editLabelOf(),
@@ -19331,6 +19228,7 @@ function useScrollMemo(bucket, selector, ready) {
                 kind: createItem.kind,
                 vi: createItem.vi,
                 value: createItem.value,
+                group: createItem.group || '',
                 placeholder: createItem.placeholder || '',
                 tip: createItem.tip || '',
                 onValue: (next) => setCreateItem({ ...createItem, value: next }),
@@ -19377,120 +19275,15 @@ function useScrollMemo(bucket, selector, ready) {
                     : h('button', { type: 'button', className: 'dn-btn', style: { marginTop: '12px' }, onClick: () => setConsoleOpen(false) }, '切回正文新建项目'),
                 ),
               )
-              : (() => {
-                const pName = project.title || project.name
-                const pDir = project.path
-                const settingsList = Array.isArray(project.settings) ? project.settings : []
-                const charsList = Array.isArray(project.characters) ? project.characters : []
-                const volsList = Array.isArray(project.volumes) ? project.volumes : []
-                const totalChapters = volsList.reduce((acc, v) => acc + (Array.isArray(v.chapters) ? v.chapters.length : 0), 0)
-                const wordsOfSetting = (pred) => settingsList.reduce((best, s) => (s && pred(s) ? Math.max(best, Number(s.words) || 0) : best), 0)
-                /* 前三项硬性验收标准（跳过新建项目自带的十来字空模板；Step 0 不算验收门槛） */
-                const hasInspiration = wordsOfSetting((s) => typeof s.name === 'string' && s.name.startsWith('00-灵感')) >= 20
-                const hasConcept = wordsOfSetting((s) => typeof s.name === 'string' && s.name.startsWith('00-立意')) >= 30
-                const hasOutline = wordsOfSetting((s) => typeof s.name === 'string' && s.name.startsWith('01-总纲')) >= 30 || wordsOfSetting((s) => s.kind === '大纲') >= 60
-                const hasWorldSetting = wordsOfSetting((s) => typeof s.name === 'string' && (s.name.includes('世界') || s.name.includes('设定'))) >= 30
-                  || wordsOfSetting((s) => s.kind === '地图') >= 50
-                  || settingsList.some((s) => s && !s.fixed && typeof s.name === 'string' && !/^0[0-3]-/.test(s.name) && (Number(s.words) || 0) >= 30)
-                const readyChars = charsList.filter((c) => c && (Number(c.words) || 0) >= 30).length
-                const hasChars = readyChars >= 2
-                const hasVolumeOutline = wordsOfSetting((s) => typeof s.name === 'string' && s.name.startsWith('02-卷纲')) >= 50
-                const hasPlotline = wordsOfSetting((s) => s.kind === '情节线') >= 50 || wordsOfSetting((s) => typeof s.name === 'string' && s.name.startsWith('02-情节线')) >= 50
-                const step1Ok = hasConcept
-                const step2Ok = step1Ok && hasOutline && hasWorldSetting && hasChars
-                const step3Ok = step2Ok && hasVolumeOutline && hasPlotline
-                const step2Missing = [
-                  !hasOutline ? '总纲/大纲' : '',
-                  !hasWorldSetting ? '核心设定' : '',
-                  !hasChars ? '主角+必要配角(' + readyChars + '/2)' : '',
-                ].filter(Boolean)
-                const step3Missing = [
-                  !hasVolumeOutline ? t('wStepMissingVolOutline') : '',
-                  !hasPlotline ? t('wStepMissingPlotline') : '',
-                ].filter(Boolean)
-                return h(BoardConsole, {
+              : h(BoardConsole, {
                   t,
                   boardKey: 'write',
                   boardTitle: t('consoleTitleWrite'),
                   onSwitchBoardConsole: props.onSwitchBoardConsole, onJumpToMaterialAssistant: props.onJumpToMaterialAssistant,
-                  flowTitle: t('writeFlowTitle'),
                   backLabel: t('writeBackLabel'),
-                  showProjects: true,
-                  projects,
-                  activeProject,
-                  projectLabel: pName,
-                  onSelectProject: (p) => void loadProject(p),
-                  assistantStatus,
-                  subagentData,
-                  onRefreshSubagents: () => void refreshSubagents(),
-                  onDispatch: dispatchToAssistant,
                   onBackToEditor: () => setConsoleOpen(false),
                   flash,
-                  steps: [
-                    {
-                      key: 'step0', num: '0', title: t('wStep0Title'), target: t('wStep0Target'),
-                      badge: hasInspiration ? t('wStep0BadgeHas') : t('wStep0BadgeOpt'), badgeKind: 'opt', locked: false,
-                      actions: [{ label: t('wStep0Act'), prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【Step 0：前期准备】。请派发设定官（agent-outline）并加载 write-inspiration（前期准备）技能，与我轻快讨论并确认正式设定前的题材、卖点与大方向（若未开启子智能体派发，可由你直接加载 write-inspiration 陪我讨论），不要一次性甩问卷，方向确认后再由你落盘至 设定/00-灵感碎片.md 并无缝衔接 Step 1。' }],
-                    },
-                    {
-                      key: 'step1', num: '1', title: t('wStep1Title'), target: t('wStep1Target'),
-                      badge: step1Ok ? t('wStepBadgeDone') : t('wStepBadgeTodo'), badgeKind: step1Ok ? 'done' : 'todo', locked: false,
-                      checks: [
-                        { label: t('wStep1Check'), ok: hasConcept },
-                      ],
-                      actions: [{ label: t('wStep1Act'), prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第1步：立意与定位】。先检查并带入 设定/00-灵感碎片.md（如有），再通过 subagent 派发设定官（agent-outline）起草立意与定位（落盘目标：设定/00-立意与定位.md），等它回报后由你汇总给我确认，确认前不要写盘。' }],
-                    },
-                    {
-                      key: 'step2', num: '2', title: t('wStep2Title'), target: t('wStep2Target'),
-                      badge: !step1Ok ? t('wStepBadgeLock') : (step2Ok ? t('wStepBadgeDone') : t('wStepBadgeTodo')), badgeKind: !step1Ok ? 'lock' : (step2Ok ? 'done' : 'todo'),
-                      locked: !step1Ok,
-                      lockReason: !step1Ok ? t('wStep2LockReason') : '',
-                      checks: [
-                        { label: t('wStep2CheckOutline'), ok: hasOutline },
-                        { label: t('wStep2CheckWorld'), ok: hasWorldSetting },
-                        { label: t('wStep2CheckChars') + ' (' + readyChars + '/2)', ok: hasChars },
-                      ],
-                      actions: [
-                        { label: t('wStep2ActMain'), prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第2步：核心设定、总纲与核心人物】。先核验 设定/00-立意与定位.md 已完成，再并行派发 agent-outline（产出 设定/01-总纲.md 与 设定/世界背景.md）和 agent-character（至少产出 1 名主角 + 1 名必要配角档案至 人物/），回报后汇总给我确认，确认前不要写盘。' },
-                        { label: t('wStep2ActSide'), prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）派发 agent-character 补充必要配角人物卡（写入 人物/<人名>.md），回报后交我确认。' },
-                      ],
-                    },
-                    {
-                      key: 'step3', num: '3', title: t('wStep3Title'), target: t('wStep3Target'),
-                      badge: !step2Ok ? t('wStepBadgeLock') : (step3Ok ? t('wStepBadgeDone') : t('wStepBadgeTodo')), badgeKind: !step2Ok ? 'lock' : (step3Ok ? 'done' : 'todo'),
-                      locked: !step2Ok,
-                      lockReason: !step2Ok ? (t('wStep3LockPre') + (!step1Ok ? t('wStep3LockNeedStep1') : '') + step2Missing.join('、')) : '',
-                      checks: [
-                        { label: t('wStep3CheckVol'), ok: hasVolumeOutline },
-                        { label: t('wStep3CheckPlot'), ok: hasPlotline },
-                      ],
-                      actions: [
-                        { label: t('wStep3Act'), prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第3步：单卷卷纲与情节线】。先核验 Step 2 全部必要文件齐备，再派发 agent-outline 起草当前 1 卷的卷纲（设定/02-卷纲-<卷名>.md）并补全主/支线（设定/情节线.md），回报后由你汇总给我确认后再落盘。' },
-                      ],
-                    },
-                    {
-                      key: 'step4', num: '4', title: t('wStep4Title'), target: t('wStep4Target'),
-                      badge: !step3Ok ? t('wStepBadgeLock') : t('wStepBadgeReuse'), badgeKind: !step3Ok ? 'lock' : 'reuse',
-                      locked: !step3Ok,
-                      lockReason: !step3Ok ? (t('wStep4LockPre') + (step3Missing.length > 0 ? step3Missing.join('、') : t('wStepLockFallback'))) : '',
-                      actions: [
-                        { label: t('wStep4Act'), prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第4步：滚动章纲】。先核验前三步文件齐备，派发设定官（agent-outline）一次只出接下来 5 章细纲，再派发审稿官（agent-critic）检查冲突与钩子，汇总给我确认后再落盘。' },
-                      ],
-                    },
-                    {
-                      key: 'step5', num: '5', title: t('wStep5Title'), target: volsList.length + t('wStep5VolUnit') + totalChapters + t('wStep5ChapUnit'),
-                      badge: !step3Ok ? t('wStepBadgeLock') : t('wStepBadgeReuse'), badgeKind: !step3Ok ? 'lock' : 'reuse',
-                      locked: !step3Ok,
-                      lockReason: !step3Ok ? (t('wStep4LockPre') + (step3Missing.length > 0 ? step3Missing.join('、') : t('wStepLockFallback'))) : '',
-                      actions: [
-                        { label: t('wStep5ActWrite'), prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》（目录：' + pDir + '）执行【第5步：单章正文】。先读齐总纲、本卷卷纲、情节线、对应章纲、出场人物卡与 设定/99-前情与伏笔.md，派发 agent-writer 写 1 章初稿，随后并行派发 agent-outline、agent-character、agent-critic 三方只读审稿，把初稿与《三方会诊单》汇总给我确认。' },
-                        { label: t('wStep5ActReview'), prompt: '请加载 write-pipeline 技能，针对当前项目《' + pName + '》当前章节' + (file ? '「' + (file.title || file.name) + '」（' + file.path + '）' : '') + '，并行派发 agent-outline、agent-character、agent-critic 只读审稿，汇总《三方会诊单》给我，不要直接修改文件。' },
-                        { label: t('wStep5ActFinalize'), prompt: '请加载 write-pipeline 技能，确认项目《' + pName + '》当前章节定稿，并行派发 agent-outline 与 agent-character 提取本章摘要、伏笔与人物状态变化，回报后由你用 doclib_write 更新 设定/99-前情与伏笔.md 与相关人物卡。' },
-                      ],
-                    },
-                  ],
-                })
-              })())
+                }))
             : h(WritingDoc, {
             t,
             reader: readerCfg,
@@ -19628,8 +19421,6 @@ function useScrollMemo(bucket, selector, ready) {
             ctx: props.ctx,
             root,
             /* 板块标记 + 项目隔离：每本书一个独立写作助手会话（2026-11-27） */
-            actionRef: assistantRef,
-            onStatusChange: setAssistantStatus,
             boardKey: 'write',
             scopeId: activeProject,
             requireScope: true,
@@ -20153,6 +19944,18 @@ body.dsh-resizing, body.dsh-resizing * {
 
 /* 复制路径按钮已删（2026-11-22 大王要求）：入口改到左栏右键菜单 */
 .vp-read { flex: 1; min-height: 0; overflow-y: auto; font-size: 15px; line-height: 1.85; padding-right: 24px; }.vp-read .v-h { margin: 16px 0 8px; font-weight: 650; line-height: 1.35; color: var(--dsw-alias-brand-primary); }
+/* ── [分章阅读] 长书一次只渲一章：翻页按钮 / 章末接续条 / 取章提示 ── */
+.vpb-chapnav { gap: 4px; }
+.vpb-chapbtn { font-size: 12px; padding: 2px 10px; }
+.vpb-chapbtn:disabled { opacity: .45; cursor: default; }
+.vpb-chapnow { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--dsw-alias-label-secondary); padding: 0 2px; white-space: nowrap; }
+.vp-chapnote { margin: 0 0 10px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.vp-chapnote[data-state="error"] { color: var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)); }
+.vp-chapfoot { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 28px 0 8px; padding-top: 14px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.vp-chapfoot-hint { font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.vp-chapnext { font-size: 13px; padding: 6px 16px; border-radius: var(--dsw-radius-sm, 8px); border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-brand-primary); cursor: pointer; }
+.vp-chapnext:hover { border-color: var(--dsw-alias-brand-primary); }
+.vp-chapnext:disabled { opacity: .45; cursor: default; }
 .vp-read .v-h:first-child { margin-top: 0; }
 .vp-read .v-h1 { font-size: 22px; border-bottom: 1px solid var(--dsw-alias-border-l1); padding-bottom: 6px; }
 .vp-read .v-h2 { font-size: 18px; }
@@ -20359,9 +20162,6 @@ body.dsh-resizing, body.dsh-resizing * {
 
 /* 多级标题（2026-11-26 Obsidian 式：H1–H6 阶梯字号 + 每级独立语义色，全走主题变量） */
 [data-fold-hidden="true"] { display: none !important; }
-.vp-read .v-h,
-.cb-prose [class^="md-read-h"],
-.wbg-prose [class^="md-read-h"],
 .md-line[data-kind="h1"],
 .md-line[data-kind="h2"],
 .md-line[data-kind="h3"],
@@ -20371,14 +20171,9 @@ body.dsh-resizing, body.dsh-resizing * {
   position: relative;
   padding-left: 20px;
 }
-.vp-read .v-h,
-.cb-prose [class^="md-read-h"],
-.wbg-prose [class^="md-read-h"] {
-  cursor: pointer;
-}
-.vp-read .v-h::before,
-.cb-prose [class^="md-read-h"]::before,
-.wbg-prose [class^="md-read-h"]::before,
+/* 2026-12-13 大王定案：只读阅读态（电子书 .vp-read / .cb-prose / .wbg-prose）
+   不再有折叠箭头与点击折叠 —— 那三处容器只在 readOnly 文档时才渲染。
+   折叠只留在编辑器的实时预览行 .md-line（编辑态才有）上。 */
 .md-line[data-kind^="h"]::before {
   content: '▾';
   position: absolute;
@@ -20393,16 +20188,10 @@ body.dsh-resizing, body.dsh-resizing * {
   user-select: none;
   transition: opacity 0.14s ease, color 0.14s ease;
 }
-.vp-read .v-h:hover::before,
-.cb-prose [class^="md-read-h"]:hover::before,
-.wbg-prose [class^="md-read-h"]:hover::before,
 .md-line[data-kind^="h"]:hover::before {
   opacity: 1;
   color: var(--dsw-alias-brand-primary);
 }
-.vp-read .v-h[data-folded="true"]::before,
-.cb-prose [class^="md-read-h"][data-folded="true"]::before,
-.wbg-prose [class^="md-read-h"][data-folded="true"]::before,
 .md-line[data-kind^="h"][data-folded="true"]::before {
   content: '▸';
   opacity: 1;
@@ -21503,6 +21292,16 @@ mark.df-hit[data-active="true"] {
 .wbg-set-sole .wbg-set-t b { font-weight: 450; }
 .wbg-set-sole[data-active="true"] { background: var(--dsw-alias-bg-layer-2); }
 .wbg-set-sole[data-active="true"] .wbg-set-t b { color: var(--dsw-alias-brand-primary); font-weight: 600; }
+/* 「项目信息」行（2026-12-13 大王要求）：它是 项目.md，不是设定。
+   字号压到 11px、字重 450，让它看起来像条元信息而不是又一篇设定。 */
+.wbg-project-info { padding: 4px 6px; }
+.wbg-project-info .wbg-set-t b { font-size: 11px; font-weight: 450; color: var(--dsw-alias-label-secondary); }
+.wbg-project-info[data-active="true"] .wbg-set-t b { font-weight: 600; }
+/* 项目.md 的信息卡（2026-12-13 大王要求）：front-matter 画成「字段名 / 值」两列，
+   不再被 blocksOf 拆成「---」「书名: xxx」「---」三段。 */
+.wbg-info-card { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 18px; padding: 12px 14px; border-radius: var(--dsw-radius-sm, 8px); border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); font-size: 13px; line-height: 1.6; }
+.wbg-info-card dt { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); white-space: nowrap; }
+.wbg-info-card dd { margin: 0; color: var(--dsw-alias-label-primary); min-width: 0; overflow-wrap: anywhere; }
 .wbg-setk-input { flex: 1 1 auto; min-width: 0; font-size: 11px; font-weight: 600; }
 /* 中栏 自适应 */
 .wbg-doc { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--dsw-alias-bg-base); /* 同上：边距由容器给 */ padding: 12px 24px 16px;
@@ -22031,6 +21830,16 @@ mark.df-hit[data-active="true"] {
 .cb-outline-h { flex: none; display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px 0 11px; box-sizing: border-box; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; color: var(--dsw-alias-label-secondary); }
 /* 单段收起按钮：靠行尾（标题字 + 计数之后） */
 .cb-outline-toggle { margin-left: auto; }
+/*
+ * 层次折叠（2026-12-13 大王要求）：超过 15 行才出现这两样东西。
+ *   · 「全部展开 / 全部收起」按钮挤在标题和计数后面，和行尾那颗单段收起按钮并排
+ *   · 行首箭头是一个 span（外层已经是 button，不能再套 button）
+ */
+.cb-outline-all { flex: none; height: 20px; padding: 0 6px; border-radius: 4px; font-size: 10.5px; font-weight: 600; letter-spacing: 0; color: var(--dsw-alias-label-secondary); }
+.cb-outline-all + .cb-outline-toggle { margin-left: 0; }
+.cb-outline-caret { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 16px; border-radius: 4px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); cursor: pointer; }
+.cb-outline-caret:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
+.cb-outline-vol { display: flex; align-items: center; gap: 4px; }
 .cb-aside-toggle { margin-left: auto; }
 /* 自己收起来之后只占标题行的高度，把空间让给另一段 */
 .cb-outline[data-collapsed="true"] { flex: 0 0 auto; }
@@ -22363,9 +22172,7 @@ mark.df-hit[data-active="true"] {
 .vp-inline-del-go { padding: 2px 8px; border: 1px solid var(--dsw-alias-state-error-primary, #e5484d); border-radius: 4px; background: var(--dsw-alias-state-error-primary, #e5484d); color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base)); font: inherit; font-size: 11px; cursor: pointer; }
 .vp-inline-del-x { padding: 2px 7px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; cursor: pointer; }
 .vp-inline-del-x:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
-/* 写作区核心固定设定（定位/大纲）区分色 */
-.wbg-set-core { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent); border-left: 2px solid var(--dsw-alias-brand-primary); }
-.wbg-set-core .wbg-set-ic { color: var(--dsw-alias-brand-primary); }
+/* 写作区「核心」小标签：只给固定组（调研）用 —— 2026-12-13 起设定分类没有固定项了 */
 .wbg-core-tag { margin-left: 5px; padding: 0 4px; border-radius: 4px; font-size: 10px; font-weight: 500; color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); vertical-align: middle; }
 /* 人物定位色标小标签与顶部下拉框 */
 .wbg-role-tag { display: inline-flex; align-items: center; margin-left: 5px; padding: 0 5px; height: 16px; border-radius: 4px; font-size: 10px; font-weight: 500; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); vertical-align: middle; }
@@ -22395,7 +22202,7 @@ mark.df-hit[data-active="true"] {
 .wbg-dskill-routed { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding-top: 4px; border-top: 1px dashed var(--dsw-alias-border-l1); }
 .wbg-dskill-routed-k { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 .wbg-dskill-routed-chip { font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #30a46c) 12%, transparent); color: var(--dsw-alias-state-success-primary, #30a46c); }
-.wbg-exp-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px 1fr; gap: 14px; }
+.wbg-exp-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 14px; }
 @media (max-width: 820px) { .wbg-exp-wrap { grid-template-columns: 1fr; } }
 .wbg-exp-list { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; overflow: hidden; }
 .wbg-exp-list-h { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--dsw-alias-border-l1); font-size: 13px; font-weight: 700; }
@@ -22436,15 +22243,9 @@ mark.df-hit[data-active="true"] {
 .wbg-exp-tool-info span { font-size: 11px; color: var(--dsw-alias-label-secondary); }
 .wbg-exp-del { color: var(--dsw-alias-state-error-primary); border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 40%, transparent); }
 .wbg-console-select { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-size: 12px; }
-.wbg-console-grid { flex-shrink: 0; display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }
-@media (max-width: 980px) { .wbg-console-grid { grid-template-columns: 1fr; } }
-.wbg-cpanel { flex-shrink: 0; border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 75%, transparent); border-radius: 8px; padding: 14px 16px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 55%, transparent); display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
-.wbg-cpanel-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wbg-cpanel-hl { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .wbg-cpanel-title { font-size: 13px; font-weight: 700; }
 .wbg-cpanel-stat { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
-.wbg-cpanel-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.wbg-cpill { font-size: 11px; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 .wbg-skill-chip { display: inline-flex; align-items: stretch; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; overflow: hidden; }
 .wbg-skill-chip.is-on { border-color: var(--dsw-alias-state-success-primary); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 10%, transparent); }
 .wbg-skill-chip-main { border: none; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 12px; padding: 4px 9px; cursor: pointer; }
@@ -22459,47 +22260,10 @@ mark.df-hit[data-active="true"] {
 .wbg-exp-tool-top { display: flex; align-items: center; gap: 6px; }
 .wbg-exp-pending { margin-left: auto; flex: none; font-size: 10px; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 16%, transparent); color: var(--dsw-alias-state-warn-primary); }
 .wbg-skill-preview-body { margin: 0; padding: 12px 14px; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.65; color: var(--dsw-alias-label-primary); }
-.wbg-cpill.is-active { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); }
-.wbg-cpill.is-run { border-color: var(--dsw-alias-state-success-primary); color: var(--dsw-alias-state-success-primary); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent); }
 .wbg-crefresh { font-size: 11px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 .wbg-crefresh:hover { color: var(--dsw-alias-label-primary); }
-.wbg-net-canvas { position: relative; display: flex; flex-direction: column; gap: 26px; }
-.wbg-net-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
-.wbg-net-link { fill: none; stroke-linecap: round; }
-.wbg-net-link.is-idle { stroke: color-mix(in srgb, var(--dsw-alias-brand-primary) 35%, transparent); stroke-width: 1.5; }
-.wbg-net-link.is-active { stroke: var(--dsw-alias-state-success-primary); stroke-width: 2.2; stroke-dasharray: 6 5; animation: wbg-link-flow 1s linear infinite; }
-.wbg-net-link-dot { fill: var(--dsw-alias-state-success-primary); }
-.wbg-net-link-tag { position: absolute; transform: translate(-50%, -50%); z-index: 3; pointer-events: none; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-state-success-primary); color: var(--dsw-alias-state-success-primary); white-space: nowrap; }
-.wbg-net-lead { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.15)); display: flex; flex-direction: column; gap: 4px; position: relative; z-index: 2; overflow: hidden; transition: border-color .18s ease, box-shadow .18s ease, background .18s ease, opacity .18s ease; }
-.wbg-net-children { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; position: relative; z-index: 2; }
-.wbg-net-node { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 8px 10px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.12)); display: flex; flex-direction: column; gap: 4px; position: relative; z-index: 2; overflow: hidden; transition: border-color .18s ease, box-shadow .18s ease, background .18s ease, opacity .18s ease; }
-.wbg-net-row { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.wbg-net-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-label-secondary); flex: 0 0 auto; }
-.wbg-net-tag { margin-left: auto; font-size: 10px; padding: 1px 6px; border-radius: 4px; background: rgba(127,127,127,.15); color: var(--dsw-alias-label-secondary); }
-.wbg-net-meta { font-size: 11px; color: var(--dsw-alias-label-secondary); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.wbg-net-lead[data-created='false'], .wbg-net-node[data-status='unstarted'] { opacity: .68; border-style: dashed; }
-.wbg-net-lead[data-activated='true'] { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 72%, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-layer-1)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent), 0 4px 14px color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); }
-.wbg-net-node[data-activated='true'] { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, var(--dsw-alias-bg-layer-1)); }
-.wbg-net-node[data-comm='true'] { border-color: var(--dsw-alias-state-success-primary); box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-success-primary) 28%, transparent); }
-.wbg-net-lead[data-activated='true'] .wbg-net-dot, .wbg-net-node[data-activated='true'] .wbg-net-dot { background: var(--dsw-alias-brand-primary); box-shadow: 0 0 6px color-mix(in srgb, var(--dsw-alias-brand-primary) 65%, transparent); }
-.wbg-net-lead[data-activated='true'] .wbg-net-tag, .wbg-net-node[data-activated='true'] .wbg-net-tag { color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); }
-.wbg-net-lead[data-run='true'], .wbg-net-node[data-status='running'] { border-color: var(--dsw-alias-state-success-primary); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 10%, var(--dsw-alias-bg-layer-1)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-success-primary) 32%, transparent); }
-.wbg-net-lead[data-run='true']::after, .wbg-net-node[data-status='running']::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 20%, color-mix(in srgb, var(--dsw-alias-state-success-primary) 22%, transparent) 48%, transparent 76%); background-size: 220% 100%; animation: wbg-flow 1.6s linear infinite; }
-.wbg-net-lead[data-run='true'] .wbg-net-dot, .wbg-net-node[data-status='running'] .wbg-net-dot { background: var(--dsw-alias-state-success-primary); box-shadow: 0 0 8px var(--dsw-alias-state-success-primary); }
-.wbg-net-lead[data-run='true'] .wbg-net-tag, .wbg-net-node[data-status='running'] .wbg-net-tag { color: var(--dsw-alias-state-success-primary); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 16%, transparent); }
-@keyframes wbg-flow { 0% { background-position: 180% 0; } 100% { background-position: -80% 0; } }
 @keyframes wbg-link-flow { 0% { stroke-dashoffset: 22; } 100% { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .wbg-net-lead[data-run='true']::after, .wbg-net-node[data-status='running']::after, .wbg-net-link.is-active { animation: none; } }
-.wbg-cevents { min-height: 0; }
-.wbg-cevents.is-collapsed { padding: 10px 14px; gap: 0; }
 .wbg-cevents-empty { font-size: 12px; color: var(--dsw-alias-label-secondary); text-align: center; padding: 24px 12px; }
-.wbg-cevents-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
-.wbg-cevent-row { display: flex; align-items: baseline; gap: 8px; font-size: 12px; padding: 6px 8px; border-radius: 6px; background: var(--dsw-alias-bg-layer-1, rgba(0,0,0,.12)); }
-.wbg-cevent-kind { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(127,127,127,.18); flex: 0 0 auto; }
-.wbg-cevent-row[data-kind='delegate'] .wbg-cevent-kind { color: var(--dsw-alias-brand-primary); }
-.wbg-cevent-row[data-kind='report'] .wbg-cevent-kind { color: var(--dsw-alias-state-success-primary); }
-.wbg-cevent-agent { font-size: 12px; flex: 0 0 auto; }
-.wbg-cevent-txt { color: var(--dsw-alias-label-secondary); word-break: break-word; }
 .wbg-console-empty { padding: 48px 20px; text-align: center; color: var(--dsw-alias-label-secondary); font-size: 13px; }
 .wbg-console { flex: 1; min-width: 0; overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; }
 .wbg-console-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
@@ -23051,6 +22815,36 @@ body.dsh-resizing-y * {
   gap: 8px;
 }
 .cb-approval-text { font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-primary); }
+/* 中断提示气泡（2026-12-13）：任务没答上来时给一条可关的提示 */
+.cb-notice {
+  margin: 4px 0 2px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warning-primary, var(--dsw-alias-brand-primary)) 45%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-warning-primary, var(--dsw-alias-brand-primary)) 10%, transparent);
+}
+.cb-notice-title {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; line-height: 1.5;
+  color: var(--dsw-alias-state-warning-primary, var(--dsw-alias-label-primary));
+}
+.cb-notice-body { font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-primary); }
+.cb-notice-detail {
+  font-size: 11px; line-height: 1.5; word-break: break-all;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+}
+.cb-notice-btn {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-alias-border-l2, rgba(128, 128, 128, .35));
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit; font-size: 11px;
+  cursor: pointer;
+}
+.cb-notice-btn:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
 .cb-approval-btn {
   align-self: flex-start;
   display: inline-flex;
@@ -23386,7 +23180,7 @@ body.dsh-resizing-y * {
 .wbg-flow-empty { flex: 1; min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 16px; border: 1px dashed var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); text-align: center; }
 .wbg-flow-empty-t { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-secondary); }
 .wbg-flow-empty-s { max-width: 340px; font-size: 12px; line-height: 1.65; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
-/* 写作区五步流程：验收清单 + 锁定态 + 按钮禁用变暗 */
+/* 步骤卡片样式（BoardConsole 通用能力；写作台已改为纯对话驱动，不再传步骤） */
 .wbg-step-card[data-locked="true"] { opacity: .68; border-style: dashed; background: var(--dsw-alias-bg-layer-1); }
 .wbg-step-checks { display: flex; flex-wrap: wrap; gap: 6px; }
 .wbg-step-check { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px; font-size: 11px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
@@ -24340,7 +24134,7 @@ html.dark .wb-root[data-skin="indigo"],
   outline-offset: -1px;
 }
 
-/* ── 墨枢创作控制台（运行概览 / Agent 配置 / 技能管理） ── */
+/* ── 墨枢创作控制台（Agent 配置 / 技能管理） ── */
 .wb-root[data-tone="studio"] .wbg-console {
   background: var(--ms-bg);
 }
@@ -24367,16 +24161,6 @@ html.dark .wb-root[data-skin="indigo"],
   background: var(--ms-surf-high);
   color: var(--ms-primary);
   font-weight: 600;
-}
-.wb-root[data-tone="studio"] .wbg-cpill {
-  background: color-mix(in srgb, var(--ms-tertiary) 16%, transparent);
-  color: var(--ms-tertiary);
-  border: none;
-  border-radius: 9999px;
-}
-.wb-root[data-tone="studio"] .wbg-cpill.is-run {
-  background: color-mix(in srgb, var(--ms-primary) 18%, transparent);
-  color: var(--ms-primary);
 }
 .wb-root[data-tone="studio"] .wbg-console-reset,
 .wb-root[data-tone="studio"] .wbg-console-back,
@@ -24454,7 +24238,6 @@ html.dark .wb-root[data-skin="indigo"],
 .wb-root[data-tone="studio"] .wbg-skill-card.is-on {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ms-primary) 50%, transparent);
 }
-.wb-root[data-tone="studio"] .wbg-cpanel,
 .wb-root[data-tone="studio"] .wbg-step-card,
 .wb-root[data-tone="studio"] .wbg-dskill-card,
 .wb-root[data-tone="studio"] .wbg-skill-inspector {
@@ -24836,11 +24619,6 @@ html.dark .wb-root[data-skin="indigo"],
   background: var(--ms-surf-high);
   color: var(--ms-on-surface);
 }
-.wb-root .wbg-cevents.is-collapsed {
-  flex-shrink: 0;
-  padding: 12px 16px;
-}
-
 /* ── v4.2 细节精修：电子书青绿色、助手机器人头像、胶囊复制/追加末尾、稿件/项目标题行、文案栏放大、章节加粗、技能检查器与编辑器 ── */
 /* 1. 电子书图标换青绿色（墨枢走 --ms-tertiary，原生走信息青绿令牌） */
 .wb-root .vp-group-row[data-group="电子书"] {

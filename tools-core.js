@@ -247,7 +247,9 @@ export function createDoclibToolSpecs(options = {}) {
       async execute(args) {
         const root = await resolveActiveRoot(getRootFn)
         const rel = assertReadablePath(root, args.path)
-        const data = await readText(root, rel)
+        // 助手没有「翻页」这回事：paged:false 表示要整篇正文。
+        // 阅读界面为了不卡会一次只发一章，助手必须拿到全文，否则会以为书是空的。
+        const data = await readText(root, rel, { paged: false })
         let text = data.text || ''
         const lines = text.split(/\r?\n/)
         const totalLines = lines.length

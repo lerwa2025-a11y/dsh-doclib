@@ -11,11 +11,12 @@ import { copyFile, mkdir, readFile, stat } from 'node:fs/promises'
 import { basename, extname, join, resolve, sep } from 'node:path'
 import { mergeSettings, readSettings } from './reader-settings.js'
 import { cleanTempFiles } from './store.js'
-import { parseBook, readEbookAsText, isEbookName, ebookAssetPath } from './ebook.js'
+import { parseBook, readEbookAsText, readEbookChapter, isEbookName, ebookAssetPath } from './ebook.js'
 import { clearBinding, getBinding, pruneBindingsTo, setBinding, unbindSessionEverywhere } from './studio-binding.js'
 import { copyStatuses, listCopyDocs } from './copy-desk.js'
 import {
   addSettingKind,
+  addSettingEntry,
   addWriteChapter,
   addCharacter,
   addWriteVolume,
@@ -23,21 +24,23 @@ import {
   createWriteProject,
   deleteCharacter,
   deleteSettingKind,
+  deleteSettingEntry,
   deleteWriteChapter,
   deleteWriteVolume,
   listWriteProjects,
   readWriteProject,
   renameCharacter,
   renameSettingKind,
+  renameSettingEntry,
   renameWriteChapter,
   renameWriteProject,
   renameWriteVolume,
   setCharacterRole,
 } from './write-desk.js'
 import { readTail, waitReply } from './ai-edit.js'
-import { readHistory, readSubagentActivity } from './history.js'
-import { deleteBoardMcp, deleteExpert, discoverLocalMcpServers, importGlobalSkill, isTrashSkillEntry, deleteBoardDiskSkill, listBoardDiskSkills, listExperts, listPatchBackups, removeImportedSkill, resetBoardToDefault, resolveWorkshopSkills, restoreBoardDiskSkill, restorePatchBackup, saveBoardDiskSkill, saveBoardMcp, saveExpert, toggleBoardMcp } from './write-experts.js'
-import { abortSession, awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, isSessionActivated, isSessionArchived, startArchiveWatcher, warmSession } from './studio-session.js'
+import { readHistory } from './history.js'
+import { deleteExpert, importGlobalSkill, isTrashSkillEntry, deleteBoardDiskSkill, listBoardDiskSkills, listExperts, listPatchBackups, removeImportedSkill, resetBoardToDefault, resolveWorkshopSkills, restoreBoardDiskSkill, restorePatchBackup, saveBoardDiskSkill, saveExpert } from './write-experts.js'
+import { abortSession, awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, isSessionArchived, startArchiveWatcher, warmSession } from './studio-session.js'
 import { LIBRARY_NAMES, SCRATCH_DIR, ensureLibraries, ensureScratchDirs, insideLibraries, insideScratch, listLibraries, requireInside, requireInsideScratch, treeOf } from './libraries.js'
 import { MATERIAL_GROUPS, MATERIAL_NOTE_GROUP, ensureMaterialGroups, groupOfName, isMaterialGroupName, migrateMaterialGroups } from './material-groups.js'
 import { shapeCatalog } from './skills-list.js'
@@ -73,7 +76,12 @@ import {
   writeText,
 } from './vault.js'
 
-const BODY_LIMIT = 2 * 1024 * 1024
+/*
+ * 请求体上限（2026-12-14 统一）：库内文本单文件上限是 5MB（见 vault.js 的 TEXT_MAX_BYTES，
+ * 按字符数算），文本存成 JSON 字符串后引号/换行等转义还会再撑大一些，所以这里给到 16MB ——
+ * 保证「能打开的文本就存得回去」，不再出现 2MB 的请求体上限卡住 2–5MB 文本的情况。
+ */
+const BODY_LIMIT = 16 * 1024 * 1024
 const VAULT_PREFIX = '/dsh-notes/vault'
 
 function sendJson(res, status, value) {
@@ -108,7 +116,7 @@ function sameOrigin(req) {
  *   · .trash / .snapshots / .agents 插件状态目录
  *   · 任何含 .. 的路径（防穿越 —— 这条实测漏过，已修）
  *
- * 抛出的错误由路由的 catch 转成 400，客户端能看到原因。
+ * 抛出的错误由路由的 catch 转成 400（内部异常转成 500），客户端能看到原因。
  */
 function assertInLibrary(rel, what) {
   const normalized = requireInside(rel, what)
@@ -148,27 +156,32 @@ function routeNewFileIntoGroup(rel) {
   return '素材/' + group + '/' + parts[1]
 }
 
+/** 把字节上限写成给人看的形式（报错文案用实际上限，别再写死数字）。 */
+function formatLimit(bytes) {
+  if (bytes >= 1024 * 1024 && bytes % (1024 * 1024) === 0) return (bytes / (1024 * 1024)) + 'MB'
+  if (bytes >= 1024 && bytes % 1024 === 0) return (bytes / 1024) + 'KB'
+  return bytes + ' 字节'
+}
+
 async function readBody(req, limitBytes) {
   const chunks = []
   let total = 0
   for await (const chunk of req) {
     total += chunk.length
-    if (total > limitBytes) throw new Error('请求体超过 1MB 上限')
+    if (total > limitBytes) throw new Error('请求体超过 ' + formatLimit(limitBytes) + ' 上限')
     chunks.push(chunk)
   }
   return Buffer.concat(chunks).toString('utf8')
 }
 
-/**
- * 把 Node 的系统错误翻译成能看懂的话。
- * 否则用户只会看到 ENOENT: no such file or directory, open '...' 这种天书。
+/*
+ * 业务错误的消息前缀（2026-12-14 抽成常量）：
+ * humanizeError 用它判断「这句话可以直接给人看」。
  */
-function humanizeError(error) {
-  if (!error) return '未知错误'
-  const message = typeof error.message === 'string' ? error.message : ''
-  if (message.includes('外部程序修改')) return message
-  if (/^(目标|不能|路径|名称|非法|目录|文件|内容|缺少|单条|请求体|同名|拒绝|权限|内置|未找到|找不到|没有|无法|不支持|暂不支持|只能|已存在|不是|这个|工作台|电子书|音视频|绑定|分类|人物|书名|卷名|章名|「)/.test(message)) return message
-  const KNOWN_CODES = {
+const BUSINESS_MESSAGE = /^(目标|不能|路径|名称|非法|目录|文件|内容|缺少|单条|请求体|同名|拒绝|权限|内置|未找到|找不到|没有|无法|不支持|暂不支持|只能|已存在|不是|这个|工作台|电子书|音视频|绑定|分类|人物|书名|卷名|章名|「)/
+
+/** 业务层「暗号错误」→ 用户可读文案。 */
+const KNOWN_CODES = {
     'no-workspace': '还没有设置工作区目录，请先在顶栏选择文件夹。',
     'no-session': '当前没有可用会话，请稍后再试。',
     'no-session-controller': '当前环境缺少会话控制服务。',
@@ -183,7 +196,17 @@ function humanizeError(error) {
     'timeout': '等待回复超时，请稍后再试。',
     'clipboard-busy': '系统剪贴板正被其它程序占用，请稍后再试。',
     'clipboard-unsupported': '当前操作系统暂不支持直接复制文件到系统剪贴板。',
-  }
+}
+
+/**
+ * 把 Node 的系统错误翻译成能看懂的话。
+ * 否则用户只会看到 ENOENT: no such file or directory, open '...' 这种天书。
+ */
+function humanizeError(error) {
+  if (!error) return '未知错误'
+  const message = typeof error.message === 'string' ? error.message : ''
+  if (message.includes('外部程序修改')) return message
+  if (BUSINESS_MESSAGE.test(message)) return message
   if (Object.prototype.hasOwnProperty.call(KNOWN_CODES, message)) return KNOWN_CODES[message]
   const code = error.code || ''
   const where = error.path ? `（${error.path}）` : ''
@@ -229,6 +252,34 @@ function humanizeError(error) {
 }
 
 /**
+ * 错误分层（2026-12-14）：业务错误回 400；程序自己的异常回 500。
+ *   - 插件各模块的业务校验（路径不对、文件冲突、请求体超限…）抛的是普通 Error 或带 code 的文件系统错误 → 400；
+ *   - TypeError / ReferenceError / RangeError 说明代码没预料到这种输入 → 500，前端据此知道是插件内部问题；
+ *   - 请求 JSON 解析失败（SyntaxError）属于客户端问题 → 400。
+ * 需要更细的状态码时，抛出的错误上挂 statusCode 即可（400–599 之间）。
+ */
+function statusOfError(error) {
+  if (error && typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 600) return error.statusCode
+  if (error instanceof ReferenceError || error instanceof TypeError || error instanceof RangeError) return 500
+  if (error instanceof SyntaxError) return 400
+  if (error instanceof Error) return 400
+  return 500
+}
+
+/**
+ * 给 listTree 扫出来的节点路径统一加前缀（库名 / 暂存目录），子目录递归处理。
+ * 2026-12-14：原先是 /copy-tree、/tree、/scratch-tree、/archive-dirs 各写了一份一模一样的 prefix。
+ */
+function prefixTreePaths(nodes, prefix) {
+  if (!Array.isArray(nodes)) return []
+  return nodes.map((node) => ({
+    ...node,
+    path: prefix + '/' + node.path,
+    children: node.type === 'dir' ? prefixTreePaths(node.children, prefix) : node.children,
+  }))
+}
+
+/**
  * 界面是「资料库」页，只有笔记库一个视图（便签分页已移除）。
  */
 export function apply(ctx) {
@@ -255,7 +306,7 @@ export function apply(ctx) {
               /*
                * 三个固定库（素材\ 文案\ 写作\）是这套数据模型的地基：
                * 插件只读写这三个库里面，库根下的其他东西一律不碰。
-               * 每次请求顺手 ensure 一次（三次 stat，开销可忽略），
+               * 每次请求顺手 ensure 一次（内部按库根缓存校验结果，TTL 内不重复 stat），
                * 这样任何入口都不会遇到「库还不存在」的分支。
                */
               if (typeof root === 'string' && root !== '') {
@@ -516,12 +567,7 @@ export function apply(ctx) {
                   const filtered = name === '素材' && Array.isArray(listed.tree)
                     ? listed.tree.filter((node) => node && node.type === 'dir' && FIXED_MATERIAL.has(node.name))
                     : listed.tree
-                  const prefix = (nodes) => (Array.isArray(nodes) ? nodes.map((node) => ({
-                    ...node,
-                    path: name + '/' + node.path,
-                    children: node.type === 'dir' ? prefix(node.children) : node.children,
-                  })) : [])
-                  return { tree: prefix(filtered), truncated: listed.truncated === true }
+                  return { tree: prefixTreePaths(filtered, name), truncated: listed.truncated === true }
                 }, '文案'))
                 return
               }
@@ -682,6 +728,34 @@ export function apply(ctx) {
                 sendJson(res, 200, {
                   ok: true,
                   ...(await deleteSettingKind(root, body && body.path, body && body.kind)),
+                })
+                return
+              }
+              /*
+               * 固定设定组（2026-12-11 大王要求：加一组固定设定，是文件夹不是单个文件）。
+               * 磁盘形态：设定\<组名>\<条目>.md。组本身固定不可删改，组里条目随便加。
+               */
+              if (route === '/write-add-setting-entry' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, {
+                  ok: true,
+                  ...(await addSettingEntry(root, body && body.path, body && body.group, body && body.title)),
+                })
+                return
+              }
+              if (route === '/write-rename-setting-entry' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, {
+                  ok: true,
+                  ...(await renameSettingEntry(root, body && body.path, body && body.group, body && body.from, body && body.to)),
+                })
+                return
+              }
+              if (route === '/write-del-setting-entry' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, {
+                  ok: true,
+                  ...(await deleteSettingEntry(root, body && body.path, body && body.group, body && body.name)),
                 })
                 return
               }
@@ -923,20 +997,6 @@ export function apply(ctx) {
                 return
               }
 
-              /* 子智能体实时状态与跨 Agent 协作事件 */
-              if (route === '/studio-subagents' && req.method === 'GET') {
-                const sid = query.get('session') || ''
-                let leadActivated = isSessionActivated(sid)
-                if (!leadActivated && sid !== '') {
-                  try {
-                    const st = await sessionState(webCtx, { sessionId: sid })
-                    if (st && st.active) leadActivated = true
-                  } catch {}
-                }
-                sendJson(res, 200, await readSubagentActivity(webCtx, { sessionId: sid, leadActivated }))
-                return
-              }
-
               /* 创作控制台：AGENT 配置（按板块隔离：write / copy / vault；三区均支持按需从全局导入技能） */
               if (route === '/studio-board-skills' && req.method === 'GET') {
                 sendJson(res, 200, await listBoardDiskSkills(query.get('board') || 'write'))
@@ -963,7 +1023,7 @@ export function apply(ctx) {
                 return
               }
 
-              if (route === '/studio-experts' || route === '/studio-experts-delete' || route === '/studio-experts-import' || route === '/studio-experts-unimport' || route === '/studio-mcp-local' || route === '/studio-mcp-save' || route === '/studio-mcp-toggle' || route === '/studio-mcp-delete' || route === '/studio-board-reset') {
+              if (route === '/studio-experts' || route === '/studio-experts-delete' || route === '/studio-experts-import' || route === '/studio-experts-unimport' || route === '/studio-board-reset') {
                 const body = req.method === 'POST' ? JSON.parse(await readBody(req, BODY_LIMIT)) : null
                 const board = (body && typeof body.board === 'string' && body.board) || query.get('board') || 'write'
                 let workshopSkills = []
@@ -997,22 +1057,6 @@ export function apply(ctx) {
                 }
                 if (route === '/studio-experts-unimport' && req.method === 'POST') {
                   sendJson(res, 200, await removeImportedSkill(board, body && body.name, workshopSkills, root))
-                  return
-                }
-                if (route === '/studio-mcp-local' && req.method === 'GET') {
-                  sendJson(res, 200, await discoverLocalMcpServers())
-                  return
-                }
-                if (route === '/studio-mcp-save' && req.method === 'POST') {
-                  sendJson(res, 200, await saveBoardMcp(board, body || {}, workshopSkills))
-                  return
-                }
-                if (route === '/studio-mcp-toggle' && req.method === 'POST') {
-                  sendJson(res, 200, await toggleBoardMcp(board, body && body.id, body && body.enabled, workshopSkills))
-                  return
-                }
-                if (route === '/studio-mcp-delete' && req.method === 'POST') {
-                  sendJson(res, 200, await deleteBoardMcp(board, body && body.id, workshopSkills))
                   return
                 }
                 if (route === '/studio-board-reset' && req.method === 'POST') {
@@ -1056,12 +1100,7 @@ export function apply(ctx) {
                 sendJson(res, 200, await treeOf(root, async (absolute, name) => {
                   /* walk 回调：把一个库目录扫成一棵树，子节点路径前缀是该库名 */
                   const listed = await listTree(absolute, sortBy, name)
-                  const prefix = (nodes) => (Array.isArray(nodes) ? nodes.map((node) => ({
-                    ...node,
-                    path: name + '/' + node.path,
-                    children: node.type === 'dir' ? prefix(node.children) : node.children,
-                  })) : [])
-                  return { tree: prefix(listed.tree), truncated: listed.truncated === true }
+                  return { tree: prefixTreePaths(listed.tree, name), truncated: listed.truncated === true }
                 }, '素材'))
                 return
               }
@@ -1074,15 +1113,10 @@ export function apply(ctx) {
                 const relBase = `${SCRATCH_DIR}/${area}`
                 const absDir = safeResolve(root, relBase)
                 const listed = await listTree(absDir, 'name', relBase)
-                const prefix = (nodes) => (Array.isArray(nodes) ? nodes.map((node) => ({
-                  ...node,
-                  path: relBase + '/' + node.path,
-                  children: node.type === 'dir' ? prefix(node.children) : node.children,
-                })) : [])
                 sendJson(res, 200, {
                   area,
                   rootPath: relBase,
-                  tree: prefix(listed.tree),
+                  tree: prefixTreePaths(listed.tree, relBase),
                   truncated: listed.truncated === true,
                 })
                 return
@@ -1218,12 +1252,7 @@ export function apply(ctx) {
                   : [])
                 const built = await treeOf(root, async (absolute, name) => {
                   const listed = await listTree(absolute, 'name', name)
-                  const prefix = (nodes) => (Array.isArray(nodes) ? nodes.map((node) => ({
-                    ...node,
-                    path: name + '/' + node.path,
-                    children: node.type === 'dir' ? prefix(node.children) : node.children,
-                  })) : [])
-                  return { tree: prefix(listed.tree), truncated: listed.truncated === true }
+                  return { tree: prefixTreePaths(listed.tree, name), truncated: listed.truncated === true }
                 })
                 sendJson(res, 200, { tree: pickDirs(built.tree) })
                 return
@@ -1305,15 +1334,25 @@ export function apply(ctx) {
               }
 
               // ── 电子书解析（mobi/azw3/txt）──
-              // 返回统一结构：{ kind, title, toc, chapters, totalChars }
+              // 返回统一结构：{ kind, title, toc, chapters, totalChars, paged }
+              // txt 也放行（2026-12-13）：电子书分区里的 txt 走阅读态，目录靠它。
+              // paged=true 时 chapters 只有章名没有正文，正文走 /ebook-chapter。
               if (route === '/parse' && req.method === 'GET') {
                 const rel = assertInLibraryOrScratch(query.get('path') || '', '读取路径')
                 const absolute = safeResolve(root, rel)
-                if (!isEbookName(rel)) {
+                if (!isEbookName(rel) && !/\.txt$/i.test(rel) && !/\.md$/i.test(rel)) {
                   sendJson(res, 400, { error: '这个文件不是支持的电子书格式' })
                   return
                 }
                 sendJson(res, 200, await parseBook(absolute, rel))
+                return
+              }
+              // 分章取正文：大书一次只送一章，前端一次只渲染一章。
+              if (route === '/ebook-chapter' && req.method === 'GET') {
+                const rel = assertInLibraryOrScratch(query.get('path') || '', '读取路径')
+                const absolute = safeResolve(root, rel)
+                const id = query.get('id')
+                sendJson(res, 200, await readEbookChapter(absolute, rel, id))
                 return
               }
               // 电子书正文按需读取（txt 编码探测 / mobi 解包后的文本）
@@ -1354,7 +1393,7 @@ export function apply(ctx) {
               res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' })
               res.end(JSON.stringify({ error: 'unknown vault route' }))
             } catch (error) {
-              sendJson(res, 400, { error: humanizeError(error) })
+              sendJson(res, statusOfError(error), { error: humanizeError(error) })
             }
           },
         }),

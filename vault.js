@@ -15,6 +15,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 import { dataDir } from './store.js'
 import { isEbookName, isLockedName, readEbookAsText } from './ebook.js'
 import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 
 const VAULT_META_NAME = 'vault.json'
 const TRASH_DIR_NAME = '.trash'
@@ -41,6 +42,14 @@ const TREE_MAX_DEPTH = 8
 const TREE_MAX_ENTRIES = 3000
 const TEXT_MAX_BYTES = 5 * 1024 * 1024
 const BINARY_MAX_BYTES = 20 * 1024 * 1024
+/*
+ * 搜索正文的限制（2026-12-14 优化）：单个文件不超过 2MB 才读正文；
+ * 读过的正文按「路径 + mtime + size」缓存在进程内，总预算 8M 字符（原文 + 小写合计），
+ * 超了先淘汰最久没命中的。同一层的文件有限并发读，不把磁盘打满。
+ */
+const SEARCH_BODY_MAX_BYTES = 2 * 1024 * 1024
+const SEARCH_BODY_CACHE_CHARS = 8 * 1024 * 1024
+const SEARCH_CONCURRENCY = 6
 
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg', '.ico', '.avif'])
 
@@ -112,22 +121,36 @@ export function mimeOf(name) {
 
 async function atomicWrite(file, data) {
   await mkdir(dirname(file), { recursive: true })
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`
+  /* 临时名带随机后缀：同一毫秒里并发写同一个文件时，不会互相踩到对方的临时文件 */
+  const temp = `${file}.${process.pid}.${Date.now()}.${randomBytes(4).toString('hex')}.tmp`
   await writeFile(temp, data)
   await rename(temp, file)
 }
 
+/*
+ * 库根缓存（2026-12-14 优化）：一页加载会打很多个请求，每个请求都去读一次
+ * vault.json 再 stat 一次库根太浪费。进程内记住上次解析结果一小段时间；
+ * setRoot 换根时立刻覆盖缓存，过期后重新读盘校验（目录被删也能及时察觉）。
+ */
+const ROOT_CACHE_TTL_MS = 3000
+let rootCache = null
+
 /** 读当前库根目录；没设置过或目录已不存在返回 null。 */
 export async function getRoot() {
+  if (rootCache !== null && Date.now() - rootCache.at < ROOT_CACHE_TTL_MS) return rootCache.value
+  let value = null
   try {
     const parsed = JSON.parse(await readFile(metaPath(), 'utf8'))
     const root = typeof parsed.root === 'string' ? parsed.root : ''
-    if (root === '') return null
-    const info = await stat(root)
-    return info.isDirectory() ? root : null
+    if (root !== '') {
+      const info = await stat(root)
+      if (info.isDirectory()) value = root
+    }
   } catch {
-    return null
+    value = null
   }
+  rootCache = { value, at: Date.now() }
+  return value
 }
 
 /** 设置库根目录：必须是已存在的文件夹。 */
@@ -137,6 +160,7 @@ export async function setRoot(path) {
   const info = await stat(root)
   if (!info.isDirectory()) throw new Error('选择的不是文件夹')
   await atomicWrite(metaPath(), JSON.stringify({ root, setAt: new Date().toISOString() }, null, 2))
+  rootCache = { value: root, at: Date.now() }
   return root
 }
 
@@ -253,23 +277,23 @@ export async function listTree(root, sortByInput, orderPrefix) {
     const indexOf = new Map(customOrder.map((name, index) => [name, index]))
     const rank = (name) => (indexOf.has(name) ? indexOf.get(name) : Number.MAX_SAFE_INTEGER)
     /*
-     * 按日期/体积排序要先拿到元信息，所以这里不能直接排 Dirent ——
-     * 先并发 stat 一轮，把 mtime/size 挂到 Dirent 上（同一个对象，后面照用）。
-     * 只在 date/size 模式下做；name 模式不多付这次 stat 的钱。
+     * 先并发 stat 一轮，把 mtime/size 挂到 Dirent 上（同一个对象，后面照用）：
+     *   - 按日期/体积排序时，比较函数要用它；
+     *   - name 模式下节点同样要带 目录.mtime / 文件.size+mtime。
+     * 原先 date/size 模式在循环里又 stat 了一遍，name 模式则在循环里逐个 await stat，
+     * 两种模式都串行重复（2026-12-14 优化：不管哪种排序，都只 stat 这一轮）。
      */
-    if (sortBy === 'date' || sortBy === 'size') {
-      await Promise.all(items.map(async (item) => {
-        if (item.name.startsWith('.')) return
-        try {
-          const info = await stat(join(absolute, item.name))
-          item.mtimeMs = info.mtimeMs
-          item.size = info.size
-        } catch {
-          item.mtimeMs = undefined
-          item.size = undefined
-        }
-      }))
-    }
+    await Promise.all(items.map(async (item) => {
+      if (item.name.startsWith('.')) return
+      try {
+        const info = await stat(join(absolute, item.name))
+        item.mtimeMs = info.mtimeMs
+        item.size = info.size
+      } catch {
+        item.mtimeMs = undefined
+        item.size = undefined
+      }
+    }))
     items.sort((left, right) => compareEntries(left, right, sortBy, rank))
     for (const item of items) {
       if (item.name.startsWith('.')) continue
@@ -282,26 +306,11 @@ export async function listTree(root, sortByInput, orderPrefix) {
         /*
          * 目录也带 mtime：按日期排序时目录要参与比较，
          * 否则它们只能靠名字排，跟文件的先后关系看着像随机。
+         * mtime 取上面那一轮并发 stat 的结果（item.mtimeMs），不再重复 stat。
          */
-        let dirMtime
-        try {
-          dirMtime = (await stat(childAbsolute)).mtimeMs
-        } catch {
-          dirMtime = undefined
-        }
-        entries.push({ type: 'dir', name: item.name, path: rel, mtime: dirMtime, children })
+        entries.push({ type: 'dir', name: item.name, path: rel, mtime: item.mtimeMs, children })
       } else if (item.isFile()) {
-        let size
-        let mtime
-        try {
-          const info = await stat(childAbsolute)
-          size = info.size
-          mtime = info.mtimeMs
-        } catch {
-          size = undefined
-          mtime = undefined
-        }
-        entries.push({ type: 'file', name: item.name, path: rel, size, mtime, image: isImageName(item.name) })
+        entries.push({ type: 'file', name: item.name, path: rel, size: item.size, mtime: item.mtimeMs, image: isImageName(item.name) })
       }
     }
     return entries
@@ -347,18 +356,56 @@ async function autoSnapshot(absolute, root, rel) {
   }
 }
 
-/** 读文本文件内容（带 mtime 供冲突检测）。 */
-export async function readText(root, rel) {
+const EBOOK_SECTION = /^素材\/电子书(\/|$)/i
+
+/**
+ * 这个路径是不是落在「素材\电子书」分区里。
+ *
+ * 只读与否由**目录**决定，不由后缀决定（2026-12-13 大王定案）：
+ * 电子书分区就是放书的地方，里面的书不该在页面里被编辑 —— 15MB 的 txt
+ * 一旦进了编辑区，一次改写就是整本重写，还容易把编码改坏。
+ */
+export function isInEbookSection(rel) {
+  return EBOOK_SECTION.test(String(rel || '').replace(/\\/g, '/'))
+}
+
+/**
+ * 读文本文件内容（带 mtime 供冲突检测）。
+ *
+ * @param {object} [options] `paged:false` = 强制返回整篇正文（助手读整本书要用）。
+ *   页面打开默认分章（大书不给正文），助手没有「翻页」这回事，必须整本给。
+ */
+export async function readText(root, rel, options) {
   const absolute = safeResolve(root, rel)
-  // 电子书（mobi/azw3）与 txt 都先交给解析器：
-  //   · mobi/azw3 是二进制（含 NUL 会被下面的 readAsText 直接拒掉）
-  //   · txt 需要编码探测（中文 txt 大量是 GBK，按 UTF-8 读必乱码）
-  // 不在这里分流的话，mobi 永远打不开、GBK 的 txt 永远乱码。
-  // 注意：readEbookAsText 对 .md 会走普通纯文本路径，行为与改造前一致。
+  if (isInEbookSection(rel)) {
+    // 电子书分区里的一切都走解析器：
+    //   · mobi/azw3 是二进制（含 NUL 会被下面的 readAsText 直接拒掉）
+    //   · txt 需要编码探测（中文 txt 大量是 GBK，按 UTF-8 读必乱码）
+    // 不给解析器的后果：mobi 打不开、GBK 的 txt 乱码。
+    const info = await stat(absolute)
+    if (!info.isFile()) throw new Error('不是文件')
+    const wantPaged = !(options && options.paged === false)
+    const ebook = await readEbookAsText(absolute, info, rel, { paged: wantPaged })
+    return {
+      text: ebook.text,
+      size: ebook.size,
+      mtime: ebook.mtime,
+      kind: ebook.kind,
+      encoding: ebook.encoding,
+      // 分区只读：前端据此走阅读态、禁用编辑与保存
+      readOnly: true,
+      paged: ebook.paged === true,
+      totalChars: ebook.totalChars,
+    }
+  }
+  // 分区外的 mobi/azw3 仍然走解析器（老数据可能散在别处），但保持只读 —— 二进制不能按文本改
   if (isEbookName(rel) || /\.txt$/i.test(rel)) {
     const info = await stat(absolute)
     if (!info.isFile()) throw new Error('不是文件')
-    const ebook = await readEbookAsText(absolute, info, rel)
+    // 分区外的 txt 必须整篇返回，永不分章：它是要编辑的文本，不是书。
+    // 一旦按分章返回空正文，前端会拿空字符串进编辑态，用户一保存就把原文件清空了
+    // （2026-12-13 实测踩到：分区外 15MB txt → text 长度 0 且 readOnly=false）。
+    const ebook = await readEbookAsText(absolute, info, rel, { paged: false })
     return {
       text: ebook.text,
       size: ebook.size,
@@ -366,7 +413,9 @@ export async function readText(root, rel) {
       kind: ebook.kind,
       encoding: ebook.encoding,
       // 电子书是只读的：前端据此禁用编辑与保存
-      readOnly: ebook.kind !== 'txt' && ebook.kind !== 'md',
+      readOnly: isEbookName(rel),
+      paged: false,
+      totalChars: ebook.totalChars,
     }
   }
   return readAsText(absolute)
@@ -550,6 +599,9 @@ export async function deleteToTrash(root, rel) {
     const parentRel = relOf(root, parent)
     if (PROTECTED_DIRS.has(parentRel)) break
     if (/^写作\/[^/]+\/(?:正文|设定|人物)$/.test(parentRel)) break
+    /* 固定设定组（2026-12-11 大王要求：调研是一组=文件夹；2026-12-13 加「灵感」）：
+       删光组里条目也不能把组目录顺手清掉 */
+    if (/^写作\/[^/]+\/设定\/(?:调研|灵感)$/.test(parentRel)) break
     try {
       const rest = await readdir(parent)
       if (rest.length > 0) break
@@ -766,6 +818,69 @@ export async function moveEntry(root, rel, targetDir) {
   return { path: relOf(root, target) }
 }
 
+/*
+ * 搜索正文缓存（2026-12-14 优化）：搜索框 debounce 后每敲一下都会查一次，
+ * 原先每次都把全库能读的文本顺序读一遍并转小写。这里按「绝对路径 + mtime + size」
+ * 缓存原文与小写正文；文件被改过指纹变化会自动重读。Map 的迭代顺序就是最近使用顺序
+ * （命中时挪到队尾），超出字符预算时先淘汰最久没用的条目。
+ */
+const searchBodyCache = new Map()
+let searchBodyCacheChars = 0
+
+async function readSearchBody(absolute) {
+  let info
+  try {
+    info = await stat(absolute)
+  } catch {
+    return { text: '', lower: '' }
+  }
+  if (info.size > SEARCH_BODY_MAX_BYTES) return { text: '', lower: '' }
+  const hit = searchBodyCache.get(absolute)
+  if (hit !== undefined && hit.mtimeMs === info.mtimeMs && hit.size === info.size) {
+    searchBodyCache.delete(absolute)
+    searchBodyCache.set(absolute, hit)
+    return hit
+  }
+  let text = ''
+  try {
+    text = await readFile(absolute, 'utf8')
+  } catch {
+    /* 读不了就跳过正文 */
+  }
+  const fresh = { mtimeMs: info.mtimeMs, size: info.size, text, lower: text.toLowerCase() }
+  fresh.chars = fresh.text.length + fresh.lower.length
+  const previous = searchBodyCache.get(absolute)
+  if (previous !== undefined) {
+    searchBodyCache.delete(absolute)
+    searchBodyCacheChars -= previous.chars
+  }
+  if (text !== '' && fresh.chars <= SEARCH_BODY_CACHE_CHARS) {
+    for (const [key, old] of searchBodyCache) {
+      if (searchBodyCacheChars + fresh.chars <= SEARCH_BODY_CACHE_CHARS) break
+      searchBodyCache.delete(key)
+      searchBodyCacheChars -= old.chars
+    }
+    searchBodyCache.set(absolute, fresh)
+    searchBodyCacheChars += fresh.chars
+  }
+  return fresh
+}
+
+/** 有限并发跑一批异步任务：最多 limit 个同时在跑。 */
+async function forEachLimited(items, limit, worker) {
+  let next = 0
+  const run = async () => {
+    for (;;) {
+      const index = next
+      next += 1
+      if (index >= items.length) return
+      await worker(items[index])
+    }
+  }
+  const width = Math.min(limit, items.length)
+  await Promise.all(Array.from({ length: width }, run))
+}
+
 /** 全库搜索：文件名或正文包含关键词的文本文件（最多 200 条）。 */
 export async function searchTree(root, keyword, scope) {
   const needle = String(keyword || '').trim().toLowerCase()
@@ -782,40 +897,32 @@ export async function searchTree(root, keyword, scope) {
     } catch {
       return
     }
+    /* 先按原顺序把子目录走完，再把本层文件交给有限并发去读正文/打分 */
     for (const entry of entries) {
       if (entry.name.startsWith('.')) continue
       if (scored.length >= 600) return
+      if (entry.isDirectory()) await walk(join(absolute, entry.name), depth + 1)
+    }
+    if (scored.length >= 600) return
+    const files = entries.filter((entry) => entry.isFile() && !entry.name.startsWith('.'))
+    await forEachLimited(files, SEARCH_CONCURRENCY, async (entry) => {
+      if (scored.length >= 600) return
       const child = join(absolute, entry.name)
-      if (entry.isDirectory()) {
-        await walk(child, depth + 1)
-        continue
-      }
-      if (!entry.isFile()) continue
       const lowerName = entry.name.toLowerCase()
       const baseNoExt = lowerName.replace(/\.[^.]+$/, '')
       const nameHasFull = lowerName.includes(needle)
       const nameHasAll = tokens.every((tk) => lowerName.includes(tk))
 
-      let bodyText = ''
-      let bodyLower = ''
       const canReadBody = !isImageName(entry.name) && !isMediaName(entry.name) && !isLockedName(entry.name)
-      if (canReadBody) {
-        try {
-          const info = await stat(child)
-          if (info.size <= 2 * 1024 * 1024) {
-            bodyText = await readFile(child, 'utf8')
-            bodyLower = bodyText.toLowerCase()
-          }
-        } catch {
-          /* 读不了就跳过正文 */
-        }
-      }
+      const body = canReadBody ? await readSearchBody(child) : { text: '', lower: '' }
+      const bodyText = body.text
+      const bodyLower = body.lower
 
       const bodyHasFull = bodyLower !== '' && bodyLower.includes(needle)
       const bodyHasAll = bodyLower !== '' && tokens.every((tk) => bodyLower.includes(tk))
       const combinedHasAll = nameHasAll || bodyHasAll || (bodyLower !== '' && tokens.every((tk) => lowerName.includes(tk) || bodyLower.includes(tk)))
 
-      if (!combinedHasAll) continue
+      if (!combinedHasAll) return
 
       let score = 0
       if (baseNoExt === needle || lowerName === needle) score += 1000
@@ -856,7 +963,7 @@ export async function searchTree(root, keyword, scope) {
           excerpt,
         },
       })
-    }
+    })
   }
   await walk(startDir, 0)
   scored.sort((a, b) => (b.score - a.score) || a.item.name.localeCompare(b.item.name, 'zh-Hans-CN'))

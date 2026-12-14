@@ -24,8 +24,16 @@ const EBOOK_EXTS = new Set(['.mobi', '.azw3', '.azw'])
 const LOCKED_EXTS = new Set(['.mobi', '.azw3', '.azw', '.epub', '.pdf', '.docx', '.doc'])
 
 const EBOOK_MAX_BYTES = 20 * 1024 * 1024
-const MAX_CHAPTERS = 2000
-const MAX_TOTAL_CHARS = 2 * 1000 * 1000
+// 防炸弹用的硬上限，正常长篇小说远达不到：《凡人修仙传》全书 776 万字 / 2451 章。
+// 老上限是 2000 章 / 200 万字，会把 2451 章的书静默切掉 1700 章，界面还不提示。
+const MAX_CHAPTERS = 20000
+const MAX_TOTAL_CHARS = 20 * 1000 * 1000
+// 超过这个体积就不再一次性把全书正文发给前端，改成分章按需取（一次只渲染一章）。
+// 200KB ≈ 一本 20 万字的中篇；比它小的书仍走「整本一次渲染」，不额外多一次往返。
+const PAGED_CHARS = 200 * 1000
+// 解析缓存的内存预算（按 totalChars 计）。大书也必须进缓存，
+// 否则每翻一章都要重读 15MB 文件、重切 2451 章。
+const PARSE_CACHE_CHAR_BUDGET = 24 * 1000 * 1000
 const SAMPLE_BYTES = 256 * 1024
 const CACHE_KEEP = 6
 const PARSE_CACHE_KEEP = 4
@@ -709,6 +717,41 @@ function isTxtChapterLine(line) {
   return null
 }
 
+// 整本只有一章时的切段字数。没有章节标记的大 txt（比如整本导出的长篇）
+// 切完只有「开篇」一章，等于没切 —— 一次仍然渲染几十万字，前端照样卡死。
+// 2026-12-13 实测：456KB 无章节 txt 落成单章 43 万字。这里兜底按字数切成等长段。
+const PAGED_CHUNK_CHARS = 20 * 1000
+
+/**
+ * 兜底：整本只剩一章且远超一段该有的字数时，按字数把它切成多段。
+ * 只在「一章吃掉整本书」时生效，正常分好章的书不进这里。
+ */
+function splitOversizeChapter(chapters) {
+  if (!Array.isArray(chapters) || chapters.length !== 1) return chapters
+  const only = chapters[0]
+  const blocks = Array.isArray(only.blocks) ? only.blocks : []
+  // 短书不动：没超过「整本一次渲染」阈值的单章，本来就该整本显示
+  if (blocks.join('').length <= PAGED_CHARS) return chapters
+  const parts = []
+  let buf = []
+  let chars = 0
+  const flush = () => {
+    if (buf.length === 0) return
+    parts.push({ id: '', title: '', level: only.level, blocks: buf })
+    buf = []
+    chars = 0
+  }
+  for (const line of blocks) {
+    buf.push(line)
+    chars += line.length + 1
+    if (chars >= PAGED_CHUNK_CHARS) flush()
+  }
+  flush()
+  if (parts.length <= 1) return chapters
+  const total = parts.length
+  return parts.map((part, i) => ({ ...part, title: `第 ${i + 1} 段 / 共 ${total} 段` }))
+}
+
 /** txt 按章节行切章；md 按 # 标题切章（契约 C5）。 */
 function splitTextChapters(text, kind) {
   const lines = String(text).split(/\r\n|\r|\n/)
@@ -752,7 +795,7 @@ function splitTextChapters(text, kind) {
   let totalChars = 0
   let truncated = false
   let index = 0
-  for (const chapter of chapters) {
+  for (const chapter of chapters.length === 1 ? splitOversizeChapter(chapters) : chapters) {
     const text2 = chapter.blocks.join('\n')
     if (text2.trim() === '') continue
     if (kept.length >= MAX_CHAPTERS || totalChars + text2.length > MAX_TOTAL_CHARS) {
@@ -773,12 +816,54 @@ function splitTextChapters(text, kind) {
 
 let parseCache = []
 
+/** 缓存按「字数预算」淘汰：从最旧的开始丢，直到总量落回预算内。 */
+function rememberParsed(key, parsed) {
+  const at = parseCache.findIndex((entry) => entry.key === key)
+  if (at >= 0) parseCache.splice(at, 1)
+  parseCache.push({ key, chars: parsed.totalChars || 0, value: parsed })
+  let total = parseCache.reduce((sum, entry) => sum + entry.chars, 0)
+  while (parseCache.length > PARSE_CACHE_KEEP && total > PARSE_CACHE_CHAR_BUDGET) {
+    const dropped = parseCache.shift()
+    total -= dropped.chars
+  }
+}
+
+/**
+ * 发给前端的形状。
+ *
+ * 大书（> PAGED_CHARS）只发目录与章名，正文留服务端缓存里，前端按章取。
+ * 不这么做的话 /parse 一次就要吐十几 MB JSON，前端还要把它整个塞进 React state
+ * —— 这正是《凡人修仙传》点开卡死的根因。
+ */
+function shapeForWire(parsed) {
+  if (!parsed.paged) return parsed
+  return {
+    ...parsed,
+    chapters: parsed.chapters.map((chapter) => ({
+      id: chapter.id,
+      title: chapter.title,
+      level: chapter.level,
+      chars: chapter.blocks ? chapter.blocks.join('\n').length : 0,
+    })),
+  }
+}
+
+/** 章 id 或章节序号 → 下标；找不到返回 -1。 */
+function chapterIndexOf(parsed, chapterId) {
+  const want = String(chapterId === undefined || chapterId === null ? '' : chapterId)
+  const direct = parsed.chapters.findIndex((chapter) => chapter.id === want)
+  if (direct >= 0) return direct
+  const asNumber = Number(want)
+  if (Number.isInteger(asNumber) && asNumber >= 0 && asNumber < parsed.chapters.length) return asNumber
+  return -1
+}
+
 /**
  * 解析成 ParsedBook（契约 §4.4）。
  * @param {string} absolute 绝对路径
  * @param {string} relPath  库内相对路径（/ 分隔），同时是 chapter id 的前缀
  */
-export async function parseBook(absolute, relPath) {
+export async function parseBookFull(absolute, relPath) {
   const info = await stat(absolute)
   if (!info.isFile()) throw new Error('不是文件')
   const key = `${absolute}|${info.mtimeMs}|${info.size}`
@@ -825,19 +910,44 @@ export async function parseBook(absolute, relPath) {
   }
 
   parsed.relPath = relPath
-  parsed.chapters = parsed.chapters.map((chapter) => ({ ...chapter, id: chapter.id }))
   parsed.toc = parsed.toc && parsed.toc.length > 0 ? parsed.toc : buildToc(parsed.chapters)
+  parsed.paged = (parsed.totalChars || 0) > PAGED_CHARS
 
-  if (parsed.totalChars <= 500 * 1000) {
-    parseCache.push({ key, value: parsed })
-    while (parseCache.length > PARSE_CACHE_KEEP) parseCache.shift()
-  }
+  // 大书也必须进缓存：否则每翻一章都要重读十几 MB、重切两千多章。
+  rememberParsed(key, parsed)
   return parsed
 }
 
+/** 给 /parse 用：大书只发目录，正文按章取。 */
+export async function parseBook(absolute, relPath) {
+  return shapeForWire(await parseBookFull(absolute, relPath))
+}
+
+/**
+ * 给 /ebook-chapter 用：按章取正文（只在 paged 的书上有意义）。
+ * @returns {{ id:string, title:string, level:number, index:number, total:number, truncated:boolean, chapters:Array }}
+ */
+export async function readEbookChapter(absolute, relPath, chapterId) {
+  const parsed = await parseBookFull(absolute, relPath)
+  const index = chapterIndexOf(parsed, chapterId)
+  if (index < 0) throw new Error('没有这一章，可能书的内容已经变了，重新打开试试')
+  const chapter = parsed.chapters[index]
+  return {
+    id: chapter.id,
+    title: chapter.title,
+    level: chapter.level,
+    index,
+    total: parsed.chapters.length,
+    truncated: parsed.truncated === true,
+    chapters: [chapter],
+  }
+}
 /**
  * 给 vault.js 的 readText 用：把电子书作为一个「大 md 文本」读出来，
  * 这样现有的 /file → doc.text → renderVaultMarkdown 链路一行客户端代码都不用改。
+ *
+ * 大书（paged）不返回正文：只回 kind / totalChars / paged，正文由
+ * /ebook-chapter 一章一章取。否则 15MB 的 txt 会整本塞进 React state。
  *
  * @param {string} absolute 绝对路径
  * @param {object|null} info stat 结果（可省，省了内部自己 stat）
@@ -846,18 +956,40 @@ export async function parseBook(absolute, relPath) {
  *   safeResolve(root, path) 还原成绝对路径，若文件在子目录里，
  *   basename 会解析到错误的绝对路径 → 哈希对不上 → 图片 404。
  */
-export async function readEbookAsText(absolute, info, relPath) {
+export async function readEbookAsText(absolute, info, relPath, options) {
   const size = info ? info.size : (await stat(absolute)).size
   if (size > EBOOK_MAX_BYTES) throw new Error('这本电子书超过 20MB，暂不支持打开')
   if (!isEbookName(absolute)) {
     const buffer = await readFile(absolute)
     const { text, encoding } = decodeText(buffer)
-    return { text, encoding, size, mtime: info ? info.mtimeMs : undefined, kind: 'txt' }
+    // 只有「电子书分区」这种明确只读的场景才允许分章；
+    // 分区外的 txt 是可编辑的，必须整篇返回。
+    const paged = options && options.paged === true && text.length > PAGED_CHARS
+    return {
+      // paged 的正文不在这里给：前端拿章节接口取，一次一章
+      text: paged ? '' : text,
+      encoding,
+      size,
+      mtime: info ? info.mtimeMs : undefined,
+      kind: 'txt',
+      paged,
+      totalChars: text.length,
+    }
   }
   const rel = typeof relPath === 'string' && relPath !== '' ? relPath.replace(/\\/g, '/') : basename(absolute)
-  const parsed = await parseBook(absolute, rel)
-  const text = parsed.chapters.map((chapter) => chapter.blocks.join('\n')).join('\n\n')
-  return { text, encoding: 'utf-8', size, mtime: info ? info.mtimeMs : undefined, kind: parsed.kind }
+  const parsed = await parseBookFull(absolute, rel)
+  // mobi/azw3 恒为只读，分章不需要额外许可；txt 只有明确要求（电子书分区）才分章
+  const paged = isEbookName(absolute) ? parsed.paged === true : (options && options.paged === true && parsed.paged === true)
+  const text = paged ? '' : parsed.chapters.map((chapter) => chapter.blocks.join('\n')).join('\n\n')
+  return {
+    text,
+    encoding: 'utf-8',
+    size,
+    mtime: info ? info.mtimeMs : undefined,
+    kind: parsed.kind,
+    paged,
+    totalChars: parsed.totalChars,
+  }
 }
 
 /** 给 /ebook-asset 用：取内嵌图片。name 只认文件名，绝不允许 ../。 */

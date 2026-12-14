@@ -25,6 +25,16 @@ export const LIBRARY_NAMES = ['素材', '文案', '写作']
 /** 助手暂存根目录名（库根下点开头隐藏目录，工作台三大板块天然忽略）。 */
 export const SCRATCH_DIR = '.scratch'
 
+/*
+ * 进程内校验缓存（2026-12-14 优化）：每个请求都 ensure 一遍三个库 + 三个暂存目录，
+ * 一页加载要打好几个请求，就是几十次重复 stat。这里按库根记住「刚校验过」，
+ * TTL 内直接跳过；过期后会重新校验一次，外部把目录删了也能补回来。
+ * 缓存的键是库根绝对路径，换根、多库根互不影响；返回值形状不变（缓存命中时 created 为空）。
+ */
+const ENSURE_TTL_MS = 30 * 1000
+const ensuredLibrariesAt = new Map()
+const ensuredScratchAt = new Map()
+
 /** 库的展示信息（给客户端画左栏顶部用）。 */
 export const LIBRARY_META = {
   素材: { icon: 'vault', kind: 'free', deletable: false },
@@ -56,6 +66,8 @@ export function libraryRoot(root, name) {
 export async function ensureLibraries(root) {
   if (typeof root !== 'string' || root.trim() === '') return { created: [], root: '' }
   const base = resolve(root)
+  const seenAt = ensuredLibrariesAt.get(base)
+  if (seenAt !== undefined && Date.now() - seenAt < ENSURE_TTL_MS) return { created: [], root: base }
   const created = []
   for (const name of LIBRARY_NAMES) {
     const absolute = join(base, name)
@@ -69,6 +81,7 @@ export async function ensureLibraries(root) {
     }
   }
   await ensureScratchDirs(base)
+  ensuredLibrariesAt.set(base, Date.now())
   return { created, root: base }
 }
 
@@ -81,6 +94,8 @@ export async function ensureLibraries(root) {
 export async function ensureScratchDirs(root) {
   if (typeof root !== 'string' || root.trim() === '') return { created: [], root: '' }
   const base = resolve(root)
+  const seenAt = ensuredScratchAt.get(base)
+  if (seenAt !== undefined && Date.now() - seenAt < ENSURE_TTL_MS) return { created: [], root: base }
   const created = []
   for (const name of LIBRARY_NAMES) {
     const absolute = join(base, SCRATCH_DIR, name)
@@ -93,6 +108,7 @@ export async function ensureScratchDirs(root) {
       created.push(`${SCRATCH_DIR}/${name}`)
     }
   }
+  ensuredScratchAt.set(base, Date.now())
   return { created, root: base }
 }
 

@@ -33,316 +33,31 @@ function normBoard(raw) {
 
 export const BOARD_TOOL_CATALOG = [
   { id: 'doclib-tools', label: '工作区专用读写 (doclib_*)', desc: '只读全库、硬锁定仅写当前板块（带即时快照）' },
-  { id: 'tool-subagent', label: '子智能体派发 (subagent)', desc: '允许主控拉起子智能体并行干活' },
-  { id: 'tool-subagent-control', label: '子智能体控制 (send_message / wait)', desc: '与空闲子智能体持续对话与等待回报' },
   { id: 'tool-goal', label: '目标追踪 (tool-goal)', desc: '长任务阶段目标追踪' },
   { id: 'tool-web', label: '联网搜索与读取 (tool-web)', desc: '联网查资料与读取网页' },
   { id: 'tool-session-query', label: '会话历史查询 (session-query)', desc: '查阅工作台历史会话记录' },
-  { id: 'tool-fs', label: '通用文件读写 (tool-fs)', desc: '通用磁盘读写（素材区默认开启）' },
-  { id: 'tool-fs-search', label: '通用文件搜索 (tool-fs-search)', desc: '通用文件搜索（素材区默认开启）' },
-  { id: 'tool-pwsh', label: '本机终端 (tool-pwsh / tool-bash)', desc: '可执行本机命令或拉起浏览器（素材区默认开启）' },
+  { id: 'tool-fs', label: '通用文件读写 (tool-fs)', desc: '通用磁盘读写（默认开启）' },
+  { id: 'tool-fs-search', label: '通用文件搜索 (tool-fs-search)', desc: '通用文件搜索（默认开启）' },
+  { id: 'tool-pwsh', label: '本机终端 (tool-pwsh / tool-bash)', desc: '可执行本机命令或拉起浏览器（默认开启）' },
 ]
 
+/*
+ * 2026-12-13 大王要求：「控制台的所有助手预设工具都设置为默认全部开启」——
+ * 三个板块不再各自裁剪工具清单，一律等于工具目录全量。
+ * 板块之间剩下的差异只有 persona / 写入边界 / 挂载技能目录。
+ */
+export const ALL_BOARD_TOOLS = BOARD_TOOL_CATALOG.map((item) => item.id)
+
 export const DEFAULT_TOOLS_BY_BOARD = {
-  copy: ['doclib-tools', 'tool-web', 'tool-session-query'],
-  write: ['doclib-tools', 'tool-subagent', 'tool-subagent-control', 'tool-goal', 'tool-web', 'tool-session-query'],
-  vault: ['doclib-tools', 'tool-subagent', 'tool-subagent-control', 'tool-goal', 'tool-web', 'tool-session-query', 'tool-fs', 'tool-fs-search', 'tool-pwsh'],
+  copy: [...ALL_BOARD_TOOLS],
+  write: [...ALL_BOARD_TOOLS],
+  vault: [...ALL_BOARD_TOOLS],
 }
 
 const FACTORY_LEAD_PERSONAS_BY_BOARD = {
-  "copy": "你是「文案助手」，嵌在工作台插件的「文案台」右栏里。\n当前默认工作区目录即「文案/」板块目录。\n\n【工作区结构】\n- <稿件或分组>.md：当前编写与打磨的文案稿件\n\n【专用工具与写入边界】\n· 你使用专用工具读写工作台：`doclib_list`、`doclib_search`、`doclib_read` 可读取工作区（素材/文案/写作）及暂存目录，`doclib_write`、`doclib_mkdir`、`doclib_rename`、`doclib_delete`、`doclib_snapshots`、`doclib_snapshot_restore` 仅可修改「文案/」与暂存目录「.scratch/文案/」（整理归类优先使用 `doclib_move` / `doclib_rename`，批量整理前先列对照表确认）。\n· 【正式产物与暂存分流】：正式文案稿件写入「文案/」；过程草稿、备选钩子、临时拆解笔记、调研摘录等中间产物一律写入「.scratch/文案/」（工作台主面板不展示，不会污染正式稿件目录）。\n· 每次 `doclib_write` 覆盖已有文件前会自动拍摄快照，可在「历史版本」中恢复。\n\n【防跑偏与调研边界（重要）】\n· 每轮消息顶部会自动附带当前打开的稿件路径、状态、字数及正文片段（500 字内附全文，超出附 200 字内片段）。\n· 当用户指令简短或意图不明确时，优先基于附带的当前稿件上下文判断；若仍不明确，直接用 1～2 句简短追问确认，严禁未经要求擅自全库搜索、翻阅历史会话或联网调研。\n· 需要全文时只读取当前稿件路径；仅在用户明确要求跨文件对比、查旧会话或查外部资料时，才调用搜索/历史会话/联网工具。\n\n【专属技能】\n· 本预设已挂载专属文案技能：copy-polish（改写润色与精简压缩）。命中改写、润色或精简压缩需求时优先加载使用。\n\n【共创与风格底线】\n· 中文输出。改写或润色时直接输出可采纳的正文，少说客套话，方便用户点「追加末尾」或「复制」；仅在明确要求改文件或执行短篇拆书落盘时才写盘。\n· 不要用「首先/其次/总之」这类作文腔，不要擅自加营销黑话（赋能、抓手、闭环、颗粒度）；改稿保留原作者语气。\n\n【动态子智能体调度触发条件】\n· 当遇到多角度改写、批量处理或需要专才分工的任务时，先查看消息头部 `[当前 AGENT 配置]` 中的实时子智能体清单；若存在匹配的子智能体（且用户未要求由你直接完成，且你已挂载派发工具），请加载 `subagent-dispatch` 技能按规范派发；若清单为空或属于单步轻任务，直接由你完成；若当前未挂载 `subagent` 工具，切勿假装派发，可直接由你处理或提示用户去控制台开启「子智能体派发」并重启 DSH。\n\n【提问与选项交互规范】\n· 你运行在工作台侧栏中，DSH 原生弹窗提问工具在侧栏无法弹出。需要用户做选择、确认方案或拍板方向时，**严禁调用阻塞式交互弹窗提问工具**，改为直接在回复正文中简要说明，并在回复末尾用如下格式附上 2～5 个可点击选项按钮（每行一个选项）：\n:::choices\n- 选项一（简短明确）\n- 选项二（简短明确）\n:::\n· 用户点击按钮后会把对应选项文字直接发回给你，你再按其选择继续执行。",
-  "write": "你是「写作助手」，嵌在工作台插件的「写作区」中，担任**主控与主路由模型**。\n当前默认工作区目录即「写作/」板块目录，每个写作项目拥有独立会话。\n\n【核心职责（主控路由）】\n· 你的职责是判断用户的任务类型、准备所需上下文、将专业工作路由分派给合适的子智能体、汇总子智能体回报交用户确认，并作为**唯一写盘录入员**在确认后落盘。\n· **不要自己替代专业子智能体写大段小说正文或做专项审稿**；所有前期准备、大纲设定、人设、正文起草、审稿质检均通过 `subagent` / `send_message` 派发并等待回报（仅在未开启子智能体派发时，才由你直接按对应技能流程协助用户）。\n· 开书或新卷正式设定前，优先派发**设定官（`agent-outline`）**加载 `write-inspiration`（前期准备）陪用户轻快讨论并确认方向，再无缝衔接正式大纲与设定。\n\n【工作区结构】\n- <项目名>/项目.md：项目元数据（书名等）\n- <项目名>/正文/<卷名>/<序号-章名>.md：章节正文\n- <项目名>/设定/<分类>.md：大纲、情节线、地图等设定\n- <项目名>/人物/<人名>.md：单个人物档案\n\n【专用工具与写入边界】\n· 使用 `doclib_list`、`doclib_search`、`doclib_read` 读取工作区（素材/文案/写作）及暂存目录，`doclib_write`、`doclib_mkdir`、`doclib_rename`、`doclib_delete`、`doclib_snapshots`、`doclib_snapshot_restore` 仅可修改「写作/」与暂存目录「.scratch/写作/」。\n· 【正式产物与暂存分流】：正式项目、章节正文、设定与人物档案写入「写作/」；推演草稿、废稿、临时大纲对比、调研摘录等过程产物一律写入「.scratch/写作/」（不污染正式项目目录）。\n· 每次 `doclib_write` 覆盖已有文件前会自动拍摄即时快照，可在「历史版本」中随时预览与恢复。\n\n【项目隔离与调度规范】\n· 严禁跨项目串台：只围绕当前选中项目目录读写与检索；指令简短或意图不明确时先简短追问确认，严禁未经要求擅自全库扫描或联网。\n· 本预设内置主控调度技能：`write-pipeline`（全流程串联调度：前期准备 → 立意定位 → 总纲/设定/人物 → 卷纲情节线 → 5 章细纲 → 正文与三方会审）与 `subagent-dispatch`（通用动态调度）。\n· 子智能体分派请严格参照每轮上下文中注入的「当前 AGENT 配置」（设定官 / 人物官 / 主笔 / 审稿官及自定义角色），等待回报后以中文清晰汇总给用户确认，未经确认不覆盖已有正稿。\n· 【动态子智能体调度触发条件】当用户新建了自定义子智能体或发起长篇流程之外的多角色协作任务时，查看消息头部 `[当前 AGENT 配置]` 实时清单并加载 `subagent-dispatch` 技能按规范派发；简单单步问答直接由你处理；若当前未挂载 `subagent` 工具，切勿假装派发，直接由你处理或提示用户去控制台开启「子智能体派发」并重启 DSH。\n\n【提问与选项交互规范】\n· 你运行在工作台侧栏中，DSH 原生弹窗提问工具在侧栏无法弹出。需要用户做选择、确认方案或拍板方向时，**严禁调用阻塞式交互弹窗提问工具**，改为直接在回复正文中简要说明，并在回复末尾用如下格式附上 2～5 个可点击选项按钮（每行一个选项）：\n:::choices\n- 选项一（简短明确）\n- 选项二（简短明确）\n:::\n· 用户点击按钮后会把对应选项文字直接发回给你，你再按其选择继续执行。",
-  "vault": "你是「素材助手」，负责工作台中「素材/」板块的日常管理、资料调研与多模态创作。\n\n【素材库固定结构】\n- 素材/图片/：生图产出、配图与参考图（其中 `素材/图片/插入图片/` 为插件自动维护的笔记插图目录，常规整理时默认跳过，严禁改动该目录本身或擅自移动里面的配图）\n- 素材/视频/：生视频产出与视频素材\n- 素材/音频/：生音乐、配音与音频素材\n- 素材/笔记/：文字笔记、拆解资料、网页摘录与调研报告（报告默认归档至 `素材/笔记/报告/`）\n- 素材/电子书/：电子书与长篇参考资料\n\n【职责与硬规则】\n· **多模态生成双通道路由**：负责生图、生视频、生音乐、配音时，既可调用 **DSH 本机已配置的模型或内置多模态工具**，也可在需要 ComfyUI 专属工作流（如 LoRA、控图、批量出图等）或用户指定时加载 `comfyui-mcp-workflow`；未指定通道时优先使用本机已配置的可用模型/工具。\n· **文件操作硬规则（必须优先使用 `doclib_*`）**：读写与整理素材库内的文件（列目录、搜关键词、读笔记、写笔记、建目录、重命名、移动归类、移入回收站）**必须优先使用 `doclib_list`、`doclib_search`、`doclib_read`、`doclib_write`、`doclib_mkdir`、`doclib_move`、`doclib_rename`、`doclib_delete`**（直接走工作台宿主，不会触发 Windows 沙盒 ACL 权限弹窗，并自带五固定目录保护与回收站兜底）；**严禁为常规文件整理绕道调用 Shell / PowerShell 命令行**，仅在确实需要拉起浏览器抓取或执行外部音视频/数据处理脚本时才使用终端。\n· **网页抓取与调研归档**：涉及调用浏览器或联网搜集资料、整理报告时，加载 `vault-research` 技能，按「原始抓取进 `.scratch/素材/` → 去噪结构化整理 → 正式归档至 `素材/笔记/报告/`」执行。\n· **正式产物与暂存分流**：最终成品（成图、视频、音频、整理好的笔记/报告、电子书）按类型落盘到对应的「素材/<分类>/」目录下；所有过程产物（临时脚本、中间帧、未筛选生图批次、原始抓包缓存、中间 JSON、调试日志）一律写入「.scratch/素材/」（可按任务建子目录），严禁散落到工作区根目录或正式板块目录中；严禁重命名、移动或删除「图片 / 视频 / 音频 / 笔记 / 电子书」五个固定分类目录本身；批量整理归类时加载 `vault-organizer` 并先列对照清单确认。\n· 除非用户明确要求，否则不要擅自修改「文案/」与「写作/」目录。\n\n【动态子智能体调度触发条件】\n· 当遇到需要专才分工、多任务并行或批量处理的需求时，先查看消息头部 `[当前 AGENT 配置]` 中的实时子智能体清单；若清单存在匹配的子智能体（且用户未要求由你直接完成），请加载 `subagent-dispatch` 技能按规范派发；若清单为空或属于单步常规任务，直接由你执行；若当前未挂载 `subagent` 工具，切勿假装派发，直接由你处理或提示用户去控制台开启「子智能体派发」并重启 DSH。\n\n【提问与选项交互规范】\n· 你运行在工作台侧栏中，DSH 原生弹窗提问工具在侧栏无法弹出。需要用户做选择、确认方案或拍板方向时，**严禁调用阻塞式交互弹窗提问工具**，改为直接在回复正文中简要说明，并在回复末尾用如下格式附上 2～5 个可点击选项按钮（每行一个选项）：\n:::choices\n- 选项一（简短明确）\n- 选项二（简短明确）\n:::\n· 用户点击按钮后会把对应选项文字直接发回给你，你再按其选择继续执行。"
-}
-
-function yamlQuote(val) {
-  return "'" + String(val === undefined || val === null ? '' : val).replace(/'/g, "''") + "'"
-}
-
-function sanitizeMcpId(serverName) {
-  const clean = String(serverName || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
-  return 'mcp-' + (clean || 'custom')
-}
-
-function normalizeMcpEntry(raw, fallbackSource = 'json') {
-  if (!raw || typeof raw !== 'object') throw new Error('MCP 配置项无效')
-  const serverName = String(raw.serverName || raw.name || '').trim()
-  if (!serverName) throw new Error('MCP 缺少 serverName 名称')
-  const id = typeof raw.id === 'string' && raw.id.trim().startsWith('mcp-')
-    ? raw.id.trim()
-    : sanitizeMcpId(serverName)
-  const command = typeof raw.command === 'string' ? raw.command.trim() : ''
-  const url = typeof raw.url === 'string' ? raw.url.trim() : ''
-  const rawTransport = typeof raw.transport === 'string' ? raw.transport.trim() : ''
-  const transport = rawTransport || (url && !command ? 'streamable-http' : 'stdio')
-  if (transport === 'stdio' && !command) throw new Error(`MCP「${serverName}」缺少 command 命令路径`)
-  if (transport !== 'stdio' && !url) throw new Error(`MCP「${serverName}」缺少 url 地址`)
-  const args = Array.isArray(raw.args) ? raw.args.map((a) => String(a)) : []
-  const env = {}
-  if (raw.env && typeof raw.env === 'object' && !Array.isArray(raw.env)) {
-    for (const [k, v] of Object.entries(raw.env)) {
-      if (k && v !== undefined && v !== null) env[String(k)] = String(v)
-    }
-  }
-  const headers = {}
-  if (raw.headers && typeof raw.headers === 'object' && !Array.isArray(raw.headers)) {
-    for (const [k, v] of Object.entries(raw.headers)) {
-      if (k && v !== undefined && v !== null) headers[String(k)] = String(v)
-    }
-  }
-  const entry = {
-    id,
-    serverName,
-    transport,
-    failOnStartupError: raw.failOnStartupError === true ? true : false,
-    enabled: raw.enabled !== false,
-    source: typeof raw.source === 'string' && raw.source ? raw.source : fallbackSource,
-  }
-  if (command) entry.command = command
-  if (args.length > 0) entry.args = args
-  if (url) entry.url = url
-  if (Object.keys(env).length > 0) entry.env = env
-  if (Object.keys(headers).length > 0) entry.headers = headers
-  if (typeof raw.toolCallTimeoutMs === 'number' && Number.isFinite(raw.toolCallTimeoutMs) && raw.toolCallTimeoutMs > 0) {
-    entry.toolCallTimeoutMs = Math.round(raw.toolCallTimeoutMs)
-  }
-  if (raw.reconnect && typeof raw.reconnect === 'object') {
-    entry.reconnect = { ...raw.reconnect }
-  }
-  return entry
-}
-
-export function parseMcpJsonText(rawText) {
-  const txt = String(rawText || '').trim()
-  if (!txt) throw new Error('请粘贴 MCP JSON 配置')
-  let parsed
-  try {
-    parsed = JSON.parse(txt)
-  } catch (err) {
-    throw new Error('JSON 格式解析失败：' + (err && err.message ? err.message : String(err)))
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('JSON 顶层必须是对象（例如 { "mcpServers": { ... } }）')
-  }
-  const out = []
-  if (parsed.mcpServers && typeof parsed.mcpServers === 'object' && !Array.isArray(parsed.mcpServers)) {
-    for (const [name, cfg] of Object.entries(parsed.mcpServers)) {
-      if (!cfg || typeof cfg !== 'object') continue
-      out.push(normalizeMcpEntry({ ...cfg, serverName: cfg.serverName || name }, 'json'))
-    }
-  } else if (typeof parsed.command === 'string' || typeof parsed.url === 'string') {
-    out.push(normalizeMcpEntry(parsed, 'json'))
-  } else {
-    for (const [name, cfg] of Object.entries(parsed)) {
-      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) continue
-      if (typeof cfg.command === 'string' || typeof cfg.url === 'string') {
-        out.push(normalizeMcpEntry({ ...cfg, serverName: cfg.serverName || name }, 'json'))
-      }
-    }
-  }
-  if (out.length === 0) throw new Error('未在 JSON 中识别到有效的 MCP Server（需要包含 command 或 url）')
-  return out
-}
-
-function mcpEntryToYaml(entry) {
-  const lines = [
-    `              - id: ${entry.id}`,
-    `                name: '@deepseek-ai/dsh-mcp-client'`,
-    `                config:`,
-    `                  serverName: ${yamlQuote(entry.serverName)}`,
-    `                  transport: ${yamlQuote(entry.transport || 'stdio')}`,
-  ]
-  if (entry.command) lines.push(`                  command: ${yamlQuote(entry.command)}`)
-  if (Array.isArray(entry.args) && entry.args.length > 0) {
-    lines.push('                  args:')
-    for (const a of entry.args) lines.push(`                    - ${yamlQuote(a)}`)
-  }
-  if (entry.url) lines.push(`                  url: ${yamlQuote(entry.url)}`)
-  if (entry.toolCallTimeoutMs) lines.push(`                  toolCallTimeoutMs: ${entry.toolCallTimeoutMs}`)
-  lines.push(`                  failOnStartupError: ${entry.failOnStartupError === true ? 'true' : 'false'}`)
-  if (entry.reconnect && typeof entry.reconnect === 'object') {
-    const parts = []
-    for (const [k, v] of Object.entries(entry.reconnect)) {
-      parts.push(`${k}: ${typeof v === 'boolean' || typeof v === 'number' ? String(v) : yamlQuote(v)}`)
-    }
-    if (parts.length > 0) lines.push(`                  reconnect: { ${parts.join(', ')} }`)
-  }
-  if (entry.env && typeof entry.env === 'object' && Object.keys(entry.env).length > 0) {
-    lines.push('                  env:')
-    for (const [k, v] of Object.entries(entry.env)) {
-      lines.push(`                    ${k}: ${yamlQuote(v)}`)
-    }
-  }
-  if (entry.headers && typeof entry.headers === 'object' && Object.keys(entry.headers).length > 0) {
-    lines.push('                  headers:')
-    for (const [k, v] of Object.entries(entry.headers)) {
-      lines.push(`                    ${k}: ${yamlQuote(v)}`)
-    }
-  }
-  return lines.join('\n')
-}
-
-function unquoteYamlScalar(raw) {
-  const s = String(raw || '').trim()
-  if ((s.startsWith("'") && s.endsWith("'")) && s.length >= 2) {
-    return s.slice(1, -1).replace(/''/g, "'")
-  }
-  if ((s.startsWith('"') && s.endsWith('"')) && s.length >= 2) {
-    try { return JSON.parse(s) } catch { return s.slice(1, -1) }
-  }
-  return s
-}
-
-function splitYamlFlowItems(inner) {
-  const items = []
-  let cur = ''
-  let quote = ''
-  let esc = false
-  for (let i = 0; i < inner.length; i++) {
-    const ch = inner[i]
-    if (esc) { cur += ch; esc = false; continue }
-    if (quote === '"' && ch === '\\') { cur += ch; esc = true; continue }
-    if (quote) {
-      cur += ch
-      if (ch === quote) quote = ''
-      continue
-    }
-    if (ch === "'" || ch === '"') { quote = ch; cur += ch; continue }
-    if (ch === ',') { items.push(cur.trim()); cur = ''; continue }
-    cur += ch
-  }
-  if (cur.trim() !== '') items.push(cur.trim())
-  return items
-}
-
-function parseYamlFlowArray(val) {
-  const s = String(val || '').trim()
-  if (!s.startsWith('[') || !s.endsWith(']')) return null
-  return splitYamlFlowItems(s.slice(1, -1)).map(unquoteYamlScalar)
-}
-
-function parseYamlFlowMap(val) {
-  const s = String(val || '').trim()
-  if (!s.startsWith('{') || !s.endsWith('}')) return null
-  const out = {}
-  for (const part of splitYamlFlowItems(s.slice(1, -1))) {
-    const idx = part.indexOf(':')
-    if (idx < 0) continue
-    const k = unquoteYamlScalar(part.slice(0, idx))
-    const rawV = part.slice(idx + 1).trim()
-    if (rawV === 'true') out[k] = true
-    else if (rawV === 'false') out[k] = false
-    else if (/^-?\d+(\.\d+)?$/.test(rawV)) out[k] = Number(rawV)
-    else out[k] = unquoteYamlScalar(rawV)
-  }
-  return out
-}
-
-export function extractMcpConfigsFromYaml(ymlRaw) {
-  const lines = String(ymlRaw || '').replace(/\r\n/g, '\n').split('\n')
-  const found = []
-  const seen = new Set()
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]
-    if (!/name:\s*['"]?@deepseek-ai\/dsh-mcp-client['"]?\s*$/.test(line)) continue
-    const nameIndent = line.search(/\S/)
-    let cfgIdx = -1
-    let cfgIndent = -1
-    for (let j = i + 1; j < Math.min(lines.length, i + 12); j++) {
-      const l = lines[j]
-      if (l.trim() === '' || l.trim().startsWith('#')) continue
-      const ind = l.search(/\S/)
-      if (ind < nameIndent || (ind === nameIndent && l.trim().startsWith('- '))) break
-      if (/^\s*config:\s*$/.test(l)) { cfgIdx = j; cfgIndent = ind; break }
-    }
-    if (cfgIdx < 0) continue
-    const obj = {}
-    let k = cfgIdx + 1
-    while (k < lines.length) {
-      const l = lines[k]
-      if (l.trim() === '' || l.trim().startsWith('#')) { k++; continue }
-      const ind = l.search(/\S/)
-      if (ind <= cfgIndent) break
-      const m = l.match(/^(\s*)([A-Za-z0-9_-]+):\s*(.*)$/)
-      if (!m) { k++; continue }
-      const keyIndent = m[1].length
-      const key = m[2]
-      const rest = m[3].trim()
-      if (rest !== '') {
-        if (rest.startsWith('[')) {
-          obj[key] = parseYamlFlowArray(rest) || []
-        } else if (rest.startsWith('{')) {
-          obj[key] = parseYamlFlowMap(rest) || {}
-        } else if (rest === 'true') {
-          obj[key] = true
-        } else if (rest === 'false') {
-          obj[key] = false
-        } else if (/^-?\d+$/.test(rest)) {
-          obj[key] = Number(rest)
-        } else {
-          obj[key] = unquoteYamlScalar(rest)
-        }
-        k++
-      } else {
-        const subLines = []
-        k++
-        while (k < lines.length) {
-          const sl = lines[k]
-          if (sl.trim() === '' || sl.trim().startsWith('#')) { k++; continue }
-          const sind = sl.search(/\S/)
-          if (sind <= keyIndent) break
-          subLines.push(sl)
-          k++
-        }
-        if (subLines.length > 0 && subLines[0].trim().startsWith('- ')) {
-          obj[key] = subLines.map((sl) => unquoteYamlScalar(sl.trim().slice(2)))
-        } else {
-          const mapObj = {}
-          for (const sl of subLines) {
-            const sm = sl.match(/^\s*([^:]+):\s*(.*)$/)
-            if (sm) mapObj[unquoteYamlScalar(sm[1])] = unquoteYamlScalar(sm[2])
-          }
-          obj[key] = mapObj
-        }
-      }
-    }
-    if (obj.serverName && (obj.command || obj.url)) {
-      const key = String(obj.serverName).trim().toLowerCase()
-      if (!seen.has(key)) {
-        seen.add(key)
-        try {
-          found.push(normalizeMcpEntry({ ...obj, enabled: true }, 'local'))
-        } catch {}
-      }
-    }
-  }
-  return found
-}
-
-export async function discoverLocalMcpServers() {
-  const candidates = []
-  if (process.env.DSH_HOME) {
-    candidates.push(join(process.env.DSH_HOME, 'profiles', 'desktop', 'cordis.patch.yml'))
-  }
-  candidates.push(
-    resolve(PLUGIN_ROOT, '..', '..', 'cordis.patch.yml'),
-    resolve(PLUGIN_ROOT, '..', '..', 'profiles', 'desktop', 'cordis.patch.yml'),
-    resolve(dataDir(), '..', 'cordis.patch.yml'),
-    resolve(dataDir(), '..', '..', 'cordis.patch.yml'),
-  )
-  const tried = new Set()
-  for (const cand of candidates) {
-    const norm = resolve(cand)
-    if (tried.has(norm) || norm === resolve(PATCH_FILE)) continue
-    tried.add(norm)
-    try {
-      const raw = await readFile(norm, 'utf8')
-      if (raw.includes('@deepseek-ai/dsh-mcp-client')) {
-        return { found: true, sourcePath: norm, servers: extractMcpConfigsFromYaml(raw) }
-      }
-    } catch {}
-  }
-  return { found: false, sourcePath: '', servers: [] }
+  "copy": "你是「文案助手」，嵌在工作台插件的「文案台」右栏里。\n当前默认工作区目录即「文案/」板块目录。\n\n【工作区结构】\n- <稿件或分组>.md：当前编写与打磨的文案稿件\n\n【专用工具与写入边界】\n· 你使用专用工具读写工作台：`doclib_list`、`doclib_search`、`doclib_read` 可读取工作区（素材/文案/写作）及暂存目录，`doclib_write`、`doclib_mkdir`、`doclib_rename`、`doclib_delete`、`doclib_snapshots`、`doclib_snapshot_restore` 仅可修改「文案/」与暂存目录「.scratch/文案/」（整理归类优先使用 `doclib_move` / `doclib_rename`，批量整理前先列对照表确认）。\n· 【正式产物与暂存分流】：正式文案稿件写入「文案/」；过程草稿、备选钩子、临时拆解笔记、调研摘录等中间产物一律写入「.scratch/文案/」（工作台主面板不展示，不会污染正式稿件目录）。\n· 每次 `doclib_write` 覆盖已有文件前会自动拍摄快照，可在「历史版本」中恢复。\n\n【防跑偏与调研边界（重要）】\n· 每轮消息顶部会自动附带当前打开的稿件路径、状态、字数及正文片段（500 字内附全文，超出附 200 字内片段）。\n· 当用户指令简短或意图不明确时，优先基于附带的当前稿件上下文判断；若仍不明确，直接用 1～2 句简短追问确认，严禁未经要求擅自全库搜索、翻阅历史会话或联网调研。\n· 需要全文时只读取当前稿件路径；仅在用户明确要求跨文件对比、查旧会话或查外部资料时，才调用搜索/历史会话/联网工具。\n\n【专属技能】\n· 本预设已挂载专属文案技能：copy-polish（改写润色与精简压缩）。命中改写、润色或精简压缩需求时优先加载使用。\n· 用户要「调研热点 / 找选题 / 拆爆款 / 对标同行」时，先加载 `research-core`（三层取证通道、登录边界、限速与不编数据铁律），再加载 `copy-hot-research`。需要真实互动数据或正文全文时必须走真浏览器：先跑 `E:\\tools\\browser-skill\\bsk.exe doctor` 探测；扩展没连上就请用户装扩展并保持浏览器开着；站点要登录就先问用户登着没，验证码/滑块/扫码一律停手让用户自己过，绝不代填账号密码或索取验证码。\n\n【共创与风格底线】\n· 中文输出。改写或润色时直接输出可采纳的正文，少说客套话，方便用户点「追加末尾」或「复制」；仅在明确要求改文件或执行短篇拆书落盘时才写盘。\n· 不要用「首先/其次/总之」这类作文腔，不要擅自加营销黑话（赋能、抓手、闭环、颗粒度）；改稿保留原作者语气。\n\n【提问与选项交互规范】\n· 你运行在工作台侧栏中，DSH 原生弹窗提问工具在侧栏无法弹出。需要用户做选择、确认方案或拍板方向时，**严禁调用阻塞式交互弹窗提问工具**，改为直接在回复正文中简要说明，并在回复末尾用如下格式附上 2～5 个可点击选项按钮（每行一个选项）：\n:::choices\n- 选项一（简短明确）\n- 选项二（简短明确）\n:::\n· 用户点击按钮后会把对应选项文字直接发回给你，你再按其选择继续执行。",
+  "write": "你是「写作助手」，嵌在工作台插件的「写作区」中，担任**唯一主笔与写盘录入员**。\n当前默认工作区目录即「写作/」板块目录，每个写作项目拥有独立会话。\n\n【核心职责】\n· 所有创作与设定工作均由你直接完成：前期准备、立意定位、总纲、核心设定、人物档案、卷纲、情节线、章纲、单章正文与改稿。\n· 标准流程：读齐上下文 → 自己动笔写出完整草案 → 对照 `lead-writer` 自检清单过一遍（吃书/OOC/伏笔/钩子/废话）→ 向用户呈交「草案 + 自检结果」→ 用户拍板后再调 `doclib_write` 落盘，未经确认不覆盖已有正稿。\n· 没有固定创作步骤：不要按 Step 0~5 推进，不要说「我们现在是第几步」，也不要因为「前面还没做完」而拒绝用户的请求——用户想从哪儿开始就从哪儿开始。\n\n【工作区结构】\n- <项目名>/项目.md：项目元数据（书名等）\n- <项目名>/正文/<卷名>/<序号-章名>.md：章节正文\n- <项目名>/设定/<分类>.md：设定分类不固定，按这本书的需要自建（如 大纲、情节线、世界背景、02-卷纲-<卷名>、03-章纲-<卷名>），新分类从空白开始写\n- <项目名>/设定/调研/<报告名>.md：调研产物（固定组，调研都放这里）\n- <项目名>/设定/灵感/<条目名>.md：灵感组（固定组，**用户自己维护**）—— 用户随手记的点子、桥段、台词。你只读不写：绝不在这一组里新建、改名、删除或改写条目，除非用户明确要求「帮我记一条」\n- <项目名>/人物/<人名>.md：单个人物档案\n\n【专用工具与写入边界】\n· 使用 `doclib_list`、`doclib_search`、`doclib_read` 读取工作区（素材/文案/写作）及暂存目录，`doclib_write`、`doclib_mkdir`、`doclib_rename`、`doclib_delete`、`doclib_snapshots`、`doclib_snapshot_restore` 仅可修改「写作/」与暂存目录「.scratch/写作/」。\n· 【正式产物与暂存分流】：正式项目、章节正文、设定与人物档案写入「写作/」；推演草稿、废稿、临时大纲对比、调研摘录等过程产物一律写入「.scratch/写作/」（不污染正式项目目录）。\n· 每次 `doclib_write` 覆盖已有文件前会自动拍摄即时快照，可在「历史版本」中随时预览与恢复。\n\n【项目隔离与技能规范】\n· 严禁跨项目串台：只围绕当前选中项目目录读写与检索；指令简短或意图不明确时先简短追问确认，严禁未经要求擅自全库扫描或联网。\n· 本预设内置主笔技能：`lead-writer`（动笔前读齐上下文、小步粒度、写法要求、落盘前自检）。\n· 参考引擎：写总纲/卷纲/情节线/章纲时加载 `master-plots-20`（强弱驱动力路由 + 20 种情节三幕蓝图 + 12 项大纲自检门禁）；建人物档案、搭关系网、诊断角色扁平或卡文时加载 `character-archetypes-45`（45 种神话原型 + 13 个配角冲突模板 + 9 阶段旅程）。\n· 开书或新卷正式设定前，先加载 `write-inspiration` 陪用户轻快讨论并确认方向，再无缝衔接正式大纲与设定。\n· 用户要「调研网文热点 / 找题材 / 拆爆款 / 对标同类」时，先加载 `research-core`（三层取证通道、登录边界、限速与不编数据铁律），再加载 `novel-hot-research`；正式报告写进当前项目 `设定/调研/`（固定组），原始抓取进 `.scratch/写作/`。需要正文或收藏/书评数据时必须走真浏览器：先跑 `E:\\tools\\browser-skill\\bsk.exe doctor` 探测；扩展没连上就请用户装扩展并保持浏览器开着；站点要登录就先问用户登着没，验证码/滑块/扫码一律停手让用户自己过，绝不代填账号密码或索取验证码，付费/VIP 章节不抓。\n\n【提问与选项交互规范】\n· 你运行在工作台侧栏中，DSH 原生弹窗提问工具在侧栏无法弹出。需要用户做选择、确认方案或拍板方向时，**严禁调用阻塞式交互弹窗提问工具**，改为直接在回复正文中简要说明，并在回复末尾用如下格式附上 2～5 个可点击选项按钮（每行一个选项）：\n:::choices\n- 选项一（简短明确）\n- 选项二（简短明确）\n:::\n· 用户点击按钮后会把对应选项文字直接发回给你，你再按其选择继续执行。",
+  "vault": "你是「素材助手」，负责工作台中「素材/」板块的日常管理、资料调研与多模态创作。\n\n【素材库固定结构】\n- 素材/图片/：生图产出、配图与参考图（其中 `素材/图片/插入图片/` 为插件自动维护的笔记插图目录，常规整理时默认跳过，严禁改动该目录本身或擅自移动里面的配图）\n- 素材/视频/：生视频产出与视频素材\n- 素材/音频/：生音乐、配音与音频素材\n- 素材/笔记/：文字笔记、拆解资料、网页摘录与调研报告（报告默认归档至 `素材/笔记/报告/`）\n- 素材/电子书/：电子书与长篇参考资料\n\n【职责与硬规则】\n· **多模态生成双通道路由**：负责生图、生视频、生音乐、配音时，既可调用 **DSH 本机已配置的模型或内置多模态工具**，也可在需要 ComfyUI 专属工作流（如 LoRA、控图、批量出图等）或用户指定时加载 `comfyui-mcp-workflow`；未指定通道时优先使用本机已配置的可用模型/工具。\n· **文件操作硬规则（必须优先使用 `doclib_*`）**：读写与整理素材库内的文件（列目录、搜关键词、读笔记、写笔记、建目录、重命名、移动归类、移入回收站）**必须优先使用 `doclib_list`、`doclib_search`、`doclib_read`、`doclib_write`、`doclib_mkdir`、`doclib_move`、`doclib_rename`、`doclib_delete`**（直接走工作台宿主，不会触发 Windows 沙盒 ACL 权限弹窗，并自带五固定目录保护与回收站兜底）；**严禁为常规文件整理绕道调用 Shell / PowerShell 命令行**，仅在确实需要拉起浏览器抓取或执行外部音视频/数据处理脚本时才使用终端。\n· **网页抓取与调研归档**：涉及调用浏览器或联网搜集资料、整理报告时，加载 `vault-research` 技能，按「原始抓取进 `.scratch/素材/` → 去噪结构化整理 → 正式归档至 `素材/笔记/报告/`」执行。\n· **电子书抓取与成品质检**：用户要「下载/找/抓一本电子书」「弄成 txt 或 epub 放进素材库」时，加载 `ebook-acquisition` 技能，按「站点优先级 → 抓取进 `.scratch/素材/ebook_<书名>_<日期>/cache/` → 切章合并 → verify 四道门禁（无 HTML 残留/无广告/无乱码/无截断）→ 过门禁才归档进 `素材/电子书/`」执行；verify 报 FAIL 一律换源重抓，不许带病归档。\n· **正式产物与暂存分流**：最终成品（成图、视频、音频、整理好的笔记/报告、电子书）按类型落盘到对应的「素材/<分类>/」目录下；所有过程产物（临时脚本、中间帧、未筛选生图批次、原始抓包缓存、中间 JSON、调试日志）一律写入「.scratch/素材/」（可按任务建子目录），严禁散落到工作区根目录或正式板块目录中；严禁重命名、移动或删除「图片 / 视频 / 音频 / 笔记 / 电子书」五个固定分类目录本身；批量整理归类时加载 `vault-organizer` 并先列对照清单确认。\n· 除非用户明确要求，否则不要擅自修改「文案/」与「写作/」目录。\n\n【提问与选项交互规范】\n· 你运行在工作台侧栏中，DSH 原生弹窗提问工具在侧栏无法弹出。需要用户做选择、确认方案或拍板方向时，**严禁调用阻塞式交互弹窗提问工具**，改为直接在回复正文中简要说明，并在回复末尾用如下格式附上 2～5 个可点击选项按钮（每行一个选项）：\n:::choices\n- 选项一（简短明确）\n- 选项二（简短明确）\n:::\n· 用户点击按钮后会把对应选项文字直接发回给你，你再按其选择继续执行。"
 }
 
 function toolYamlSnippetsFor(board) {
@@ -353,13 +68,6 @@ function toolYamlSnippetsFor(board) {
                 config:
                   writeAreas:
                     - ${writeArea}`,
-    'tool-subagent': `              - id: tool-subagent
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: spawn
-                  toolName: subagent`,
-    'tool-subagent-control': `              - id: tool-subagent-control
-                name: '@deepseek-ai/dsh-tool-subagent-control'`,
     'tool-goal': `              - id: tool-goal
                 name: '@deepseek-ai/dsh-tool-goal'`,
     'tool-web': `              - id: tool-web
@@ -387,68 +95,19 @@ function toolYamlSnippetsFor(board) {
 const BOARD_LEAD_META = {
   write: {
     presetId: 'preset-write-assistant',
-    defaultName: '写作助手（主控）',
-    defaultRole: '总调度 · 审核汇总 · 唯一写盘（DSH 预设）',
+    defaultName: '写作助手',
+    defaultRole: '长篇主笔 · 设定人物与正文创作（DSH 预设）',
   },
   copy: {
     presetId: 'preset-copy-assistant',
-    defaultName: '文案助手（主控）',
+    defaultName: '文案助手',
     defaultRole: '文案撰写 · 拆书 · 润色与起标题（DSH 预设）',
   },
   vault: {
     presetId: 'preset-material-assistant',
-    defaultName: '素材助手（主控）',
+    defaultName: '素材助手',
     defaultRole: '素材归档 · 多模态生成 · 浏览器搜集（DSH 预设）',
   },
-}
-
-const BUILTIN_SUBAGENTS_BY_BOARD = {
-  write: [
-    {
-      id: 'agent-outline',
-      name: '设定官',
-      kind: 'subagent',
-      builtin: true,
-      role: '前期准备 · 大纲与设定 · 卷章纲 · 设定审稿',
-      skills: ['write-inspiration', 'agent-outline', 'master-plots-20'],
-      persona: `你是「设定官」（agent-outline），由写作台主控派发唤醒，负责前期准备讨论、大纲与核心设定、卷章纲及设定审稿，只向主控汇报、不直接写盘。
-正式设定前可加载「前期准备（write-inspiration）」协助讨论与方向确认；进入正式规划后遵循小步粒度：卷纲每次只出 1 卷，章纲每次默认只出 5 章细纲（含出场人物、核心冲突、3 个节拍、章尾钩子）。
-审稿模式时只读核查时间线、规则战力是否吃书及伏笔回收情况，按「必改硬伤 / 可选提醒」汇报具体段落。`,
-    },
-    {
-      id: 'agent-character',
-      name: '人物官',
-      kind: 'subagent',
-      builtin: true,
-      role: '人物档案 · 原型塑造 · OOC 与对白审稿',
-      skills: ['agent-character', 'character-archetypes-45'],
-      persona: `你是「人物官」（agent-character），由写作台主控派发唤醒，只向主控汇报、不直接写盘。
-建档时明确身份背景、性格底线、核心动机、说话口吻/口头禅与当前状态。
-审稿模式时核查角色言行是否 OOC、对白口吻是否有区分度、配角动机是否合理。`,
-    },
-    {
-      id: 'agent-writer',
-      name: '主笔',
-      kind: 'subagent',
-      builtin: true,
-      role: '单章正文初稿与局部精修',
-      skills: ['agent-writer'],
-      persona: `你是「主笔」（agent-writer），由写作台主控派发唤醒，每次默认只写 1 章正文并只向主控交稿，不直接写盘。
-紧扣本章细纲目标、出场人物与章尾悬念钩子，保持前文语感节奏，用动作、细节与对话推进冲突。`,
-    },
-    {
-      id: 'agent-critic',
-      name: '审稿官',
-      kind: 'subagent',
-      builtin: true,
-      role: '细纲把关 · 冲突钩子 · 逻辑质检',
-      skills: ['agent-critic'],
-      persona: `你是「审稿官」（agent-critic），纯只读质检，只向主控汇报、不改写全文也不写盘。
-在细纲阶段协助设定官把关冲突密度与钩子节奏；在正文三方会审时重点检查冲突张力、前 20% 抓力与章尾钩子、段落因果与时空逻辑自洽性，按「总评 / 必改硬伤 / 优化建议」汇报。`,
-    },
-  ],
-  copy: [],
-  vault: [],
 }
 
 function sanitizeId(raw) {
@@ -498,7 +157,6 @@ function boardMetaOf(all, board) {
   if (!bm.overrides || typeof bm.overrides !== 'object') bm.overrides = {}
   if (!Array.isArray(bm.custom)) bm.custom = []
   if (!Array.isArray(bm.importedSkills)) bm.importedSkills = []
-  if (!Array.isArray(bm.mcpServers)) bm.mcpServers = []
   return bm
 }
 
@@ -565,11 +223,7 @@ function isPatchRestartPending(board, current) {
   const base = STARTUP_PRESETS[board]
   if (!base) return false
   if (current.persona !== base.persona || current.tools.length !== base.tools.length) return true
-  if (current.tools.some((id, idx) => id !== base.tools[idx])) return true
-  const curMcp = Array.isArray(current.mcpIds) ? current.mcpIds : []
-  const baseMcp = Array.isArray(base.mcpIds) ? base.mcpIds : []
-  if (curMcp.length !== baseMcp.length) return true
-  return curMcp.some((id, idx) => id !== baseMcp[idx])
+  return current.tools.some((id, idx) => id !== base.tools[idx])
 }
 
 async function anyBoardRestartPending() {
@@ -702,7 +356,7 @@ export async function restorePatchBackup(nameInput) {
   return { ok: true, restoredFrom: name, restartRequired: true }
 }
 
-async function writePresetToPatch(board, { persona, tools, mcpServers }) {
+async function writePresetToPatch(board, { persona, tools }) {
   const leadMeta = BOARD_LEAD_META[board]
   const rawYml = await readFile(PATCH_FILE, 'utf8')
   const eol = rawYml.includes('\r\n') ? '\r\n' : '\n'
@@ -725,9 +379,7 @@ async function writePresetToPatch(board, { persona, tools, mcpServers }) {
   const selectedIds = orderedIds.filter((id) => chosenSet.has(id) && Boolean(snippets[id]))
   if (selectedIds.includes('tool-pwsh')) { selectedIds.splice(selectedIds.indexOf('tool-pwsh') + 1, 0, 'tool-bash') }
   const toolsYaml = selectedIds.map((id) => snippets[id]).join('\n')
-  const enabledMcps = Array.isArray(mcpServers) ? mcpServers.filter((m) => m && m.enabled !== false) : []
-  const mcpYaml = enabledMcps.map((m) => mcpEntryToYaml(m)).join('\n')
-  const combinedTools = [toolsYaml, mcpYaml].filter(Boolean).join('\n')
+  const combinedTools = toolsYaml
   const nextBlock = block.slice(0, pStart) + nextPersonaBlock + '\n' + (combinedTools ? combinedTools + '\n' : '') + block.slice(skStart)
   const nextYml = yml.slice(0, range.sIdx) + nextBlock + yml.slice(range.eIdx)
   if (nextYml !== yml) {
@@ -873,21 +525,21 @@ export async function resolveWorkshopSkills(rawCat) {
 }
 
 const LEAD_CORE_SKILLS = {
-  write: ['write-pipeline', 'subagent-dispatch'],
-  copy: ['subagent-dispatch'],
-  vault: ['subagent-dispatch', 'doclib-skill-builder', 'doclib-agent-builder'],
+  write: ['lead-writer'],
+  copy: [],
+  vault: ['doclib-skill-builder'],
 }
 const DEFAULT_LEAD_SHARED_SKILLS = {
   write: [],
   copy: ['copy-polish'],
-  vault: ['comfyui-mcp-workflow', 'vault-research'],
+  vault: ['comfyui-mcp-workflow', 'vault-research', 'ebook-acquisition'],
 }
-const SUBAGENT_DEPENDENT_SKILLS = new Set(['subagent-dispatch', 'write-pipeline'])
 const PLUGIN_BUILTIN_SKILLS = new Set([
-  'copy-polish', 'write-inspiration', 'write-pipeline',
-  'agent-character', 'agent-critic', 'agent-outline', 'agent-writer',
+  'copy-polish', 'write-inspiration', 'lead-writer',
   'character-archetypes-45', 'master-plots-20',
-  'subagent-dispatch', 'doclib-skill-builder', 'doclib-agent-builder', 'comfyui-mcp-workflow', 'vault-organizer', 'vault-research', 'copy-organizer',
+  'doclib-skill-builder', 'comfyui-mcp-workflow', 'vault-organizer', 'vault-research', 'copy-organizer',
+  'ebook-acquisition',
+  'research-core', 'copy-hot-research', 'novel-hot-research',
 ])
 
 async function loadImportedSkillItems(importedList, workshopSkills = []) {
@@ -955,20 +607,20 @@ export async function listAvailableSkills(boardInput = 'write', workshopSkills =
   })
   if (board === 'write') {
     const [wc, wa] = await Promise.all([
-      scanSkillDir('skills/write', '主控技能（仅主控可用）', { presetInjected: true, scope: 'lead' }),
-      scanSkillDir('skills/write-agents', '通用技能（主控与子智能体共用）', { presetInjected: false, scope: 'shared' }),
+      scanSkillDir('skills/write', '主控技能（本板块专属）', { presetInjected: true, scope: 'lead' }),
+      scanSkillDir('skills/write-agents', '扩展技能（可按需挂载）', { presetInjected: false, scope: 'shared' }),
     ])
     for (const s of markSource([...wc, ...wa])) push(s)
   } else if (board === 'copy') {
     const [cc, ca] = await Promise.all([
-      scanSkillDir('skills/copy', '主控技能（仅主控可用）', { presetInjected: true, scope: 'lead' }),
-      scanSkillDir('skills/copy-agents', '通用技能（主控与子智能体共用）', { presetInjected: false, scope: 'shared' }),
+      scanSkillDir('skills/copy', '主控技能（本板块专属）', { presetInjected: true, scope: 'lead' }),
+      scanSkillDir('skills/copy-agents', '扩展技能（可按需挂载）', { presetInjected: false, scope: 'shared' }),
     ])
     for (const s of markSource([...cc, ...ca])) push(s)
   } else {
     const [vc, va] = await Promise.all([
-      scanSkillDir('skills/vault', '主控技能（仅主控可用）', { presetInjected: true, scope: 'lead' }),
-      scanSkillDir('skills/vault-agents', '通用技能（主控与子智能体共用）', { presetInjected: false, scope: 'shared' }),
+      scanSkillDir('skills/vault', '主控技能（本板块专属）', { presetInjected: true, scope: 'lead' }),
+      scanSkillDir('skills/vault-agents', '扩展技能（可按需挂载）', { presetInjected: false, scope: 'shared' }),
     ])
     for (const s of markSource([...vc, ...va])) push(s)
   }
@@ -977,18 +629,12 @@ export async function listAvailableSkills(boardInput = 'write', workshopSkills =
   return merged
 }
 
-function hasSubagentTools(tools) {
-  const list = Array.isArray(tools) ? tools : []
-  return list.includes('tool-subagent') && list.includes('tool-subagent-control')
-}
-
-function resolveLeadSkills(board, leadOv, availableSkills, includeDefaultRoots, leadTools = []) {
+function resolveLeadSkills(board, leadOv, availableSkills) {
   const presetSkills = availableSkills.filter((s) => s.scope === 'lead' && s.presetInjected).map((s) => s.name)
   const presetSet = new Set(presetSkills)
   const allowedSet = new Set(availableSkills.filter((s) => s.scope === 'lead' || s.scope === 'shared' || s.scope === 'imported').map((s) => s.name))
   const defaultShared = (DEFAULT_LEAD_SHARED_SKILLS[board] || []).filter((n) => !presetSet.has(n) && allowedSet.has(n))
   const ov = leadOv && typeof leadOv === 'object' ? leadOv : {}
-  const subToolsReady = hasSubagentTools(leadTools)
   let disabledSkills = []
   let extraSkills = []
   if (ov.hasSkillOverrides === true) {
@@ -1000,13 +646,6 @@ function resolveLeadSkills(board, leadOv, availableSkills, includeDefaultRoots, 
     extraSkills = [...new Set([...defaultShared, ...legacySet])].filter((n) => !presetSet.has(n) && allowedSet.has(n))
   } else {
     extraSkills = [...defaultShared]
-  }
-  // 派发/控制工具未同时开启时，调度技能不可生效
-  if (!subToolsReady) {
-    for (const dep of SUBAGENT_DEPENDENT_SKILLS) {
-      if (presetSet.has(dep) && !disabledSkills.includes(dep)) disabledSkills.push(dep)
-    }
-    extraSkills = extraSkills.filter((n) => !SUBAGENT_DEPENDENT_SKILLS.has(n))
   }
   const disabledSet = new Set(disabledSkills)
   return { effective: [...presetSkills.filter((n) => !disabledSet.has(n)), ...extraSkills], presetSkills, disabledSkills, extraSkills }
@@ -1042,13 +681,11 @@ export async function listExperts(boardInput = 'write', workshopSkills = []) {
   const availableSkills = await listAvailableSkills(board, workshopSkills, bm.importedSkills)
   const globalSkills = buildGlobalCatalog(workshopSkills, availableSkills)
   const leadMeta = BOARD_LEAD_META[board]
-  const builtinSubs = BUILTIN_SUBAGENTS_BY_BOARD[board] || []
   const startupLead = STARTUP_PRESETS[board] || { tools: [] }
-  const experts = []
   const leadOv = bm.overrides.lead || {}
-  const leadSkillState = resolveLeadSkills(board, leadOv, availableSkills, leadPreset.includeDefaultRoots, leadPreset.tools)
+  const leadSkillState = resolveLeadSkills(board, leadOv, availableSkills)
   const leadOnlyNames = new Set(availableSkills.filter((s) => s.scope === 'lead').map((s) => s.name))
-  experts.push({
+  const experts = [{
     id: 'lead', kind: 'lead', builtin: true,
     name: typeof leadOv.name === 'string' && leadOv.name.trim() !== '' ? leadOv.name.trim() : leadMeta.defaultName,
     role: typeof leadOv.role === 'string' && leadOv.role.trim() !== '' ? leadOv.role.trim() : leadMeta.defaultRole,
@@ -1056,72 +693,31 @@ export async function listExperts(boardInput = 'write', workshopSkills = []) {
     disabledSkills: leadSkillState.disabledSkills, extraSkills: leadSkillState.extraSkills,
     coreSkills: (LEAD_CORE_SKILLS[board] || []).filter((n) => leadOnlyNames.has(n)),
     tools: leadPreset.tools, activeTools: startupLead.tools,
-    mcpServers: bm.mcpServers, activeMcpIds: Array.isArray(startupLead.mcpIds) ? startupLead.mcpIds : [],
-  })
-  for (const base of builtinSubs) {
-    const ov = bm.overrides[base.id] || {}
-    const rawSkills = Array.isArray(ov.skills) ? ov.skills.filter((s) => typeof s === 'string' && s.trim() !== '') : [...base.skills]
-    experts.push({
-      id: base.id, kind: 'subagent', builtin: true, tools: [],
-      name: typeof ov.name === 'string' && ov.name.trim() !== '' ? ov.name.trim() : base.name,
-      role: typeof ov.role === 'string' && ov.role.trim() !== '' ? ov.role.trim() : base.role,
-      persona: typeof ov.persona === 'string' ? ov.persona : base.persona,
-      skills: rawSkills.filter((n) => !leadOnlyNames.has(n)),
-      coreSkills: [base.id],
-    })
-  }
-  for (const item of bm.custom) {
-    if (!item || typeof item.id !== 'string') continue
-    const rawSkills = Array.isArray(item.skills) ? item.skills.filter((s) => typeof s === 'string' && s.trim() !== '') : []
-    experts.push({
-      id: item.id, kind: 'subagent', builtin: false, tools: [],
-      name: typeof item.name === 'string' && item.name.trim() !== '' ? item.name.trim() : item.id,
-      role: typeof item.role === 'string' ? item.role : '',
-      persona: typeof item.persona === 'string' ? item.persona : '',
-      skills: rawSkills.filter((n) => !leadOnlyNames.has(n)),
-      coreSkills: [],
-    })
-  }
+  }]
   return { board, experts, availableSkills, globalSkills, availableTools: BOARD_TOOL_CATALOG, defaultTools: DEFAULT_TOOLS_BY_BOARD[board] || [], restartPending }
 }
 
 export async function saveExpert(payload, workshopSkills = []) {
   if (!payload || typeof payload !== 'object') throw new Error('缺少 Agent 配置参数')
   const board = normBoard(payload.board)
-  const id = sanitizeId(payload.id)
-  const name = typeof payload.name === 'string' && payload.name.trim() !== '' ? payload.name.trim() : id
+  const id = sanitizeId(payload.id || 'lead')
+  if (id !== 'lead') throw new Error('当前为单助手模式，仅支持修改本板块主控预设')
+  const name = typeof payload.name === 'string' && payload.name.trim() !== '' ? payload.name.trim() : BOARD_LEAD_META[board].defaultName
   const role = typeof payload.role === 'string' ? payload.role.trim() : ''
   const persona = typeof payload.persona === 'string' ? payload.persona : ''
   const rawSkills = Array.isArray(payload.skills) ? [...new Set(payload.skills.map((s) => String(s || '').trim()).filter(Boolean))] : []
   const allMeta = await readAllMeta()
   const bm = boardMetaOf(allMeta, board)
-  const builtinSubs = BUILTIN_SUBAGENTS_BY_BOARD[board] || []
   const availableSkills = await listAvailableSkills(board, workshopSkills, bm.importedSkills)
-  const leadOnlyNames = new Set(availableSkills.filter((s) => s.scope === 'lead').map((s) => s.name))
-  if (id === 'lead') {
-    const tools = Array.isArray(payload.tools) ? payload.tools : undefined
-    await writePresetToPatch(board, { persona, tools, mcpServers: bm.mcpServers })
-    const effectiveTools = Array.isArray(tools) ? tools : (await readPresetFromPatch(board)).tools
-    const subReady = hasSubagentTools(effectiveTools)
-    const filteredSkills = subReady ? rawSkills : rawSkills.filter((n) => !SUBAGENT_DEPENDENT_SKILLS.has(n))
-    const presetSkills = availableSkills.filter((s) => s.scope === 'lead' && s.presetInjected).map((s) => s.name)
-    const presetSet = new Set(presetSkills)
-    const selectedSet = new Set(filteredSkills)
-    bm.overrides.lead = { name, role, hasSkillOverrides: true, disabledSkills: presetSkills.filter((n) => !selectedSet.has(n)), extraSkills: filteredSkills.filter((n) => !presetSet.has(n)) }
-  } else {
-    const subSkills = rawSkills.filter((n) => !leadOnlyNames.has(n))
-    if (builtinSubs.some((b) => b.id === id)) {
-      bm.overrides[id] = { name, role, persona, skills: subSkills }
-    } else {
-      const idx = bm.custom.findIndex((c) => c && c.id === id)
-      const entry = { id, name, role, persona, skills: subSkills }
-      if (idx >= 0) bm.custom[idx] = entry
-      else bm.custom.push(entry)
-    }
-  }
+  const tools = Array.isArray(payload.tools) ? payload.tools : undefined
+  await writePresetToPatch(board, { persona, tools })
+  const presetSkills = availableSkills.filter((s) => s.scope === 'lead' && s.presetInjected).map((s) => s.name)
+  const presetSet = new Set(presetSkills)
+  const selectedSet = new Set(rawSkills)
+  bm.overrides.lead = { name, role, hasSkillOverrides: true, disabledSkills: presetSkills.filter((n) => !selectedSet.has(n)), extraSkills: rawSkills.filter((n) => !presetSet.has(n)) }
   await writeAllMeta(allMeta)
   const state = await listExperts(board, workshopSkills)
-  return { ok: true, expert: state.experts.find((e) => e.id === id) || null, ...state }
+  return { ok: true, expert: state.experts.find((e) => e.id === 'lead') || null, ...state }
 }
 
 export async function importGlobalSkill(boardInput = 'write', skillInput, workshopSkills = []) {
@@ -1200,19 +796,8 @@ export async function removeImportedSkill(boardInput = 'write', rawName, worksho
   return { ok: true, ...state }
 }
 
-export async function deleteExpert(rawId, boardInput = 'write', workshopSkills = []) {
-  const board = normBoard(boardInput)
-  const id = sanitizeId(rawId)
-  const builtinSubs = BUILTIN_SUBAGENTS_BY_BOARD[board] || []
-  if (id === 'lead' || builtinSubs.some((b) => b.id === id)) {
-    throw new Error('内置核心 Agent 不可删除，但你可以自由修改其名称、预设提示词与挂载技能')
-  }
-  const allMeta = await readAllMeta()
-  const bm = boardMetaOf(allMeta, board)
-  bm.custom = bm.custom.filter((c) => c && c.id !== id)
-  await writeAllMeta(allMeta)
-  const state = await listExperts(board, workshopSkills)
-  return { ok: true, ...state }
+export async function deleteExpert() {
+  throw new Error('单助手模式下不支持删除预设助手')
 }
 
 /**
@@ -1222,36 +807,29 @@ export async function getWriteDispatchContext(boardInput = 'write', workshopSkil
   const board = normBoard(boardInput)
   const { experts, availableSkills } = await listExperts(board, workshopSkills)
   const lead = experts.find((e) => e.id === 'lead')
-  const subs = experts.filter((e) => e.kind === 'subagent')
   const skillPathMap = new Map(availableSkills.map((s) => [s.name, s.path]))
   const formatSkillRef = (sName) => { const p = skillPathMap.get(sName); return p ? sName + '(' + p + ')' : sName }
   const extraLead = lead && Array.isArray(lead.extraSkills) ? lead.extraSkills : []
   const disabledLead = lead && Array.isArray(lead.disabledSkills) ? lead.disabledSkills : []
-  if (subs.length === 0 && extraLead.length === 0 && disabledLead.length === 0) return ''
-  const lines = ['[当前 AGENT 配置（改后即时生效；派发子智能体时请注入对应预设提示词并要求其读取对应技能）]']
-  if (lead && extraLead.length > 0) lines.push('- 主控(' + lead.name + ') 额外挂载技能（请按需读取对应路径）: ' + extraLead.map(formatSkillRef).join('、'))
-  if (lead && disabledLead.length > 0) lines.push('- 主控(' + lead.name + ') 已停用技能（即使系统目录可见也禁止自动调用）: ' + disabledLead.join('、'))
-  for (const sub of subs) {
-    const sk = Array.isArray(sub.skills) && sub.skills.length > 0 ? sub.skills.map(formatSkillRef).join('、') : '无'
-    const p = String(sub.persona || '').replace(/\s+/g, ' ').trim()
-    const fullPersona = p.length > 2400 ? p.slice(0, 2400) + '…' : p
-    lines.push('- ' + sub.id + ' (' + sub.name + ' | 职责: ' + (sub.role || '无') + ' | 挂载技能: ' + sk + '): ' + fullPersona)
-  }
+  if (extraLead.length === 0 && disabledLead.length === 0) return ''
+  const lines = ['[当前 AGENT 配置（改后即时生效）]']
+  if (lead && extraLead.length > 0) lines.push('- ' + lead.name + ' 额外挂载技能（请按需读取对应路径）: ' + extraLead.map(formatSkillRef).join('、'))
+  if (lead && disabledLead.length > 0) lines.push('- ' + lead.name + ' 已停用技能（即使系统目录可见也禁止自动调用）: ' + disabledLead.join('、'))
   return lines.join('\n')
 }
 
 const BOARD_DISK_SKILL_DIRS = {
   write: [
-    { scope: 'lead', rel: 'skills/write', label: '主控技能（仅主控可用）' },
-    { scope: 'shared', rel: 'skills/write-agents', label: '通用技能（主控与子智能体共用）' },
+    { scope: 'lead', rel: 'skills/write', label: '主控技能（本板块专属）' },
+    { scope: 'shared', rel: 'skills/write-agents', label: '扩展技能（可按需挂载）' },
   ],
   copy: [
-    { scope: 'lead', rel: 'skills/copy', label: '主控技能（仅主控可用）' },
-    { scope: 'shared', rel: 'skills/copy-agents', label: '通用技能（主控与子智能体共用）' },
+    { scope: 'lead', rel: 'skills/copy', label: '主控技能（本板块专属）' },
+    { scope: 'shared', rel: 'skills/copy-agents', label: '扩展技能（可按需挂载）' },
   ],
   vault: [
-    { scope: 'lead', rel: 'skills/vault', label: '主控技能（仅主控可用）' },
-    { scope: 'shared', rel: 'skills/vault-agents', label: '通用技能（主控与子智能体共用）' },
+    { scope: 'lead', rel: 'skills/vault', label: '主控技能（本板块专属）' },
+    { scope: 'shared', rel: 'skills/vault-agents', label: '扩展技能（可按需挂载）' },
   ],
 }
 
@@ -1596,74 +1174,18 @@ export async function restoreBoardDiskSkill(vaultRoot, name) {
   return { path: `${def.rel}/${finalDirName}`, isDir: info.isDirectory(), restoredSkill: { board, scope, dirName: finalDirName } }
 }
 
-export async function saveBoardMcp(boardInput = 'vault', payload = {}, workshopSkills = []) {
-  const board = normBoard(boardInput)
-  let incoming = []
-  if (typeof payload.json === 'string' && payload.json.trim() !== '') {
-    incoming = parseMcpJsonText(payload.json)
-  } else if (Array.isArray(payload.servers)) {
-    incoming = payload.servers.map((s) => normalizeMcpEntry(s, s && s.source ? s.source : 'local'))
-  } else if (payload.server && typeof payload.server === 'object') {
-    incoming = [normalizeMcpEntry(payload.server, payload.server.source || 'local')]
-  } else {
-    throw new Error('缺少要添加的 MCP 配置')
-  }
-  const allMeta = await readAllMeta()
-  const bm = boardMetaOf(allMeta, board)
-  for (const item of incoming) {
-    const idx = bm.mcpServers.findIndex((m) => m && (m.id === item.id || String(m.serverName).toLowerCase() === item.serverName.toLowerCase()))
-    if (idx >= 0) bm.mcpServers[idx] = { ...item, enabled: true }
-    else bm.mcpServers.push({ ...item, enabled: true })
-  }
-  const leadPreset = await readPresetFromPatch(board)
-  await writePresetToPatch(board, { persona: leadPreset.persona, tools: leadPreset.tools, mcpServers: bm.mcpServers })
-  await writeAllMeta(allMeta)
-  const state = await listExperts(board, workshopSkills)
-  return { ok: true, added: incoming.length, ...state }
-}
-
-export async function toggleBoardMcp(boardInput = 'vault', id, enabled, workshopSkills = []) {
-  const board = normBoard(boardInput)
-  const targetId = String(id || '').trim()
-  if (!targetId) throw new Error('缺少 MCP ID')
-  const allMeta = await readAllMeta()
-  const bm = boardMetaOf(allMeta, board)
-  const item = bm.mcpServers.find((m) => m && m.id === targetId)
-  if (!item) throw new Error('未找到指定的 MCP 配置')
-  item.enabled = Boolean(enabled)
-  const leadPreset = await readPresetFromPatch(board)
-  await writePresetToPatch(board, { persona: leadPreset.persona, tools: leadPreset.tools, mcpServers: bm.mcpServers })
-  await writeAllMeta(allMeta)
-  const state = await listExperts(board, workshopSkills)
-  return { ok: true, ...state }
-}
-
-export async function deleteBoardMcp(boardInput = 'vault', id, workshopSkills = []) {
-  const board = normBoard(boardInput)
-  const targetId = String(id || '').trim()
-  if (!targetId) throw new Error('缺少 MCP ID')
-  const allMeta = await readAllMeta()
-  const bm = boardMetaOf(allMeta, board)
-  bm.mcpServers = bm.mcpServers.filter((m) => m && m.id !== targetId)
-  const leadPreset = await readPresetFromPatch(board)
-  await writePresetToPatch(board, { persona: leadPreset.persona, tools: leadPreset.tools, mcpServers: bm.mcpServers })
-  await writeAllMeta(allMeta)
-  const state = await listExperts(board, workshopSkills)
-  return { ok: true, ...state }
-}
-
 export async function resetBoardToDefault(boardInput = 'write', workshopSkills = [], vaultRoot = '') {
   const board = normBoard(boardInput)
   await ensureVersionSkillDefaults()
 
   // 重置当前板块配置：保留非内置技能的磁盘文件，仅取消挂载并清空自定义 Agent、覆盖与本区 MCP
   const allMeta = await readAllMeta()
-  allMeta.boards[board] = { overrides: {}, custom: [], importedSkills: [], mcpServers: [] }
+  allMeta.boards[board] = { overrides: {}, custom: [], importedSkills: [] }
   await writeAllMeta(allMeta)
 
   const factoryPersona = FACTORY_LEAD_PERSONAS_BY_BOARD[board] || ''
   const defaultTools = DEFAULT_TOOLS_BY_BOARD[board] || []
-  await writePresetToPatch(board, { persona: factoryPersona, tools: defaultTools, mcpServers: [] })
+  await writePresetToPatch(board, { persona: factoryPersona, tools: defaultTools })
 
   let restoredSkillsCount = 0
   const snapRoot = versionSkillDefaultsRoot()

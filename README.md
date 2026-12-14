@@ -66,7 +66,7 @@ dsh plugin install dsh-doclib
 插件通过 `cordis.patch.yml` 注册三个助手预设，各自挂一套专属技能与工具：
 
 - **文案助手（`preset-copy-assistant`）**：`copy-polish`（改写润色 / 压缩）。
-- **写作助手（`preset-write-assistant`）**：`write-pipeline`（五步流程主控），派发 4 个子智能体 —— `agent-outline`（规划）、`agent-writer`（正文）、`agent-character`（人物）、`agent-critic`（审稿）。
+- **写作助手（`preset-write-assistant`）**：主控即主笔（`lead-writer` 动笔规范 + `write-pipeline` 协作规程（无固定创作步骤） + `master-plots-20` / `character-archetypes-45` 两个主控专属参考引擎），派发 3 个只读审核子智能体 —— `agent-outline`（设定审核）、`agent-character`（人物审核）、`agent-critic`（正文审核）。
 - **素材助手（`preset-material-assistant`）**：保留完整通用工具权限与全局技能，负责素材整理、生图 / 生视频 / 生音乐配音、调浏览器搜集资料。
 
 输入框左下角提供独立「专属技能」菜单（与全局技能分离），选中后只填入可编辑指令模板，不自动发送。

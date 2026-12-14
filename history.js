@@ -84,6 +84,88 @@ function assistantTextOf(event) {
   return textOfContent(data.content)
 }
 
+/** 从 assistant/attempt 的 stream 里找 error finish（上游失败 / 本地闸门拒绝）。 */
+function failureOfAttempt(event) {
+  const data = event && event.data
+  const stream = data && Array.isArray(data.stream) ? data.stream : []
+  for (let i = stream.length - 1; i >= 0; i -= 1) {
+    const item = stream[i]
+    const chunk = item && item.chunk
+    if (!chunk || chunk.type !== 'finish') continue
+    const reason = chunk.reason
+    if (!reason || reason.kind !== 'error') continue
+    const failure = (reason && reason.failure) || {}
+    return {
+      kind: 'attempt',
+      code: typeof failure.code === 'string' ? failure.code : '',
+      status: typeof failure.status === 'number' ? failure.status : 0,
+      message: typeof failure.message === 'string' ? failure.message : '',
+    }
+  }
+  return null
+}
+
+/** plugin:timeline/failure（时间线摘要失败等插件侧失败事件）。 */
+function failureOfPlugin(event) {
+  const data = event && event.data
+  const msg = data && typeof data.message === 'string' ? data.message : ''
+  if (msg === '') return null
+  return {
+    kind: 'plugin',
+    code: /CONTEXT_WINDOW_EXCEEDED/.test(msg) ? 'CONTEXT_WINDOW_EXCEEDED' : '',
+    status: 0,
+    message: msg,
+  }
+}
+
+/**
+ * 最后一轮是不是「失败收场」。
+ *
+ * 关键点（2026-12-13 大王报障）：失败轮次**照样有 turn/end**，
+ * extractPending 会返回 null，前端无从区分「正常答完」和「失败中断」。
+ * 这里把最后一轮（已结束）里的错误事件捞出来给前端当提示。
+ */
+export function extractLastTurnFailure(events) {
+  let startSeq = -1
+  let endSeq = -1
+  for (const event of events) {
+    if (!event || typeof event.seq !== 'number') continue
+    if (event.type === 'turn/start' && event.seq > startSeq) startSeq = event.seq
+    if (event.type === 'turn/end' && event.seq > endSeq) endSeq = event.seq
+  }
+  if (startSeq < 0) return null
+  /* 还在跑的那一轮不算 —— 交给 pending */
+  if (endSeq < startSeq) return null
+
+  let hit = null
+  let lastAssistantSeq = -1
+  const scoped = events
+    .filter((ev) => ev && typeof ev.seq === 'number' && ev.seq > startSeq && ev.seq <= endSeq)
+    .sort((a, b) => a.seq - b.seq)
+  for (const ev of scoped) {
+    let found = null
+    if (ev.type === 'assistant/attempt') found = failureOfAttempt(ev)
+    else if (ev.type === 'plugin:timeline/failure') found = failureOfPlugin(ev)
+    if (found) hit = { ...found, seq: ev.seq }
+    if (ev.type === 'assistant/message') {
+      const content = ev.data && ev.data.message ? ev.data.message.content : (ev.data && ev.data.content)
+      if (textOfContent(content) !== '') lastAssistantSeq = ev.seq
+    }
+  }
+  if (!hit) return null
+  return {
+    kind: hit.kind,
+    code: hit.code,
+    status: hit.status,
+    seq: hit.seq,
+    turnStartSeq: startSeq,
+    turnEndSeq: endSeq,
+    /* 这一轮最后一次有正文的 assistant 回复；-1 表示模型一个字都没答 */
+    lastAssistantSeq,
+    message: hit.message.length > 400 ? hit.message.slice(0, 400) + '…' : hit.message,
+  }
+}
+
 /** 提取当前未结束轮次的思考/工具进度。 */
 function extractPending(events) {
   let lastTurnStartSeq = -1
@@ -195,147 +277,8 @@ export async function readHistory(ctx, options) {
   const more = rows.length > limit
   const messages = more ? rows.slice(rows.length - limit) : rows
   const pending = extractPending(events)
+  /* 失败收场的轮次（上游 400 / 本地闸门拒绝 / 插件侧失败）——前端据此给提示 */
+  const failure = extractLastTurnFailure(events)
 
-  return { messages, more, pending }
-}
-
-
-/**
- * 读取当前主控会话的子智能体状态与跨 Agent 协作事件（用于创作控制台实时展示）。
- */
-export async function readSubagentActivity(ctx, options) {
-  const service = queryOf(ctx)
-  const sessionId = options && options.sessionId
-  const leadActivated = Boolean(options && options.leadActivated)
-  if (typeof sessionId !== 'string' || sessionId === '') {
-    return { lead: { created: false, activated: false, active: false, phase: 'idle', toolName: '' }, agents: [], events: [] }
-  }
-  const snapshot = await service.readSession(sessionId)
-  const events = Array.isArray(snapshot && snapshot.events) ? snapshot.events : []
-  const pending = extractPending(events)
-  let lastTurnStartSeq = -1
-  for (const ev of events) { if (ev && typeof ev.seq === 'number' && ev.type === 'turn/start' && ev.seq > lastTurnStartSeq) lastTurnStartSeq = ev.seq }
-  const agentsMap = new Map()
-  const callToAgent = new Map()
-  const agentAliases = new Map()
-  const collabEvents = []
-  const safeParse = (val) => { if (val && typeof val === 'object') return val; if (typeof val !== 'string') return {}; try { return JSON.parse(val) } catch { return {} } }
-  const resolveAlias = (rawName) => { const k = String(rawName || '').trim(); return agentAliases.get(k) || k }
-  const upsertAgent = (name, patch) => {
-    if (!name || typeof name !== 'string') return
-    const prev = agentsMap.get(name) || { name, status: 'done', created: true, communicating: false, commKind: '', reportedInActiveTurn: false, lastSummary: '', calls: 0 }
-    agentsMap.set(name, { ...prev, ...patch, created: true })
-  }
-  const sorted = events.filter((ev) => ev && typeof ev.seq === 'number').sort((a, b) => a.seq - b.seq)
-  for (const ev of sorted) {
-    if (ev.type === 'turn/end') {
-      for (const [k, ag] of agentsMap.entries()) { if (ag.status === 'running' || ag.communicating || ag.reportedInActiveTurn) agentsMap.set(k, { ...ag, status: 'done', communicating: false, commKind: '', reportedInActiveTurn: false }) }
-      continue
-    }
-    if (ev.type === 'subagent/start') {
-      const name = resolveAlias((ev.data && (ev.data.name || ev.data.agent || ev.data.sessionId)) || '')
-      if (name) { upsertAgent(name, { status: 'running', communicating: true, commKind: 'delegate', lastSeq: ev.seq }); collabEvents.push({ seq: ev.seq, kind: 'delegate', agent: name, text: '已拉起子智能体 ' + name }) }
-      continue
-    }
-    if (ev.type === 'subagent/end') {
-      const name = resolveAlias((ev.data && (ev.data.name || ev.data.agent || ev.data.sessionId)) || '')
-      if (name) {
-        const inCurTurn = Boolean(pending && ev.seq > lastTurnStartSeq)
-        upsertAgent(name, { status: 'done', communicating: false, commKind: inCurTurn ? 'report' : '', reportedInActiveTurn: inCurTurn, lastSeq: ev.seq })
-        collabEvents.push({ seq: ev.seq, kind: 'report', agent: name, text: name + ' 已完成并回报主控' })
-      }
-      continue
-    }
-    if (ev.type === 'tool/call') {
-      const d = ev.data || {}
-      const toolName = String(d.name || d.toolName || '')
-      const callId = String(d.id || d.callId || '')
-      if (callId && callToAgent.has(callId)) continue
-      const args = safeParse(d.arguments || d.input)
-      if (toolName === 'subagent' || toolName === 'subagent_fork') {
-        const name = resolveAlias(args.name || args.agent || args.role || 'subagent')
-        const task = String(args.task || args.prompt || args.message || '').trim()
-        const brief = task.length > 90 ? task.slice(0, 90) + '…' : task
-        upsertAgent(name, { status: 'running', communicating: true, commKind: 'delegate', reportedInActiveTurn: false, lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
-        if (callId) callToAgent.set(callId, { name, kind: 'delegate' })
-        collabEvents.push({ seq: ev.seq, kind: 'delegate', agent: name, text: brief || ('委派任务给 ' + name) })
-      } else if (toolName === 'send_message') {
-        const name = resolveAlias(args.agent || args.agent_id || '')
-        const msg = String(args.message || '').trim()
-        const brief = msg.length > 90 ? msg.slice(0, 90) + '…' : msg
-        if (name) {
-          upsertAgent(name, { status: 'running', communicating: true, commKind: 'message', reportedInActiveTurn: false, lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
-          if (callId) callToAgent.set(callId, { name, kind: 'message' })
-          collabEvents.push({ seq: ev.seq, kind: 'message', agent: name, text: brief || ('向 ' + name + ' 发送消息') })
-        }
-      }
-      continue
-    }
-    if (ev.type === 'tool/result') {
-      const d = ev.data || {}
-      const callId = String(d.id || d.callId || d.toolCallId || '')
-      const mapped = callId ? callToAgent.get(callId) : undefined
-      if (mapped && mapped.name) {
-        const rawText = typeof d.content === 'string' ? d.content : textOfContent(d.content)
-        const parsedRes = safeParse(rawText)
-        const spawnedId = parsedRes && (parsedRes.agent_id || parsedRes.agentId || parsedRes.id)
-        if (typeof spawnedId === 'string' && spawnedId.trim() !== '') agentAliases.set(spawnedId.trim(), mapped.name)
-        const brief = rawText.length > 100 ? rawText.slice(0, 100) + '…' : rawText
-        const inCurTurn = Boolean(pending && ev.seq > lastTurnStartSeq)
-        upsertAgent(mapped.name, { status: 'done', communicating: false, commKind: inCurTurn ? 'report' : '', reportedInActiveTurn: inCurTurn, lastSummary: brief || (agentsMap.get(mapped.name) && agentsMap.get(mapped.name).lastSummary) || '', lastSeq: ev.seq })
-        collabEvents.push({ seq: ev.seq, kind: 'report', agent: mapped.name, text: brief || (mapped.name + ' 返回结果') })
-      }
-      continue
-    }
-    if (ev.type === 'assistant/message') {
-      const content = ev.data && ev.data.message ? ev.data.message.content : (ev.data && ev.data.content)
-      if (!Array.isArray(content)) continue
-      for (const block of content) {
-        if (!block || block.type !== 'tool-call') continue
-        const toolName = String(block.name || '')
-        const callId = String(block.id || '')
-        if (callId && callToAgent.has(callId)) continue
-        const args = safeParse(block.arguments || block.input)
-        if (toolName === 'subagent' || toolName === 'subagent_fork') {
-          const name = resolveAlias(args.name || args.agent || args.role || 'subagent')
-          const task = String(args.task || args.prompt || args.message || '').trim()
-          const brief = task.length > 90 ? task.slice(0, 90) + '…' : task
-          const isRun = Boolean(pending)
-          upsertAgent(name, { status: isRun ? 'running' : 'done', communicating: isRun, commKind: isRun ? 'delegate' : '', lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
-          if (callId) callToAgent.set(callId, { name, kind: 'delegate' })
-          collabEvents.push({ seq: ev.seq, kind: 'delegate', agent: name, text: brief || ('委派任务给 ' + name) })
-        } else if (toolName === 'send_message') {
-          const name = resolveAlias(args.agent || args.agent_id || '')
-          const msg = String(args.message || '').trim()
-          const brief = msg.length > 90 ? msg.slice(0, 90) + '…' : msg
-          if (name) {
-            const isRun = Boolean(pending)
-            upsertAgent(name, { status: isRun ? 'running' : 'done', communicating: isRun, commKind: isRun ? 'message' : '', lastSummary: brief, calls: ((agentsMap.get(name) && agentsMap.get(name).calls) || 0) + 1, lastSeq: ev.seq })
-            if (callId) callToAgent.set(callId, { name, kind: 'message' })
-            collabEvents.push({ seq: ev.seq, kind: 'message', agent: name, text: brief || ('向 ' + name + ' 发送消息') })
-          }
-        }
-      }
-    }
-  }
-  if (!pending) {
-    for (const [k, ag] of agentsMap.entries()) {
-      if (ag.status === 'running' || ag.communicating || ag.reportedInActiveTurn) {
-        agentsMap.set(k, { ...ag, status: 'done', communicating: false, commKind: '', reportedInActiveTurn: false })
-      }
-    }
-  }
-  const dedupEvents = []
-  for (const ev of collabEvents) {
-    const prev = dedupEvents.length > 0 ? dedupEvents[dedupEvents.length - 1] : null
-    if (prev && prev.kind === ev.kind && prev.agent === ev.agent && prev.text === ev.text && Math.abs((ev.seq || 0) - (prev.seq || 0)) <= 4) continue
-    dedupEvents.push(ev)
-  }
-  return {
-    lead: pending
-      ? { created: true, activated: true, active: true, phase: pending.phase, toolName: pending.toolName || '' }
-      : { created: true, activated: leadActivated, active: false, phase: 'idle', toolName: '' },
-    agents: Array.from(agentsMap.values()),
-    events: dedupEvents.slice(-40).reverse(),
-  }
+  return { messages, more, pending, failure }
 }
