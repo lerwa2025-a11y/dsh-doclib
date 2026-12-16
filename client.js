@@ -2163,6 +2163,7 @@ function useScrollMemo(bucket, selector, ready) {
             seen.add(id)
             rows.push({
               id,
+              uid: id + '#' + rows.length,
               title: node.title,
               level: node.level || 1,
               ordinal: rows.length,
@@ -3332,6 +3333,7 @@ function useScrollMemo(bucket, selector, ready) {
           const t = typeof config.t === 'function' ? config.t : (key) => key
           /* 编辑区右键菜单（2026-11-26）：只在可编辑区域触发，电子书等只读区严格隔离 */
           const [ctxMenu, setCtxMenu] = useState(null)
+        const [addMenu, setAddMenu] = useState(null)
           const ctxMenuRef = useRef(null)
           ctxMenuRef.current = ctxMenu
           const [lightboxSrc, setLightboxSrc] = useState('')
@@ -4424,6 +4426,7 @@ function useScrollMemo(bucket, selector, ready) {
       const [tocOpen, setTocOpen] = useState(false)
       /** 当前定位到的章节 id（滚动联动）。 */
       const [tocActive, setTocActive] = useState('')
+      const [tocActiveUid, setTocActiveUid] = useState('')
       /** 解析失败提示。 */
       const [tocError, setTocError] = useState('')
       /** 大纲轨是否收起。跟 reader-settings 的 tocCollapsed 同步。
@@ -4699,20 +4702,23 @@ function useScrollMemo(bucket, selector, ready) {
 
 
       // ── [t8 章节导航] 当前文件是电子书时解析章节。
-      // 只对 txt/mobi/azw3 调 /parse；md 走原来的纯文本阅读，不显示章节入口。
+      // 只对 txt/mobi/azw3/epub 调 /parse；md 走原来的纯文本阅读，不显示章节入口。
+      const pendingHeadingRef = useRef('')
       useEffect(() => {
         let alive = true
         setBook(null)
         setTocError('')
         setTocActive('')
+        setTocActiveUid('')
         setChapterIndex(0)
         setChapterBody(null)
         setChapterErr('')
         chapterPosRef.current = {}
+        pendingHeadingRef.current = ''
         if (!doc || !doc.path) return undefined
         const path = doc.path
         const lower = path.toLowerCase()
-        const isEbook = /\.(txt|mobi|azw3|azw)$/i.test(lower)
+        const isEbook = /\.(txt|mobi|azw3|azw|epub)$/i.test(lower)
         if (!isEbook) return undefined
         vaultApiGet(`/parse?path=${encodeURIComponent(path)}`)
           .then((data) => {
@@ -4761,6 +4767,59 @@ function useScrollMemo(bucket, selector, ready) {
       }, [pagedBook, doc && doc.path, book, chapterIndex])
 
       /** 换章：记住当前章的滚动位置，取新章，回到顶部。 */
+      const scrollToBookHeading = (headingTitle, chapterId = '') => {
+        const want = normTocText(headingTitle)
+        if (want === '') return false
+        const panel = readerRef.current
+        if (!panel) return false
+        const container = panel.querySelector('.vp-read')
+        if (!container) return false
+        // 非分章书（整本在同一个 .vp-read 里）：先限定在目标 chapterId 区间内找，避免不同章同名小标题跳错章
+        let scopeEls = null
+        if (chapterId !== '') {
+          const allChapters = Array.from(container.querySelectorAll('[data-chapter-id]'))
+          const startIdx = allChapters.findIndex((el) => el.getAttribute('data-chapter-id') === chapterId)
+          if (startIdx >= 0) {
+            const startEl = allChapters[startIdx]
+            const nextEl = allChapters[startIdx + 1] || null
+            const inRange = (el) => {
+              if (el === startEl) return true
+              const afterStart = Boolean(startEl.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+              if (!afterStart) return false
+              if (!nextEl) return true
+              return Boolean(el.compareDocumentPosition(nextEl) & Node.DOCUMENT_POSITION_FOLLOWING)
+            }
+            scopeEls = inRange
+          }
+        }
+        const rawHeadings = Array.from(container.querySelectorAll('.v-h'))
+        const headings = scopeEls ? rawHeadings.filter(scopeEls) : rawHeadings
+        const rawBlocks = Array.from(container.querySelectorAll('p, div, h1, h2, h3, h4, h5, h6'))
+        const blocks = scopeEls ? rawBlocks.filter(scopeEls) : rawBlocks
+        const hit = headings.find((el) => normTocText(el.textContent) === want)
+          || headings.find((el) => {
+            const txt = normTocText(el.textContent)
+            return txt !== '' && (txt.startsWith(want) || want.startsWith(txt) || txt.includes(want))
+          })
+          || blocks.find((el) => {
+            const txt = normTocText(el.textContent)
+            return txt !== '' && txt.length <= want.length + 24 && (txt === want || txt.startsWith(want))
+          })
+        if (hit && typeof hit.scrollIntoView === 'function') {
+          hit.scrollIntoView({ block: 'start', behavior: 'smooth' })
+          return true
+        }
+        return false
+      }
+      useEffect(() => {
+        if (!chapterBody || pendingHeadingRef.current === '') return undefined
+        const wantedTitle = pendingHeadingRef.current
+        pendingHeadingRef.current = ''
+        const rafId = requestAnimationFrame(() => { void scrollToBookHeading(wantedTitle) })
+        return () => cancelAnimationFrame(rafId)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [chapterBody])
+
       const gotoChapter = (nextIndex, options) => {
         if (!pagedBook || !Array.isArray(book.chapters)) return
         const total = book.chapters.length
@@ -4770,6 +4829,7 @@ function useScrollMemo(bucket, selector, ready) {
         if (container) chapterPosRef.current[chapterIndex] = container.scrollTop
         setChapterIndex(clamped)
         setTocActive(book.chapters[clamped].id)
+        setTocActiveUid(options && typeof options.uid === 'string' ? options.uid : '')
         if (container) container.scrollTop = 0
         if (options && options.focus === true && readerRef.current) {
           const panel = readerRef.current.querySelector('.vp-read')
@@ -4794,22 +4854,37 @@ function useScrollMemo(bucket, selector, ready) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [pagedBook, mode, chapterIndex, book])
 
-      /** 点章节：滚到该章起始块（精确 DOM 定位，不靠文本猜）。 */
-      const jumpToChapter = (chapterId) => {
-        // 分章书：目标章不在 DOM 里，只能换章
+      /** 点章节：滚到该章起始块或页内小标题。 */
+      const jumpToChapter = (chapterId, uid = '', headingTitle = '') => {
+        // 分章书：目标章不在 DOM 里，先换章再按标题滚到对应小节
         if (pagedBook && Array.isArray(book.chapters)) {
           const at = book.chapters.findIndex((chapter) => chapter.id === chapterId)
-          if (at >= 0) { gotoChapter(at); return }
+          if (at >= 0) {
+            setTocActive(chapterId)
+            setTocActiveUid(uid)
+            if (at === chapterIndex) {
+              if (!scrollToBookHeading(headingTitle)) {
+                const container = readerRef.current ? readerRef.current.querySelector('.vp-read') : null
+                if (container) container.scrollTop = 0
+              }
+              return
+            }
+            pendingHeadingRef.current = headingTitle
+            gotoChapter(at, { uid })
+            return
+          }
         }
         const panel = readerRef.current
         if (!panel) return
         const container = panel.querySelector('.vp-read')
         if (!container) return
+        setTocActive(chapterId)
+        setTocActiveUid(uid)
+        if (headingTitle !== '' && scrollToBookHeading(headingTitle, chapterId)) return
         // 用 dataset 比对而不是属性选择器：chapterId 形如 "路径/书名.mobi#3"，
         // 含 # 与中文，直接拼进选择器需要转义，容易踩坑。
         const marked = Array.from(container.querySelectorAll('[data-chapter-id]'))
         const target = marked.find((el) => el.getAttribute('data-chapter-id') === chapterId)
-        setTocActive(chapterId)
         if (target && typeof target.scrollIntoView === 'function') {
           target.scrollIntoView({ block: 'start', behavior: 'smooth' })
         }
@@ -4829,10 +4904,11 @@ function useScrollMemo(bucket, selector, ready) {
        */
       const jumpToOutline = (node) => {
         if (!node) return
-        if (node.source === 'book') { jumpToChapter(node.id); return }
+        if (node.source === 'book') { jumpToChapter(node.id, node.uid || '', node.title || ''); return }
         const panel = readerRef.current
         if (!panel) return
         setTocActive(node.id)
+        setTocActiveUid(node.uid || '')
         /* 编辑态：行号直接写在 .md-line 的 data-line 上，最准 */
         const byLine = typeof node.line === 'number'
           ? panel.querySelector(`.md-line[data-line="${node.line}"]`)
@@ -7228,6 +7304,17 @@ function useScrollMemo(bucket, selector, ready) {
               )
               : null,
               ),
+            h(LeftOutlineDock, {
+              t,
+              storageKey: 'dsh-notes:leftOutlineH3:vault',
+              docKey: doc ? doc.path : '',
+              titleKey: 'tocPanel',
+              emptyKey: doc === null ? 'tocEmptyNoDoc' : 'tocEmpty',
+              items: outline.map((node) => ({ ...node, label: node.title })),
+              activeId: tocActive,
+              activeUid: tocActiveUid,
+              onPick: (item) => jumpToOutline(item),
+            }),
           ),
 
           /* 左栏收起时不渲染分隔线（没有可拖的东西了） */
@@ -7421,19 +7508,6 @@ function useScrollMemo(bucket, selector, ready) {
               tasks: [],
               collapsed: typeof props.rightHidden === 'boolean' ? props.rightHidden : undefined,
               onToggleCollapse: typeof props.onToggleRight === 'function' ? props.onToggleRight : undefined,
-              outlineCount: outline.length,
-              outline: (outlineCtx) => h(BoardOutline, {
-                t,
-                titleKey: 'tocPanel',
-                emptyKey: doc === null ? 'tocEmptyNoDoc' : 'tocEmpty',
-                items: outline.map((node) => ({ ...node, label: node.title })),
-                activeId: tocActive,
-                fold: outlineCtx.fold,
-                folded: outlineCtx.folded,
-                height: outlineCtx.height,
-                onToggle: outlineCtx.onToggle,
-                onPick: (item) => jumpToOutline(item),
-              }),
               style: vaultConsoleOpen ? { display: 'none' } : { width: asideW + 'px' },
               getContext: () => {
                 if (doc && openedFile) {
@@ -7844,7 +7918,7 @@ function useScrollMemo(bucket, selector, ready) {
       ]
 
       const SCRATCH_TEXT_EXT = /\.(md|markdown|txt|json|ya?ml|csv|tsv|log|ini|toml|xml|html?|css|scss|less|js|mjs|cjs|jsx|ts|tsx|py|sh|bash|zsh|ps1|bat|cmd|sql|r|go|rs|java|c|cpp|h|hpp|vue|svelte|env|gitignore|patch|diff)$/i
-      const SCRATCH_EBOOK_EXT = /\.(mobi|azw3|azw)$/i
+      const SCRATCH_EBOOK_EXT = /\.(mobi|azw3|azw|epub)$/i
 
       function scratchFileKind(node) {
         if (!node || typeof node.path !== 'string') return 'unsupported'
@@ -9060,13 +9134,20 @@ function useScrollMemo(bucket, selector, ready) {
           setExpanded((prev) => (prev[pendingDir] === true ? prev : { ...prev, [pendingDir]: true }))
         }, [pendingDir])
         const [ctxMenu, setCtxMenu] = useState(null)
-        /* 文案区文件夹同级拖拽排序（2026-11-26：仅目录可拖，文件不排序） */
-        const [dragFolder, setDragFolder] = useState(null)
+        const [addMenu, setAddMenu] = useState(null)
+        /* 文案区拖拽：同级目录上下可排序，拖到目标文件夹中间/异级文件夹可移入归类，拖到空白区可移回根目录 */
+        const [dragItem, setDragItem] = useState(null)
         const [dropHint, setDropHint] = useState(null)
         const parentDirOf = (p) => {
           if (typeof p !== 'string') return ''
           const idx = p.lastIndexOf('/')
           return idx < 0 ? '' : p.slice(0, idx)
+        }
+        const canDropInto = (drag, targetDirPath) => {
+          if (!drag || typeof targetDirPath !== 'string' || targetDirPath === '') return false
+          if (drag.path === targetDirPath) return false
+          if (drag.isDir && targetDirPath.startsWith(drag.path + '/')) return false
+          return drag.parent !== targetDirPath
         }
         const siblingDirsOf = (parentPath) => {
           if (parentPath === treeRootPath) return nodes.filter((n) => n && n.type === 'dir').map((n) => n.name)
@@ -9113,9 +9194,27 @@ function useScrollMemo(bucket, selector, ready) {
           }
         }, [ctxMenu])
 
+        /* 点外面 / 按 Esc 关新建菜单 */
+        useEffect(() => {
+          if (!addMenu) return undefined
+          const onDown = (event) => {
+            const node = event.target
+            if (node && typeof node.closest === 'function' && (node.closest('.vp-newdrop') !== null || node.closest('.vp-tree-add') !== null)) return
+            setAddMenu(null)
+          }
+          const onKey = (event) => { if (event.key === 'Escape') setAddMenu(null) }
+          document.addEventListener('mousedown', onDown)
+          document.addEventListener('keydown', onKey)
+          return () => {
+            document.removeEventListener('mousedown', onDown)
+            document.removeEventListener('keydown', onKey)
+          }
+        }, [addMenu])
+
         const openMenu = (event, node) => {
           event.preventDefault()
           event.stopPropagation()
+          setAddMenu(null)
           const vw = typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : 1920
           const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 1080
           const x = Math.min(event.clientX, Math.max(8, vw - 198))
@@ -9188,41 +9287,66 @@ function useScrollMemo(bucket, selector, ready) {
                 className: 'vp-tree-row',
                 'data-active': isActive,
                 'data-kind': isDir ? 'dir' : 'file',
-                'data-dragging': isDir && dragFolder !== null && dragFolder.path === node.path ? 'true' : undefined,
+                'data-dragging': dragItem !== null && dragItem.path === node.path ? 'true' : undefined,
                 'data-drop': isDir && dropHint !== null && dropHint.path === node.path ? dropHint.pos : undefined,
-                draggable: isDir,
-                onDragStart: isDir ? (event) => {
+                draggable: true,
+                onDragStart: (event) => {
                   event.stopPropagation()
-                  setDragFolder({ path: node.path, parent: parentDirOf(node.path) })
+                  setDragItem({ path: node.path, parent: parentDirOf(node.path), isDir })
                   setDropHint(null)
                   if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', node.path) }
-                } : undefined,
+                },
                 onDragOver: isDir ? (event) => {
-                  if (dragFolder === null || dragFolder.path === node.path) return
-                  if (dragFolder.parent !== parentDirOf(node.path)) return
+                  if (dragItem === null || dragItem.path === node.path) return
+                  if (dragItem.isDir && node.path.startsWith(dragItem.path + '/')) return
+                  const sameParent = dragItem.isDir && dragItem.parent === parentDirOf(node.path)
+                  const canInto = canDropInto(dragItem, node.path)
+                  if (!sameParent && !canInto) return
                   event.preventDefault()
                   event.stopPropagation()
                   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
                   const rect = event.currentTarget.getBoundingClientRect()
-                  const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                  let pos = 'into'
+                  if (sameParent) {
+                    const ratio = (event.clientY - rect.top) / Math.max(1, rect.height)
+                    if (ratio < 0.25) pos = 'before'
+                    else if (ratio > 0.75) pos = 'after'
+                    else pos = canInto ? 'into' : (ratio < 0.5 ? 'before' : 'after')
+                  }
                   setDropHint((prev) => (prev && prev.path === node.path && prev.pos === pos ? prev : { path: node.path, pos }))
                 } : undefined,
                 onDragLeave: isDir ? () => {
                   setDropHint((prev) => (prev && prev.path === node.path ? null : prev))
                 } : undefined,
                 onDrop: isDir ? (event) => {
-                  if (dragFolder === null || dragFolder.path === node.path) return
-                  if (dragFolder.parent !== parentDirOf(node.path)) return
+                  if (dragItem === null || dragItem.path === node.path) return
+                  if (dragItem.isDir && node.path.startsWith(dragItem.path + '/')) return
+                  const sameParent = dragItem.isDir && dragItem.parent === parentDirOf(node.path)
+                  const canInto = canDropInto(dragItem, node.path)
+                  if (!sameParent && !canInto) return
                   event.preventDefault()
                   event.stopPropagation()
                   const rect = event.currentTarget.getBoundingClientRect()
-                  const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
-                  const fromPath = dragFolder.path
-                  setDragFolder(null)
+                  let pos = 'into'
+                  if (sameParent) {
+                    const ratio = (event.clientY - rect.top) / Math.max(1, rect.height)
+                    if (ratio < 0.25) pos = 'before'
+                    else if (ratio > 0.75) pos = 'after'
+                    else pos = canInto ? 'into' : (ratio < 0.5 ? 'before' : 'after')
+                  }
+                  const from = dragItem
+                  setDragItem(null)
                   setDropHint(null)
-                  finishDrop(fromPath, node.path, pos)
+                  if (pos === 'into') {
+                    if (typeof props.onDropMove === 'function') {
+                      setExpanded((prev) => (prev[node.path] === true ? prev : { ...prev, [node.path]: true }))
+                      props.onDropMove(from.path, node.path)
+                    }
+                  } else {
+                    finishDrop(from.path, node.path, pos)
+                  }
                 } : undefined,
-                onDragEnd: isDir ? () => { setDragFolder(null); setDropHint(null) } : undefined,
+                onDragEnd: () => { setDragItem(null); setDropHint(null) },
                 style: rowStyle,
                 title: node.path,
                 onClick: () => {
@@ -9240,6 +9364,34 @@ function useScrollMemo(bucket, selector, ready) {
               caretEl,
               iconEl,
               h('span', { className: 'vp-tree-name' }, isDir ? name : name.replace(/\.(md|markdown)$/i, '')),
+              isDir && typeof props.onCreateInDir === 'function'
+                ? h('span', {
+                  className: 'vp-tree-add',
+                  role: 'button',
+                  tabIndex: 0,
+                  'data-open': addMenu !== null && addMenu.node.path === node.path ? 'true' : 'false',
+                  title: t('vaultNew'),
+                  'aria-label': t('vaultNew'),
+                  onClick: (event) => {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    setCtxMenu(null)
+                    if (addMenu !== null && addMenu.node.path === node.path) { setAddMenu(null); return }
+                    const pos = dropPositionOf(event.currentTarget, DROP_W)
+                    if (pos === null) return
+                    setAddMenu({ node, left: pos.left, top: pos.top })
+                  },
+                  onKeyDown: (event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return
+                    event.preventDefault()
+                    event.stopPropagation()
+                    if (addMenu !== null && addMenu.node.path === node.path) { setAddMenu(null); return }
+                    const pos = dropPositionOf(event.currentTarget, DROP_W)
+                    if (pos === null) return
+                    setAddMenu({ node, left: pos.left, top: pos.top })
+                  },
+                }, '＋')
+                : null,
             )
           const kids = isDir && Array.isArray(node.children) ? node.children : []
           const pendingHere = isDir && pendingDir === node.path ? pendingRowFor(depth + 1) : null
@@ -9305,9 +9457,30 @@ function useScrollMemo(bucket, selector, ready) {
           {
             className: 'vp-treelist',
             style: { padding: '2px 8px 10px' },
+            'data-drop-root': dropHint && dropHint.pos === 'root' ? 'true' : undefined,
+            onDragOver: (event) => {
+              if (dragItem === null || treeRootPath === '' || dragItem.parent === treeRootPath) return
+              event.preventDefault()
+              if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+              setDropHint((prev) => (prev && prev.pos === 'root' ? prev : { path: treeRootPath, pos: 'root' }))
+            },
+            onDragLeave: (event) => {
+              if (event.currentTarget.contains(event.relatedTarget)) return
+              setDropHint((prev) => (prev && prev.pos === 'root' ? null : prev))
+            },
+            onDrop: (event) => {
+              if (dragItem === null || treeRootPath === '' || dragItem.parent === treeRootPath) return
+              event.preventDefault()
+              const from = dragItem
+              setDragItem(null)
+              setDropHint(null)
+              if (typeof props.onDropMove === 'function') props.onDropMove(from.path, treeRootPath)
+            },
             /* 点树里的空白处 = 取消选中（2026-11-26 大王要求） */
             onClick: (event) => {
               if (event.target !== event.currentTarget) return
+              setCtxMenu(null)
+              setAddMenu(null)
               if (typeof props.onClearPick === 'function') props.onClearPick()
             },
           },
@@ -9381,6 +9554,44 @@ function useScrollMemo(bucket, selector, ready) {
                   if (typeof props.onDelete === 'function') props.onDelete(node)
                 },
               }, t('vaultDelete')),
+            )
+            : null,
+          addMenu
+            ? h(
+              'div',
+              {
+                className: 'vp-newdrop',
+                style: { left: addMenu.left + 'px', top: addMenu.top + 'px', width: DROP_W + 'px' },
+                onMouseDown: (event) => event.stopPropagation(),
+              },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'vp-newdrop-item',
+                  onClick: () => {
+                    const target = addMenu.node
+                    setAddMenu(null)
+                    if (typeof props.onCreateInDir === 'function') props.onCreateInDir(target, 'dir')
+                  },
+                },
+                h('span', { className: 'vp-newdrop-ic' }, h(BoardIcon, { name: 'folder', className: 'wb-ic' })),
+                h('span', { className: 'vp-newdrop-t' }, t('copyNewGroup')),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'vp-newdrop-item',
+                  onClick: () => {
+                    const target = addMenu.node
+                    setAddMenu(null)
+                    if (typeof props.onCreateInDir === 'function') props.onCreateInDir(target, 'file')
+                  },
+                },
+                h('span', { className: 'vp-newdrop-ic' }, h(BoardIcon, { name: 'fileText', className: 'wb-ic' })),
+                h('span', { className: 'vp-newdrop-t' }, t('copyNewDraft')),
+              ),
             )
             : null,
         )
@@ -11461,11 +11672,33 @@ function useScrollMemo(bucket, selector, ready) {
         () => items.map((_, i) => (outlineHasChild(items, i) ? rowKeys[i] : '')).filter((key) => key !== ''),
         [items, rowKeys]
       )
+      /* 最大（最顶层）且有下级的标题键集合：超过 15 行时默认只展开这一层，子标题收起 */
+      const topParentKeys = useMemo(() => {
+        const set = new Set()
+        const stack = []
+        for (let i = 0; i < items.length; i += 1) {
+          const item = items[i]
+          const level = item.kind === 'vol' ? 0 : (item.level || 1)
+          while (stack.length > 0 && stack[stack.length - 1] >= level) stack.pop()
+          if (stack.length === 0 && outlineHasChild(items, i)) set.add(rowKeys[i])
+          if (outlineHasChild(items, i)) stack.push(level)
+        }
+        return set
+      }, [items, rowKeys])
       const crowded = items.length > OUTLINE_ROW_LIMIT && parentKeys.length > 0
-      const openOf = (index) => openState[rowKeys[index]] === true
+      const openOf = (index) => {
+        const key = rowKeys[index]
+        if (Object.prototype.hasOwnProperty.call(openState, key)) return openState[key] === true
+        return topParentKeys.has(key)
+      }
       const visibleRows = crowded ? outlineVisibleRows(items, openOf) : null
-      const allOpen = crowded && parentKeys.every((key) => openState[key] === true)
-      const toggleRow = (key) => setOpenState((prev) => ({ ...prev, [key]: prev[key] !== true }))
+      const allOpen = crowded && parentKeys.every((key) => (
+        Object.prototype.hasOwnProperty.call(openState, key) ? openState[key] === true : topParentKeys.has(key)
+      ))
+      const toggleRow = (key) => setOpenState((prev) => {
+        const cur = Object.prototype.hasOwnProperty.call(prev, key) ? prev[key] === true : topParentKeys.has(key)
+        return { ...prev, [key]: !cur }
+      })
       const toggleAll = () => {
         const target = !allOpen
         setOpenState((prev) => {
@@ -11497,8 +11730,8 @@ function useScrollMemo(bucket, selector, ready) {
           props.fold !== undefined && props.fold !== null ? props.fold : null,
           h('span', { className: 'cb-outline-k' }, t(props.titleKey)),
           count > 0 ? h('span', { className: 'cb-outline-n' }, String(count)) : null,
-          /* 超过 15 行才给「全部展开 / 全部收起」；短文档本来一眼看完，不占位置 */
-          crowded
+          /* 超过 15 行且面板展开时才给「全部展开 / 全部收起」；收起态不显示以免误触与拥挤 */
+          !folded && crowded
             ? h('button', {
               type: 'button',
               className: 'cb-fold cb-outline-all',
@@ -11544,6 +11777,10 @@ function useScrollMemo(bucket, selector, ready) {
                   },
                 }, h(BoardIcon, { name: rowOpen ? 'chevronDown' : 'chevronRight', className: 'wb-ic-xs' }))
                 : null
+              const itemUid = item.uid || ''
+              const isActive = (typeof props.activeUid === 'string' && props.activeUid !== '' && itemUid !== '')
+                ? itemUid === props.activeUid
+                : (props.activeId !== '' && item.id === props.activeId && item.primary !== false)
               return item.kind === 'vol'
               ? h('div', { key: 'v' + index, className: 'cb-outline-vol' }, caret, item.label)
               : h('button', {
@@ -11551,7 +11788,7 @@ function useScrollMemo(bucket, selector, ready) {
                 type: 'button',
                 className: 'cb-outline-item',
                 'data-level': String(item.level || 1),
-                'data-active': props.activeId !== '' && item.id === props.activeId ? 'true' : 'false',
+                'data-active': isActive ? 'true' : 'false',
                 style: { paddingLeft: (8 + (((item.level || 1) - 1) * 11)) + 'px' },
                 title: item.label,
                 onClick: () => props.onPick(item),
@@ -11560,6 +11797,91 @@ function useScrollMemo(bucket, selector, ready) {
               h('span', { className: 'cb-outline-t' }, item.label),
               item.meta ? h('span', { className: 'cb-outline-m' }, item.meta) : null)
             })),
+      )
+    }
+
+    /**
+     * 左栏底部章节目录停靠区：自带可上下拖动分隔条与默认展开/单段折叠状态。
+     */
+    function LeftOutlineDock(props) {
+      const t = props.t
+      const storageKey = typeof props.storageKey === 'string' ? props.storageKey : ''
+      const items = Array.isArray(props.items) ? props.items : []
+      const count = items.filter((item) => item && item.kind !== 'vol').length
+      const [folded, setFolded] = useState(() => count === 0)
+      const prevRef = useRef({ docKey: props.docKey || '', hasItems: count > 0 })
+      useEffect(() => {
+        const curKey = props.docKey || ''
+        const hasItems = count > 0
+        const prev = prevRef.current
+        if (curKey !== prev.docKey) {
+          setFolded(!hasItems)
+        } else if (!prev.hasItems && hasItems) {
+          setFolded(false)
+        } else if (prev.hasItems && !hasItems) {
+          setFolded(true)
+        }
+        prevRef.current = { docKey: curKey, hasItems }
+      }, [props.docKey, count])
+      const [height, setHeight] = useState(() => {
+        if (storageKey === '') return 360
+        try {
+          const v = Number(window.localStorage.getItem(storageKey))
+          return Number.isFinite(v) && v > 0 ? Math.min(640, Math.max(90, v)) : 360
+        } catch { return 360 }
+      })
+      const saveHeight = (val) => {
+        if (storageKey === '') return
+        try { window.localStorage.setItem(storageKey, String(val)) } catch {}
+      }
+      const resizeCleanupRef = useRef(null)
+      useEffect(() => () => {
+        if (typeof resizeCleanupRef.current === 'function') resizeCleanupRef.current()
+      }, [])
+      const onResize = (event) => {
+        if (folded) return
+        event.preventDefault()
+        if (typeof resizeCleanupRef.current === 'function') resizeCleanupRef.current()
+        const startY = event.clientY
+        const startH = height
+        let latest = height
+        const onMove = (moveEvent) => {
+          latest = Math.min(640, Math.max(90, startH + (startY - moveEvent.clientY)))
+          setHeight(latest)
+        }
+        const cleanup = () => {
+          document.removeEventListener('mousemove', onMove)
+          document.removeEventListener('mouseup', onUp)
+          resizeCleanupRef.current = null
+        }
+        const onUp = () => {
+          cleanup()
+          saveHeight(latest)
+        }
+        resizeCleanupRef.current = cleanup
+        document.addEventListener('mousemove', onMove)
+        document.addEventListener('mouseup', onUp)
+      }
+      return h('div', { className: 'wb-left-dock' },
+        !folded
+          ? h('div', {
+            className: 'cb-aside-sep cb-aside-sep-drag',
+            title: t('splitterResizeOutlineTip'),
+            onMouseDown: onResize,
+          })
+          : h('div', { className: 'cb-aside-sep' }),
+        h(BoardOutline, {
+          t,
+          titleKey: props.titleKey || 'tocPanel',
+          emptyKey: props.emptyKey,
+          items: props.items,
+          activeId: props.activeId,
+          activeUid: props.activeUid,
+          folded,
+          height,
+          onToggle: () => setFolded((prev) => !prev),
+          onPick: props.onPick,
+        }),
       )
     }
 
@@ -14722,7 +15044,10 @@ function useScrollMemo(bucket, selector, ready) {
             rootPath: typeof props.rootPath === 'string' ? props.rootPath : '',
             onClearPick: props.onClearPick || null,
             onReorder: props.onReorder || null,
+            onDropMove: props.onDropMove || null,
+            onCreateInDir: props.onCreateInDir || null,
           }),
+          props.outlineDock || null,
         )
       }
       function CopyDoc(props) {
@@ -14845,6 +15170,10 @@ function useScrollMemo(bucket, selector, ready) {
         const blocks = copyBlocksOf(doc.text)
         const words = copyWordCount(doc.text)
         const statusKey = COPY_STATUS_KEY[meta.status] || 'copyStatusDraft'
+        const isImage = doc.image === true
+        const copyImageUrl = isImage
+          ? `${VAULT_API}/raw?path=${encodeURIComponent(doc.path)}&tick=${props.imageTick || 0}`
+          : ''
 
         return h(
           'div',
@@ -14888,9 +15217,9 @@ function useScrollMemo(bucket, selector, ready) {
                   'h1',
                   {
                     className: 'cb-doc-title',
-                    'data-renamable': mode === 'edit' && doc.readOnly !== true ? 'true' : 'false',
+                    'data-renamable': mode === 'edit' && doc.readOnly !== true && !isImage ? 'true' : 'false',
                     onClick: () => {
-                      if (mode === 'edit' && doc.readOnly !== true) props.onTitleStart()
+                      if (mode === 'edit' && doc.readOnly !== true && !isImage) props.onTitleStart()
                     },
                   },
                   doc.title !== '' ? doc.title : t('copyUntitled'),
@@ -14904,73 +15233,79 @@ function useScrollMemo(bucket, selector, ready) {
              */
               h('span', { className: 'cb-dn-spacer' }),
               // 阅读 / 编辑：与素材库同一套观感
-              /* 只读文件标一下（2026-11-23 大王要求） */
-              doc.readOnly === true ? h(ReadOnlyBadge, { t }) : null,
+              /* 只读文件标一下（2026-11-23 大王要求）；图片本身只读预览不挂锁标 */
+              doc.readOnly === true && !isImage ? h(ReadOnlyBadge, { t }) : null,
             ),
           /* 文案台格式工具条：2026-11-18 需求6 —— 格式按钮全部去掉，
              阅读按钮由下面的 ReaderBar 独占一行方框 */
           ),
-          /*
-           * ── 阅读栏（2026-11-18 照搬素材库 .vpb-bar）──────────────────
-           *   [字数] ‖ [字号▾ | 字体▾ | 行距▾ | 底色▾] ‖ [查找 复制] ‖ [保存状态 历史版本▾]
-           */
-          h(ReaderBar, {
-            t,
-            hasDoc: true,
-            /* 只读稿件不给折叠按钮（2026-12-13 大王要求）：阅读态没有折叠能力 */
-            readOnly: doc.readOnly === true,
-            /* 字数只在文档底部显示（2026-11-18 合并到一处） */
-            infoText: '',
-            saveState: props.saveState,
-            onFind: () => props.onFind(),
-            onCopy: () => props.onCopyAll(),
-            onReader: (cfg) => props.onReader(cfg),
-            /* 历史版本（2026-11-19）：按当前稿件路径取快照列表 */
-            docPath: doc.path,
-            onRestored: () => props.onReloadDoc(doc.path),
-            onInsertImage: doc.readOnly === true ? undefined : () => props.onInsertImage?.(),
-            onAutoFormat: doc.readOnly === true ? undefined : () => props.onAutoFormat?.(),
-          }),
-          h(DocFindBar, {
-            t,
-            open: props.findOpen === true,
-            seed: props.findSeed,
-            onClose: () => { if (typeof props.onCloseFind === 'function') props.onCloseFind() },
-            text: typeof props.draft === 'string' ? props.draft : doc.text,
-            containerRef: props.docContainerRef,
-            mode,
-          }),
-          mode === 'read'
-            ? h(
-                'div',
-                /* 只读阅读态不给折叠（2026-12-13 大王要求）：标题不可点、无箭头 */
-                { className: 'cb-prose' },
-                blocks.map((block, index) => {
-                  if (/^h[1-6]$/.test(block.t)) return h(block.t, { key: index, className: 'md-read-' + block.t }, block.text)
-                  if (block.t === 'quote') return h('p', { key: index, className: 'cb-quote' }, block.text)
-                  return h('p', { key: index }, block.text)
+          isImage
+            ? h('div', { className: 'vp-imgwrap' }, h('img', { className: 'vp-img', src: copyImageUrl, alt: doc.title || '' }))
+            : [
+                /*
+                 * ── 阅读栏（2026-11-18 照搬素材库 .vpb-bar）──────────────────
+                 *   [字数] ‖ [字号▾ | 字体▾ | 行距▾ | 底色▾] ‖ [查找 复制] ‖ [保存状态 历史版本▾]
+                 */
+                h(ReaderBar, {
+                  key: 'cb-reader-bar',
+                  t,
+                  hasDoc: true,
+                  /* 只读稿件不给折叠按钮（2026-12-13 大王要求）：阅读态没有折叠能力 */
+                  readOnly: doc.readOnly === true,
+                  /* 字数只在文档底部显示（2026-11-18 合并到一处） */
+                  infoText: '',
+                  saveState: props.saveState,
+                  onFind: () => props.onFind(),
+                  onCopy: () => props.onCopyAll(),
+                  onReader: (cfg) => props.onReader(cfg),
+                  /* 历史版本（2026-11-19）：按当前稿件路径取快照列表 */
+                  docPath: doc.path,
+                  onRestored: () => props.onReloadDoc(doc.path),
+                  onInsertImage: doc.readOnly === true ? undefined : () => props.onInsertImage?.(),
+                  onAutoFormat: doc.readOnly === true ? undefined : () => props.onAutoFormat?.(),
                 }),
-              )
-            : h('div', { className: 'cb-edit-wrap' }, props.editor),
-          h(
-            'div',
-            { className: 'cb-doc-foot' },
-            h('span', null, h('b', null, String(words)), ' ' + t('copyWordUnit')),
-            h('span', null, t('copyParaUnit') + ' ', h('b', null, String(blocks.length))),
-            h('span', null, t('copyMinutesPrefix'), h('b', null, String(Math.max(1, Math.round(words / 320)))), t('copyMinutesUnit')),
-            h(
-              'div',
-              { className: 'cb-foot-right' },
-              props.error !== ''
-                ? h('span', { className: 'cb-foot-err' }, props.error)
-                : h(CbIcon, { name: 'checkCircle', small: true }),
-              h('span', null, props.saveState === 'saving'
-                ? t('copySaving')
-                : props.dirty
-                  ? t('copyDirty')
-                  : t('copySaved')),
-            ),
-          ),
+                h(DocFindBar, {
+                  key: 'cb-find-bar',
+                  t,
+                  open: props.findOpen === true,
+                  seed: props.findSeed,
+                  onClose: () => { if (typeof props.onCloseFind === 'function') props.onCloseFind() },
+                  text: typeof props.draft === 'string' ? props.draft : doc.text,
+                  containerRef: props.docContainerRef,
+                  mode,
+                }),
+                mode === 'read'
+                  ? h(
+                      'div',
+                      /* 只读阅读态不给折叠（2026-12-13 大王要求）：标题不可点、无箭头 */
+                      { key: 'cb-prose', className: 'cb-prose' },
+                      blocks.map((block, index) => {
+                        if (/^h[1-6]$/.test(block.t)) return h(block.t, { key: index, className: 'md-read-' + block.t }, block.text)
+                        if (block.t === 'quote') return h('p', { key: index, className: 'cb-quote' }, block.text)
+                        return h('p', { key: index }, block.text)
+                      }),
+                    )
+                  : h('div', { key: 'cb-edit-wrap', className: 'cb-edit-wrap' }, props.editor),
+                h(
+                  'div',
+                  { key: 'cb-doc-foot', className: 'cb-doc-foot' },
+                  h('span', null, h('b', null, String(words)), ' ' + t('copyWordUnit')),
+                  h('span', null, t('copyParaUnit') + ' ', h('b', null, String(blocks.length))),
+                  h('span', null, t('copyMinutesPrefix'), h('b', null, String(Math.max(1, Math.round(words / 320)))), t('copyMinutesUnit')),
+                  h(
+                    'div',
+                    { className: 'cb-foot-right' },
+                    props.error !== ''
+                      ? h('span', { className: 'cb-foot-err' }, props.error)
+                      : h(CbIcon, { name: 'checkCircle', small: true }),
+                    h('span', null, props.saveState === 'saving'
+                      ? t('copySaving')
+                      : props.dirty
+                        ? t('copyDirty')
+                        : t('copySaved')),
+                  ),
+                ),
+              ],
         )
       }
 
@@ -15245,16 +15580,19 @@ function useScrollMemo(bucket, selector, ready) {
          */
         const copyRestoredRef = useRef(false)
         const memoCopyPathAtMount = useRef(typeof BOARD_MEMO.copy.activePath === 'string' ? BOARD_MEMO.copy.activePath : '')
+        const pickSeqRef = useRef(0)
         useEffect(() => {
           if (copyRestoredRef.current) return
-          if (docs.length === 0) return
-          copyRestoredRef.current = true
+          if (docs.length === 0 && copyTree.length === 0) return
           const path = typeof memoCopyPathAtMount.current === 'string' ? memoCopyPathAtMount.current : ''
-          if (path === '') return
-          if (!docs.some((item) => item && item.path === path)) return
+          if (path === '') { copyRestoredRef.current = true; return }
+          const existsInDocs = docs.some((item) => item && item.path === path)
+          const existsInTree = Boolean(findCopyNode(copyFlatten(), path))
+          if (!existsInDocs && !existsInTree) return
+          copyRestoredRef.current = true
           void pick(path)
           // eslint-disable-next-line react-hooks/exhaustive-deps
-        }, [docs])
+        }, [docs, copyTree])
 
         useEffect(
           () => () => {
@@ -15264,16 +15602,35 @@ function useScrollMemo(bucket, selector, ready) {
           [],
         )
 
-        // 打开一篇稿件
+        // 打开一篇稿件或图片
         const pick = async (path) => {
           if (path === activePath && doc) return
-          if (doc && doc.path !== path && doc.text !== draft) {
+          const seq = ++pickSeqRef.current
+          if (doc && !doc.image && !doc.readOnly && doc.path !== path && doc.text !== draft) {
             void vaultApiPost('/file', { path: doc.path, content: draft, expectedMtime: doc.mtime }, 'PUT').catch(() => {})
           }
           setError('')
           setActivePath(path)
+          const node = findCopyNode(copyFlatten(), path)
+          const isImg = (node && node.image === true) || /\.(png|jpe?g|webp|gif|bmp|svg|ico|avif)$/i.test(path)
+          if (isImg) {
+            const title = vaultTitleOf(path)
+            setDoc({
+              path,
+              title,
+              text: '',
+              mtime: 0,
+              readOnly: true,
+              image: true,
+            })
+            setDraft('')
+            setSaveState('idle')
+            rememberCopyRecent(path, title)
+            return
+          }
           try {
             const data = await vaultApiGet('/file?path=' + encodeURIComponent(path))
+            if (seq !== pickSeqRef.current) return
             const text = typeof data.text === 'string' ? data.text : ''
             const row = docs.find((item) => item.path === path)
             const docTitle = row ? row.title : vaultTitleOf(path)
@@ -15288,6 +15645,7 @@ function useScrollMemo(bucket, selector, ready) {
             setSaveState('idle')
             rememberCopyRecent(path, docTitle)
           } catch (err) {
+            if (seq !== pickSeqRef.current) return
             setDoc(null)
             setError(t('copyLoadFailed') + messageOf(err))
           }
@@ -15301,7 +15659,7 @@ function useScrollMemo(bucket, selector, ready) {
         const [titleEdit, setTitleEdit] = useState(null)
         const titleGuard = useRef(false)
         const startTitleEdit = () => {
-          if (!doc || doc.readOnly === true) return
+          if (!doc || doc.readOnly === true || doc.image === true) return
           titleGuard.current = false
           setTitleEdit({ value: doc.title !== '' ? doc.title : vaultTitleOf(doc.path) })
         }
@@ -15402,13 +15760,33 @@ function useScrollMemo(bucket, selector, ready) {
           if (!node) return
           setMoveItem(node)
         }
+        const clearCopyDocIfAffected = (affectedPath) => {
+          const curPath = activePath || (doc ? doc.path : '')
+          if (curPath === affectedPath || curPath.startsWith(affectedPath + '/')) {
+            setActivePath('')
+            setDoc(null)
+            setDraft('')
+            setSaveState('idle')
+          }
+        }
         const doMoveCopy = async (targetDir) => {
           if (!moveItem) return
           const target = moveItem
           setMoveItem(null)
           try {
             await vaultApiPost('/move', { path: target.path, targetDir })
-            if (activePath === target.path || activePath.startsWith(target.path + '/')) setActivePath('')
+            clearCopyDocIfAffected(target.path)
+            flash(t('vaultMoved'))
+            void reload()
+          } catch (err) {
+            flash(t('vaultMoveFailed') + messageOf(err))
+          }
+        }
+        const dropMoveCopy = async (sourcePath, targetDir) => {
+          if (typeof sourcePath !== 'string' || sourcePath === '' || typeof targetDir !== 'string' || targetDir === '') return
+          try {
+            await vaultApiPost('/move', { path: sourcePath, targetDir })
+            clearCopyDocIfAffected(sourcePath)
             flash(t('vaultMoved'))
             void reload()
           } catch (err) {
@@ -15421,7 +15799,7 @@ function useScrollMemo(bucket, selector, ready) {
           if (!(await confirmDialog(t('vaultDeleteConfirm') + node.name + '？', { danger: true }))) return
           try {
             await vaultApiPost('/delete', { path: node.path })
-            if (activePath === node.path) setActivePath('')
+            clearCopyDocIfAffected(node.path)
             void reload()
             flash(t('vaultDeleted'))
           } catch (err) {
@@ -15466,7 +15844,7 @@ function useScrollMemo(bucket, selector, ready) {
 
         // 有改动就等 1.2 秒自动存（与素材库同一节奏）
         useEffect(() => {
-          if (!doc || doc.text === draft) return undefined
+          if (!doc || doc.image === true || doc.readOnly === true || doc.text === draft) return undefined
           if (saveTimer.current) clearTimeout(saveTimer.current)
           saveTimer.current = setTimeout(() => {
             saveTimer.current = null
@@ -15480,7 +15858,7 @@ function useScrollMemo(bucket, selector, ready) {
 
         /* 离开时立即落盘（同素材区） */
         useFlushOnLeave(() => {
-          if (!doc || doc.text === draft) return
+          if (!doc || doc.image === true || doc.readOnly === true || doc.text === draft) return
           void save(true)
         })
 
@@ -15886,6 +16264,29 @@ function useScrollMemo(bucket, selector, ready) {
             onReorder: (parent, names) => {
               void vaultApiPost('/order', { parent, names }).then(() => reload()).catch((err) => setError(messageOf(err)))
             },
+            onDropMove: (sourcePath, targetDir) => { void dropMoveCopy(sourcePath, targetDir) },
+            onCreateInDir: (node, kind) => {
+              if (root === '') { flash(t('assistNeedWorkspace')); return }
+              if (!node || typeof node.path !== 'string' || node.path === '') return
+              const isDir = kind === 'dir'
+              setCreatePending({ kind: isDir ? 'dir' : 'file', dir: node.path, value: isDir ? t('vaultNewDir') : t('copyNewDraftName') })
+            },
+            outlineDock: h(LeftOutlineDock, {
+              t,
+              storageKey: 'dsh-notes:leftOutlineH3:copy',
+              docKey: doc ? doc.path : '',
+              titleKey: 'tocPanel',
+              emptyKey: doc === null ? 'tocEmptyNoDoc' : 'tocEmpty',
+              items: outlineItems,
+              activeId: outlineActive,
+              onPick: (item) => {
+                setOutlineActive(item.id)
+                const surface = editorRef.current
+                if (!surface) return
+                const target = surface.querySelector('.md-line[data-line="' + item.line + '"]')
+                if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' })
+              },
+            }),
             onResetOrder: () => {
               void vaultApiPost('/order-reset', { parent: '文案' }).then(() => reload()).catch((err) => setError(messageOf(err)))
             },
@@ -16001,6 +16402,7 @@ function useScrollMemo(bucket, selector, ready) {
             /* 阅读设置回调（2026-11-18）：交给 ReaderBar，往上反映到 readerCfg */
             onReader: (cfg) => setReaderCfg(cfg),
             doc,
+            imageTick,
             meta,
             mode,
             dirty,
@@ -16162,30 +16564,6 @@ function useScrollMemo(bucket, selector, ready) {
                 flash(t('assistDiskSynced'))
               }).catch(() => {})
             },
-            /* 右栏上半区：当前稿件的标题大纲（点条目滚到那一段） */
-            outlineCount: outlineItems.filter((item) => item.kind !== 'vol').length,
-            outline: (ctx) => h(BoardOutline, {
-              t,
-              titleKey: 'tocPanel',
-              emptyKey: doc === null ? 'tocEmptyNoDoc' : 'tocEmpty',
-              items: outlineItems,
-              activeId: outlineActive,
-              fold: ctx.fold,
-              folded: ctx.folded,
-              height: ctx.height,
-              onToggle: ctx.onToggle,
-              onPick: (item) => {
-                setOutlineActive(item.id)
-                const surface = editorRef.current
-                if (!surface) return
-                /*
-                 * 跳转靠 .md-line 上的 data-line（实时预览每一行都带行号）。
-                 * 不用 .vp-read .v-h：单模式化之后普通稿件没有阅读态了。
-                 */
-                const target = surface.querySelector('.md-line[data-line="' + item.line + '"]')
-                if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' })
-              },
-            }),
             style: copyConsoleOpen ? { display: 'none' } : { width: asideW + 'px' },
           }),
         )
@@ -17432,6 +17810,7 @@ function useScrollMemo(bucket, selector, ready) {
             /* 新建人物：输入行接在人物列表最后一行下面 */
             createRowFor('character', -1, charactersOpen),
           ),
+          props.outlineDock || null,
         )
       }
 
@@ -19054,6 +19433,22 @@ function useScrollMemo(bucket, selector, ready) {
           h(WritingList, {
             t,
             hideInnerFold: typeof props.onToggleLeft === 'function',
+            outlineDock: h(LeftOutlineDock, {
+              t,
+              storageKey: 'dsh-notes:leftOutlineH3:write',
+              docKey: file ? file.path : '',
+              titleKey: 'tocPanel',
+              emptyKey: file === null ? 'tocEmptyNoDoc' : 'tocEmpty',
+              items: outlineItems,
+              activeId: outlineActive,
+              onPick: (item) => {
+                setOutlineActive(item.id)
+                const surface = editorRef.current
+                if (!surface) return
+                const target = surface.querySelector('.md-line[data-line="' + item.line + '"]')
+                if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' })
+              },
+            }),
             projects: filteredProjects,
             project,
             query,
@@ -19509,26 +19904,6 @@ function useScrollMemo(bucket, selector, ready) {
                 flash(t('assistDiskSynced'))
               }).catch(() => {})
             },
-            /* 右栏上半区：当前正文的标题目录（点一条滚到那一行） */
-            outlineCount: outlineItems.filter((item) => item.kind !== 'vol').length,
-            outline: (ctx) => h(BoardOutline, {
-              t,
-              titleKey: 'tocPanel',
-              emptyKey: file === null ? 'tocEmptyNoDoc' : 'tocEmpty',
-              items: outlineItems,
-              activeId: outlineActive,
-              fold: ctx.fold,
-              folded: ctx.folded,
-              height: ctx.height,
-              onToggle: ctx.onToggle,
-              onPick: (item) => {
-                setOutlineActive(item.id)
-                const surface = editorRef.current
-                if (!surface) return
-                const target = surface.querySelector('.md-line[data-line="' + item.line + '"]')
-                if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' })
-              },
-            }),
             style: consoleOpen ? { display: 'none' } : { width: asideW + 'px' },
           }),
         )
@@ -19922,11 +20297,16 @@ body.dsh-resizing, body.dsh-resizing * {
 .vp-group-row:hover .vp-group-add, .vp-group-add:focus-visible, .vp-group-add[data-open="true"] { opacity: 1; }
 .vp-group-add:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-brand-primary); }
 .vp-group-add[data-open="true"] { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-brand-primary); }
+.vp-tree-add { flex: none; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font-size: 13px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .12s ease, background .12s ease, color .12s ease; }
+.vp-tree-row:hover .vp-tree-add, .vp-tree-add:focus-visible, .vp-tree-add[data-open="true"] { opacity: 1; }
+.vp-tree-add:hover, .vp-tree-add[data-open="true"] { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-brand-primary); }
 /* 同级文件夹拖拽排序反馈：拖起半透明，目标上下边缘 2px 品牌色指示线 */
 .vp-tree-row[data-dragging="true"] { opacity: .42; }
 .vp-tree-row[data-drop="before"]::after, .vp-tree-row[data-drop="after"]::after { content: ""; position: absolute; left: 8px; right: 8px; height: 2px; background: var(--dsw-alias-brand-primary); pointer-events: none; z-index: 5; }
 .vp-tree-row[data-drop="before"]::after { top: -1px; }
 .vp-tree-row[data-drop="after"]::after { bottom: -1px; }
+.vp-tree-row[data-drop="into"] { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); }
+.vp-treelist[data-drop-root="true"] { outline: 1px dashed var(--dsw-alias-brand-primary); outline-offset: -4px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, transparent); }
 
 /* ── 搜索框 + 收起左栏按钮同一行（2026-11-24 大王要求：按钮挪到搜索栏右侧）──────
  * 三个板块结构一致：外层 searchrow 负责外边距与横排，里面的搜索框改成 margin:0 + flex:1。
@@ -21824,6 +22204,10 @@ mark.df-hit[data-active="true"] {
  * 两块靠底色交替 + 各自的色条分开，不再靠圆角卡片。
  */
 .cb-outline { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; box-shadow: inset 2px 0 0 0 var(--dsw-alias-state-warn-primary); background: var(--dsw-alias-bg-layer-1); overflow: hidden; }
+.wb-left-dock { flex: none; display: flex; flex-direction: column; min-height: 0; margin-top: 8px; }
+.wb-left-dock > .cb-aside-sep { margin: 0; opacity: 1; }
+.wb-left-dock .cb-outline { flex: 0 0 auto; max-height: none; box-shadow: none; }
+.wb-left-dock .cb-outline-h { height: 32px; min-height: 32px; }
 /* 上下内边距收到 5px：行尾那颗 20×20 的收起按钮不能把标题行撑高（2026-11-24）。 */
 /* 目录标题行：小号粗体的「栏目名」，左边先是收起按钮（靠阅读区那一侧）。 */
 /* 标题行改成固定 30px，和下面助手段的标题行同高（方案 C 的 .hh） */
@@ -21835,7 +22219,7 @@ mark.df-hit[data-active="true"] {
  *   · 「全部展开 / 全部收起」按钮挤在标题和计数后面，和行尾那颗单段收起按钮并排
  *   · 行首箭头是一个 span（外层已经是 button，不能再套 button）
  */
-.cb-outline-all { flex: none; height: 20px; padding: 0 6px; border-radius: 4px; font-size: 10.5px; font-weight: 600; letter-spacing: 0; color: var(--dsw-alias-label-secondary); }
+.cb-outline-all { flex: none; display: inline-flex; align-items: center; justify-content: center; width: auto; height: 24px; padding: 0 7px; margin-left: auto; border-radius: 4px; font-size: 11px; font-weight: 600; line-height: 1.2; letter-spacing: 0; white-space: nowrap; overflow: visible; color: var(--dsw-alias-label-secondary); }
 .cb-outline-all + .cb-outline-toggle { margin-left: 0; }
 .cb-outline-caret { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 16px; border-radius: 4px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); cursor: pointer; }
 .cb-outline-caret:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
@@ -22306,7 +22690,7 @@ mark.df-hit[data-active="true"] {
 .cb-model-item { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px 8px; border: 0; border-radius: 6px; background: none; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; line-height: 1.5; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-model-item:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
 .cb-model-empty { padding: 12px 8px; font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
-/* 全工作台统一 4px 极细透明轨道滚动条（2026-11-26：去掉冲突的 scrollbar-width:thin，平时极淡、hover 浮现） */
+/* 全工作台统一 6px 显眼彩色滚动条（阅读栏与助手区用主题强调色区分，避免平时隐形） */
 .cb-chat::-webkit-scrollbar,
 .cb-outline-body::-webkit-scrollbar,
 .cb-skill-list::-webkit-scrollbar,
@@ -22323,7 +22707,7 @@ mark.df-hit[data-active="true"] {
 .tb-scroll::-webkit-scrollbar,
 .vpb-menu::-webkit-scrollbar,
 .vp-movelist::-webkit-scrollbar,
-.vp-resultlist::-webkit-scrollbar { width: 4px; height: 4px; }
+.vp-resultlist::-webkit-scrollbar { width: 6px; height: 6px; }
 .cb-chat::-webkit-scrollbar-track,
 .cb-outline-body::-webkit-scrollbar-track,
 .cb-skill-list::-webkit-scrollbar-track,
@@ -22340,7 +22724,7 @@ mark.df-hit[data-active="true"] {
 .tb-scroll::-webkit-scrollbar-track,
 .vpb-menu::-webkit-scrollbar-track,
 .vp-movelist::-webkit-scrollbar-track,
-.vp-resultlist::-webkit-scrollbar-track { background: transparent; }
+.vp-resultlist::-webkit-scrollbar-track { background: color-mix(in srgb, var(--dsw-alias-border-l1) 35%, transparent); border-radius: 4px; }
 .cb-chat::-webkit-scrollbar-thumb,
 .cb-outline-body::-webkit-scrollbar-thumb,
 .cb-skill-list::-webkit-scrollbar-thumb,
@@ -22357,7 +22741,7 @@ mark.df-hit[data-active="true"] {
 .tb-scroll::-webkit-scrollbar-thumb,
 .vpb-menu::-webkit-scrollbar-thumb,
 .vp-movelist::-webkit-scrollbar-thumb,
-.vp-resultlist::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dsw-alias-border-l2) 40%, transparent); border-radius: 4px; }
+.vp-resultlist::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ms-accent, var(--dsw-alias-brand-primary, var(--dsw-alias-label-secondary))) 52%, var(--dsw-alias-border-l2)); border-radius: 4px; }
 .cb-chat:hover::-webkit-scrollbar-thumb,
 .cb-outline-body:hover::-webkit-scrollbar-thumb,
 .cb-skill-list:hover::-webkit-scrollbar-thumb,
@@ -22374,7 +22758,7 @@ mark.df-hit[data-active="true"] {
 .tb-scroll:hover::-webkit-scrollbar-thumb,
 .vpb-menu:hover::-webkit-scrollbar-thumb,
 .vp-movelist:hover::-webkit-scrollbar-thumb,
-.vp-resultlist:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dsw-alias-border-l2) 85%, transparent); }
+.vp-resultlist:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ms-accent, var(--dsw-alias-brand-primary, var(--dsw-alias-label-secondary))) 75%, var(--dsw-alias-border-l2)); }
 .cb-chat::-webkit-scrollbar-thumb:hover,
 .cb-outline-body::-webkit-scrollbar-thumb:hover,
 .cb-skill-list::-webkit-scrollbar-thumb:hover,
@@ -22391,7 +22775,7 @@ mark.df-hit[data-active="true"] {
 .tb-scroll::-webkit-scrollbar-thumb:hover,
 .vpb-menu::-webkit-scrollbar-thumb:hover,
 .vp-movelist::-webkit-scrollbar-thumb:hover,
-.vp-resultlist::-webkit-scrollbar-thumb:hover { background: var(--dsw-alias-label-tertiary, var(--dsw-alias-border-l2)); }
+.vp-resultlist::-webkit-scrollbar-thumb:hover { background: var(--ms-accent, var(--dsw-alias-brand-primary, var(--dsw-alias-label-primary))); }
 
 /* ══ [Round 3 · 2026-11-27] UI / 布局 / 样式精细优化 ═════════════════════ */
 
@@ -22692,9 +23076,9 @@ body.dsh-resizing-y * {
 }
 .cb-input-area::placeholder { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 .cb-input-area:disabled { opacity: .6; }
-.cb-input-area::-webkit-scrollbar { width: 4px; height: 4px; }
-.cb-input-area::-webkit-scrollbar-track { background: transparent; }
-.cb-input-area::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dsw-alias-border-l2) 50%, transparent); border-radius: 4px; }
+.cb-input-area::-webkit-scrollbar { width: 6px; height: 6px; }
+.cb-input-area::-webkit-scrollbar-track { background: color-mix(in srgb, var(--dsw-alias-border-l1) 35%, transparent); border-radius: 4px; }
+.cb-input-area::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ms-accent, var(--dsw-alias-brand-primary, var(--dsw-alias-label-secondary))) 52%, var(--dsw-alias-border-l2)); border-radius: 4px; }
 .cb-input-bar {
   position: relative;
   display: flex;

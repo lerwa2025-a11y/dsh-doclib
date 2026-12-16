@@ -13,13 +13,14 @@
  * 2. 任何解析失败都抛中文 Error，由 index.js 的 humanizeError 原样送出。
  * 3. 大文件不整本塞内存：探测只取样前 256KB；产出有总字数与章节数上限，超出即截断。
  */
-import { copyFile, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
-import { basename, extname, join } from 'node:path'
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { basename, extname, join, posix } from 'node:path'
 import { createHash } from 'node:crypto'
+import { inflateRawSync } from 'node:zlib'
 import { dataDir } from './store.js'
 
-/** 能解析的电子书扩展名（mobi/azw3 本期做；epub/pdf/docx 不在 files 里就得走降级）。 */
-const EBOOK_EXTS = new Set(['.mobi', '.azw3', '.azw'])
+/** 能解析的电子书扩展名（mobi/azw3/epub）。 */
+const EBOOK_EXTS = new Set(['.mobi', '.azw3', '.azw', '.epub'])
 /** 不允许在页面里保存的扩展名（电子书是只读的，保存会毁掉原文件）。 */
 const LOCKED_EXTS = new Set(['.mobi', '.azw3', '.azw', '.epub', '.pdf', '.docx', '.doc'])
 
@@ -233,7 +234,13 @@ function attrValue(attrs, name) {
  * 这样 renderVaultMarkdown(blocks.join('\n')) 能直接渲染，不引入第二套渲染器。
  */
 export function htmlToMdLines(html, imageUrlOf) {
-  const source = String(html || '')
+  let rawHtml = String(html || '')
+    .replace(/<\?xml[\s\S]*?\?>/gi, ' ')
+    .replace(/<!DOCTYPE[\s\S]*?>/gi, ' ')
+    .replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, ' ')
+  const bodyMatch = /<body\b[^>]*>([\s\S]*)<\/body>/i.exec(rawHtml)
+  if (bodyMatch) rawHtml = bodyMatch[1]
+  const source = rawHtml
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -287,10 +294,13 @@ export function htmlToMdLines(html, imageUrlOf) {
       flush()
       continue
     }
-    if (tag === 'img') {
+    if (tag === 'img' || tag === 'image') {
       flush()
-      const src = attrValue(attrs, 'src')
-      if (src !== '') out.push(`![](${imageUrlOf ? imageUrlOf(src) : src})`)
+      const src = attrValue(attrs, 'src') || attrValue(attrs, 'xlink:href') || attrValue(attrs, 'href')
+      if (src !== '') {
+        const resolved = imageUrlOf ? imageUrlOf(src) : src
+        if (resolved !== '') out.push(`![](${resolved})`)
+      }
       continue
     }
     if (tag === 'hr') {
@@ -556,27 +566,33 @@ function cleanupTitle(value) {
 /** 把库自带的 TOC 树映射到我们的 chapter id；映射不上就整棵丢弃，改用章节推导。 */
 function mapBookToc(tree, idBySpineId, chapters) {
   const used = new Set()
-  const convert = (items) => {
+  const convert = (items, depth = 1) => {
     const nodes = []
     for (const item of items) {
-      const target = item.href !== '' ? idBySpineId.get(item.href) : undefined
+      const target = item.href !== '' ? (idBySpineId.get(item.href) || idBySpineId.get(item.href.toLowerCase())) : undefined
       if (target) {
         const chapter = chapters.find((entry) => entry.id === target)
         if (chapter) {
           used.add(chapter.id)
-          nodes.push({ id: chapter.id, title: item.label !== '' ? item.label : chapter.title, level: chapter.level, children: convert(item.children) })
+          nodes.push({ id: chapter.id, title: item.label !== '' ? item.label : chapter.title, level: Math.min(depth, 6), children: convert(item.children, depth + 1) })
           continue
         }
       }
-      const children = convert(item.children)
-      if (children.length > 0) nodes.push(...children)
-      else if (item.label !== '') {
+      const children = convert(item.children, depth + 1)
+      if (children.length > 0) {
+        if (item.label !== '') {
+          // 无 href 的卷/部父节点（EPUB3 nav.xhtml 常见）：挂到首个子章 id，保留层级以支持折叠
+          nodes.push({ id: children[0].id, title: item.label, level: Math.min(depth, 6), children })
+        } else {
+          nodes.push(...children)
+        }
+      } else if (item.label !== '') {
         // 有标题但定位不到章节（多为 Kindle 的 nav 冗余项）→ 直接丢弃，避免点了跳不动
       }
     }
     return nodes
   }
-  const roots = convert(tree)
+  const roots = convert(tree, 1)
   if (roots.length === 0) return null
   // 库自带 TOC 常常漏掉正文里的章节（比如附录、注释），补齐没被覆盖的
   for (const chapter of chapters) {
@@ -692,6 +708,288 @@ async function parseMobi(absolute, relPath, bookTitle) {
       /* 忽略 */
     }
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 三·五、EPUB 解析（零依赖 ZIP + OPF + NCX/NAV）
+// ─────────────────────────────────────────────────────────────────────────────
+
+function openZipEntries(buf) {
+  let eocd = -1
+  const minOff = Math.max(0, buf.length - 65557)
+  for (let i = buf.length - 22; i >= minOff; i -= 1) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break }
+  }
+  if (eocd === -1) throw new Error('这个 epub 不是有效的 ZIP 压缩包')
+  const total = buf.readUInt16LE(eocd + 10)
+  let off = buf.readUInt32LE(eocd + 16)
+  const map = new Map()
+  for (let i = 0; i < total && off + 46 <= buf.length; i += 1) {
+    if (buf.readUInt32LE(off) !== 0x02014b50) break
+    const method = buf.readUInt16LE(off + 10)
+    const compSize = buf.readUInt32LE(off + 20)
+    const nameLen = buf.readUInt16LE(off + 28)
+    const extraLen = buf.readUInt16LE(off + 30)
+    const commentLen = buf.readUInt16LE(off + 32)
+    const localOff = buf.readUInt32LE(off + 42)
+    const name = buf.toString('utf8', off + 46, off + 46 + nameLen).replaceAll('\\', '/')
+    map.set(name, { name, method, compSize, localOff })
+    off += 46 + nameLen + extraLen + commentLen
+  }
+  const readEntry = (entry) => {
+    if (!entry) return null
+    const p = entry.localOff
+    if (p < 0 || p + 30 > buf.length || buf.readUInt32LE(p) !== 0x04034b50) return null
+    const nLen = buf.readUInt16LE(p + 26)
+    const eLen = buf.readUInt16LE(p + 28)
+    const start = p + 30 + nLen + eLen
+    if (start > buf.length || start + entry.compSize > buf.length) return null
+    const slice = buf.subarray(start, start + entry.compSize)
+    if (entry.method === 0) return slice
+    if (entry.method === 8) return inflateRawSync(slice)
+    throw new Error(`不支持的 EPUB 压缩方式 (${entry.method})`)
+  }
+  return { map, readEntry }
+}
+
+function parseXmlAttrs(tag) {
+  const attrs = {}
+  const re = /([A-Za-z0-9_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
+  let m
+  while ((m = re.exec(tag)) !== null) {
+    attrs[m[1].toLowerCase()] = decodeEntities(m[2] !== undefined ? m[2] : (m[3] || ''))
+  }
+  return attrs
+}
+
+function resolveZipPath(baseDir, href) {
+  const clean = String(href || '').split('#')[0].split('?')[0].trim()
+  if (clean === '') return ''
+  let decoded = clean
+  try { decoded = decodeURIComponent(clean) } catch {}
+  const joined = baseDir && baseDir !== '.' ? posix.join(baseDir, decoded) : decoded
+  return posix.normalize(joined).replace(/^\/+/, '')
+}
+
+function parseNcxToc(xml, ncxDir) {
+  const tokens = xml.match(/<navPoint\b[^>]*>|<\/navPoint>|<navLabel\b[^>]*>[\s\S]*?<\/navLabel>|<content\b[^>]*>/gi) || []
+  const roots = []
+  const stack = []
+  for (const tok of tokens) {
+    if (/^<navPoint\b/i.test(tok)) {
+      const node = { label: '', href: '', children: [] }
+      if (stack.length === 0) roots.push(node)
+      else stack[stack.length - 1].children.push(node)
+      stack.push(node)
+    } else if (/^<\/navPoint>/i.test(tok)) {
+      stack.pop()
+    } else if (/^<navLabel\b/i.test(tok) && stack.length > 0) {
+      const m = /<text\b[^>]*>([\s\S]*?)<\/text>/i.exec(tok)
+      if (m) stack[stack.length - 1].label = cleanupTitle(decodeEntities(m[1].replace(/<[^>]+>/g, '')))
+    } else if (/^<content\b/i.test(tok) && stack.length > 0) {
+      const attrs = parseXmlAttrs(tok)
+      if (attrs.src) stack[stack.length - 1].href = resolveZipPath(ncxDir, attrs.src)
+    }
+  }
+  return roots
+}
+
+function parseNavXhtmlToc(html, navDir) {
+  const navMatch = /<nav\b[^>]*epub:type\s*=\s*["'][^"']*\btoc\b[^"']*["'][^>]*>([\s\S]*?)<\/nav>/i.exec(html)
+    || /<nav\b[^>]*>([\s\S]*?)<\/nav>/i.exec(html)
+  if (!navMatch) return []
+  const body = navMatch[1]
+  const tokens = body.match(/<li\b[^>]*>|<\/li>|<a\b[^>]*>[\s\S]*?<\/a>|<span\b[^>]*>[\s\S]*?<\/span>/gi) || []
+  const roots = []
+  const stack = []
+  for (const tok of tokens) {
+    if (/^<li\b/i.test(tok)) {
+      const node = { label: '', href: '', children: [] }
+      if (stack.length === 0) roots.push(node)
+      else stack[stack.length - 1].children.push(node)
+      stack.push(node)
+    } else if (/^<\/li>/i.test(tok)) {
+      stack.pop()
+    } else if (/^<a\b/i.test(tok) && stack.length > 0) {
+      const cur = stack[stack.length - 1]
+      if (cur.label === '') {
+        const attrs = parseXmlAttrs(tok)
+        const inner = tok.replace(/^<a\b[^>]*>/i, '').replace(/<\/a>$/i, '')
+        cur.label = cleanupTitle(decodeEntities(inner.replace(/<[^>]+>/g, '')))
+        if (attrs.href) cur.href = resolveZipPath(navDir, attrs.href)
+      }
+    } else if (/^<span\b/i.test(tok) && stack.length > 0) {
+      const cur = stack[stack.length - 1]
+      if (cur.label === '') {
+        const inner = tok.replace(/^<span\b[^>]*>/i, '').replace(/<\/span>$/i, '')
+        cur.label = cleanupTitle(decodeEntities(inner.replace(/<[^>]+>/g, '')))
+      }
+    }
+  }
+  return roots
+}
+
+async function parseEpub(absolute, relPath, bookTitle) {
+  const buf = await readFile(absolute)
+  const { map, readEntry } = openZipEntries(buf)
+  const findEntry = (p) => {
+    if (map.has(p)) return map.get(p)
+    const lower = p.toLowerCase()
+    for (const [k, v] of map) { if (k.toLowerCase() === lower) return v }
+    return null
+  }
+  const containerEntry = findEntry('META-INF/container.xml')
+  const containerBuf = containerEntry ? readEntry(containerEntry) : null
+  if (!containerBuf) throw new Error('这个 epub 缺少 META-INF/container.xml，可能已损坏或受 DRM 保护。')
+  const containerXml = containerBuf.toString('utf8')
+  const rootfileMatch = /<rootfile\b[^>]*full-path\s*=\s*["']([^"']+)["']/i.exec(containerXml)
+  if (!rootfileMatch) throw new Error('这个 epub 找不到内容索引（rootfile）。')
+  const opfPath = decodeEntities(rootfileMatch[1]).replace(/^\/+/, '')
+  const opfEntry = findEntry(opfPath)
+  const opfBuf = opfEntry ? readEntry(opfEntry) : null
+  if (!opfBuf) throw new Error('这个 epub 找不到 OPF 索引文件。')
+  const opfXml = opfBuf.toString('utf8')
+  const opfDir = posix.dirname(opfPath)
+
+  let title = bookTitle
+  const titleMatch = /<dc:title\b[^>]*>([\s\S]*?)<\/dc:title>/i.exec(opfXml)
+  if (titleMatch) {
+    const cleaned = cleanupTitle(decodeEntities(titleMatch[1].replace(/<[^>]+>/g, '')))
+    if (cleaned !== '') title = cleaned
+  }
+
+  const manifest = new Map()
+  const itemRe = /<item\b[^>]*>/gi
+  let m
+  while ((m = itemRe.exec(opfXml)) !== null) {
+    const attrs = parseXmlAttrs(m[0])
+    if (attrs.id && attrs.href) {
+      manifest.set(attrs.id, {
+        id: attrs.id,
+        path: resolveZipPath(opfDir, attrs.href),
+        mediaType: attrs['media-type'] || '',
+        properties: attrs.properties || '',
+      })
+    }
+  }
+
+  const spineMatch = /<spine\b([^>]*)>([\s\S]*?)<\/spine>/i.exec(opfXml)
+  if (!spineMatch) throw new Error('这个 epub 没有阅读顺序（spine）。')
+  const spineAttrs = parseXmlAttrs('<spine ' + spineMatch[1] + '>')
+  const spineRefs = []
+  const itemrefRe = /<itemref\b[^>]*>/gi
+  while ((m = itemrefRe.exec(spineMatch[2])) !== null) {
+    const attrs = parseXmlAttrs(m[0])
+    if (attrs.idref && attrs.linear !== 'no') spineRefs.push(attrs.idref)
+  }
+
+  const assetDir = assetDirOf(absolute)
+  await mkdir(assetDir, { recursive: true })
+  void pruneCache()
+  const savedAssets = new Map()
+  let assetCount = 0
+  const assetUrlOfPath = async (zipImgPath) => {
+    if (!zipImgPath) return ''
+    if (savedAssets.has(zipImgPath)) return savedAssets.get(zipImgPath)
+    const entry = findEntry(zipImgPath)
+    if (!entry) return ''
+    const ext = extname(zipImgPath) || '.png'
+    const safeName = createHash('sha1').update(zipImgPath).digest('hex').slice(0, 12) + ext
+    try {
+      const data = readEntry(entry)
+      if (!data) return ''
+      await writeFile(join(assetDir, safeName), data)
+      const url = `/dsh-notes/vault/ebook-asset?path=${encodeURIComponent(relPath)}&name=${encodeURIComponent(safeName)}`
+      savedAssets.set(zipImgPath, url)
+      assetCount += 1
+      return url
+    } catch {
+      return ''
+    }
+  }
+
+  const chapters = []
+  const idByZipPath = new Map()
+  let totalChars = 0
+  let truncated = false
+
+  for (let i = 0; i < spineRefs.length; i += 1) {
+    if (chapters.length >= MAX_CHAPTERS) { truncated = true; break }
+    const item = manifest.get(spineRefs[i])
+    if (!item) continue
+    const entry = findEntry(item.path)
+    if (!entry) continue
+    const htmlDir = posix.dirname(item.path)
+    let html = ''
+    try {
+      const rawBuf = readEntry(entry)
+      if (!rawBuf) continue
+      html = rawBuf.toString('utf8')
+    } catch {
+      continue
+    }
+    // 预先提取并重写本页引用的图片路径，使同步的 htmlToMdLines 能直接拿到可用 URL
+    const imgPaths = new Set()
+    const imgSrcRe = /<(?:img|image)\b[^>]*\b(?:src|xlink:href|href)\s*=\s*(?:"([^"]+)"|'([^']+)')/gi
+    let im
+    while ((im = imgSrcRe.exec(html)) !== null) {
+      const val = decodeEntities(im[1] !== undefined ? im[1] : (im[2] || ''))
+      if (val !== '') imgPaths.add(val)
+    }
+    const localImgMap = new Map()
+    for (const rawSrc of imgPaths) {
+      if (/^(https?:|data:|\/)/i.test(rawSrc)) continue
+      const zPath = resolveZipPath(htmlDir, rawSrc)
+      const u = await assetUrlOfPath(zPath)
+      if (u) localImgMap.set(rawSrc, u)
+    }
+    const lines = htmlToMdLines(html, (rawSrc) => localImgMap.get(rawSrc) || '')
+    if (lines.length === 0) continue
+    const text = lines.join('\n')
+    if (totalChars + text.length > MAX_TOTAL_CHARS) { truncated = true; break }
+    totalChars += text.length
+    const id = `${relPath}#ep${i}`
+    idByZipPath.set(item.path, id)
+    idByZipPath.set(item.path.toLowerCase(), id)
+    chapters.push({ id, title: deriveTitle(lines), level: deriveLevel(lines), blocks: lines })
+  }
+
+  if (chapters.length === 0) {
+    throw new Error('这个 epub 里没有读到任何正文，可能已损坏、受 DRM 保护或为纯扫描图版。')
+  }
+
+  let rawToc = null
+  for (const item of manifest.values()) {
+    if (item.properties.split(/\s+/).includes('nav')) {
+      const e = findEntry(item.path)
+      if (e) {
+        try {
+          const b = readEntry(e)
+          const parsed = b ? parseNavXhtmlToc(b.toString('utf8'), posix.dirname(item.path)) : []
+          if (parsed.length > 0) { rawToc = parsed; break }
+        } catch { /* 忽略损坏的 nav */ }
+      }
+    }
+  }
+  if (!rawToc) {
+    const ncxItem = (spineAttrs.toc && manifest.get(spineAttrs.toc))
+      || Array.from(manifest.values()).find((x) => x.mediaType === 'application/x-dtbncx+xml')
+    if (ncxItem) {
+      const e = findEntry(ncxItem.path)
+      if (e) {
+        try {
+          const b = readEntry(e)
+          const parsed = b ? parseNcxToc(b.toString('utf8'), posix.dirname(ncxItem.path)) : []
+          if (parsed.length > 0) rawToc = parsed
+        } catch { /* 忽略损坏的 ncx */ }
+      }
+    }
+  }
+
+  let toc = rawToc ? mapBookToc(rawToc, idByZipPath, chapters) : null
+  if (!toc) toc = buildToc(chapters)
+
+  return { kind: 'epub', relPath, title, toc, chapters, totalChars, truncated, encoding: 'utf-8', errors: [], assets: assetCount }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -872,8 +1170,8 @@ export async function parseBookFull(absolute, relPath) {
     // 缓存命中还不够：mobi 的图片在独立资源目录里，而 pruneCache 会按上限清理旧目录。
     // 若资源目录已被清掉，就必须重新解析（重新解析会把图片再复制一份），
     // 否则「第二次打开这本书图片就没了」。
-    if (hit.value.kind === 'mobi' || hit.value.kind === 'azw3') {
-      if (await dirHasFiles(assetDirOf(absolute))) return hit.value
+    if (hit.value.kind === 'mobi' || hit.value.kind === 'azw3' || hit.value.kind === 'epub') {
+      if (hit.value.assets === 0 || await dirHasFiles(assetDirOf(absolute))) return hit.value
     } else {
       return hit.value
     }
@@ -887,6 +1185,9 @@ export async function parseBookFull(absolute, relPath) {
   if (ext === '.mobi' || ext === '.azw3' || ext === '.azw') {
     if (info.size > EBOOK_MAX_BYTES) throw new Error('这本电子书超过 20MB，暂不支持打开')
     parsed = await parseMobi(absolute, relPath, title)
+  } else if (ext === '.epub') {
+    if (info.size > EBOOK_MAX_BYTES) throw new Error('这本电子书超过 20MB，暂不支持打开')
+    parsed = await parseEpub(absolute, relPath, title)
   } else if (ext === '.md' || ext === '.markdown' || ext === '.txt') {
     if (info.size > EBOOK_MAX_BYTES) throw new Error('文件超过 20MB，暂不支持打开')
     const buffer = await readFile(absolute)
@@ -906,7 +1207,7 @@ export async function parseBookFull(absolute, relPath) {
       errors: [],
     }
   } else {
-    throw new Error('暂不支持这个格式，当前只支持 txt、md、mobi、azw3')
+    throw new Error('暂不支持这个格式，当前只支持 txt、md、mobi、azw3、epub')
   }
 
   parsed.relPath = relPath
