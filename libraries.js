@@ -19,14 +19,14 @@
 import { mkdir, stat } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 
-/** 三个固定库的名字。顺序就是界面上的顺序。 */
-export const LIBRARY_NAMES = ['素材', '文案', '写作']
+/** 两个固定库的名字（文案已并入 素材/文案/）。顺序就是界面上的顺序。 */
+export const LIBRARY_NAMES = ['素材', '写作']
 
-/** 助手暂存根目录名（库根下点开头隐藏目录，工作台三大板块天然忽略）。 */
+/** 助手暂存根目录名（库根下点开头隐藏目录，工作台两大板块天然忽略）。 */
 export const SCRATCH_DIR = '.scratch'
 
 /*
- * 进程内校验缓存（2026-12-14 优化）：每个请求都 ensure 一遍三个库 + 三个暂存目录，
+ * 进程内校验缓存（2026-12-14 优化）：每个请求都 ensure 一遍两个库 + 两个暂存目录，
  * 一页加载要打好几个请求，就是几十次重复 stat。这里按库根记住「刚校验过」，
  * TTL 内直接跳过；过期后会重新校验一次，外部把目录删了也能补回来。
  * 缓存的键是库根绝对路径，换根、多库根互不影响；返回值形状不变（缓存命中时 created 为空）。
@@ -38,7 +38,6 @@ const ensuredScratchAt = new Map()
 /** 库的展示信息（给客户端画左栏顶部用）。 */
 export const LIBRARY_META = {
   素材: { icon: 'vault', kind: 'free', deletable: false },
-  文案: { icon: 'pen', kind: 'copy', deletable: false },
   写作: { icon: 'book', kind: 'write', deletable: false },
 }
 
@@ -132,11 +131,11 @@ export function insideScratch(rel) {
   return scratchAreaOf(rel) !== ''
 }
 
-/** 校验路径落在 `.scratch/<素材|文案|写作>` 内；非法即抛错。 */
+/** 校验路径落在 `.scratch/<素材|写作>` 内；非法即抛错。 */
 export function requireInsideScratch(rel, what) {
   const normalized = typeof rel === 'string' ? rel.trim().replaceAll('\\', '/').replace(/^\/+|\/+$/g, '') : ''
   if (!insideScratch(normalized)) {
-    throw new Error((what || '这个路径') + '不在助手暂存目录（.scratch/素材|文案|写作）内')
+    throw new Error((what || '这个路径') + '不在助手暂存目录（.scratch/素材|写作）内')
   }
   return normalized
 }
@@ -199,7 +198,7 @@ export function requireInside(rel, what) {
   const normalized = typeof rel === 'string' ? rel.trim().replaceAll('\\', '/').replace(/^\/+|\/+$/g, '') : ''
   if (normalized === '') return ''
   if (!insideLibraries(normalized)) {
-    throw new Error((what || '这个路径') + '不在三个库里，插件不碰库根下的其他内容')
+    throw new Error((what || '这个路径') + '不在两个库（素材/写作）里，插件不碰库根下的其他内容')
   }
   return normalized
 }

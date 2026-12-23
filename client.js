@@ -708,7 +708,7 @@ window.__ModuleLoader__.load({
       scratchSourceCopy: '文案助手暂存',
       scratchSourceWrite: '写作助手暂存',
       wsOnboardTitle: '请先选择工作区文件夹',
-      wsOnboardDesc: '选定一个本地文件夹后，工作台会自动初始化「素材 / 文案 / 写作」三个板块目录与「.scratch/」助手暂存目录，所有板块与助手共用这个工作区。',
+      wsOnboardDesc: '选定一个本地文件夹后，工作台会自动初始化「素材（笔记/文案/电子书/图片/视频/音频）、写作」目录与「.scratch/」助手暂存目录，所有板块与助手共用这个工作区。',
       wsOnboardPickBtn: '选择工作区文件夹',
       wsOnboardManualToggle: '手动输入路径',
       trashBackHome: '返回主页',
@@ -1391,7 +1391,7 @@ window.__ModuleLoader__.load({
       scratchSourceCopy: 'Copy Assistant Scratch',
       scratchSourceWrite: 'Writing Assistant Scratch',
       wsOnboardTitle: 'Choose a Workspace Folder First',
-      wsOnboardDesc: 'Select a local folder to initialize the Vault, Copy Desk, Writing Desk, and .scratch/ staging directories shared across all boards and assistants.',
+      wsOnboardDesc: 'Select a local folder to initialize the Vault (Notes, Copy, E-books, Images, Video, Audio), Writing Desk, and .scratch/ staging directories shared across all boards and assistants.',
       wsOnboardPickBtn: 'Choose Workspace Folder',
       wsOnboardManualToggle: 'Enter path manually',
       trashBackHome: 'Back to Home',
@@ -4621,6 +4621,42 @@ function useScrollMemo(bucket, selector, ready) {
     }
 
 
+    /** 音视频内联播放器：切走或卸载时自动退出画中画并释放解码器，防止后台幽灵播放。 */
+    function VaultMediaEl(props) {
+      const ref = useRef(null)
+      useEffect(() => {
+        const el = ref.current
+        return () => {
+          if (!el) return
+          try {
+            if (typeof document !== 'undefined' && document.pictureInPictureElement === el && typeof document.exitPictureInPicture === 'function') {
+              void document.exitPictureInPicture().catch(() => {})
+            }
+          } catch {}
+          try { el.pause() } catch {}
+          try { el.removeAttribute('src'); el.load() } catch {}
+        }
+      }, [])
+      return h(props.tag || 'video', {
+        ref,
+        className: props.className,
+        controls: true,
+        preload: props.preload || 'metadata',
+        src: props.src,
+        onPlay: () => {
+          try {
+            if (typeof document !== 'undefined' && document.pictureInPictureElement && document.pictureInPictureElement !== ref.current) {
+              try { document.pictureInPictureElement.pause() } catch {}
+              if (typeof document.exitPictureInPicture === 'function') {
+                void document.exitPictureInPicture().catch(() => {})
+              }
+            }
+          } catch {}
+        },
+        onError: props.onError,
+      })
+    }
+
     /** 笔记库面板：左树右编辑，编辑/阅读双模式。 */
     function VaultPage(props) {      const t = props.t
       const ctx = props.ctx
@@ -4800,9 +4836,15 @@ function useScrollMemo(bucket, selector, ready) {
       const [mediaSubDir, setMediaSubDir] = useState('')
       const [mediaQuery, setMediaQuery] = useState('')
       const [mediaFolderPickerOpen, setMediaFolderPickerOpen] = useState(false)
+      const [mediaPickerExpanded, setMediaPickerExpanded] = useState({})
+      const [inlineAudioFile, setInlineAudioFile] = useState(null)
+      const [audioPlayErr, setAudioPlayErr] = useState('')
       useEffect(() => {
         try { window.localStorage.setItem('dsh-notes:materialGroup', activeGroup) } catch {}
         setMediaFolderPickerOpen(false)
+        setMediaPickerExpanded({})
+        setInlineAudioFile(null)
+        setAudioPlayErr('')
       }, [activeGroup])
       useEffect(() => {
         if (!mediaFolderPickerOpen) return undefined
@@ -7239,36 +7281,108 @@ function useScrollMemo(bucket, selector, ready) {
                         )
                       : null,
                     mediaFolderPickerOpen
-                      ? h(
-                          'div',
-                          { className: 'vp-folder-pop', role: 'menu' },
-                          h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'vp-folder-opt',
-                              'data-active': effectiveMediaSubDir === '' ? 'true' : 'false',
-                              onClick: () => { setMediaSubDir(''); setMediaFolderPickerOpen(false) },
-                            },
-                            h('span', { className: 'vp-folder-opt-name' }, `全部${activeGroup}`),
-                            h('span', { className: 'vp-folder-opt-n' }, String(allCount)),
-                          ),
-                          activeBoardData.dirs.map((d) => h(
-                            'button',
-                            {
-                              key: d.path,
-                              type: 'button',
-                              className: 'vp-folder-opt',
-                              'data-active': effectiveMediaSubDir === d.rel ? 'true' : 'false',
-                              style: { paddingLeft: `${10 + d.depth * 14}px` },
-                              title: d.rel,
-                              onClick: () => { setMediaSubDir(d.rel); setMediaFolderPickerOpen(false) },
-                            },
-                            h(BoardIcon, { name: 'folder', className: 'wb-ic-xs' }),
-                            h('span', { className: 'vp-folder-opt-name' }, d.name),
-                            h('span', { className: 'vp-folder-opt-n' }, String(activeBoardData.dirCounts[d.rel] || 0)),
-                          )),
-                        )
+                      ? (() => {
+                          const expandableRels = activeBoardData.dirs
+                            .filter((d) => d.node && Array.isArray(d.node.children) && d.node.children.some((c) => c && c.type === 'dir'))
+                            .map((d) => d.rel)
+                          const anyExpanded = expandableRels.some((rel) => mediaPickerExpanded[rel] === true)
+                          const renderTreeRows = (nodes, parentRel, depth) => {
+                            if (!Array.isArray(nodes)) return []
+                            const out = []
+                            for (const nd of nodes) {
+                              if (!nd || nd.type !== 'dir') continue
+                              const rel = parentRel === '' ? nd.name : (parentRel + '/' + nd.name)
+                              const subDirs = Array.isArray(nd.children) ? nd.children.filter((c) => c && c.type === 'dir') : []
+                              const hasSub = subDirs.length > 0
+                              const isExp = mediaPickerExpanded[rel] === true
+                              out.push(
+                                h(
+                                  'div',
+                                  {
+                                    key: nd.path,
+                                    className: 'vp-folder-row',
+                                    'data-active': effectiveMediaSubDir === rel ? 'true' : 'false',
+                                    style: { paddingLeft: `${4 + depth * 14}px` },
+                                  },
+                                  hasSub
+                                    ? h(
+                                        'button',
+                                        {
+                                          type: 'button',
+                                          className: 'vp-folder-exp',
+                                          title: isExp ? '收起子分组' : '展开子分组',
+                                          'aria-label': isExp ? '收起子分组' : '展开子分组',
+                                          'aria-expanded': isExp ? 'true' : 'false',
+                                          onClick: (event) => {
+                                            event.stopPropagation()
+                                            setMediaPickerExpanded((prev) => ({ ...(prev || {}), [rel]: !prev[rel] }))
+                                          },
+                                        },
+                                        isExp ? '▾' : '▸',
+                                      )
+                                    : h('span', { className: 'vp-folder-exp-pad', 'aria-hidden': 'true' }),
+                                  h(
+                                    'button',
+                                    {
+                                      type: 'button',
+                                      className: 'vp-folder-opt',
+                                      'data-active': effectiveMediaSubDir === rel ? 'true' : 'false',
+                                      title: rel,
+                                      onClick: () => { setMediaSubDir(rel); setMediaFolderPickerOpen(false) },
+                                    },
+                                    h(BoardIcon, { name: 'folder', className: 'wb-ic-xs' }),
+                                    h('span', { className: 'vp-folder-opt-name' }, nd.name),
+                                    h('span', { className: 'vp-folder-opt-n' }, String(activeBoardData.dirCounts[rel] || 0)),
+                                  ),
+                                ),
+                              )
+                              if (hasSub && isExp) {
+                                out.push(...renderTreeRows(subDirs, rel, depth + 1))
+                              }
+                            }
+                            return out
+                          }
+                          return h(
+                            'div',
+                            { className: 'vp-folder-pop', role: 'menu' },
+                            h(
+                              'div',
+                              { className: 'vp-folder-pop-head' },
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'vp-folder-opt',
+                                  'data-active': effectiveMediaSubDir === '' ? 'true' : 'false',
+                                  onClick: () => { setMediaSubDir(''); setMediaFolderPickerOpen(false) },
+                                },
+                                h('span', { className: 'vp-folder-opt-name' }, `全部${activeGroup}`),
+                                h('span', { className: 'vp-folder-opt-n' }, String(allCount)),
+                              ),
+                              expandableRels.length > 0
+                                ? h(
+                                    'button',
+                                    {
+                                      type: 'button',
+                                      className: 'vp-folder-toggleall',
+                                      onClick: (event) => {
+                                        event.stopPropagation()
+                                        if (anyExpanded) {
+                                          setMediaPickerExpanded({})
+                                        } else {
+                                          const all = {}
+                                          for (const rel of expandableRels) all[rel] = true
+                                          setMediaPickerExpanded(all)
+                                        }
+                                      },
+                                    },
+                                    anyExpanded ? '收起' : '展开',
+                                  )
+                                : null,
+                            ),
+                            renderTreeRows(activeGroupNode ? activeGroupNode.children : [], '', 0),
+                          )
+                        })()
                       : null,
                   )
                 : null,
@@ -7341,58 +7455,93 @@ function useScrollMemo(bucket, selector, ready) {
                 }),
               )
             : null,
+          showDirs.length > 0 && showFiles.length > 0
+            ? h(
+                'div',
+                { className: 'vp-sec-head' },
+                h('span', { className: 'vp-sec-t' }, '分组'),
+                h('span', { className: 'vp-sec-n' }, String(showDirs.length)),
+                h('span', { className: 'vp-sec-line' }),
+              )
+            : null,
           showDirs.length > 0
             ? h(
                 'div',
                 { className: isImgBoard ? 'vp-album-grid' : 'vp-folder-grid' },
-                showDirs.map((d) => isImgBoard
-                  ? h(
-                      'div',
-                      {
-                        key: d.path,
-                        className: 'vp-album-card',
-                        role: 'button',
-                        tabIndex: 0,
-                        title: d.path,
-                        onClick: () => setMediaSubDir(d.rel),
-                        onContextMenu: (event) => openCtxMenu(event, d.node),
-                        onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setMediaSubDir(d.rel) } },
-                      },
-                      h(
+                showDirs.map((d) => {
+                  const thumbCount = d.thumbs.length
+                  const coverCls = thumbCount >= 4
+                    ? 'vp-album-cover is-n4'
+                    : thumbCount === 3
+                      ? 'vp-album-cover is-n3'
+                      : thumbCount === 2
+                        ? 'vp-album-cover is-n2'
+                        : 'vp-album-cover'
+                  return isImgBoard
+                    ? h(
                         'div',
-                        { className: d.thumbs.length > 1 ? 'vp-album-cover is-grid' : 'vp-album-cover' },
-                        d.thumbs.length === 0
-                          ? h('span', { className: 'vp-album-empty' }, h(BoardIcon, { name: 'folder', className: 'wb-ic-lg' }))
-                          : d.thumbs.map((img) => h('img', { key: img.path, src: buildImage(img.path), alt: img.name, loading: 'lazy' })),
-                      ),
-                      h(
+                        {
+                          key: d.path,
+                          className: 'vp-album-card',
+                          role: 'button',
+                          tabIndex: 0,
+                          title: d.path,
+                          onClick: () => setMediaSubDir(d.rel),
+                          onContextMenu: (event) => openCtxMenu(event, d.node),
+                          onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setMediaSubDir(d.rel) } },
+                        },
+                        h('div', { className: 'vp-album-tab', 'aria-hidden': 'true' }),
+                        h(
+                          'div',
+                          { className: 'vp-album-body' },
+                          h(
+                            'div',
+                            { className: coverCls },
+                            thumbCount === 0
+                              ? h('span', { className: 'vp-album-empty' }, h(BoardIcon, { name: 'folder', className: 'wb-ic-lg' }))
+                              : d.thumbs.map((img) => h('img', { key: img.path, src: buildImage(img.path), alt: img.name, loading: 'lazy' })),
+                            h('span', { className: 'vp-album-badge' }, `${d.count} ${unitLabelOfGroup(activeGroup)}`),
+                          ),
+                          h(
+                            'div',
+                            { className: 'vp-album-info' },
+                            h('span', { className: 'vp-album-ic' }, h(BoardIcon, { name: 'folder', className: 'wb-ic-xs' })),
+                            h('span', { className: 'vp-album-name' }, d.name),
+                          ),
+                        ),
+                      )
+                    : h(
                         'div',
-                        { className: 'vp-album-info' },
-                        h('div', { className: 'vp-album-name' }, d.name),
-                        h('div', { className: 'vp-album-meta' }, `${d.count} ${unitLabelOfGroup(activeGroup)}`),
-                      ),
-                    )
-                  : h(
-                      'div',
-                      {
-                        key: d.path,
-                        className: 'vp-folder-card',
-                        role: 'button',
-                        tabIndex: 0,
-                        title: d.path,
-                        onClick: () => setMediaSubDir(d.rel),
-                        onContextMenu: (event) => openCtxMenu(event, d.node),
-                        onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setMediaSubDir(d.rel) } },
-                      },
-                      h('span', { className: 'vp-folder-card-ic', 'data-group': activeGroup }, h(BoardIcon, { name: 'folder', className: 'wb-ic' })),
-                      h(
-                        'div',
-                        { className: 'vp-folder-card-main' },
-                        h('div', { className: 'vp-folder-card-name' }, d.name),
-                        h('div', { className: 'vp-folder-card-meta' }, `${d.count} ${unitLabelOfGroup(activeGroup)}`),
-                      ),
-                      h('span', { className: 'vp-folder-card-go' }, '›'),
-                    )),
+                        {
+                          key: d.path,
+                          className: 'vp-folder-card',
+                          'data-group': activeGroup,
+                          role: 'button',
+                          tabIndex: 0,
+                          title: d.path,
+                          onClick: () => setMediaSubDir(d.rel),
+                          onContextMenu: (event) => openCtxMenu(event, d.node),
+                          onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setMediaSubDir(d.rel) } },
+                        },
+                        h('span', { className: 'vp-folder-card-ic', 'data-group': activeGroup }, h(BoardIcon, { name: 'folder', className: 'wb-ic' })),
+                        h(
+                          'div',
+                          { className: 'vp-folder-card-main' },
+                          h('div', { className: 'vp-folder-card-name' }, d.name),
+                          h('div', { className: 'vp-folder-card-meta' }, `${d.count} ${unitLabelOfGroup(activeGroup)}`),
+                        ),
+                        h('span', { className: 'vp-folder-card-go' }, '›'),
+                      )
+                }),
+              )
+            : null,
+          showDirs.length > 0 && showFiles.length > 0
+            ? h(
+                'div',
+                { className: 'vp-sec-head' },
+                h('span', { className: 'vp-sec-t' }, activeGroup),
+                h('span', { className: 'vp-sec-n' }, String(showFiles.length)),
+                h('span', { className: 'vp-sec-line' }),
               )
             : null,
           showDirs.length === 0 && showFiles.length === 0
@@ -7472,39 +7621,102 @@ function useScrollMemo(bucket, selector, ready) {
                   : h(
                       'div',
                       { className: 'vp-medialist' },
-                      showFiles.map((file) => h(
-                        'div',
-                        {
-                          key: file.path,
-                          className: 'vp-ml-row',
-                          role: 'button',
-                          tabIndex: 0,
-                          title: file.path,
-                          onClick: () => void openFile(file),
-                          onContextMenu: (event) => openCtxMenu(event, file),
-                          onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void openFile(file) } },
-                        },
-                        h('span', { className: 'vp-ml-ic', 'data-group': activeGroup }, h(BoardIcon, { name: isAudioBoard ? 'music' : 'video', className: 'wb-ic' })),
-                        h(
+                      showFiles.map((file) => {
+                        const isPreviewing = isAudioBoard && inlineAudioFile && inlineAudioFile.path === file.path
+                        return h(
                           'div',
-                          { className: 'vp-ml-main' },
-                          h('div', { className: 'vp-ml-name' }, file.name),
-                          h('div', { className: 'vp-ml-meta' }, [extLabelOf(file.name), mediaKeyword !== '' ? file.relDir : '', vaultSizeLabel(file.size)].filter(Boolean).join(' · ')),
-                        ),
-                        h(
-                          'button',
                           {
-                            type: 'button',
-                            className: 'vp-ml-open',
-                            onClick: (event) => {
-                              event.stopPropagation()
-                              void openMediaExternally(file)
-                            },
+                            key: file.path,
+                            className: isPreviewing ? 'vp-ml-row is-playing' : 'vp-ml-row',
+                            role: 'button',
+                            tabIndex: 0,
+                            title: file.path,
+                            onClick: () => void openFile(file),
+                            onContextMenu: (event) => openCtxMenu(event, file),
+                            onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void openFile(file) } },
                           },
-                          t('vaultMediaOpen'),
-                        ),
-                      )),
+                          h('span', { className: 'vp-ml-ic', 'data-group': activeGroup }, h(BoardIcon, { name: isAudioBoard ? 'music' : 'video', className: 'wb-ic' })),
+                          h(
+                            'div',
+                            { className: 'vp-ml-main' },
+                            h('div', { className: 'vp-ml-name' }, file.name),
+                            h('div', { className: 'vp-ml-meta' }, [extLabelOf(file.name), mediaKeyword !== '' ? file.relDir : '', vaultSizeLabel(file.size)].filter(Boolean).join(' · ')),
+                          ),
+                          h(
+                            'div',
+                            { className: 'vp-ml-acts' },
+                            isAudioBoard
+                              ? h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: isPreviewing ? 'vp-ml-play is-active' : 'vp-ml-play',
+                                    onClick: (event) => {
+                                      event.stopPropagation()
+                                      setAudioPlayErr('')
+                                      setInlineAudioFile((prev) => (prev && prev.path === file.path ? null : file))
+                                    },
+                                  },
+                                  isPreviewing ? '收起试听' : '▶ 试听',
+                                )
+                              : null,
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'vp-ml-open',
+                                onClick: (event) => {
+                                  event.stopPropagation()
+                                  void openMediaExternally(file)
+                                },
+                              },
+                              t('vaultMediaOpen'),
+                            ),
+                          ),
+                        )
+                      }),
                     ),
+          isAudioBoard && inlineAudioFile
+            ? h(
+                'div',
+                { className: 'vp-audio-dock' },
+                h(
+                  'div',
+                  { className: 'vp-audio-dock-head' },
+                  h('span', { className: 'vp-audio-dock-ic' }, h(BoardIcon, { name: 'music', className: 'wb-ic-xs' })),
+                  h('span', { className: 'vp-audio-dock-name', title: inlineAudioFile.path }, inlineAudioFile.name),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'vp-board-act',
+                      onClick: () => void openMediaExternally(inlineAudioFile),
+                    },
+                    '外部播放',
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'vp-folder-clear',
+                      title: '关闭播放器',
+                      onClick: () => { setInlineAudioFile(null); setAudioPlayErr('') },
+                    },
+                    h(BoardIcon, { name: 'x', className: 'wb-ic-xs' }),
+                  ),
+                ),
+                h('audio', {
+                  key: inlineAudioFile.path,
+                  className: 'vp-audio-player',
+                  controls: true,
+                  autoPlay: true,
+                  preload: 'metadata',
+                  src: buildImage(inlineAudioFile.path),
+                  onError: () => setAudioPlayErr('当前浏览器不支持直接解码该音频格式，可点击「外部播放」使用系统播放器。'),
+                }),
+                audioPlayErr ? h('div', { className: 'vp-audio-err' }, audioPlayErr) : null,
+              )
+            : null,
         )
       }
 
@@ -7563,7 +7775,7 @@ function useScrollMemo(bucket, selector, ready) {
          * 新用户不知道能做什么，老用户也看不到上次看到哪儿了。
          * 现在给四件事：主提示、快捷入口、最近打开、库根路径。
          */
-        if (!openedFile) {
+        if (!openedFile || !openedBelongsToGroup) {
           let totalFiles = 0
           let totalDirs = 0
           const countMat = (nodes) => {
@@ -7578,32 +7790,47 @@ function useScrollMemo(bucket, selector, ready) {
               }
             }
           }
-          countMat(tree)
-          const lastUpdated = recent.length > 0 && recent[0] && recent[0].at ? relTime(recent[0].at) : '暂无'
+          const scopeNodes = activeGroupNode && Array.isArray(activeGroupNode.children) ? activeGroupNode.children : []
+          countMat(scopeNodes)
+          const groupPrefix = activeGroupPath + '/'
+          const groupRecent = recent.filter((item) => item && typeof item.path === 'string' && item.path.startsWith(groupPrefix))
+          const lastUpdated = groupRecent.length > 0 && groupRecent[0] && groupRecent[0].at ? relTime(groupRecent[0].at) : '暂无'
+          const isCopyGroup = activeGroup === '文案'
+          const homeTitle = isCopyGroup ? '文案 · 创作工作台' : '笔记 · 资料工作台'
+          const homeSub = isCopyGroup
+            ? '从左侧选择一篇文案，或新建文件夹与文稿继续打磨'
+            : '从左侧选择一篇笔记，或新建文件夹与文档整理资料'
+          const overviewLabel = isCopyGroup ? '文案库概览' : '笔记库概览'
+          const fileStatLabel = isCopyGroup ? '总文案数' : '总笔记数'
+          const fileStatDesc = isCopyGroup ? '文案分组下的稿件与素材' : '笔记分组下的文档与资料'
+          const dirStatDesc = isCopyGroup ? '文案分组内的子文件夹' : '笔记分组内的子文件夹'
+          const emptyLastDesc = isCopyGroup ? '从左侧选择或新建文案' : '从左侧选择或新建笔记'
+          const recentLabel = isCopyGroup ? '最近打开文案' : '最近打开笔记'
+          const createTargetRoot = activeGroupPath || MATERIAL_ROOT
           return h(
             'div',
-            { className: 'vp-empty vp-launchpad' },
+            { className: 'vp-empty vp-launchpad', 'data-group': activeGroup },
             h(
               'div',
               { className: 'vp-empty-hd' },
               h(
                 'div',
                 { className: 'vp-empty-hd-l' },
-                h('h2', { className: 'vp-empty-title' }, '素材 · 整库资料台'),
-                h('div', { className: 'vp-empty-sub' }, t('vaultEmptySub')),
+                h('h2', { className: 'vp-empty-title' }, homeTitle),
+                h('div', { className: 'vp-empty-sub' }, homeSub),
               ),
               h(
                 'div',
                 { className: 'vp-empty-acts' },
                 h(
                   'button',
-                  { type: 'button', className: 'vp-lp-btn', onClick: () => askCreate('dir', MATERIAL_ROOT) },
+                  { type: 'button', className: 'vp-lp-btn', onClick: () => askCreate('dir', createTargetRoot) },
                   h(BoardIcon, { name: 'folder', className: 'wb-ic-sm' }),
                   h('span', null, t('vaultNewDir')),
                 ),
                 h(
                   'button',
-                  { type: 'button', className: 'vp-lp-btn is-primary', onClick: () => askCreate('file', MATERIAL_ROOT) },
+                  { type: 'button', className: 'vp-lp-btn is-primary', onClick: () => askCreate('file', createTargetRoot) },
                   h(BoardIcon, { name: 'plus', className: 'wb-ic-sm' }),
                   h('span', null, t('vaultNewFile')),
                 ),
@@ -7612,44 +7839,44 @@ function useScrollMemo(bucket, selector, ready) {
             h(
               'div',
               { className: 'vp-stats-sec' },
-              h('div', { className: 'vp-sec-label' }, '素材库概览'),
+              h('div', { className: 'vp-sec-label' }, overviewLabel),
               h(
                 'div',
                 { className: 'vp-stats-grid' },
                 h(
                   'div',
                   { className: 'vp-stat-card' },
-                  h('div', { className: 'vp-stat-k' }, '总素材数'),
+                  h('div', { className: 'vp-stat-k' }, fileStatLabel),
                   h('div', { className: 'vp-stat-v' }, String(totalFiles)),
-                  h('div', { className: 'vp-stat-d' }, '文档、图片与多媒体素材'),
+                  h('div', { className: 'vp-stat-d' }, fileStatDesc),
                 ),
                 h(
                   'div',
                   { className: 'vp-stat-card' },
                   h('div', { className: 'vp-stat-k' }, '分类目录'),
                   h('div', { className: 'vp-stat-v' }, String(totalDirs)),
-                  h('div', { className: 'vp-stat-d' }, '固定分类与自定义分组'),
+                  h('div', { className: 'vp-stat-d' }, dirStatDesc),
                 ),
                 h(
                   'div',
                   { className: 'vp-stat-card' },
                   h('div', { className: 'vp-stat-k' }, '最近更新'),
                   h('div', { className: 'vp-stat-v is-sm' }, lastUpdated),
-                  h('div', { className: 'vp-stat-d' }, recent.length > 0 && recent[0] ? recent[0].name : '从左侧选择或新建素材'),
+                  h('div', { className: 'vp-stat-d' }, groupRecent.length > 0 && groupRecent[0] ? groupRecent[0].name : emptyLastDesc),
                 ),
               ),
             ),
-            recent.length > 0
+            groupRecent.length > 0
               ? h(
                 'div',
                 { className: 'vp-recent' },
                 h(
                   'div',
                   { className: 'vp-recent-head' },
-                  h('span', null, t('vaultRecent')),
+                  h('span', null, recentLabel),
                   h('span', { className: 'vp-recent-line' }),
                 ),
-                recent.map((item) => h(
+                groupRecent.map((item) => h(
                   'button',
                   {
                     key: item.path,
@@ -7673,20 +7900,50 @@ function useScrollMemo(bucket, selector, ready) {
           const audio = isAudioPath(openedFile.path)
           return wrapMediaBackBar(h(
             'div',
-            { className: 'vp-media' },
-            h(
-              'div',
-              { className: 'vp-media-ic' },
-              h(BoardIcon, { name: audio ? 'music' : 'video', className: 'wb-ic-lg' }),
-            ),
-            h('div', { className: 'vp-media-name' }, openedFile.name),
-            h(
-              'div',
-              { className: 'vp-media-meta' },
-              audio ? t('vaultMediaAudio') : t('vaultMediaVideo'),
-              sizeText === '' ? '' : ' · ' + sizeText,
-            ),
-            h('div', { className: 'vp-media-hint' }, t('vaultMediaHint')),
+            { className: audio ? 'vp-media' : 'vp-media is-video' },
+            audio
+              ? h(
+                  'div',
+                  { className: 'vp-media-ic' },
+                  h(BoardIcon, { name: 'music', className: 'wb-ic-lg' }),
+                )
+              : null,
+            h('div', { className: audio ? 'vp-media-name' : 'vp-video-title', title: openedFile.name }, openedFile.name),
+            audio
+              ? h(
+                  'div',
+                  { className: 'vp-media-meta' },
+                  t('vaultMediaAudio'),
+                  sizeText === '' ? '' : ' · ' + sizeText,
+                )
+              : null,
+            audio
+              ? h(
+                  'div',
+                  { className: 'vp-audio-wrap' },
+                  h(VaultMediaEl, {
+                    key: openedFile.path,
+                    tag: 'audio',
+                    className: 'vp-audio-player',
+                    preload: 'metadata',
+                    src: buildImage(openedFile.path),
+                    onError: () => setAudioPlayErr('当前浏览器不支持直接解码该音频格式，请点击下方使用系统播放器打开。'),
+                  }),
+                  audioPlayErr ? h('div', { className: 'vp-audio-err' }, audioPlayErr) : null,
+                )
+              : h(
+                  'div',
+                  { className: 'vp-video-wrap' },
+                  h(VaultMediaEl, {
+                    key: openedFile.path,
+                    tag: 'video',
+                    className: 'vp-video-player',
+                    preload: 'metadata',
+                    src: buildImage(openedFile.path),
+                    onError: () => setAudioPlayErr('当前浏览器不支持直接解码该视频格式，请点击下方使用系统播放器打开。'),
+                  }),
+                  audioPlayErr ? h('div', { className: 'vp-audio-err' }, audioPlayErr) : null,
+                ),
             h(
               'button',
               {
@@ -8998,7 +9255,6 @@ function useScrollMemo(bucket, selector, ready) {
        */
       const SCRATCH_AREAS = [
         { id: '素材', labelKey: 'scratchAreaVault', sourceKey: 'scratchSourceVault' },
-        { id: '文案', labelKey: 'scratchAreaCopy', sourceKey: 'scratchSourceCopy' },
         { id: '写作', labelKey: 'scratchAreaWrite', sourceKey: 'scratchSourceWrite' },
       ]
 
@@ -23563,121 +23819,169 @@ mark.df-hit[data-active="true"] {
   box-shadow: 0 1px 2px rgba(0, 0, 0, .06), inset 0 -2px 0 0 var(--vp-tab-accent, var(--dsw-alias-brand-primary));
 }
 .vp-subtab[data-group="笔记"] { --vp-tab-accent: var(--dsw-alias-state-warn-primary, var(--dsw-alias-brand-primary)); }
+.vp-subtab[data-group="文案"] { --vp-tab-accent: var(--dsw-alias-brand-primary); }
 .vp-subtab[data-group="电子书"] { --vp-tab-accent: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); }
 .vp-subtab[data-group="图片"] { --vp-tab-accent: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)); }
 .vp-subtab[data-group="视频"] { --vp-tab-accent: var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)); }
 .vp-subtab[data-group="音频"] { --vp-tab-accent: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
 .vp-subtab-ic { display: inline-flex; align-items: center; color: var(--vp-tab-accent, var(--dsw-alias-label-secondary)); }
-.vp-subtab-n { font-size: 10.5px; font-variant-numeric: tabular-nums; padding: 1px 5px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
-.vp-subtab[data-active="true"] .vp-subtab-n { color: var(--dsw-alias-label-primary); }
+.vp-subtab-n { font-size: 10.5px; font-variant-numeric: tabular-nums; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.vp-subtab[data-active="true"] .vp-subtab-n { background: color-mix(in srgb, var(--vp-tab-accent, var(--dsw-alias-brand-primary)) 14%, transparent); color: var(--vp-tab-accent, var(--dsw-alias-brand-primary)); font-weight: 600; }
 .vp-subbar-acts { display: flex; align-items: center; gap: 6px; flex: none; margin-left: auto; }
 .vp-subact {
   display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px;
-  border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); border-radius: 7px;
   background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary);
-  font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer;
+  font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; transition: background .12s ease, color .12s ease, border-color .12s ease;
 }
 .vp-subact:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
 .vp-subact.is-primary { border-color: transparent; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent); color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.vp-subact.is-primary:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, transparent); }
 
 /* ── 媒体板块专属视图（电子书书架 / 图片画廊 / 音视频列表）────────────── */
-.vp-board-view { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 22px 24px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; }
-.vp-board-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-.vp-board-title { display: flex; align-items: center; gap: 8px; }
-.vp-board-ic { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-brand-primary); }
-.vp-board-ic[data-group="电子书"] { color: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); }
-.vp-board-ic[data-group="图片"] { color: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)); }
-.vp-board-ic[data-group="视频"] { color: var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)); }
-.vp-board-ic[data-group="音频"] { color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
-.vp-board-name { font-size: 16px; font-weight: 700; color: var(--dsw-alias-label-primary); }
-.vp-board-count { font-size: 12px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+.vp-board-view { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px 28px; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; }
+.vp-board-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 2px; }
+.vp-board-title { display: flex; align-items: center; gap: 9px; }
+.vp-board-ic { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); color: var(--dsw-alias-brand-primary); }
+.vp-board-ic[data-group="电子书"] { background: color-mix(in srgb, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)) 13%, transparent); color: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); }
+.vp-board-ic[data-group="图片"] { background: color-mix(in srgb, var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)) 13%, transparent); color: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)); }
+.vp-board-ic[data-group="视频"] { background: color-mix(in srgb, var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)) 13%, transparent); color: var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)); }
+.vp-board-ic[data-group="音频"] { background: color-mix(in srgb, var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)) 13%, transparent); color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
+.vp-board-name { font-size: 16px; font-weight: 700; letter-spacing: -.01em; color: var(--dsw-alias-label-primary); }
+.vp-board-count { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
 .vp-board-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.vp-board-search { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); min-width: 170px; }
+.vp-board-search { display: flex; align-items: center; gap: 6px; height: 31px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); min-width: 176px; transition: border-color .14s ease, box-shadow .14s ease; }
+.vp-board-search:focus-within { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); }
 .vp-board-input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; }
-.vp-board-act { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
-.vp-board-act:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
+.vp-board-act { display: inline-flex; align-items: center; gap: 5px; height: 31px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; transition: border-color .14s ease, background .14s ease, color .14s ease; }
+.vp-board-act:hover { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
 /* 方案 B：顶栏分组下拉树 */
 .vp-folder-picker { position: relative; display: inline-flex; align-items: center; gap: 4px; }
-.vp-folder-btn[data-active="true"] { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 40%, transparent); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.vp-folder-btn[data-active="true"] { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, transparent); color: var(--dsw-alias-brand-primary); font-weight: 600; }
 .vp-folder-btn-t { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vp-folder-caret { font-size: 10px; opacity: .75; margin-left: 1px; }
-.vp-folder-clear { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); cursor: pointer; }
+.vp-folder-clear { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); cursor: pointer; transition: background .12s ease, color .12s ease; }
 .vp-folder-clear:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }
-.vp-folder-pop { position: absolute; top: calc(100% + 6px); right: 0; min-width: 220px; max-width: 300px; max-height: 320px; overflow-y: auto; padding: 5px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 10px 28px rgba(0, 0, 0, .18); z-index: 60; display: flex; flex-direction: column; gap: 2px; }
-.vp-folder-opt { display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.vp-folder-pop { position: absolute; top: calc(100% + 7px); right: 0; min-width: 244px; max-width: 320px; max-height: 360px; overflow-y: auto; padding: 6px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 14px 36px rgba(0, 0, 0, .22), 0 2px 8px rgba(0, 0, 0, .08); z-index: 60; display: flex; flex-direction: column; gap: 2px; }
+.vp-folder-pop-head { display: flex; align-items: center; gap: 4px; padding-bottom: 5px; margin-bottom: 3px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
+.vp-folder-toggleall { flex: none; height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; transition: background .12s ease, color .12s ease; }
+.vp-folder-toggleall:hover { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
+.vp-folder-row { display: flex; align-items: center; gap: 2px; border-radius: 7px; }
+.vp-folder-exp { flex: none; width: 22px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font-size: 11px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; transition: background .12s ease, color .12s ease; }
+.vp-folder-exp:hover { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
+.vp-folder-exp-pad { flex: none; width: 22px; height: 26px; }
+.vp-folder-opt { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; transition: background .12s ease, color .12s ease; }
 .vp-folder-opt:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
 .vp-folder-opt[data-active="true"] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent); color: var(--dsw-alias-brand-primary); font-weight: 600; }
 .vp-folder-opt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vp-folder-opt-n { flex: none; font-size: 11px; opacity: .75; font-variant-numeric: tabular-nums; }
-/* 方案 A：面包屑 + 合集文件夹卡片 */
-.vp-board-crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 10px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font-size: 12px; }
-.vp-crumb-up { height: 22px; padding: 0 8px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); border-radius: 5px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; margin-right: 4px; }
-.vp-crumb-up:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
-.vp-crumb-seg { border: 0; background: transparent; padding: 2px 4px; border-radius: 4px; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; }
-.vp-crumb-seg:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); }
-.vp-crumb-sep { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); opacity: .65; }
-.vp-crumb-cur { font-weight: 600; color: var(--dsw-alias-label-primary); padding: 2px 4px; }
-.vp-album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
-.vp-album-card { display: flex; flex-direction: column; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); overflow: hidden; cursor: pointer; transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease; }
-.vp-album-card:hover { transform: translateY(-2px); border-color: var(--dsw-alias-brand-primary); box-shadow: 0 6px 18px rgba(0, 0, 0, .08); }
-.vp-album-cover { aspect-ratio: 4 / 3; background: var(--dsw-alias-bg-layer-2); overflow: hidden; display: flex; align-items: center; justify-content: center; }
-.vp-album-cover.is-grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; background: var(--dsw-alias-bg-layer-2); }
-.vp-album-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.vp-album-empty { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); opacity: .7; }
-.vp-album-info { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
-.vp-album-name { font-size: 12.5px; font-weight: 650; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vp-album-meta { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
-.vp-folder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
-.vp-folder-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); cursor: pointer; transition: border-color .12s ease, background .12s ease, transform .12s ease; }
-.vp-folder-card:hover { transform: translateY(-1px); border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
-.vp-folder-card-ic { flex: none; width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-brand-primary); }
-.vp-folder-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.vp-folder-card-name { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vp-folder-card-meta { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
-.vp-folder-card-go { flex: none; font-size: 14px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.vp-folder-opt-n { flex: none; font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent); opacity: .85; font-variant-numeric: tabular-nums; }
+/* 分组与文件分区小标题 */
+.vp-sec-head { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.vp-sec-t { font-size: 11.5px; font-weight: 650; letter-spacing: .02em; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.vp-sec-n { font-size: 10.5px; padding: 0 6px; height: 17px; line-height: 17px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font-variant-numeric: tabular-nums; }
+.vp-sec-line { flex: 1; height: 1px; background: color-mix(in srgb, var(--dsw-alias-border-l1) 75%, transparent); }
+/* 音频内嵌试听与底部播放条 */
+.vp-ml-row.is-playing { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-1)); }
+.vp-ml-acts { flex: none; display: flex; align-items: center; gap: 6px; }
+.vp-ml-play { flex: none; height: 28px; padding: 0 11px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 35%, transparent); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); color: var(--dsw-alias-brand-primary); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: background .12s ease, color .12s ease; }
+.vp-ml-play:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent); }
+.vp-ml-play.is-active { background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted, #fff); border-color: transparent; }
+.vp-audio-dock { position: sticky; bottom: 0; margin-top: auto; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 92%, transparent); backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); display: flex; flex-direction: column; gap: 8px; z-index: 10; }
+.vp-audio-dock-head { display: flex; align-items: center; gap: 8px; }
+.vp-audio-dock-ic { flex: none; width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)) 15%, transparent); color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
+.vp-audio-dock-name { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-audio-wrap { width: min(440px, 100%); margin: 8px 0 4px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.vp-audio-player { width: 100%; height: 38px; outline: none; }
+.vp-video-wrap { width: min(760px, 100%); margin: 4px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.vp-media.is-video { gap: 10px; padding: 14px 20px; }
+.vp-video-title { max-width: min(760px, 100%); font-size: 14.5px; font-weight: 650; line-height: 1.4; color: var(--dsw-alias-label-primary); text-align: center; word-break: break-all; }
+.vp-video-player { width: 100%; max-height: 62vh; border-radius: 8px; background: var(--dsw-alias-bg-layer-2); outline: none; }
+.vp-audio-err { font-size: 11.5px; color: var(--dsw-alias-state-error-primary, #e5484d); text-align: center; }
+/* 方案 A：极简通透面包屑 + 叠层相册卡 / 精致合集文件夹卡 */
+.vp-board-crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 4px 2px; border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 70%, transparent); font-size: 12px; }
+.vp-crumb-up { height: 24px; padding: 0 9px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); border-radius: 999px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; margin-right: 6px; transition: border-color .14s ease, color .14s ease, background .14s ease; }
+.vp-crumb-up:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent); }
+.vp-crumb-seg { border: 0; background: transparent; padding: 3px 6px; border-radius: 6px; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; transition: background .12s ease, color .12s ease; }
+.vp-crumb-seg:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }
+.vp-crumb-sep { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); opacity: .55; }
+.vp-crumb-cur { font-weight: 650; color: var(--dsw-alias-label-primary); padding: 3px 6px; }
+/* 图片相册合集卡（带顶部文件夹耳标 + 自适应 1/2/3/4 拼贴 + 悬浮数量徽标） */
+.vp-album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 14px; }
+.vp-album-card { position: relative; display: flex; flex-direction: column; cursor: pointer; padding-top: 7px; transition: transform .16s ease; }
+.vp-album-card:hover { transform: translateY(-3px); }
+.vp-album-tab { position: absolute; top: 0; left: 10px; width: 42%; height: 12px; border-top-left-radius: 6px; border-top-right-radius: 6px; border: 1px solid var(--dsw-alias-border-l1); border-bottom: 0; background: color-mix(in srgb, var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)) 12%, var(--dsw-alias-bg-layer-2)); transition: border-color .16s ease, background .16s ease; }
+.vp-album-card:hover .vp-album-tab { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, var(--dsw-alias-bg-layer-2)); }
+.vp-album-body { position: relative; display: flex; flex-direction: column; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, .05); transition: border-color .16s ease, box-shadow .16s ease; }
+.vp-album-card:hover .vp-album-body { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent); box-shadow: 0 10px 24px rgba(0, 0, 0, .12); }
+.vp-album-cover { position: relative; aspect-ratio: 4 / 3; background: linear-gradient(145deg, var(--dsw-alias-bg-layer-2), color-mix(in srgb, var(--dsw-alias-bg-layer-2) 60%, var(--dsw-alias-bg-layer-1))); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.vp-album-cover.is-n2 { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.vp-album-cover.is-n3 { display: grid; grid-template-columns: 1.35fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; }
+.vp-album-cover.is-n3 img:first-child { grid-row: 1 / 3; }
+.vp-album-cover.is-n4 { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; }
+.vp-album-cover img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .24s ease; }
+.vp-album-card:hover .vp-album-cover img { transform: scale(1.04); }
+.vp-album-empty { width: 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.vp-album-badge { position: absolute; right: 7px; bottom: 7px; padding: 2px 8px; border-radius: 999px; background: rgba(18, 20, 24, .66); backdrop-filter: blur(6px); color: var(--dsw-alias-label-primary-inverted, #fff); font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .01em; pointer-events: none; }
+.vp-album-info { padding: 9px 11px; display: flex; align-items: center; gap: 6px; }
+.vp-album-ic { flex: none; display: inline-flex; color: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)); opacity: .88; }
+.vp-album-name { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 650; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 电子书 / 视频 / 音频 合集文件夹卡 */
+.vp-folder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.vp-folder-card { --vp-fc-accent: var(--dsw-alias-brand-primary); position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: linear-gradient(180deg, var(--dsw-alias-bg-layer-1), color-mix(in srgb, var(--vp-fc-accent) 3.5%, var(--dsw-alias-bg-layer-1))); box-shadow: 0 1px 4px rgba(0, 0, 0, .04); cursor: pointer; transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease; }
+.vp-folder-card[data-group="电子书"] { --vp-fc-accent: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); }
+.vp-folder-card[data-group="视频"] { --vp-fc-accent: var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)); }
+.vp-folder-card[data-group="音频"] { --vp-fc-accent: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
+.vp-folder-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--vp-fc-accent) 55%, transparent); box-shadow: 0 8px 20px rgba(0, 0, 0, .09); }
+.vp-folder-card-ic { flex: none; width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--vp-fc-accent) 13%, transparent); color: var(--vp-fc-accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vp-fc-accent) 18%, transparent); }
+.vp-folder-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.vp-folder-card-name { font-size: 13px; font-weight: 650; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-folder-card-meta { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font-variant-numeric: tabular-nums; }
+.vp-folder-card-go { flex: none; font-size: 15px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); opacity: .65; transition: transform .16s ease, color .16s ease, opacity .16s ease; }
+.vp-folder-card:hover .vp-folder-card-go { transform: translateX(3px); color: var(--vp-fc-accent); opacity: 1; }
 /* 媒体板块删除 / 重命名弹窗 */
-.vp-media-modal-mask { position: fixed; inset: 0; background: rgba(0, 0, 0, .42); display: flex; align-items: center; justify-content: center; z-index: 120; }
-.vp-media-modal { width: min(380px, calc(100vw - 32px)); padding: 16px 18px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 16px 40px rgba(0, 0, 0, .28); display: flex; flex-direction: column; gap: 12px; }
+.vp-media-modal-mask { position: fixed; inset: 0; background: rgba(0, 0, 0, .44); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; z-index: 120; }
+.vp-media-modal { width: min(380px, calc(100vw - 32px)); padding: 18px 20px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 20px 48px rgba(0, 0, 0, .3); display: flex; flex-direction: column; gap: 12px; }
 .vp-media-modal-t { font-size: 14.5px; font-weight: 700; color: var(--dsw-alias-label-primary); }
 .vp-media-modal-desc { font-size: 12.5px; line-height: 1.55; color: var(--dsw-alias-label-secondary); word-break: break-all; }
 .vp-media-modal-field { display: flex; align-items: center; gap: 6px; }
-.vp-media-modal-input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; outline: none; }
-.vp-media-modal-input:focus { border-color: var(--dsw-alias-brand-primary); }
+.vp-media-modal-input { flex: 1; min-width: 0; height: 34px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; outline: none; }
+.vp-media-modal-input:focus { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); }
 .vp-media-modal-ext { flex: none; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .vp-media-modal-err { font-size: 12px; color: var(--dsw-alias-state-error-primary, #e5484d); }
 .vp-media-modal-acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 2px; }
-.vp-media-modal-danger { height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: var(--dsw-alias-state-error-primary, #e5484d); color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.vp-media-modal-danger { height: 31px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--dsw-alias-state-error-primary, #e5484d); color: var(--dsw-alias-label-primary-inverted, #fff); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .vp-media-modal-danger:hover { opacity: .9; }
-.vp-media-modal-ok { height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: var(--dsw-alias-brand-primary); color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.vp-media-modal-ok { height: 31px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted, #fff); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .vp-media-modal-ok:hover { opacity: .9; }
 .vp-board-empty { flex: 1; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; color: var(--dsw-alias-label-secondary); }
-.vp-board-empty-ic { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); }
+.vp-board-empty-ic { width: 52px; height: 52px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); }
 .vp-board-empty-t { font-size: 14px; font-weight: 600; color: var(--dsw-alias-label-primary); }
 .vp-board-empty-sub { font-size: 12px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); margin-bottom: 6px; }
 /* 图片画廊网格 */
-.vp-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
-.vp-gal-card { display: flex; flex-direction: column; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); overflow: hidden; cursor: pointer; transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease; }
-.vp-gal-card:hover { transform: translateY(-2px); border-color: var(--dsw-alias-brand-primary); box-shadow: 0 6px 18px rgba(0, 0, 0, .08); }
+.vp-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); gap: 13px; }
+.vp-gal-card { display: flex; flex-direction: column; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); overflow: hidden; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .04); transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
+.vp-gal-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent); box-shadow: 0 10px 24px rgba(0, 0, 0, .11); }
 .vp-gal-thumb { aspect-ratio: 4 / 3; background: var(--dsw-alias-bg-layer-2); overflow: hidden; display: flex; align-items: center; justify-content: center; }
-.vp-gal-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vp-gal-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .24s ease; }
+.vp-gal-card:hover .vp-gal-thumb img { transform: scale(1.04); }
 .vp-gal-info { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
-.vp-gal-name { font-size: 12.5px; font-weight: 600; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vp-gal-meta { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-gal-name { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-gal-meta { font-size: 10.5px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 电子书书架网格 */
-.vp-bookshelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; }
-.vp-book-card { display: flex; flex-direction: column; justify-content: space-between; min-height: 128px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1); border-left: 4px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); background: var(--dsw-alias-bg-layer-1); cursor: pointer; transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease; }
-.vp-book-card:hover { transform: translateY(-2px); border-color: var(--dsw-alias-brand-primary); box-shadow: 0 6px 18px rgba(0, 0, 0, .08); }
+.vp-bookshelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(182px, 1fr)); gap: 13px; }
+.vp-book-card { display: flex; flex-direction: column; justify-content: space-between; min-height: 132px; padding: 13px 15px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); border-left: 4px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); background: linear-gradient(160deg, var(--dsw-alias-bg-layer-1), color-mix(in srgb, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)) 3.5%, var(--dsw-alias-bg-layer-1))); box-shadow: 0 1px 4px rgba(0, 0, 0, .04); cursor: pointer; transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
+.vp-book-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent); box-shadow: 0 10px 24px rgba(0, 0, 0, .1); }
 .vp-book-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.vp-book-ext { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 6px; border-radius: 5px; background: color-mix(in srgb, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)) 14%, transparent); color: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); }
+.vp-book-ext { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 7px; border-radius: 6px; background: color-mix(in srgb, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)) 14%, transparent); color: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); }
 .vp-book-dir { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vp-book-title { margin: 10px 0 12px; font-size: 13.5px; font-weight: 650; line-height: 1.45; color: var(--dsw-alias-label-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .vp-book-foot { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 .vp-book-go { color: var(--dsw-alias-brand-primary); font-weight: 600; }
 /* 视频 / 音频列表 */
-.vp-medialist { display: flex; flex-direction: column; gap: 8px; }
-.vp-ml-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); cursor: pointer; transition: border-color .12s ease, background .12s ease; }
-.vp-ml-row:hover { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
-.vp-ml-ic { flex: none; width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-brand-primary); }
+.vp-medialist { display: flex; flex-direction: column; gap: 9px; }
+.vp-ml-row { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); cursor: pointer; transition: border-color .14s ease, background .14s ease, transform .14s ease, box-shadow .14s ease; }
+.vp-ml-row:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent); background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); box-shadow: 0 4px 14px rgba(0, 0, 0, .06); }
+.vp-ml-ic { flex: none; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, transparent); color: var(--dsw-alias-brand-primary); }
 .vp-ml-ic[data-group="视频"] { color: var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)); }
 .vp-ml-ic[data-group="音频"] { color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
 .vp-ml-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

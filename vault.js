@@ -79,6 +79,18 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.avif': 'image/avif',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.flac': 'audio/flac',
+  '.aac': 'audio/aac',
+  '.m4a': 'audio/mp4',
+  '.ogg': 'audio/ogg',
+  '.opus': 'audio/opus',
+  '.wma': 'audio/x-ms-wma',
+  '.aiff': 'audio/aiff',
+  '.ape': 'audio/x-ape',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
 }
 
 function isObject(value) {
@@ -430,6 +442,14 @@ export async function readBinary(root, rel) {
   return readFile(absolute)
 }
 
+/** 安全解析本地媒体文件（供流式/Range 播放使用，不限制 20MB）。 */
+export async function resolveMediaFile(root, rel) {
+  const absolute = safeResolve(root, rel)
+  const info = await stat(absolute)
+  if (!info.isFile()) throw new Error('不是文件')
+  return { absolute, size: info.size }
+}
+
 /** 写文本文件；expectedMtime 不匹配（外部改过）时拒绝覆盖。 */
 export async function writeText(root, rel, content, expectedMtime) {
   const absolute = safeResolve(root, rel)
@@ -591,8 +611,8 @@ export async function deleteToTrash(root, rel) {
   await rename(absolute, target)
   /* 记下原来的相对路径，恢复时才能回到原位而不是一律跑回库根 */
   await rememberTrashOrigin(root, basename(target), rel.replaceAll('\\', '/').replace(/^\/+|\/+$/g, ''))
-  // 顺手清掉因此空掉的父文件夹（保护三大固定库、素材五固定分类、插件自动维护的插入图片目录与写作项目固定骨架目录）
-  const PROTECTED_DIRS = new Set(['素材', '文案', '写作', '素材/笔记', '素材/电子书', '素材/图片', '素材/图片/插入图片', '素材/视频', '素材/音频'])
+  // 顺手清掉因此空掉的父文件夹（保护两大固定库、素材六固定分类、插件自动维护的插入图片目录与写作项目固定骨架目录）
+  const PROTECTED_DIRS = new Set(['素材', '写作', '素材/笔记', '素材/文案', '素材/电子书', '素材/图片', '素材/图片/插入图片', '素材/视频', '素材/音频'])
   let parent = dirname(absolute)
   const rootAbsolute = resolve(root)
   while (parent.startsWith(rootAbsolute + sep) && parent !== rootAbsolute) {

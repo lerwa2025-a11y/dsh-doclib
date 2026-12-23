@@ -29,7 +29,7 @@ import {
   writeText,
 } from './vault.js'
 
-const VALID_WRITE_AREAS = new Set(['素材', '文案', '写作'])
+const VALID_WRITE_AREAS = new Set(['素材', '写作'])
 const TEXT_MAX_BYTES = 5 * 1024 * 1024
 
 function normalizeSlash(p) {
@@ -46,7 +46,7 @@ function resolveWriteAreas(options = {}) {
     : (typeof options.writeArea === 'string' && options.writeArea.trim() !== '' ? [options.writeArea] : [])
   const clean = [...new Set(list.map((x) => (typeof x === 'string' ? x.trim() : '')).filter(Boolean))]
   if (clean.length === 0 || clean.some((x) => !VALID_WRITE_AREAS.has(x))) {
-    throw new Error(`dsh-doclib/tools 需要合法的 writeAreas（「素材」/「文案」/「写作」），当前收到：${JSON.stringify(list)}`)
+    throw new Error(`dsh-doclib/tools 需要合法的 writeAreas（「素材」/「写作」），当前收到：${JSON.stringify(list)}`)
   }
   return clean
 }
@@ -99,7 +99,7 @@ export function assertReadablePath(root, rawPath, options = {}) {
   if (rel === SCRATCH_DIR && options.allowScratchRoot) return SCRATCH_DIR
   if (insideScratch(rel)) return rel
   if (!insideLibraries(rel)) {
-    throw new Error(`拒绝访问：只允许读取工作区「素材 / 文案 / 写作」或暂存目录「.scratch」内的文件（收到：${rel}）`)
+    throw new Error(`拒绝访问：只允许读取工作区「素材 / 写作」或暂存目录「.scratch」内的文件（收到：${rel}）`)
   }
   return rel
 }
@@ -172,9 +172,9 @@ export function createDoclibToolSpecs(options = {}) {
   return [
     {
       name: 'doclib_list',
-      description: '列出工作台工作区（素材 / 文案 / 写作）及助手暂存目录（.scratch/素材|文案|写作）内的文件夹与文件。不传 path 时返回三个板块根目录。',
+      description: '列出工作台工作区（素材 / 写作）及助手暂存目录（.scratch/素材|写作）内的文件夹与文件。不传 path 时返回两个板块根目录。',
       parameters: {
-        path: { type: 'string', description: '可选，库内相对路径，如 "素材"、"素材/笔记"、"文案"、"写作/小说名"。留空表示列出三大板块。' },
+        path: { type: 'string', description: '可选，库内相对路径，如 "素材"、"素材/笔记"、"素材/文案"、"写作/小说名"。留空表示列出两大板块。' },
         maxDepth: { type: 'number', description: '可选，展开层级深度（默认 3，最大 6）。' },
       },
       output: {
@@ -203,10 +203,10 @@ export function createDoclibToolSpecs(options = {}) {
     },
     {
       name: 'doclib_search',
-      description: '在工作台工作区（素材 / 文案 / 写作）按关键词搜索文件名与正文内容。',
+      description: '在工作台工作区（素材 / 写作）按关键词搜索文件名与正文内容。',
       parameters: {
         query: { type: 'string', required: true, description: '要搜索的关键词' },
-        area: { type: 'string', description: '可选，限定搜索板块："素材"、"文案" 或 "写作"' },
+        area: { type: 'string', description: '可选，限定搜索板块："素材" 或 "写作"' },
       },
       output: {
         schema: { type: 'string' },
@@ -217,8 +217,8 @@ export function createDoclibToolSpecs(options = {}) {
         const q = typeof args.query === 'string' ? args.query.trim() : ''
         if (!q) throw new Error('搜索关键词不能为空')
         const area = typeof args.area === 'string' ? args.area.trim() : ''
-        if (area && !['素材', '文案', '写作'].includes(area)) {
-          throw new Error('area 只能是 "素材"、"文案" 或 "写作"')
+        if (area && !['素材', '写作'].includes(area)) {
+          throw new Error('area 只能是 "素材" 或 "写作"')
         }
         const hits = await searchTree(root, q)
         const rows = Array.isArray(hits && hits.items)
@@ -234,7 +234,7 @@ export function createDoclibToolSpecs(options = {}) {
     },
     {
       name: 'doclib_read',
-      description: '读取工作台工作区（素材 / 文案 / 写作）内的文本、Markdown 或电子书文件内容。',
+      description: '读取工作台工作区（素材 / 写作）内的文本、Markdown 或电子书文件内容。',
       parameters: {
         path: { type: 'string', required: true, description: '库内相对路径，如 "素材/笔记/大纲.md" 或 "写作/某项目/正文/第1章.md"' },
         startLine: { type: 'number', description: '可选，从第几行开始读取（1 开始）' },

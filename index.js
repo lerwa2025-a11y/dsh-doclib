@@ -7,6 +7,7 @@
  * ⚠️ 便签数据路由（/dsh-notes/data）与 store.js 已于 2026-11-04 整体移除。
  */
 import { spawn } from 'node:child_process'
+import { createReadStream } from 'node:fs'
 import { copyFile, mkdir, readFile, stat } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { mergeSettings, readSettings } from './reader-settings.js'
@@ -62,6 +63,7 @@ import {
   openWithSystem,
   isPlayableName,
   readBinary,
+  resolveMediaFile,
   readSnapshot,
   readText,
   renameEntry,
@@ -336,6 +338,10 @@ export function apply(ctx) {
                 if (req.method === 'POST') {
                   const body = JSON.parse(await readBody(req, BODY_LIMIT))
                   const nextRoot = await setRoot(body.root)
+                  if (typeof nextRoot === 'string' && nextRoot !== '') {
+                    try { await ensureLibraries(nextRoot) } catch {}
+                    try { await ensureMaterialGroups(nextRoot) } catch {}
+                  }
                   /*
                    * 换库根后清掉不指向新根的旧绑定（2026-11-29 大王批准）。
                    * 绑定表按绝对路径当 key，不清就只增不减；换回旧目录时沉睡的绑定
@@ -1233,15 +1239,58 @@ export function apply(ctx) {
                 return
               }
 
-              // 读图片等二进制
-              if (route === '/raw' && req.method === 'GET') {
-                const data = await readBinary(root, assertInLibraryOrScratch(query.get('path') || '', '读取路径'))
-                res.writeHead(200, {
-                  'content-type': mimeOf(query.get('path') || ''),
-                  'content-length': data.length,
-                  'cache-control': 'no-store',
+              // 读图片/音频/视频等二进制（支持 HEAD 与 HTTP Range 分段流式播放）
+              if (route === '/raw' && (req.method === 'GET' || req.method === 'HEAD')) {
+                const rawRel = assertInLibraryOrScratch(query.get('path') || '', '读取路径')
+                const { absolute, size } = await resolveMediaFile(root, rawRel)
+                const contentType = mimeOf(rawRel)
+                const isHead = req.method === 'HEAD'
+                const streamRange = (start, end) => new Promise((resolveStream, rejectStream) => {
+                  const rs = createReadStream(absolute, start !== undefined ? { start, end } : undefined)
+                  const onClose = () => { rs.destroy(); resolveStream() }
+                  res.once('close', onClose)
+                  rs.once('error', (err) => { res.off('close', onClose); rejectStream(err) })
+                  res.once('finish', () => { res.off('close', onClose); resolveStream() })
+                  rs.pipe(res)
                 })
-                res.end(data)
+                const rangeHeader = typeof req.headers.range === 'string' ? req.headers.range : ''
+                if (rangeHeader.startsWith('bytes=')) {
+                  const parts = rangeHeader.slice(6).split(',')[0].trim().split('-')
+                  let start = 0
+                  let end = size - 1
+                  if (parts[0] === '') {
+                    const suffix = Number.parseInt(parts[1], 10)
+                    if (!Number.isNaN(suffix) && suffix > 0) start = Math.max(0, size - suffix)
+                  } else {
+                    start = Number.parseInt(parts[0], 10)
+                    end = parts[1] === '' || parts[1] === undefined ? size - 1 : Number.parseInt(parts[1], 10)
+                  }
+                  if (Number.isNaN(start) || start < 0) start = 0
+                  if (Number.isNaN(end) || end >= size) end = size - 1
+                  if (size === 0 || start > end || start >= size) {
+                    res.writeHead(416, { 'content-range': `bytes */${size}` })
+                    res.end()
+                    return
+                  }
+                  res.writeHead(206, {
+                    'content-type': contentType,
+                    'content-range': `bytes ${start}-${end}/${size}`,
+                    'accept-ranges': 'bytes',
+                    'content-length': end - start + 1,
+                    'cache-control': 'private, no-transform, max-age=0',
+                  })
+                  if (isHead) { res.end(); return }
+                  await streamRange(start, end)
+                  return
+                }
+                res.writeHead(200, {
+                  'content-type': contentType,
+                  'accept-ranges': 'bytes',
+                  'content-length': size,
+                  'cache-control': 'private, no-transform, max-age=0',
+                })
+                if (isHead) { res.end(); return }
+                await streamRange()
                 return
               }
 
