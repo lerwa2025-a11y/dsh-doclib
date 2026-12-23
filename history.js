@@ -54,6 +54,41 @@ export function stripContextBlock(text) {
   return text.replace(CTX_BLOCK_RE, '').trim()
 }
 
+/** 从上下文块里抽附带图片路径（优先用于前端回显缩略图，避免重复传大 base64）。 */
+function extractAttachedImagePaths(rawText) {
+  if (typeof rawText !== 'string' || rawText === '') return []
+  const out = []
+  const re = /\[附带图片\]\s+([^\r\n(]+)/g
+  let m
+  while ((m = re.exec(rawText)) !== null) {
+    const p = String(m[1] || '').trim()
+    if (p !== '') out.push(p)
+  }
+  return out
+}
+
+/** 从 content[] 里抽图片列表（结合上下文路径与 inline image 块）。 */
+function imagesOfUserEvent(event) {
+  const data = event && event.data
+  if (!data) return []
+  const content = Array.isArray(data.content)
+    ? data.content
+    : (data.message && Array.isArray(data.message.content) ? data.message.content : [])
+  const rawText = textOfContent(content)
+  const paths = extractAttachedImagePaths(rawText)
+  if (paths.length > 0) {
+    return paths.map((p) => ({ path: p }))
+  }
+  const imgs = []
+  for (const block of content) {
+    if (block && block.type === 'image' && typeof block.data === 'string' && block.data !== '') {
+      const mime = typeof block.mimeType === 'string' && block.mimeType !== '' ? block.mimeType : 'image/jpeg'
+      imgs.push({ dataUrl: `data:${mime};base64,${block.data}` })
+    }
+  }
+  return imgs
+}
+
 /**
  * 是不是「人真正发的」user/message。
  * 只有 source.kind === 'user' 是；runtime-context / dsh-mnemon 等都是系统注入。
@@ -263,7 +298,15 @@ export async function readHistory(ctx, options) {
     if (event.type === 'user/message') {
       if (!isRealUserMessage(event)) continue
       const text = userTextOf(event)
-      if (text !== '') rows.push({ role: 'user', text, seq: event.seq })
+      const images = imagesOfUserEvent(event)
+      if (text !== '' || images.length > 0) {
+        rows.push({
+          role: 'user',
+          text,
+          ...(images.length > 0 ? { images } : {}),
+          seq: event.seq,
+        })
+      }
       continue
     }
     if (event.type === 'assistant/message') {

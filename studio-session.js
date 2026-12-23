@@ -60,26 +60,31 @@ const liveAgents = new Map()
  *
  * @returns { agent, reused }
  */
-async function activateSession(ctx, sessionId) {
+async function activateSession(ctx, sessionId, options) {
   const ctrl = ctrlOf(ctx)
   if (!ctrl || typeof ctrl.resolveAgent !== 'function') throw new Error('no-session-controller')
+  const force = Boolean(options && options.force === true)
 
-  /* 已缓存且还活着：直接用 */
+  /* 已缓存且还活着：仅在非强制刷新时直接复用；发送/预热时走 resolveAgent 确保已休眠 Agent 真正被拉起 */
   const cached = liveAgents.get(sessionId)
   const alive = cached && typeof cached.deref === 'function' ? cached.deref() : undefined
-  if (alive) return { agent: alive, reused: true }
+  if (alive && !force) return { agent: alive, reused: true }
 
   /* 否则让 DSH 解析/恢复这个会话 */
   const resolved = await ctrl.resolveAgent(sessionId)
   if (resolved && resolved.error) {
+    liveAgents.delete(sessionId)
     const code = resolved.error.code || 'session/unavailable'
     throw new Error(code)
   }
   const agent = resolved && resolved.agent
-  if (!agent) throw new Error('session/unavailable')
+  if (!agent) {
+    liveAgents.delete(sessionId)
+    throw new Error('session/unavailable')
+  }
 
   liveAgents.set(sessionId, new WeakRef(agent))
-  return { agent, reused: false }
+  return { agent, reused: Boolean(alive && alive === agent) }
 }
 
 export function isSessionActivated(sessionId) {
@@ -148,8 +153,8 @@ export async function openSession(ctx, options) {
 
 const BOARD_ROLE_GUIDE = {
   write: '[写作区共创助手] 你是专业小说共创助手。磁盘结构：写作/<项目>/正文/<卷>/<章>.md、设定/<分类>.md、人物/<人名>.md。请结合当前书目、章节、设定与人物保持人设口吻和伏笔连贯；如需直接修改文件，请读写对应路径。',
-  copy: '[文案区共创助手] 你是专业文案策划助手。稿件位于 文案/ 下，参考素材在 素材/ 下。请注重标题钩子、受众痛点、结构节奏与平台调性。',
-  vault: '[素材区资料助手] 你正在协助用户阅读、整理与检索 素材/ 下的笔记与资料。',
+  copy: '[素材区资料与文案助手] 你正在协助用户管理 素材/ 下的笔记、文案、电子书与多媒体资料，并协助撰写、润色与打磨 素材/文案/ 下的文案稿件。',
+  vault: '[素材区资料与文案助手] 你正在协助用户管理 素材/ 下的笔记、文案、电子书与多媒体资料，并协助撰写、润色与打磨 素材/文案/ 下的文案稿件。',
 }
 
 /**
@@ -212,9 +217,32 @@ export async function sendToSession(ctx, options) {
   const text = options && typeof options.text === 'string' ? options.text : ''
   const board = options && typeof options.board === 'string' ? options.board : ''
   const context = options && options.context ? options.context : null
+  const rawImages = Array.isArray(options && options.images) ? options.images : []
+  const validImages = rawImages
+    .filter((img) => img && typeof img.dataBase64 === 'string' && img.dataBase64 !== '')
+    .slice(0, 6)
+    .map((img) => ({
+      path: typeof img.path === 'string' ? img.path : '',
+      absPath: typeof img.absPath === 'string' ? img.absPath : '',
+      mimeType: typeof img.mimeType === 'string' && img.mimeType.startsWith('image/') ? img.mimeType : 'image/jpeg',
+      dataBase64: img.dataBase64.replace(/^data:[^;]+;base64,/, ''),
+    }))
   if (sessionId === '') throw new Error('no-session')
-  if (text.trim() === '') throw new Error('empty-text')
+  if (text.trim() === '' && validImages.length === 0) throw new Error('empty-text')
   let header = buildContextHeader(board, context)
+  if (validImages.length > 0) {
+    const imgLines = validImages
+      .filter((img) => img.path !== '')
+      .map((img) => '[附带图片] ' + img.path + (img.absPath ? ' (' + img.absPath + ')' : ''))
+    if (imgLines.length > 0) {
+      const block = imgLines.join('\n')
+      if (header.includes('<!-- dsh-ctx:end -->')) {
+        header = header.replace('<!-- dsh-ctx:end -->', () => block + '\n<!-- dsh-ctx:end -->')
+      } else {
+        header = '<!-- dsh-ctx:start -->\n' + block + '\n<!-- dsh-ctx:end -->\n' + header
+      }
+    }
+  }
   if (board === 'write' || board === 'copy' || board === 'vault') {
     const agentBlock = await getWriteDispatchContext(board).catch(() => '')
     if (agentBlock) {
@@ -225,7 +253,8 @@ export async function sendToSession(ctx, options) {
       }
     }
   }
-  const payloadText = header !== '' ? header + text : text
+  const userBody = text.trim() !== '' ? text : '请查看附带的图片。'
+  const payloadText = header !== '' ? header + userBody : userBody
 
   const ctrl = ctrlOf(ctx)
   if (!ctrl || typeof ctrl.prompt !== 'function') throw new Error('no-session-controller')
@@ -237,7 +266,7 @@ export async function sendToSession(ctx, options) {
    * 用户必须去 DSH 会话页点一次会话才能再对话（「跳来跳去」的根因）。
    * resolveAgent 把 Agent 拉起来并缓存，之后同一会话直接可用。
    */
-  await activateSession(ctx, sessionId)
+  await activateSession(ctx, sessionId, { force: true })
 
   /*
    * ⚠️ signal 是必传参数。
@@ -246,12 +275,17 @@ export async function sendToSession(ctx, options) {
    *   TypeError: Cannot read properties of undefined (reading 'throwIfAborted')
    * 我们用 AbortSignal.timeout 给一个上限，超时由上层再判断。
    */
+  const content = [{ type: 'text', text: payloadText }]
+  for (const img of validImages) {
+    content.push({ type: 'image', data: img.dataBase64, mimeType: img.mimeType })
+  }
+
   await ctrl.prompt(
     {
       requestId: 'dshdoclib-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
       sessionId,
       mode: 'queue',
-      content: [{ type: 'text', text: payloadText }],
+      content,
       clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     },
     AbortSignal.timeout(60000),
@@ -324,7 +358,7 @@ export async function selectModel(ctx, options) {
   if (!ctrl || typeof ctrl.selectModel !== 'function') throw new Error('no-session-controller')
 
   /* 先激活（同 sendToSession：不激活则模型选择落不到活 Agent 上） */
-  await activateSession(ctx, sessionId)
+  await activateSession(ctx, sessionId, { force: true })
 
   const value = await ctrl.selectModel({ sessionId, provider, model })
   return { selected: value && value.selected ? value.selected : { provider, model } }
@@ -339,7 +373,7 @@ export async function selectModel(ctx, options) {
 export async function warmSession(ctx, options) {
   const sessionId = options && typeof options.sessionId === 'string' ? options.sessionId : ''
   if (sessionId === '') throw new Error('no-session')
-  const { reused } = await activateSession(ctx, sessionId)
+  const { reused } = await activateSession(ctx, sessionId, { force: true })
   return { sessionId, activated: true, reused }
 }
 

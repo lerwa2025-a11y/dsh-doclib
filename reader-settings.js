@@ -168,10 +168,17 @@ export function sanitizeSettings(value) {
 /** 导出给客户端对齐用的上限（客户端自己也会截，但以这里为准）。 */
 export { RECENT_MAX }
 
+let settingsWriteLock = Promise.resolve()
+function withSettingsLock(fn) {
+  const next = settingsWriteLock.catch(() => {}).then(() => fn())
+  settingsWriteLock = next
+  return next
+}
+
 /** 原子写：先写临时文件再 rename，崩溃不会留下半截 JSON。 */
 async function atomicWrite(file, data) {
   await mkdir(dirname(file), { recursive: true })
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`
+  const temp = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
   await writeFile(temp, data, 'utf8')
   await rename(temp, file)
 }
@@ -193,15 +200,17 @@ export async function readSettings() {
  * 各自只带自己的字段。整体覆盖会让「改字号」把「换底色」抹掉，反之亦然。
  * 返回合并后的全量，客户端拿它做乐观更新。
  */
-export async function mergeSettings(patch) {
-  const current = await readSettings()
-  const incoming = sanitizeSettings(patch)
-  const next = { ...current }
-  const src = patch !== null && typeof patch === 'object' && !Array.isArray(patch) ? patch : {}
-  for (const key of Object.keys(DEFAULTS)) {
-    // hasOwnProperty 是关键：显式传 null / '' 也要生效，没传的才不动
-    if (Object.prototype.hasOwnProperty.call(src, key)) next[key] = incoming[key]
-  }
-  await atomicWrite(settingsPath(), JSON.stringify({ version: VERSION, ...next }, null, 2))
-  return next
+export function mergeSettings(patch) {
+  return withSettingsLock(async () => {
+    const current = await readSettings()
+    const incoming = sanitizeSettings(patch)
+    const next = { ...current }
+    const src = patch !== null && typeof patch === 'object' && !Array.isArray(patch) ? patch : {}
+    for (const key of Object.keys(DEFAULTS)) {
+      // hasOwnProperty 是关键：显式传 null / '' 也要生效，没传的才不动
+      if (Object.prototype.hasOwnProperty.call(src, key)) next[key] = incoming[key]
+    }
+    await atomicWrite(settingsPath(), JSON.stringify({ version: VERSION, ...next }, null, 2))
+    return next
+  })
 }

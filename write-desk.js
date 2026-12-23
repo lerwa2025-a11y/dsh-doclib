@@ -1009,6 +1009,13 @@ export async function readWriteProject(root, projectRel) {
     role: row.role || '',
     path: `${rel}/${CHARACTER_DIR}/${row.name}`,
   }))
+  /* 带「主角」标签的人物自动置顶；其余人物保持原文件名顺序 */
+  characters.sort((a, b) => {
+    const ap = String(a.role || '').trim() === '主角' ? 0 : 1
+    const bp = String(b.role || '').trim() === '主角' ? 0 : 1
+    if (ap !== bp) return ap - bp
+    return compareNames(a.name, b.name)
+  })
   const bodies = []
   for (const volume of volumes) {
     for (const chapter of volume.chapters) {
@@ -1451,7 +1458,10 @@ export async function renameCharacter(root, projectRel, from, to) {
   const base = await projectDir(root, projectRel)
   await migrateIfNeeded(base)
   const dir = join(base, CHARACTER_DIR)
-  const fromFile = /\.md$/i.test(String(from)) ? String(from) : characterFileName(from)
+  const fromFile = /\.md$/i.test(String(from || '')) ? String(from).trim() : characterFileName(from)
+  if (fromFile === '' || fromFile.includes('..') || fromFile.includes('/') || fromFile.includes('\\')) {
+    throw new Error('非法人物文件名')
+  }
   const toFile = characterFileName(to)
   if (fromFile === toFile) return { ok: true, title: toFile.replace(/\.md$/i, "") }
   const srcPath = join(dir, fromFile)
@@ -1473,7 +1483,10 @@ export async function deleteCharacter(root, projectRel, name) {
   const base = await projectDir(root, projectRel)
   await migrateIfNeeded(base)
   const rel = String(projectRel).replaceAll("\\", "/").replace(/^\/+|\/+$/g, "")
-  const fileName = /\.md$/i.test(String(name)) ? String(name) : characterFileName(name)
+  const fileName = /\.md$/i.test(String(name || '')) ? String(name).trim() : characterFileName(name)
+  if (fileName === '' || fileName.includes('..') || fileName.includes('/') || fileName.includes('\\')) {
+    throw new Error('非法人物文件名')
+  }
   try {
     await deleteToTrash(root, rel + "/" + CHARACTER_DIR + "/" + fileName)
   } catch {
@@ -1500,7 +1513,7 @@ export async function setCharacterRole(root, projectRel, nameInput, roleInput) {
   } catch {
     throw new Error('人物不存在')
   }
-  const role = String(roleInput === undefined || roleInput === null ? '' : roleInput).trim().slice(0, 24)
+  const role = String(roleInput === undefined || roleInput === null ? '' : roleInput).replace(/[\r\n]+/g, ' ').trim().slice(0, 24)
   const normalized = raw.replace(/\r\n/g, '\n')
   const fmMatch = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(normalized)
   let next

@@ -36,11 +36,18 @@ async function readMap() {
   }
 }
 
+let bindingWriteLock = Promise.resolve()
+function withBindingLock(fn) {
+  const next = bindingWriteLock.catch(() => {}).then(() => fn())
+  bindingWriteLock = next
+  return next
+}
+
 /** 原子写：先写临时文件再 rename，崩溃不会留下半截 JSON。 */
 async function writeMap(map) {
   const file = await bindingPath()
   await mkdir(dirname(file), { recursive: true })
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`
+  const temp = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
   await writeFile(temp, JSON.stringify(map, null, 2), 'utf8')
   await rename(temp, file)
 }
@@ -94,62 +101,68 @@ export async function getBinding(root) {
 }
 
 /** 记一次绑定，并同步更新该作用域的历史会话列表。 */
-export async function setBinding(root, sessionId, meta) {
-  const row = rowOf(root, sessionId)
-  if (row === null || row.root === HISTORY_KEY) throw new Error('绑定参数不合法：需要非空的库根与会话 id')
-  const map = await readMap()
-  const prevSid = typeof map[row.root] === 'string' ? map[row.root].trim() : ''
-  if (prevSid !== '' && prevSid !== row.sessionId) {
-    /* 切换前确保旧会话也留在历史里，防止旧版本迁移后第一次切走丢失 */
-    const bucket = historyBucketOf(map, row.root)
-    if (!bucket.some((item) => item.sessionId === prevSid)) {
-      upsertHistory(map, row.root, prevSid, '')
+export function setBinding(root, sessionId, meta) {
+  return withBindingLock(async () => {
+    const row = rowOf(root, sessionId)
+    if (row === null || row.root === HISTORY_KEY) throw new Error('绑定参数不合法：需要非空的库根与会话 id')
+    const map = await readMap()
+    const prevSid = typeof map[row.root] === 'string' ? map[row.root].trim() : ''
+    if (prevSid !== '' && prevSid !== row.sessionId) {
+      /* 切换前确保旧会话也留在历史里，防止旧版本迁移后第一次切走丢失 */
+      const bucket = historyBucketOf(map, row.root)
+      if (!bucket.some((item) => item.sessionId === prevSid)) {
+        upsertHistory(map, row.root, prevSid, '')
+      }
     }
-  }
-  map[row.root] = row.sessionId
-  const title = meta && typeof meta.title === 'string' ? meta.title : ''
-  const history = upsertHistory(map, row.root, row.sessionId, title)
-  await writeMap(map)
-  return { ...row, history }
+    map[row.root] = row.sessionId
+    const title = meta && typeof meta.title === 'string' ? meta.title : ''
+    const history = upsertHistory(map, row.root, row.sessionId, title)
+    await writeMap(map)
+    return { ...row, history }
+  })
 }
 
 /** 解绑当前指针（保留历史记录，支持随时找回）。 */
-export async function clearBinding(root) {
-  const map = await readMap()
-  const key = typeof root === 'string' ? root.trim() : ''
-  if (key !== '' && key !== HISTORY_KEY) {
-    const prevSid = typeof map[key] === 'string' ? map[key].trim() : ''
-    if (prevSid !== '') {
-      const bucket = historyBucketOf(map, key)
-      if (!bucket.some((item) => item.sessionId === prevSid)) {
-        upsertHistory(map, key, prevSid, '')
+export function clearBinding(root) {
+  return withBindingLock(async () => {
+    const map = await readMap()
+    const key = typeof root === 'string' ? root.trim() : ''
+    if (key !== '' && key !== HISTORY_KEY) {
+      const prevSid = typeof map[key] === 'string' ? map[key].trim() : ''
+      if (prevSid !== '') {
+        const bucket = historyBucketOf(map, key)
+        if (!bucket.some((item) => item.sessionId === prevSid)) {
+          upsertHistory(map, key, prevSid, '')
+        }
       }
+      delete map[key]
     }
-    delete map[key]
-  }
-  await writeMap(map)
-  return { root: key, sessionId: '' }
+    await writeMap(map)
+    return { root: key, sessionId: '' }
+  })
 }
 
 /** 当某个会话在 DSH 原生界面或插件中被归档时，自动解绑所有指向它的当前绑定（保留历史以便取消归档后恢复）。 */
-export async function unbindSessionEverywhere(sessionId) {
-  const sid = typeof sessionId === 'string' ? sessionId.trim() : ''
-  if (sid === '') return []
-  const map = await readMap()
-  const unbound = []
-  for (const [key, val] of Object.entries(map)) {
-    if (key === HISTORY_KEY) continue
-    if (typeof val === 'string' && val.trim() === sid) {
-      const bucket = historyBucketOf(map, key)
-      if (!bucket.some((item) => item.sessionId === sid)) {
-        upsertHistory(map, key, sid, '')
+export function unbindSessionEverywhere(sessionId) {
+  return withBindingLock(async () => {
+    const sid = typeof sessionId === 'string' ? sessionId.trim() : ''
+    if (sid === '') return []
+    const map = await readMap()
+    const unbound = []
+    for (const [key, val] of Object.entries(map)) {
+      if (key === HISTORY_KEY) continue
+      if (typeof val === 'string' && val.trim() === sid) {
+        const bucket = historyBucketOf(map, key)
+        if (!bucket.some((item) => item.sessionId === sid)) {
+          upsertHistory(map, key, sid, '')
+        }
+        delete map[key]
+        unbound.push(key)
       }
-      delete map[key]
-      unbound.push(key)
     }
-  }
-  if (unbound.length > 0) await writeMap(map)
-  return unbound
+    if (unbound.length > 0) await writeMap(map)
+    return unbound
+  })
 }
 
 /** 路径比较用的归一化：统一斜杠、去尾部斜杠、忽略大小写（Windows 路径）。 */
@@ -164,37 +177,39 @@ function bindKeyOf(root) {
  * 只增不减；将来若换回旧目录，沉睡的绑定会突然对号入座，接上一个以为早断了的会话。
  * 判定规则：key 等于新根，或以「新根::」开头（板块 / 项目作用域）就保留，否则连历史桶一起删。
  */
-export async function pruneBindingsTo(root) {
-  const base = bindKeyOf(root)
-  if (base === '') return { removed: [], kept: [], historyDropped: [] }
-  const map = await readMap()
-  const removed = []
-  const kept = []
-  let dirty = false
-  for (const key of Object.keys(map)) {
-    if (key === HISTORY_KEY) continue
-    const norm = bindKeyOf(key)
-    if (norm === base || norm.startsWith(base + '::')) {
-      kept.push(key)
-      continue
-    }
-    delete map[key]
-    removed.push(key)
-    dirty = true
-  }
-  /* 历史桶同步清理：留一个空桶没有意义，还会让「会话 ▾」菜单出现无主的记录 */
-  const historyDropped = []
-  const all = map[HISTORY_KEY]
-  if (all && typeof all === 'object' && !Array.isArray(all)) {
-    for (const key of Object.keys(all)) {
+export function pruneBindingsTo(root) {
+  return withBindingLock(async () => {
+    const base = bindKeyOf(root)
+    if (base === '') return { removed: [], kept: [], historyDropped: [] }
+    const map = await readMap()
+    const removed = []
+    const kept = []
+    let dirty = false
+    for (const key of Object.keys(map)) {
+      if (key === HISTORY_KEY) continue
       const norm = bindKeyOf(key)
-      if (norm === base || norm.startsWith(base + '::')) continue
-      delete all[key]
-      historyDropped.push(key)
+      if (norm === base || norm.startsWith(base + '::')) {
+        kept.push(key)
+        continue
+      }
+      delete map[key]
+      removed.push(key)
       dirty = true
     }
-    if (Object.keys(all).length === 0) delete map[HISTORY_KEY]
-  }
-  if (dirty) await writeMap(map)
-  return { removed, kept, historyDropped }
+    /* 历史桶同步清理：留一个空桶没有意义，还会让「会话 ▾」菜单出现无主的记录 */
+    const historyDropped = []
+    const all = map[HISTORY_KEY]
+    if (all && typeof all === 'object' && !Array.isArray(all)) {
+      for (const key of Object.keys(all)) {
+        const norm = bindKeyOf(key)
+        if (norm === base || norm.startsWith(base + '::')) continue
+        delete all[key]
+        historyDropped.push(key)
+        dirty = true
+      }
+      if (Object.keys(all).length === 0) delete map[HISTORY_KEY]
+    }
+    if (dirty) await writeMap(map)
+    return { removed, kept, historyDropped }
+  })
 }

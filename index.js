@@ -8,7 +8,7 @@
  */
 import { spawn } from 'node:child_process'
 import { copyFile, mkdir, readFile, stat } from 'node:fs/promises'
-import { basename, extname, join, resolve, sep } from 'node:path'
+import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { mergeSettings, readSettings } from './reader-settings.js'
 import { cleanTempFiles } from './store.js'
 import { parseBook, readEbookAsText, readEbookChapter, isEbookName, ebookAssetPath } from './ebook.js'
@@ -387,7 +387,7 @@ export function apply(ctx) {
                  * 找不到就退回第一个，保持旧行为。
                  */
                 const BOARD_PRESET = {
-                  copy: 'copy-assistant',
+                  copy: 'material-assistant',
                   write: 'write-assistant',
                   vault: 'material-assistant',
                 }
@@ -512,7 +512,7 @@ export function apply(ctx) {
                     return
                   }
                   if (process.platform === 'darwin') {
-                    const escaped = imgDir.replace(/"/g, '\"')
+                    const escaped = imgDir.replace(/"/g, '\\"')
                     const script = `POSIX path of (choose file with prompt "选择图片" default location (POSIX file "${escaped}") of type {"public.image"})`
                     const child = spawn('osascript', ['-e', script])
                     let out = ''
@@ -887,7 +887,105 @@ export function apply(ctx) {
                   text: body && body.text,
                   board: body && body.board,
                   context: body && body.context,
+                  images: Array.isArray(body && body.images) ? body.images : [],
                 }))
+                return
+              }
+
+              if (route === '/studio-upload-image' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                const board = typeof (body && body.board) === 'string' ? body.board.trim() : ''
+                const subDir = board === 'write' ? '写作' : (board === 'copy' ? '文案' : '素材')
+                await ensureScratchDirs(root)
+                const extRaw = String((body && body.ext) || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')
+                const ext = ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(extRaw) ? extRaw : 'jpg'
+                const stamp = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)
+                const salt = Math.random().toString(36).slice(2, 6)
+                const relPath = `${SCRATCH_DIR}/${subDir}/chat-img-${stamp}-${salt}.${ext}`
+                const safeRel = requireInsideScratch(relPath)
+                const saved = await writeBinary(root, safeRel, body && body.dataBase64)
+                sendJson(res, 200, { ok: true, path: safeRel, absPath: resolve(root, safeRel), ...saved })
+                return
+              }
+
+              if (route === '/studio-speech-status' && req.method === 'GET') {
+                const sc = typeof webCtx.get === 'function' ? webCtx.get('speechController') : undefined
+                const stt = typeof webCtx.get === 'function' ? webCtx.get('speechToText') : undefined
+                if (sc && typeof sc.catalog === 'function') {
+                  const cat = sc.catalog()
+                  sendJson(res, 200, {
+                    ok: true,
+                    available: true,
+                    maxAudioBytes: typeof cat.maxAudioBytes === 'number' ? cat.maxAudioBytes : 4 * 1024 * 1024,
+                    maxDurationSeconds: typeof cat.maxDurationSeconds === 'number' ? cat.maxDurationSeconds : 120,
+                    selection: cat.selection || null,
+                    providers: Array.isArray(cat.providers)
+                      ? cat.providers.map((p) => ({
+                        id: p.id,
+                        name: p.name,
+                        phase: p.preparation && p.preparation.phase ? p.preparation.phase : 'unknown',
+                      }))
+                      : [],
+                  })
+                  return
+                }
+                if (stt && typeof stt.snapshot === 'function') {
+                  const snap = stt.snapshot()
+                  sendJson(res, 200, {
+                    ok: true,
+                    available: true,
+                    maxAudioBytes: 4 * 1024 * 1024,
+                    maxDurationSeconds: 120,
+                    selection: snap.selection || null,
+                    providers: Array.isArray(snap.providers)
+                      ? snap.providers.map((p) => ({
+                        id: p.id,
+                        name: p.name,
+                        phase: p.preparation && p.preparation.phase ? p.preparation.phase : 'unknown',
+                      }))
+                      : [],
+                  })
+                  return
+                }
+                sendJson(res, 200, { ok: true, available: false, maxAudioBytes: 4 * 1024 * 1024, maxDurationSeconds: 120 })
+                return
+              }
+
+              if (route === '/studio-speech-transcribe' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                const audioBase64 = body && typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : ''
+                if (audioBase64 === '') {
+                  sendJson(res, 400, { error: '没有收到录音数据' })
+                  return
+                }
+                const sc = typeof webCtx.get === 'function' ? webCtx.get('speechController') : undefined
+                const stt = typeof webCtx.get === 'function' ? webCtx.get('speechToText') : undefined
+                const signal = AbortSignal.timeout(60000)
+                let result
+                if (sc && typeof sc.transcribe === 'function') {
+                  result = await sc.transcribe({
+                    audioBase64,
+                    ...(typeof body.providerId === 'string' && body.providerId !== '' ? { providerId: body.providerId } : {}),
+                    ...(typeof body.language === 'string' && body.language !== '' ? { language: body.language } : {}),
+                  }, signal)
+                } else if (stt && typeof stt.resolve === 'function' && typeof stt.transcribe === 'function') {
+                  const audio = Buffer.from(audioBase64, 'base64')
+                  const spec = stt.resolve({
+                    audio,
+                    ...(typeof body.providerId === 'string' && body.providerId !== '' ? { providerId: body.providerId } : {}),
+                    ...(typeof body.language === 'string' && body.language !== '' ? { language: body.language } : {}),
+                  })
+                  result = await stt.transcribe(spec, signal)
+                } else {
+                  sendJson(res, 503, { error: '当前 DSH 环境未启用语音识别服务' })
+                  return
+                }
+                sendJson(res, 200, {
+                  ok: true,
+                  text: result && typeof result.text === 'string' ? result.text : '',
+                  audioSeconds: result && typeof result.audioSeconds === 'number' ? result.audioSeconds : 0,
+                  inferenceSeconds: result && typeof result.inferenceSeconds === 'number' ? result.inferenceSeconds : 0,
+                })
                 return
               }
 
@@ -1131,7 +1229,7 @@ export function apply(ctx) {
               // 写文本
               if (route === '/file' && (req.method === 'PUT' || req.method === 'POST')) {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                sendJson(res, 200, { ok: true, ...(await writeText(root, assertInLibraryOrScratch(body.path, '写入路径'), body.content, body.expectedMtime)) })
+                sendJson(res, 200, { ok: true, ...(await writeText(root, assertInLibraryOrScratch(body && body.path, '写入路径'), body && body.content, body && body.expectedMtime)) })
                 return
               }
 
@@ -1155,8 +1253,8 @@ export function apply(ctx) {
                  * 这里重定向到 素材\图片\x.png（见 routeNewFileIntoGroup）。
                  * 返回里带 path，客户端拿它当真实落点。
                  */
-                const rawPath = routeNewFileIntoGroup(assertInLibrary(body.path, '写入路径'))
-                sendJson(res, 200, { ok: true, path: rawPath, ...(await writeBinary(root, rawPath, body.dataBase64)) })
+                const rawPath = routeNewFileIntoGroup(assertInLibrary(body && body.path, '写入路径'))
+                sendJson(res, 200, { ok: true, path: rawPath, ...(await writeBinary(root, rawPath, body && body.dataBase64)) })
                 return
               }
 
@@ -1164,7 +1262,7 @@ export function apply(ctx) {
               if ((route === '/mkdir' || route === '/newfile' || route === '/delete' || route === '/rename') && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
                 let result
-                const safePath = assertInLibrary(body.path, '路径')
+                const safePath = assertInLibrary(body && body.path, '路径')
                 if (route === '/mkdir') result = await makeDir(root, safePath)
                 else if (route === '/newfile') {
                   /*
@@ -1175,7 +1273,7 @@ export function apply(ctx) {
                   result = { ...(result || {}), path: safePath }
                 }
                 else if (route === '/delete') result = await deleteToTrash(root, safePath)
-                else result = await renameEntry(root, safePath, body.name)
+                else result = await renameEntry(root, safePath, body && body.name)
                 sendJson(res, 200, { ok: true, ...(result || {}) })
                 return
               }
@@ -1183,10 +1281,10 @@ export function apply(ctx) {
               // 在系统资源管理器里打开目录（默认库根）
               if (route === '/open' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                if (typeof body.path === 'string' && body.path.trim().replaceAll('\\', '/').startsWith(SCRATCH_DIR)) {
+                if (body && typeof body.path === 'string' && body.path.trim().replaceAll('\\', '/').startsWith(SCRATCH_DIR)) {
                   await ensureScratchDirs(root)
                 }
-                sendJson(res, 200, { ok: true, ...openInExplorer(root, body.path || '') })
+                sendJson(res, 200, { ok: true, ...openInExplorer(root, (body && body.path) || '') })
                 return
               }
 
@@ -1261,7 +1359,7 @@ export function apply(ctx) {
               if (route === '/move' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
                 const dest = body && body.targetDir !== undefined ? body.targetDir : (body && body.to)
-                const srcRel = assertInLibraryOrScratch(body.path, '源路径')
+                const srcRel = assertInLibraryOrScratch(body && body.path, '源路径')
                 const destDir = assertTargetDir(dest, '目标目录')
                 if (body && body.copyOnly === true && insideScratch(srcRel)) {
                   const srcAbs = safeResolve(root, srcRel)
@@ -1311,12 +1409,12 @@ export function apply(ctx) {
               // 自定义排序（只影响显示顺序，不改磁盘）
               if (route === '/order' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                sendJson(res, 200, { ok: true, ...(await setOrder(body.parent, body.names)) })
+                sendJson(res, 200, { ok: true, ...(await setOrder(body && body.parent, body && body.names)) })
                 return
               }
               if (route === '/order-reset' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                sendJson(res, 200, { ok: true, ...(await clearOrder(body.parent)) })
+                sendJson(res, 200, { ok: true, ...(await clearOrder(body && body.parent)) })
                 return
               }
 
