@@ -231,7 +231,7 @@ function compareEntries(left, right, sortBy, rank) {
   return left.name.localeCompare(right.name, 'zh')
 }
 
-async function readOrderMap() {
+export async function readOrderMap() {
   try {
     const text = await readFile(join(dataDir(), ORDER_NAME), 'utf8')
     const parsed = JSON.parse(text)
@@ -619,9 +619,9 @@ export async function deleteToTrash(root, rel) {
     const parentRel = relOf(root, parent)
     if (PROTECTED_DIRS.has(parentRel)) break
     if (/^写作\/[^/]+\/(?:正文|设定|人物)$/.test(parentRel)) break
-    /* 固定设定组（2026-12-11 大王要求：调研是一组=文件夹；2026-12-13 加「灵感」）：
+    /* 固定设定组（2026-12-23 更新为 大纲 / 背景 / 备忘）：
        删光组里条目也不能把组目录顺手清掉 */
-    if (/^写作\/[^/]+\/设定\/(?:调研|灵感)$/.test(parentRel)) break
+    if (/^写作\/[^/]+\/设定\/(?:大纲|背景|备忘)$/.test(parentRel)) break
     try {
       const rest = await readdir(parent)
       if (rest.length > 0) break
@@ -826,6 +826,7 @@ export async function moveEntry(root, rel, targetDir) {
   const dir = safeResolve(root, typeof targetDir === 'string' ? targetDir : '')
   const dirInfo = await stat(dir)
   if (!dirInfo.isDirectory()) throw new Error('目标不是文件夹')
+  if (dir === source || dir.startsWith(source + sep)) throw new Error('不能把文件夹移入自身')
   const target = join(dir, basename(source))
   if (target === source) return { path: relOf(root, source) }
   try {

@@ -132,6 +132,21 @@ export function assertWritablePath(root, rawPath, writeAreas, options = {}) {
   if (options.protectMaterialGroups && rel === '素材/图片/插入图片') {
     throw new Error(`不能重命名、移动或删除插件自动维护的插入图片目录「${rel}」（修改或移动会导致笔记中的配图断链）`)
   }
+  if (options.protectMaterialGroups && area === '写作' && parts.length === 4 && parts[2] === '设定' && ['大纲', '背景', '备忘'].includes(parts[3])) {
+    throw new Error(`不能重命名、移动或删除固定设定组「${rel}」`)
+  }
+  if (
+    options.protectMaterialGroups
+    && area === '写作'
+    && parts.length === 5
+    && parts[2] === '设定'
+    && (
+      (parts[3] === '大纲' && ['定位.md', '故事梗概.md', '卷纲.md', '章纲.md', '伏笔.md'].includes(parts[4]))
+      || (parts[3] === '备忘' && ['想法.md', '考据.md'].includes(parts[4]))
+    )
+  ) {
+    throw new Error(`不能重命名、移动或删除固定设定文件「${rel}」`)
+  }
   return rel
 }
 

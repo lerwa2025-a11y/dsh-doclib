@@ -39,7 +39,7 @@
 //   3. 零元数据是正常状态，不报错
 import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
-import { deleteToTrash } from './vault.js'
+import { deleteToTrash, readOrderMap } from './vault.js'
 
 /** 写作台在库根下的目录名。 */
 export const WRITE_DIR = '写作'
@@ -50,39 +50,83 @@ export const BODY_DIR = '正文'
 /** 设定目录名。 */
 export const SETTING_DIR = '设定'
 /**
- * 固定的设定**组**（2026-12-11 大王要求：加一组固定设定，是文件夹不是单个文件）。
- *
- * 大王原话：「设定里面加一组固定设定（是组，不是单个设定文件，是文件夹），
- * 调研都放组里。」
- *
- * 设定单文件没有「固定分类」了（2026-12-13 大王取消 定位 / 大纲 两个固定篇，
- * 改为「设定按照需求建立」），所以现在只剩这一种固定物：文件夹形态的组。
- * 别把组名塞进单文件分类的校验里 —— 那会把它当成 调研.md 去建。
- *
- * 组本身固定：不可更名、不可删除；但组里的条目可以随便加 / 改名 / 删。
- *
- * 2026-12-13 大王加「灵感」：「作为固定分组，和调研一样，不过这个分组用户自己维护」。
- * 组本身同样固定，但内容是用户随手记的、不由助手按次产出 —— 所以它不给模板骨架，
- * 新建出来就是空白。
+ * 固定的设定**组**（2026-12-23 更新）：三个通用固定分组（文件夹，UI 中按此顺序置顶显示）：
+ *   1. 大纲：定位 / 故事梗概（含情节线）/ 卷纲 / 章纲 / 伏笔（五个固定文件不可删改）
+ *   2. 背景：世界与时代环境、规则、关系背景（空组起步，按需新建）
+ *   3. 备忘：想法 / 考据（首次建组时预置，可自由增删改名）
  */
-export const SETTING_GROUP_DIRS = ['调研', '灵感']
+export const SETTING_GROUP_DIRS = ['大纲', '背景', '备忘']
 
-/** 固定组里新建条目的初始模板：调研是「来源 + 结论」的活，留个空骨架就够。 */
-const SETTING_GROUP_TEMPLATES = {
-  调研: [
-    '## 调研问题',
-    '',
-    '## 关键发现',
-    '',
-    '## 来源',
-    '',
-  ].join('\n'),
+/** 各固定组内必须存在且不可删除/更名/移出的固定预设文件（按默认展示顺序排列）。 */
+export const SETTING_GROUP_FIXED_FILES = {
+  大纲: ['定位', '故事梗概', '卷纲', '章纲', '伏笔'],
+  备忘: ['想法', '考据'],
 }
 
-/** 某个固定组里条目的初始模板（没有就空正文）。 */
+/** 固定组首次创建时预置的可自由增删改名文件（当前为空，均已纳入固定文件保护）。 */
+export const SETTING_GROUP_PRESET_FILES = {}
+
+/** 固定组内固定/预设文件的初始骨架（仅文件不存在时补建，绝不覆盖已有内容）。 */
+const SETTING_GROUP_FIXED_TEMPLATES = {
+  '大纲/定位': [
+    '# 定位',
+    '',
+    '## 题材与风格',
+    '',
+    '## 目标读者与体量',
+    '',
+    '## 核心卖点',
+    '',
+  ].join('\n'),
+  '大纲/故事梗概': [
+    '# 故事梗概',
+    '',
+    '## 一句话概括',
+    '',
+    '## 详细梗概',
+    '',
+    '## 情节线',
+    '',
+  ].join('\n'),
+  '大纲/卷纲': '# 卷纲\n\n',
+  '大纲/章纲': '# 章纲\n\n',
+  '大纲/伏笔': [
+    '# 伏笔与线索',
+    '',
+    '## 待回收',
+    '',
+    '## 已回收',
+    '',
+  ].join('\n'),
+  '备忘/想法': '# 想法\n\n',
+  '备忘/考据': '# 考据\n\n',
+}
+
+/** 固定组里新建附加条目的初始模板（空正文）。 */
+const SETTING_GROUP_TEMPLATES = {}
+
+/** 某个固定组里附加条目的初始模板（没有就空正文）。 */
 function settingGroupTemplateOf(group) {
   const hit = SETTING_GROUP_TEMPLATES[group]
   return typeof hit === 'string' ? hit : ''
+}
+
+/** 返回某个固定组里按规定顺序排列的固定文件名清单（不含 .md）。 */
+function fixedEntriesOfGroup(group) {
+  const list = SETTING_GROUP_FIXED_FILES[group]
+  return Array.isArray(list) ? list : []
+}
+
+/** 返回某个固定组里首次建组时预置的文件名清单（不含 .md）。 */
+function presetEntriesOfGroup(group) {
+  const list = SETTING_GROUP_PRESET_FILES[group]
+  return Array.isArray(list) ? list : []
+}
+
+/** 判断条目是否为固定组里的受保护固定文件。 */
+function isFixedGroupEntry(group, titleOrName) {
+  const clean = String(titleOrName || '').trim().replace(/\.md$/i, '')
+  return fixedEntriesOfGroup(group).includes(clean)
 }
 
 /** 设定组名是否合法：必须是固定组之一。 */
@@ -146,15 +190,29 @@ async function ensureSettingFiles(base) {
   const settingRoot = join(base, SETTING_DIR)
   await mkdir(settingRoot, { recursive: true })
   /*
-   * 固定设定**组**（2026-12-11 大王要求：调研是一组，文件夹，不是单个文件）。
-   * 只保证目录在，不预铺条目 —— 调研是按需加的活，空组是正常状态。
-   * 组被误删时打开项目自动补建（mkdir recursive 幂等，不碰里面已有的东西）。
+   * 固定设定组（大纲 / 背景 / 备忘）：
+   *   - fixedEntries：每次幂等补建（已存在不动）；
+   *   - presetEntries（如 备忘/想法、考据）：仅在组目录首次创建时预置，删改后不强行复原。
    */
   for (const group of SETTING_GROUP_DIRS) {
+    const groupDir = join(settingRoot, group)
+    const hadDir = await stat(groupDir).then((s) => s.isDirectory()).catch(() => false)
     try {
-      await mkdir(join(settingRoot, group), { recursive: true })
+      await mkdir(groupDir, { recursive: true })
     } catch {
-      /* 建不出来不影响读，左栏会显示成空组 */
+      continue
+    }
+    const toSeed = hadDir
+      ? fixedEntriesOfGroup(group)
+      : [...fixedEntriesOfGroup(group), ...presetEntriesOfGroup(group)]
+    for (const title of toSeed) {
+      const target = join(groupDir, title + '.md')
+      const tpl = SETTING_GROUP_FIXED_TEMPLATES[`${group}/${title}`] || `# ${title}\n\n`
+      try {
+        await writeFile(target, tpl, { encoding: 'utf8', flag: 'wx' })
+      } catch {
+        /* 已存在或不可写时不动 */
+      }
     }
   }
 }
@@ -261,6 +319,16 @@ function compareNames(a, b) {
   if (ka.rank !== kb.rank) return ka.rank - kb.rank
   if (ka.n !== kb.n) return ka.n - kb.n
   return ka.name < kb.name ? -1 : ka.name > kb.name ? 1 : 0
+}
+
+/** 根据 order.json 里的自定义名称顺序重排数组（未出现在清单里的项保持原相对顺序跟在后面）。 */
+function applyCustomOrder(items, orderList, getKey) {
+  if (!Array.isArray(orderList) || orderList.length === 0 || items.length < 2) return items
+  const rank = new Map(orderList.map((name, idx) => [name, idx]))
+  return items
+    .map((item, idx) => ({ item, idx, r: rank.has(getKey(item)) ? rank.get(getKey(item)) : Number.MAX_SAFE_INTEGER }))
+    .sort((a, b) => (a.r !== b.r ? a.r - b.r : a.idx - b.idx))
+    .map((x) => x.item)
 }
 
 /** 目录名/文件名清洗：去掉 Windows 保留字符，限长。 */
@@ -906,19 +974,27 @@ export async function readWriteProject(root, projectRel) {
     exists: hasProjectFile,
   }
 
-  const volumes = []
+  const orderMap = await readOrderMap()
+
+  let volumes = []
   for (const volumeName of await listDirs(join(base, BODY_DIR))) {
     const rows = await listMd(join(base, BODY_DIR, volumeName))
-    volumes.push({
-      title: volumeName,
-      dir: volumeName,
-      chapters: rows.map((row) => ({
+    const chapters = applyCustomOrder(
+      rows.map((row) => ({
         title: row.title,
         file: `${volumeName}/${row.name}`,
         words: row.words,
       })),
+      orderMap[`${rel}/${BODY_DIR}/${volumeName}`],
+      (ch) => ch.file.split('/').pop(),
+    )
+    volumes.push({
+      title: volumeName,
+      dir: volumeName,
+      chapters,
     })
   }
+  volumes = applyCustomOrder(volumes, orderMap[`${rel}/${BODY_DIR}`], (v) => v.dir)
   // 兜底：正文根下还没归卷的文件，当成一个「未归档」卷，不让它们凭空消失
   const loose = await listMd(join(base, BODY_DIR))
   if (loose.length > 0) {
@@ -965,26 +1041,41 @@ export async function readWriteProject(root, projectRel) {
     })
   }
 
+  const orderedSettings = applyCustomOrder(settings, orderMap[`${rel}/${SETTING_DIR}`], (s) => s.name)
+  settings.splice(0, settings.length, ...orderedSettings)
+
   /*
-   * 固定设定**组**（2026-12-11 大王要求：加一组固定设定，是文件夹不是单个文件）。
-   *
-   * 磁盘形态：设定\<组名>\<条目>.md。组本身固定（不可更名不可删），
-   * 组里条目随便加。ensureSettingFiles 已经保证目录在。
-   *
-   *   - 每组给 entries（组里第一层 .md），左栏画成可展开的一组；
-   *   - 空组也照样返回 —— 否则用户看不出「有这一组、还没放东西」。
+   * 固定设定**组**（大纲 / 背景 / 备忘）。
+   * 固定预设文件默认排在最前（新拖入/新建文件默认跟在后面）；同组内支持通过 order.json 自定义排序。
    */
   const settingGroups = []
   for (const group of SETTING_GROUP_DIRS) {
     const rows = await listMd(join(settingRoot, group))
+    const fixedOrder = fixedEntriesOfGroup(group)
+    const presetOrder = presetEntriesOfGroup(group)
+    const priorityOrder = [...fixedOrder, ...presetOrder]
+    rows.sort((a, b) => {
+      const ai = priorityOrder.indexOf(a.title)
+      const bi = priorityOrder.indexOf(b.title)
+      if (ai !== -1 && bi !== -1) return ai - bi
+      if (ai !== -1) return -1
+      if (bi !== -1) return 1
+      return compareNames(a.name, b.name)
+    })
+    const sortedRows = applyCustomOrder(
+      rows,
+      orderMap[`${rel}/${SETTING_DIR}/${group}`],
+      (row) => row.name,
+    )
     settingGroups.push({
       kind: group,
       fixed: true,
       dir: `${SETTING_DIR}/${group}`,
       path: `${rel}/${SETTING_DIR}/${group}`,
-      entries: rows.map((row) => ({
+      entries: sortedRows.map((row) => ({
         name: row.name,
         title: row.title,
+        fixed: fixedOrder.includes(row.title),
         words: row.words,
         path: `${rel}/${SETTING_DIR}/${group}/${row.name}`,
       })),
@@ -1009,13 +1100,15 @@ export async function readWriteProject(root, projectRel) {
     role: row.role || '',
     path: `${rel}/${CHARACTER_DIR}/${row.name}`,
   }))
-  /* 带「主角」标签的人物自动置顶；其余人物保持原文件名顺序 */
+  /* 带「主角」标签的人物自动置顶；其余人物保持原文件名顺序，若有自定义排序则优先生效 */
   characters.sort((a, b) => {
     const ap = String(a.role || '').trim() === '主角' ? 0 : 1
     const bp = String(b.role || '').trim() === '主角' ? 0 : 1
     if (ap !== bp) return ap - bp
     return compareNames(a.name, b.name)
   })
+  const orderedCharacters = applyCustomOrder(characters, orderMap[`${rel}/${CHARACTER_DIR}`], (c) => c.name)
+  characters.splice(0, characters.length, ...orderedCharacters)
   const bodies = []
   for (const volume of volumes) {
     for (const chapter of volume.chapters) {
@@ -1072,9 +1165,11 @@ export async function renameWriteProject(root, projectRel, title) {
 /**
  * 新建项目：建目录骨架 + 一份 项目.md。
  *
- * 骨架（2026-12-13 定）：
+ * 骨架（2026-12-23 更新）：
  *   项目\正文\第一卷\0001-第一章.md
- *   项目\设定\（空目录 + 调研\ 固定组）
+ *   项目\设定\大纲\（固定组：定位.md / 故事梗概.md / 卷纲.md / 章纲.md / 伏笔.md）
+ *   项目\设定\背景\（固定组）
+ *   项目\设定\备忘\（固定组：预置 想法.md / 考据.md）
  *   项目\人物\（空目录）
  */
 export async function createWriteProject(root, nameInput) {
@@ -1109,7 +1204,7 @@ export async function createWriteProject(root, nameInput) {
     '创建: ' + stamp,
     '---',
     '',
-    '正文 / 设定 / 人物都在磁盘上：正文\\<卷>\\<章>.md；设定\\<分类>.md（平铺，分类按需求自建；设定\\调研\\ 是固定组）；人物\\<人名>.md（一人一篇）。',
+    '正文 / 设定 / 人物都在磁盘上：正文\\<卷>\\<章>.md；设定下设 大纲 / 背景 / 备忘 三个固定组，其余 设定\\<分类>.md 按需求自建；人物\\<人名>.md（一人一篇）。',
     '这个文件只放元数据，卷章结构以目录为准。',
     '',
   ].join('\n')
@@ -1422,6 +1517,7 @@ const CHARACTER_TEMPLATE = [
   "---",
   "",
   "## 简介",
+  "## 人物小传",
   "## 社会身份",
   "## 性格",
   "## 性格底线",
@@ -1572,7 +1668,7 @@ export async function addSettingEntry(root, projectRel, group, title) {
   }
 }
 
-/** 改组内条目名 = 改文件名。 */
+/** 改组内条目名 = 改文件名（固定文件不可更名）。 */
 export async function renameSettingEntry(root, projectRel, group, from, to) {
   const base = await projectDir(root, projectRel)
   await migrateIfNeeded(base)
@@ -1580,6 +1676,8 @@ export async function renameSettingEntry(root, projectRel, group, from, to) {
   const fromFile = /\.md$/i.test(String(from)) ? String(from).trim() : settingEntryFileName(from)
   const toFile = settingEntryFileName(to)
   if (fromFile.includes('..') || fromFile.includes('/') || fromFile.includes('\\')) throw new Error('非法条目文件名')
+  if (isFixedGroupEntry(groupName, fromFile)) throw new Error('「' + fromFile.replace(/\.md$/i, '') + '」为固定文件，不可更名')
+  if (isFixedGroupEntry(groupName, toFile)) throw new Error('「' + toFile.replace(/\.md$/i, '') + '」为固定文件，不能改名为它')
   if (fromFile === toFile) return { ok: true, group: groupName, title: toFile.replace(/\.md$/i, '') }
   const dir = join(base, SETTING_DIR, groupName)
   const srcPath = join(dir, fromFile)
@@ -1596,13 +1694,14 @@ export async function renameSettingEntry(root, projectRel, group, from, to) {
   return { ok: true, group: groupName, title: toFile.replace(/\.md$/i, ''), renamedFrom: fromFile }
 }
 
-/** 删组内条目：文件进回收站。组本身留着（空组是正常状态）。 */
+/** 删组内条目：文件进回收站（固定文件不可删除，组本身留着）。 */
 export async function deleteSettingEntry(root, projectRel, group, nameInput) {
   const base = await projectDir(root, projectRel)
   await migrateIfNeeded(base)
   const groupName = settingGroupName(group)
   const fileName = /\.md$/i.test(String(nameInput)) ? String(nameInput).trim() : settingEntryFileName(nameInput)
   if (fileName.includes('..') || fileName.includes('/') || fileName.includes('\\')) throw new Error('非法条目文件名')
+  if (isFixedGroupEntry(groupName, fileName)) throw new Error('「' + fileName.replace(/\.md$/i, '') + '」为固定文件，不可删除')
   const rel = String(projectRel).replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
   try {
     await deleteToTrash(root, rel + '/' + SETTING_DIR + '/' + groupName + '/' + fileName)

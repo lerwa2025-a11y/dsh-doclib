@@ -1410,6 +1410,22 @@ export function apply(ctx) {
                 const dest = body && body.targetDir !== undefined ? body.targetDir : (body && body.to)
                 const srcRel = assertInLibraryOrScratch(body && body.path, '源路径')
                 const destDir = assertTargetDir(dest, '目标目录')
+                const srcParts = srcRel.split('/')
+                if (srcParts[0] === '素材' && srcParts.length === 2 && isMaterialGroupName(srcParts[1])) {
+                  throw new Error(`不能移动素材库固定分类目录「${srcRel}」`)
+                }
+                if (srcRel === '素材/图片/插入图片') {
+                  throw new Error(`不能移动插入图片目录「${srcRel}」`)
+                }
+                if (srcParts[0] === '写作' && srcParts.length === 4 && srcParts[2] === '设定' && ['大纲', '背景', '备忘'].includes(srcParts[3])) {
+                  throw new Error(`不能移动固定设定组「${srcRel}」`)
+                }
+                if (srcParts[0] === '写作' && srcParts.length === 5 && srcParts[2] === '设定' && (
+                  (srcParts[3] === '大纲' && ['定位.md', '故事梗概.md', '卷纲.md', '章纲.md', '伏笔.md'].includes(srcParts[4]))
+                  || (srcParts[3] === '备忘' && ['想法.md', '考据.md'].includes(srcParts[4]))
+                )) {
+                  throw new Error(`不能移动固定设定文件「${srcRel}」`)
+                }
                 if (body && body.copyOnly === true && insideScratch(srcRel)) {
                   const srcAbs = safeResolve(root, srcRel)
                   const srcInfo = await stat(srcAbs)

@@ -55,7 +55,7 @@ window.__ModuleLoader__.load({
         vaultTreeTitle: '文件',
         vaultExpandAll: '全部展开',
         vaultCollapseAll: '全部收起',
-        vaultOpenFolder: '打开文件夹',
+        vaultOpenFolder: '打开本地文件夹',
         vaultHistory: '历史版本',
         vaultHistoryEmpty: '还没有历史版本；改动保存后会自动留一份（5 分钟内最多一份）',
         vaultSnapshotTaken: '已拍快照',
@@ -124,7 +124,7 @@ window.__ModuleLoader__.load({
         skinNameMoshu: '墨枢暖色',
         skinNameCeladon: '青瓷墨绿',
         skinNameIndigo: '群青砚蓝',
-        skinNameSongyan: '松烟青瓷（浅色）',
+        skinNameSongyan: '宣茶琥珀',
         skinNameNative: 'DSH 原生',
         skinCurrentPrefix: '当前皮肤：',
         confirmSwitchRootMsg: '更换工作区域将断开当前面板的会话绑定（原会话仍保留在 DSH 左侧会话列表中），确定切换到新目录吗？',
@@ -142,12 +142,15 @@ window.__ModuleLoader__.load({
         writeSearchInProjectPre: '在《',
         writeSearchInProjectPost: '》内检索…',
         writeSearchNeedProject: '请先选择项目再检索',
+        writeSearchProjects: '搜索项目…',
+        writeSearchProjectEmpty: '没有匹配的项目',
         skillTierLeadFallback: '主控技能（预设注入）',
         skillTierSubFallback: '通用技能',
         skillTierRefFallback: '挂载专项 / 参考技能',
         skillRemoveImportedTip: '从本区移出该导入技能',
         skillPreviewFullTip: '预览技能全文',
         consoleViewSwitchAria: '控制台视图切换',
+        consoleTabShortcuts: '快捷键',
         skillRouteHighlightTip: '点击锁定/取消高亮主路由：',
         skillMainRouteDotTip: '主路由节点',
         skillInspectorTitle: '已选中技能',
@@ -551,6 +554,9 @@ window.__ModuleLoader__.load({
         writeRenameSettingEntryPrompt: '条目名',
         writeSettingEntryDefault: '调研',
         writeSettingEntryDefaultIdea: '灵感',
+        writeSettingEntryDefaultOutline: '大纲补充',
+        writeSettingEntryDefaultBg: '背景设定',
+        writeSettingEntryDefaultMemo: '备忘记录',
         writeSettingEntryPlaceholder: '条目名',
         writeSettingEntryAdded: '已在组里新建一条',
         writeSettingEntryRenamed: '条目名已改',
@@ -649,6 +655,11 @@ window.__ModuleLoader__.load({
         moveModalItem: '移动对象：',
         moveModalHint: '点击箭头可展开子文件夹，点击文件夹即可选中目标',
         moveModalConfirm: '移动到此文件夹',
+        moveModalConfirmTitle: '确认移动',
+        moveModalConfirmBtn: '确认移动',
+        moveModalBack: '返回重选',
+        moveModalFrom: '原位置：',
+        moveModalTo: '目标位置：',
         moveCopyRoot: '文案库根',
         writeEmptyTitle: '写作台 · 创作工作台',
         writeBoardPrefix: '写作台',
@@ -746,7 +757,7 @@ window.__ModuleLoader__.load({
         vaultTreeTitle: 'Files',
         vaultExpandAll: 'Expand all',
         vaultCollapseAll: 'Collapse all',
-        vaultOpenFolder: 'Open folder',
+        vaultOpenFolder: 'Open local folder',
         vaultHistory: 'History',
         vaultHistoryEmpty: 'No versions yet — one is kept automatically after a change (at most one per 5 min)',
         vaultSnapshotTaken: 'Snapshot taken',
@@ -815,7 +826,7 @@ window.__ModuleLoader__.load({
         skinNameMoshu: 'Moshu Warm',
         skinNameCeladon: 'Celadon Jade',
         skinNameIndigo: 'Indigo Ink',
-        skinNameSongyan: 'Pine Celadon (Light)',
+        skinNameSongyan: 'Amber Tea',
         skinNameNative: 'DSH Native',
         skinCurrentPrefix: 'Theme: ',
         confirmSwitchRootMsg: 'Switching workspace root will unbind current assistant sessions (original sessions remain in the DSH sidebar). Continue?',
@@ -833,12 +844,15 @@ window.__ModuleLoader__.load({
         writeSearchInProjectPre: 'Search in "',
         writeSearchInProjectPost: '"…',
         writeSearchNeedProject: 'Select a project to search',
+        writeSearchProjects: 'Search projects…',
+        writeSearchProjectEmpty: 'No matching projects',
         skillTierLeadFallback: 'Lead Skills (Preset Injected)',
         skillTierSubFallback: 'Sub-Agent Skills',
         skillTierRefFallback: 'Mounted / Reference Skills',
         skillRemoveImportedTip: 'Remove imported skill from this board',
         skillPreviewFullTip: 'Preview full skill document',
         consoleViewSwitchAria: 'Console view switcher',
+        consoleTabShortcuts: 'Shortcuts',
         skillRouteHighlightTip: 'Click to pin/unpin main route: ',
         skillMainRouteDotTip: 'Main router node',
         skillInspectorTitle: 'Selected Skill',
@@ -1233,6 +1247,9 @@ window.__ModuleLoader__.load({
         writeRenameSettingEntryPrompt: 'Entry name',
         writeSettingEntryDefault: 'Research',
         writeSettingEntryDefaultIdea: 'Idea',
+        writeSettingEntryDefaultOutline: 'Outline note',
+        writeSettingEntryDefaultBg: 'Background note',
+        writeSettingEntryDefaultMemo: 'Memo note',
         writeSettingEntryPlaceholder: 'Entry name',
         writeSettingEntryAdded: 'Entry added to the group',
         writeSettingEntryRenamed: 'Entry renamed',
@@ -1332,6 +1349,11 @@ window.__ModuleLoader__.load({
         moveModalItem: 'Moving: ',
         moveModalHint: 'Click arrows to expand subfolders, or click a folder to select',
         moveModalConfirm: 'Move here',
+        moveModalConfirmTitle: 'Confirm move',
+        moveModalConfirmBtn: 'Confirm move',
+        moveModalBack: 'Back',
+        moveModalFrom: 'From: ',
+        moveModalTo: 'To: ',
         moveCopyRoot: 'Copy root',
         writeEmptyTitle: 'Writing · Story Studio',
         writeBoardPrefix: 'Writing',
@@ -2644,6 +2666,7 @@ function useScrollMemo(bucket, selector, ready) {
         })
         syncEditFolding(editBox)
       }
+      docBox.dispatchEvent(new CustomEvent('dsh-toggle-char-gal', { detail: { foldAll: Boolean(foldAll) } }))
     }
 
     function renderVaultMarkdown(source, resolveImage) {
@@ -4837,14 +4860,19 @@ function useScrollMemo(bucket, selector, ready) {
       const [mediaQuery, setMediaQuery] = useState('')
       const [mediaFolderPickerOpen, setMediaFolderPickerOpen] = useState(false)
       const [mediaPickerExpanded, setMediaPickerExpanded] = useState({})
+      const [mediaAddMenuOpen, setMediaAddMenuOpen] = useState(false)
+      const [searchAddMenuOpen, setSearchAddMenuOpen] = useState(false)
       const [inlineAudioFile, setInlineAudioFile] = useState(null)
       const [audioPlayErr, setAudioPlayErr] = useState('')
       useEffect(() => {
         try { window.localStorage.setItem('dsh-notes:materialGroup', activeGroup) } catch {}
         setMediaFolderPickerOpen(false)
+        setMediaAddMenuOpen(false)
+        setSearchAddMenuOpen(false)
         setMediaPickerExpanded({})
         setInlineAudioFile(null)
         setAudioPlayErr('')
+        setCreatePending(null)
       }, [activeGroup])
       useEffect(() => {
         if (!mediaFolderPickerOpen) return undefined
@@ -4857,6 +4885,27 @@ function useScrollMemo(bucket, selector, ready) {
           document.removeEventListener('keydown', onKey)
         }
       }, [mediaFolderPickerOpen])
+      useEffect(() => {
+        if (!mediaAddMenuOpen && !searchAddMenuOpen) return undefined
+        const close = (ev) => {
+          const node = ev && ev.target
+          if (node && typeof node.closest === 'function' && (node.closest('.vp-board-addwrap') !== null || node.closest('.vp-search-addwrap') !== null)) return
+          setMediaAddMenuOpen(false)
+          setSearchAddMenuOpen(false)
+        }
+        const onKey = (ev) => {
+          if (ev.key === 'Escape') {
+            setMediaAddMenuOpen(false)
+            setSearchAddMenuOpen(false)
+          }
+        }
+        document.addEventListener('mousedown', close)
+        document.addEventListener('keydown', onKey)
+        return () => {
+          document.removeEventListener('mousedown', close)
+          document.removeEventListener('keydown', onKey)
+        }
+      }, [mediaAddMenuOpen, searchAddMenuOpen])
 
       // ── [分章懒加载] 大书一次只渲染一章 ──────────────────────────────────
       // 15MB 的 txt（《凡人修仙传》776 万字）如果整本一次渲染，就是 3.4 万个段落块
@@ -4886,7 +4935,7 @@ function useScrollMemo(bucket, selector, ready) {
         if (openMenu === '') return undefined
         const onDocDown = (event) => {
           const target = event && event.target
-          if (target && typeof target.closest === 'function' && target.closest('.vpb-bar') !== null) return
+          if (target && typeof target.closest === 'function' && target.closest('.vpb-bar, .vp-docfoot-acts') !== null) return
           setOpenMenu('')
         }
         document.addEventListener('mousedown', onDocDown)
@@ -5833,6 +5882,7 @@ function useScrollMemo(bucket, selector, ready) {
        */
       const askCreate = (kind, targetDir) => {
         if (root === '') { setError(t('assistNeedWorkspace')); return }
+        setError('')
         const isDir = kind === 'dir'
         const pickedDir = selected
           ? selected.type === 'dir'
@@ -6379,7 +6429,7 @@ function useScrollMemo(bucket, selector, ready) {
         await reloadTree(next)
       }
 
-      /* 同级文件夹拖拽排序（2026-11-26：只排五个固定分类下的文件夹，不排固定分类与文件） */
+      /* 树拖拽：同级排序（目录/文件各自排序） + 拖进文件夹移动 */
       const [dragFolder, setDragFolder] = useState(null)
       const [dropHint, setDropHint] = useState(null)
       const parentDirOf = (p) => {
@@ -6387,21 +6437,30 @@ function useScrollMemo(bucket, selector, ready) {
         const idx = p.lastIndexOf('/')
         return idx < 0 ? '' : p.slice(0, idx)
       }
-      const siblingDirNamesIn = (nodes, parentPath) => {
+      const siblingNamesIn = (nodes, parentPath, wantDir) => {
         for (const item of nodes || []) {
           if (!item || item.type !== 'dir') continue
           if (item.path === parentPath) {
-            return (item.children || []).filter((child) => child && child.type === 'dir').map((child) => child.name)
+            return (item.children || [])
+              .filter((child) => child && (wantDir ? child.type === 'dir' : child.type !== 'dir'))
+              .map((child) => child.name)
           }
-          const hit = siblingDirNamesIn(item.children, parentPath)
+          const hit = siblingNamesIn(item.children, parentPath, wantDir)
           if (hit !== null) return hit
         }
         return null
       }
-      const reorderVaultFolder = async (dragPath, targetPath, pos) => {
+      const canDropIntoVaultDir = (drag, targetDir) => {
+        if (!drag || typeof targetDir !== 'string' || targetDir === '') return false
+        if (drag.path === targetDir || drag.parent === targetDir) return false
+        if (isInsertedImageDirPath(targetDir)) return false
+        if (drag.isDir && (targetDir === drag.path || targetDir.startsWith(drag.path + '/'))) return false
+        return true
+      }
+      const reorderVaultEntry = async (dragPath, targetPath, pos, isDir) => {
         const parent = parentDirOf(dragPath)
         if (parent === '' || parent !== parentDirOf(targetPath) || dragPath === targetPath) return
-        const siblings = siblingDirNamesIn(tree, parent)
+        const siblings = siblingNamesIn(tree, parent, isDir)
         if (!Array.isArray(siblings) || siblings.length < 2) return
         const dragName = dragPath.slice(parent.length + 1)
         const targetName = targetPath.slice(parent.length + 1)
@@ -6409,8 +6468,33 @@ function useScrollMemo(bucket, selector, ready) {
         const at = without.indexOf(targetName)
         if (at < 0) return
         without.splice(pos === 'after' ? at + 1 : at, 0, dragName)
+        const otherSiblings = siblingNamesIn(tree, parent, !isDir) || []
+        const names = isDir ? [...without, ...otherSiblings] : [...otherSiblings, ...without]
         try {
-          await vaultApiPost('/order', { parent, names: without })
+          await vaultApiPost('/order', { parent, names })
+          await reloadTree()
+        } catch (err) {
+          setError(messageOf(err))
+        }
+      }
+      const moveVaultEntryDirect = async (fromPath, targetDir) => {
+        if (!fromPath || !targetDir || fromPath === targetDir) return
+        try {
+          if (openedFile && openedFile.path === fromPath && doc && doc.dirty) {
+            await saveNow()
+          }
+          const res = await vaultApiPost('/move', { path: fromPath, targetDir })
+          const nextPath = res && typeof res.path === 'string' && res.path !== '' ? res.path : ''
+          if (nextPath !== '') {
+            if (openedFile && openedFile.path === fromPath) {
+              setOpenedFile((cur) => (cur ? { ...cur, path: nextPath } : cur))
+              setDoc((cur) => (cur ? { ...cur, path: nextPath } : cur))
+            }
+            if (selected && selected.path === fromPath) {
+              setSelected((cur) => (cur ? { ...cur, path: nextPath } : cur))
+            }
+          }
+          setExpanded((prev) => (prev[targetDir] === true ? prev : { ...prev, [targetDir]: true }))
           await reloadTree()
         } catch (err) {
           setError(messageOf(err))
@@ -6547,9 +6631,29 @@ function useScrollMemo(bucket, selector, ready) {
               'data-active': groupActive,
               'data-group': node.name,
               'data-open': isOpen ? 'true' : 'false',
+              'data-drop': dropHint !== null && dropHint.path === node.path ? dropHint.pos : undefined,
               role: 'button',
               tabIndex: 0,
               title: node.path,
+              onDragOver: (event) => {
+                if (!canDropIntoVaultDir(dragFolder, node.path)) return
+                event.preventDefault()
+                event.stopPropagation()
+                if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                setDropHint((prev) => (prev && prev.path === node.path && prev.pos === 'into' ? prev : { path: node.path, pos: 'into' }))
+              },
+              onDragLeave: () => {
+                setDropHint((prev) => (prev && prev.path === node.path ? null : prev))
+              },
+              onDrop: (event) => {
+                if (!canDropIntoVaultDir(dragFolder, node.path)) return
+                event.preventDefault()
+                event.stopPropagation()
+                const from = dragFolder
+                setDragFolder(null)
+                setDropHint(null)
+                void moveVaultEntryDirect(from.path, node.path)
+              },
               onClick: () => {
                 /* 收起分组时把子文件夹一起收掉；展开时只开自己这一层（2026-11-26 大王要求） */
                 if (isOpen) {
@@ -6669,36 +6773,53 @@ function useScrollMemo(bucket, selector, ready) {
                 onDragStart: canDragDir ? (event) => {
                   event.stopPropagation()
                   const parent = parentDirOf(node.path)
-                  setDragFolder({ path: node.path, parent })
+                  setDragFolder({ path: node.path, parent, isDir: true })
                   setDropHint(null)
                   if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', node.path) }
                 } : undefined,
-                onDragOver: canDragDir ? (event) => {
+                onDragOver: (event) => {
                   if (dragFolder === null || dragFolder.path === node.path) return
-                  if (dragFolder.parent !== parentDirOf(node.path)) return
+                  const sameParent = dragFolder.isDir === true && dragFolder.parent === parentDirOf(node.path) && canDragDir
+                  const canInto = canDropIntoVaultDir(dragFolder, node.path)
+                  if (!sameParent && !canInto) return
                   event.preventDefault()
                   event.stopPropagation()
                   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
                   const rect = event.currentTarget.getBoundingClientRect()
-                  const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                  let pos = 'into'
+                  if (sameParent) {
+                    const ratio = (event.clientY - rect.top) / Math.max(1, rect.height)
+                    if (ratio < 0.25) pos = 'before'
+                    else if (ratio > 0.75) pos = 'after'
+                    else pos = canInto ? 'into' : (ratio < 0.5 ? 'before' : 'after')
+                  }
                   setDropHint((prev) => (prev && prev.path === node.path && prev.pos === pos ? prev : { path: node.path, pos }))
-                } : undefined,
-                onDragLeave: canDragDir ? () => {
+                },
+                onDragLeave: () => {
                   setDropHint((prev) => (prev && prev.path === node.path ? null : prev))
-                } : undefined,
-                onDrop: canDragDir ? (event) => {
+                },
+                onDrop: (event) => {
                   if (dragFolder === null || dragFolder.path === node.path) return
-                  if (dragFolder.parent !== parentDirOf(node.path)) return
+                  const sameParent = dragFolder.isDir === true && dragFolder.parent === parentDirOf(node.path) && canDragDir
+                  const canInto = canDropIntoVaultDir(dragFolder, node.path)
+                  if (!sameParent && !canInto) return
                   event.preventDefault()
                   event.stopPropagation()
                   const rect = event.currentTarget.getBoundingClientRect()
-                  const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
-                  const fromPath = dragFolder.path
+                  let pos = 'into'
+                  if (sameParent) {
+                    const ratio = (event.clientY - rect.top) / Math.max(1, rect.height)
+                    if (ratio < 0.25) pos = 'before'
+                    else if (ratio > 0.75) pos = 'after'
+                    else pos = canInto ? 'into' : (ratio < 0.5 ? 'before' : 'after')
+                  }
+                  const from = dragFolder
                   setDragFolder(null)
                   setDropHint(null)
-                  void reorderVaultFolder(fromPath, node.path, pos)
-                } : undefined,
-                onDragEnd: canDragDir ? () => { setDragFolder(null); setDropHint(null) } : undefined,
+                  if (pos === 'into') void moveVaultEntryDirect(from.path, node.path)
+                  else void reorderVaultEntry(from.path, node.path, pos, true)
+                },
+                onDragEnd: () => { setDragFolder(null); setDropHint(null) },
                 style: { paddingLeft: `${6 + depth * 14}px` },
                 onClick: () => {
                   // 点文件夹：既展开/收起，也设为当前选中（删除、重命名、新建子项用它定位）
@@ -6764,13 +6885,50 @@ function useScrollMemo(bucket, selector, ready) {
             }),
           )
         }
+        const fileDropPos = dropHint !== null && dropHint.path === node.path ? dropHint.pos : undefined
         const fileRowEl = h(
           'button',
           {
+            key: node.path,
             type: 'button',
             className: 'vp-tree-row',
             'data-active': active,
             'data-kind': 'file',
+            'data-dragging': dragFolder !== null && dragFolder.path === node.path ? 'true' : undefined,
+            'data-drop': fileDropPos,
+            draggable: true,
+            onDragStart: (event) => {
+              event.stopPropagation()
+              setDragFolder({ path: node.path, parent: parentDirOf(node.path), isDir: false })
+              setDropHint(null)
+              if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', node.path) }
+            },
+            onDragOver: (event) => {
+              if (dragFolder === null || dragFolder.isDir === true || dragFolder.path === node.path) return
+              if (dragFolder.parent !== parentDirOf(node.path)) return
+              event.preventDefault()
+              event.stopPropagation()
+              if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+              const rect = event.currentTarget.getBoundingClientRect()
+              const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+              setDropHint((prev) => (prev && prev.path === node.path && prev.pos === pos ? prev : { path: node.path, pos }))
+            },
+            onDragLeave: () => {
+              setDropHint((prev) => (prev && prev.path === node.path ? null : prev))
+            },
+            onDrop: (event) => {
+              if (dragFolder === null || dragFolder.isDir === true || dragFolder.path === node.path) return
+              if (dragFolder.parent !== parentDirOf(node.path)) return
+              event.preventDefault()
+              event.stopPropagation()
+              const rect = event.currentTarget.getBoundingClientRect()
+              const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+              const fromPath = dragFolder.path
+              setDragFolder(null)
+              setDropHint(null)
+              void reorderVaultEntry(fromPath, node.path, pos, false)
+            },
+            onDragEnd: () => { setDragFolder(null); setDropHint(null) },
             style: { paddingLeft: `${22 + depth * 14}px` },
             onClick: () => { setCtxMenu(null); openFile(node) },
             /* 右键菜单：重命名 / 移动到… / 删除 */
@@ -6937,6 +7095,12 @@ function useScrollMemo(bucket, selector, ready) {
           className: 'vpb-bar',
           // 有下拉展开时把 overflow 放开，否则绝对定位的面板会被横向滚动容器裁掉
           'data-menu': openMenu === '' ? 'false' : 'true',
+          onWheel: (event) => {
+            const bar = event.currentTarget
+            if (bar.scrollWidth > bar.clientWidth && Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+              bar.scrollLeft += event.deltaY
+            }
+          },
         },
         h(
           'div',
@@ -6971,26 +7135,6 @@ function useScrollMemo(bucket, selector, ready) {
           h(
             'div',
             { className: 'vpb-grp' },
-            /* 只读文档（电子书）不给折叠入口（2026-12-13 大王要求）：
-               阅读态没有折叠箭头、标题不可点，工具条也不该留一颗点不动的按钮。 */
-            doc !== null && doc.readOnly !== true
-              ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'vpb-pill vpb-ib vpb-ib-icon',
-                  'data-active': allFolded ? 'true' : 'false',
-                  title: allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
-                  'aria-label': allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
-                  onClick: (event) => {
-                    const next = !allFolded
-                    toggleAllHeadings(event.currentTarget.closest('.vp-doc'), next)
-                    setAllFolded(next)
-                  },
-                },
-                h(BoardIcon, { name: allFolded ? 'chevronsUpDown' : 'chevronsDownUp', className: 'wb-ic' }),
-              )
-              : null,
             h(
               'button',
               {
@@ -7043,56 +7187,44 @@ function useScrollMemo(bucket, selector, ready) {
                   h(BoardIcon, { name: 'sparkles', className: 'wb-ic' }),
                 )
               : null,
-            h(
+          ),
+        ),
+        h(
+          'div',
+          { className: 'vpb-tail' },
+          doc !== null && doc.readOnly !== true
+            ? h(
               'button',
               {
                 type: 'button',
                 className: 'vpb-pill vpb-ib vpb-ib-icon',
-                disabled: !doc,
-                title: t('vaultCopyAll'),
-                'aria-label': t('vaultCopyAll'),
-                onClick: () => void copyDoc(),
+                'data-active': allFolded ? 'true' : 'false',
+                title: allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
+                'aria-label': allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
+                onClick: (event) => {
+                  const next = !allFolded
+                  toggleAllHeadings(event.currentTarget.closest('.vp-doc'), next)
+                  setAllFolded(next)
+                },
               },
-              h(BoardIcon, { name: 'copy', className: 'wb-ic' }),
-            ),
-            doc
-              ? renderDrop(
-                  'history',
-                  '',
-                  t('vaultHistory'),
-                  historyError !== ''
-                    ? [{ id: '__err__', label: historyError }]
-                    : history.length === 0
-                      ? [{ id: '__empty__', label: t('vaultHistoryEmpty') }]
-                      : history.map((item) => ({
-                          id: item.name,
-                          label: formatSnapshotLabel(item),
-                        })),
-                  '',
-                  (id) => {
-                    if (id === '__empty__' || id === '__err__') return
-                    void openSnapshotPreview(id)
-                  },
-                  'history',
-                  'right',
-                )
-              : null,
+              h(BoardIcon, { name: allFolded ? 'chevronsUpDown' : 'chevronsDownUp', className: 'wb-ic' }),
+            )
+            : null,
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'vpb-pill vpb-ib vpb-toc-btn',
+              disabled: !doc,
+              'data-active': tocOpen ? 'true' : 'false',
+              'aria-expanded': tocOpen ? 'true' : 'false',
+              title: tocOpen ? t('tocCollapse') : t('tocPanel'),
+              'aria-label': t('tocPanel'),
+              onClick: () => setTocOpen((open) => !open),
+            },
+            h(BoardIcon, { name: 'toc', className: 'wb-ic' }),
+            outline.length > 0 ? h('span', { className: 'vpb-toc-n' }, String(outline.length)) : null,
           ),
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'vpb-pill vpb-ib vpb-toc-btn',
-            disabled: !doc,
-            'data-active': tocOpen ? 'true' : 'false',
-            'aria-expanded': tocOpen ? 'true' : 'false',
-            title: tocOpen ? t('tocCollapse') : t('tocPanel'),
-            'aria-label': t('tocPanel'),
-            onClick: () => setTocOpen((open) => !open),
-          },
-          h(BoardIcon, { name: 'toc', className: 'wb-ic' }),
-          outline.length > 0 ? h('span', { className: 'vpb-toc-n' }, String(outline.length)) : null,
         ),
         snapPreview
           ? h(SnapshotPreviewModal, {
@@ -7243,7 +7375,6 @@ function useScrollMemo(bucket, selector, ready) {
               { className: 'vp-board-title' },
               h('span', { className: 'vp-board-ic', 'data-group': activeGroup }, h(BoardIcon, { name: MATERIAL_ICON_OF(activeGroup), className: 'wb-ic' })),
               h('span', { className: 'vp-board-name' }, activeGroup),
-              h('span', { className: 'vp-board-count' }, mediaKeyword !== '' ? `${showFiles.length} / ${scopeTotal} ${unitLabelOfGroup(activeGroup)}` : `${scopeTotal} ${unitLabelOfGroup(activeGroup)}`),
             ),
             h(
               'div',
@@ -7407,15 +7538,45 @@ function useScrollMemo(bucket, selector, ready) {
                   : null,
               ),
               h(
-                'button',
+                'div',
                 {
-                  type: 'button',
-                  className: 'vp-board-act',
-                  onClick: () => void openFolderAt(effectiveMediaSubDir === '' ? activeGroupPath : (activeGroupPath + '/' + effectiveMediaSubDir)),
-                  title: t('vaultOpenFolder'),
+                  className: 'vp-board-addwrap',
+                  onMouseDown: (event) => event.stopPropagation(),
                 },
-                h(BoardIcon, { name: 'folder', className: 'wb-ic-xs' }),
-                h('span', null, t('vaultOpenFolder')),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'vp-board-act vp-board-add',
+                    'data-open': mediaAddMenuOpen ? 'true' : 'false',
+                    title: t('vaultNewDir'),
+                    'aria-label': t('vaultNewDir'),
+                    'aria-haspopup': 'menu',
+                    'aria-expanded': mediaAddMenuOpen ? 'true' : 'false',
+                    onClick: () => setMediaAddMenuOpen((open) => !open),
+                  },
+                  h(BoardIcon, { name: 'plus', className: 'wb-ic' }),
+                ),
+                mediaAddMenuOpen
+                  ? h(
+                      'div',
+                      { className: 'vp-newdrop vp-board-adddrop', role: 'menu' },
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'vp-newdrop-item',
+                          role: 'menuitem',
+                          onClick: () => {
+                            setMediaAddMenuOpen(false)
+                            askCreate('dir', effectiveMediaSubDir === '' ? activeGroupPath : (activeGroupPath + '/' + effectiveMediaSubDir))
+                          },
+                        },
+                        h('span', { className: 'vp-newdrop-ic' }, h(BoardIcon, { name: 'folder', className: 'wb-ic' })),
+                        h('span', { className: 'vp-newdrop-t' }, t('vaultNewDir')),
+                      ),
+                    )
+                  : null,
               ),
             ),
           ),
@@ -8149,22 +8310,25 @@ function useScrollMemo(bucket, selector, ready) {
                 'div',
                 {
                   className: 'vp-ctxmenu',
+                  ref: (el) => {
+                    if (!el || typeof window === 'undefined') return
+                    const r = el.getBoundingClientRect()
+                    if (r.right > window.innerWidth - 8) el.style.left = Math.max(8, window.innerWidth - r.width - 8) + 'px'
+                    if (r.bottom > window.innerHeight - 8) el.style.top = Math.max(8, window.innerHeight - r.height - 8) + 'px'
+                  },
                   style: { left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' },
                   onMouseDown: (event) => event.stopPropagation(),
                   onContextMenu: (event) => event.preventDefault(),
                 },
                 h('div', { className: 'vp-ctxmenu-h' }, node.name),
-                groupNode
-                  ? null
-                  : h('button', {
-                      type: 'button',
-                      className: 'vp-ctxmenu-item',
-                      disabled: isFixedLib(node.path),
-                      onClick: () => {
-                        setCtxMenu(null)
-                        startRename(node)
-                      },
-                    }, t('vaultRename')),
+                h('button', {
+                  type: 'button',
+                  className: 'vp-ctxmenu-item',
+                  onClick: () => {
+                    setCtxMenu(null)
+                    void openFolderAt(node.path)
+                  },
+                }, t('vaultOpenFolder')),
                 groupNode
                   ? null
                   : h('button', {
@@ -8183,23 +8347,28 @@ function useScrollMemo(bucket, selector, ready) {
                     void copyNodePath(node)
                   },
                 }, t('vaultCopyPath')),
-                h('button', {
-                  type: 'button',
-                  className: 'vp-ctxmenu-item',
-                  onClick: () => {
-                    setCtxMenu(null)
-                    void copyNodeFile(node)
-                  },
-                }, t('vaultCopyFile')),
-                h('button', {
-                  type: 'button',
-                  className: 'vp-ctxmenu-item',
-                  onClick: () => {
-                    setCtxMenu(null)
-                    void openFolderAt(node.path)
-                  },
-                }, t('vaultOpenFolder')),
+                node.type === 'dir'
+                  ? null
+                  : h('button', {
+                      type: 'button',
+                      className: 'vp-ctxmenu-item',
+                      onClick: () => {
+                        setCtxMenu(null)
+                        void copyNodeFile(node)
+                      },
+                    }, t('vaultCopyFile')),
                 groupNode ? null : h('i', { className: 'vp-ctxmenu-sep' }),
+                groupNode
+                  ? null
+                  : h('button', {
+                      type: 'button',
+                      className: 'vp-ctxmenu-item',
+                      disabled: isFixedLib(node.path),
+                      onClick: () => {
+                        setCtxMenu(null)
+                        startRename(node)
+                      },
+                    }, t('vaultRename')),
                 groupNode
                   ? null
                   : h('button', {
@@ -8307,6 +8476,59 @@ function useScrollMemo(bucket, selector, ready) {
               )
             })()
           : null,
+        isMediaBoard && createPending !== null && createPending.kind === 'dir'
+          ? h(
+              'div',
+              {
+                className: 'vp-media-modal-mask',
+                onClick: () => cancelCreate(),
+              },
+              h(
+                'div',
+                {
+                  className: 'vp-media-modal',
+                  role: 'dialog',
+                  'aria-modal': 'true',
+                  onClick: (event) => event.stopPropagation(),
+                },
+                h('div', { className: 'vp-media-modal-t' }, t('vaultNewDir')),
+                h('div', { className: 'vp-media-modal-desc' }, `位置：${createPending.dir}`),
+                h(
+                  'div',
+                  { className: 'vp-media-modal-field' },
+                  h('input', {
+                    type: 'text',
+                    className: 'vp-media-modal-input',
+                    autoFocus: true,
+                    value: createPending.value,
+                    placeholder: t('vaultNamePrompt'),
+                    'aria-label': t('vaultNamePrompt'),
+                    onFocus: (event) => event.target.select(),
+                    onChange: (event) => setCreatePending({ ...createPending, value: event.target.value }),
+                    onKeyDown: (event) => {
+                      if (event.key === 'Enter') { event.preventDefault(); void commitCreate() }
+                      else if (event.key === 'Escape') { event.preventDefault(); cancelCreate() }
+                    },
+                  }),
+                ),
+                error ? h('div', { className: 'vp-media-modal-err' }, error) : null,
+                h(
+                  'div',
+                  { className: 'vp-media-modal-acts' },
+                  h('button', {
+                    type: 'button',
+                    className: 'vp-board-act',
+                    onClick: () => cancelCreate(),
+                  }, t('cancel')),
+                  h('button', {
+                    type: 'button',
+                    className: 'vp-media-modal-ok',
+                    onClick: () => void commitCreate(),
+                  }, t('ok')),
+                ),
+              ),
+            )
+          : null,
         vaultConsoleOpen
           ? null
           : h(
@@ -8317,7 +8539,6 @@ function useScrollMemo(bucket, selector, ready) {
                 { className: 'vp-subtabs' },
                 MATERIAL_GROUPS.map((name) => {
                   const on = activeGroup === name
-                  const cnt = countFilesInNode(groupNodeMap[name])
                   return h(
                     'button',
                     {
@@ -8337,43 +8558,14 @@ function useScrollMemo(bucket, selector, ready) {
                         setMediaSubDir('')
                         setMediaQuery('')
                         setMediaFolderPickerOpen(false)
+                        setMediaAddMenuOpen(false)
+                        setSearchAddMenuOpen(false)
                       },
                     },
                     h('span', { className: 'vp-subtab-ic' }, h(BoardIcon, { name: MATERIAL_ICON_OF(name), className: 'wb-ic-xs' })),
                     h('span', { className: 'vp-subtab-t' }, name),
-                    h('span', { className: 'vp-subtab-n' }, String(cnt)),
                   )
                 }),
-              ),
-              h(
-                'div',
-                { className: 'vp-subbar-acts' },
-                isTreeGroup
-                  ? [
-                      h(
-                        'button',
-                        {
-                          key: 'new-file',
-                          type: 'button',
-                          className: 'vp-subact is-primary',
-                          onClick: () => askCreate('file', createDirInGroup(activeGroupPath)),
-                        },
-                        h(BoardIcon, { name: 'plus', className: 'wb-ic-xs' }),
-                        h('span', null, t('vaultNewFile')),
-                      ),
-                      h(
-                        'button',
-                        {
-                          key: 'new-dir',
-                          type: 'button',
-                          className: 'vp-subact',
-                          onClick: () => askCreate('dir', createDirInGroup(activeGroupPath)),
-                        },
-                        h(BoardIcon, { name: 'folder', className: 'wb-ic-xs' }),
-                        h('span', null, t('vaultNewDir')),
-                      ),
-                    ]
-                  : null,
               ),
             ),
         h(
@@ -8445,6 +8637,63 @@ function useScrollMemo(bucket, selector, ready) {
                     'aria-label': t('searchClear'),
                     onClick: () => { setQuery(''); scheduleSearch('') },
                   }, h(BoardIcon, { name: 'x', className: 'wb-ic-xs' }))
+                  : null,
+              ),
+              h(
+                'div',
+                {
+                  className: 'vp-search-addwrap',
+                  onMouseDown: (event) => event.stopPropagation(),
+                },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'vp-search-add',
+                    'data-open': searchAddMenuOpen ? 'true' : 'false',
+                    title: t('vaultNew'),
+                    'aria-label': t('vaultNew'),
+                    'aria-haspopup': 'menu',
+                    'aria-expanded': searchAddMenuOpen ? 'true' : 'false',
+                    onClick: () => setSearchAddMenuOpen((open) => !open),
+                  },
+                  h(BoardIcon, { name: 'plus', className: 'wb-ic' }),
+                ),
+                searchAddMenuOpen
+                  ? h(
+                      'div',
+                      { className: 'vp-newdrop vp-search-adddrop', role: 'menu' },
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'vp-newdrop-item',
+                          role: 'menuitem',
+                          onClick: () => {
+                            const target = createDirInGroup(activeGroupPath)
+                            setSearchAddMenuOpen(false)
+                            askCreate('file', target)
+                          },
+                        },
+                        h('span', { className: 'vp-newdrop-ic' }, h(BoardIcon, { name: 'fileText', className: 'wb-ic' })),
+                        h('span', { className: 'vp-newdrop-t' }, t('vaultNewFile')),
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'vp-newdrop-item',
+                          role: 'menuitem',
+                          onClick: () => {
+                            const target = createDirInGroup(activeGroupPath)
+                            setSearchAddMenuOpen(false)
+                            askCreate('dir', target)
+                          },
+                        },
+                        h('span', { className: 'vp-newdrop-ic' }, h(BoardIcon, { name: 'folder', className: 'wb-ic' })),
+                        h('span', { className: 'vp-newdrop-t' }, t('vaultNewDir')),
+                      ),
+                    )
                   : null,
               ),
               typeof props.onToggleLeft === 'function'
@@ -8551,7 +8800,7 @@ function useScrollMemo(bucket, selector, ready) {
             ),
             h(
               'div',
-              { className: 'vp-treelist', onClick: (event) => { if (event.target === event.currentTarget) clearVaultPick() } },
+              { className: 'vp-treelist', onDoubleClick: (event) => { if (event.target === event.currentTarget && (selected !== null || openedFile !== null)) clearVaultPick() } },
               searching
                 ? h(
                     'div',
@@ -8739,6 +8988,44 @@ function useScrollMemo(bucket, selector, ready) {
                     ? h('span', null, t('vaultFootReading'), h('b', null, String(chapterIndex + 1)), t('vaultFootReadingOf'), ' / ', h('b', null, String(Array.isArray(book && book.chapters) ? book.chapters.length : 0)))
                     : h('span', null, t('copyMinutesPrefix'), h('b', null, String(Math.max(1, Math.round((doc.text ? doc.text.length : 0) / 320)))), t('copyMinutesUnit')),
                   h('span', { className: 'dn-spacer' }),
+                  h(
+                    'div',
+                    { className: 'vp-docfoot-acts' },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'vpb-pill vpb-ib vpb-ib-icon',
+                        disabled: !doc,
+                        title: t('vaultCopyAll'),
+                        'aria-label': t('vaultCopyAll'),
+                        onClick: () => void copyDoc(),
+                      },
+                      h(BoardIcon, { name: 'copy', className: 'wb-ic' }),
+                    ),
+                    doc
+                      ? renderDrop(
+                          'history',
+                          '',
+                          t('vaultHistory'),
+                          historyError !== ''
+                            ? [{ id: '__err__', label: historyError }]
+                            : history.length === 0
+                              ? [{ id: '__empty__', label: t('vaultHistoryEmpty') }]
+                              : history.map((item) => ({
+                                  id: item.name,
+                                  label: formatSnapshotLabel(item),
+                                })),
+                          '',
+                          (id) => {
+                            if (id === '__empty__' || id === '__err__') return
+                            void openSnapshotPreview(id)
+                          },
+                          'history',
+                          'right',
+                        )
+                      : null,
+                  ),
                   doc.readOnly === true
                     ? h('span', { className: 'vp-savestate', 'data-state': 'saved' }, t('readOnlyNoSave'))
                     : saveState === 'saving'
@@ -10014,6 +10301,19 @@ function useScrollMemo(bucket, selector, ready) {
           'M19 10v2a7 7 0 0 1-14 0v-2',
           'M12 19v3',
         ],
+        // Lucide cpu —— 模型选择图标
+        cpu: [
+          'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z',
+          'M9 9h6v6H9Z',
+          'M9 2v2',
+          'M15 2v2',
+          'M9 20v2',
+          'M15 20v2',
+          'M2 9h2',
+          'M2 15h2',
+          'M20 9h2',
+          'M20 15h2',
+        ],
         // Lucide square —— 停止录音
         square: [
           'M6 6h12v12H6z',
@@ -10866,20 +11166,27 @@ function useScrollMemo(bucket, selector, ready) {
               'div',
               {
                 className: 'vp-ctxmenu',
+                ref: (el) => {
+                  if (!el || typeof window === 'undefined') return
+                  const r = el.getBoundingClientRect()
+                  if (r.right > window.innerWidth - 8) el.style.left = Math.max(8, window.innerWidth - r.width - 8) + 'px'
+                  if (r.bottom > window.innerHeight - 8) el.style.top = Math.max(8, window.innerHeight - r.height - 8) + 'px'
+                },
                 style: { left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' },
                 onMouseDown: (event) => event.stopPropagation(),
                 onContextMenu: (event) => event.preventDefault(),
               },
               h('div', { className: 'vp-ctxmenu-h' }, ctxMenu.node.name),
+              /* 打开本地文件夹（放在右键最上面一栏） */
               h('button', {
                 type: 'button',
                 className: 'vp-ctxmenu-item',
                 onClick: () => {
                   const node = ctxMenu.node
                   setCtxMenu(null)
-                  if (typeof props.onRename === 'function') props.onRename(node)
+                  void openFolderAt(node.path)
                 },
-              }, t('vaultRename')),
+              }, t('vaultOpenFolder')),
               h('button', {
                 type: 'button',
                 className: 'vp-ctxmenu-item',
@@ -10899,26 +11206,27 @@ function useScrollMemo(bucket, selector, ready) {
                   if (typeof props.onCopyPath === 'function') props.onCopyPath(node)
                 },
               }, t('vaultCopyPath')),
-              h('button', {
-                type: 'button',
-                className: 'vp-ctxmenu-item',
-                onClick: () => {
-                  const node = ctxMenu.node
-                  setCtxMenu(null)
-                  if (typeof props.onCopyFile === 'function') props.onCopyFile(node)
-                },
-              }, t('vaultCopyFile')),
-              /* 打开文件夹（2026-11-24 大王要求：从顶栏挪进右键菜单） */
-              h('button', {
-                type: 'button',
-                className: 'vp-ctxmenu-item',
-                onClick: () => {
-                  const node = ctxMenu.node
-                  setCtxMenu(null)
-                  void openFolderAt(node.path)
-                },
-              }, t('vaultOpenFolder')),
+              ctxMenu.node.type === 'dir'
+                ? null
+                : h('button', {
+                    type: 'button',
+                    className: 'vp-ctxmenu-item',
+                    onClick: () => {
+                      const node = ctxMenu.node
+                      setCtxMenu(null)
+                      if (typeof props.onCopyFile === 'function') props.onCopyFile(node)
+                    },
+                  }, t('vaultCopyFile')),
               h('i', { className: 'vp-ctxmenu-sep' }),
+              h('button', {
+                type: 'button',
+                className: 'vp-ctxmenu-item',
+                onClick: () => {
+                  const node = ctxMenu.node
+                  setCtxMenu(null)
+                  if (typeof props.onRename === 'function') props.onRename(node)
+                },
+              }, t('vaultRename')),
               h('button', {
                 type: 'button',
                 className: 'vp-ctxmenu-item vp-ctxmenu-danger',
@@ -11262,6 +11570,7 @@ function useScrollMemo(bucket, selector, ready) {
 
         const [expanded, setExpanded] = useState({})
         const [picked, setPicked] = useState('')
+        const [confirming, setConfirming] = useState(false)
 
         useEffect(() => {
           if (!open) return undefined
@@ -11272,6 +11581,7 @@ function useScrollMemo(bucket, selector, ready) {
           }
           setExpanded(init)
           setPicked('')
+          setConfirming(false)
           const onKey = (event) => {
             if (event.key === 'Escape' && typeof props.onClose === 'function') {
               event.preventDefault()
@@ -11340,13 +11650,14 @@ function useScrollMemo(bucket, selector, ready) {
           )
         }
 
+        const displayDir = (dir) => (!dir || dir === rootPath ? rootLabel : dir)
         return h(
           'div',
           {
             className: 'wb-confirm-backdrop',
             role: 'dialog',
             'aria-modal': 'true',
-            'aria-label': t('moveModalTitle'),
+            'aria-label': confirming ? t('moveModalConfirmTitle') : t('moveModalTitle'),
             onMouseDown: (event) => {
               if (event.target === event.currentTarget && typeof props.onClose === 'function') props.onClose()
             },
@@ -11354,46 +11665,540 @@ function useScrollMemo(bucket, selector, ready) {
           h(
             'div',
             { className: 'wb-confirm-card wb-move-modal' },
-            h(
-              'div',
-              { className: 'wb-move-hd' },
-              h('div', { className: 'wb-move-title' }, t('moveModalTitle')),
-              h('div', { className: 'wb-move-sub' }, t('moveModalItem') + (item.name || item.path)),
-              h('div', { className: 'wb-move-hint' }, t('moveModalHint')),
-            ),
-            h(
-              'div',
-              { className: 'wb-move-tree', role: 'tree' },
-              renderBranch(dirTree, 0),
-            ),
-            h(
-              'div',
-              { className: 'wb-confirm-actions wb-move-foot' },
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'wb-confirm-btn',
-                  onClick: () => { if (typeof props.onClose === 'function') props.onClose() },
-                },
-                t('cancel'),
-              ),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'wb-confirm-btn is-primary',
-                  disabled: picked === '' || picked === currentDir,
-                  onClick: () => {
-                    if (picked !== '' && picked !== currentDir && typeof props.onConfirm === 'function') {
-                      props.onConfirm(picked)
-                    }
-                  },
-                },
-                t('moveModalConfirm'),
-              ),
-            ),
+            confirming
+              ? h(
+                  Fragment,
+                  null,
+                  h(
+                    'div',
+                    { className: 'wb-move-hd' },
+                    h('div', { className: 'wb-move-title' }, t('moveModalConfirmTitle')),
+                    h('div', { className: 'wb-move-sub' }, t('moveModalItem') + (item.name || item.path)),
+                  ),
+                  h(
+                    'div',
+                    { className: 'wb-move-confirm-box' },
+                    h(
+                      'div',
+                      { className: 'wb-move-confirm-row' },
+                      h('span', { className: 'wb-move-confirm-k' }, t('moveModalFrom')),
+                      h('span', { className: 'wb-move-confirm-v' }, displayDir(currentDir)),
+                    ),
+                    h(
+                      'div',
+                      { className: 'wb-move-confirm-row' },
+                      h('span', { className: 'wb-move-confirm-k' }, t('moveModalTo')),
+                      h('span', { className: 'wb-move-confirm-v is-target' }, displayDir(picked)),
+                    ),
+                  ),
+                  h(
+                    'div',
+                    { className: 'wb-confirm-actions wb-move-foot' },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'wb-confirm-btn',
+                        onClick: () => setConfirming(false),
+                      },
+                      t('moveModalBack'),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'wb-confirm-btn is-primary',
+                        onClick: () => {
+                          if (picked !== '' && picked !== currentDir && typeof props.onConfirm === 'function') {
+                            props.onConfirm(picked)
+                          }
+                        },
+                      },
+                      t('moveModalConfirmBtn'),
+                    ),
+                  ),
+                )
+              : h(
+                  Fragment,
+                  null,
+                  h(
+                    'div',
+                    { className: 'wb-move-hd' },
+                    h('div', { className: 'wb-move-title' }, t('moveModalTitle')),
+                    h('div', { className: 'wb-move-sub' }, t('moveModalItem') + (item.name || item.path)),
+                    h('div', { className: 'wb-move-hint' }, t('moveModalHint')),
+                  ),
+                  h(
+                    'div',
+                    { className: 'wb-move-tree', role: 'tree' },
+                    renderBranch(dirTree, 0),
+                  ),
+                  h(
+                    'div',
+                    { className: 'wb-confirm-actions wb-move-foot' },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'wb-confirm-btn',
+                        onClick: () => { if (typeof props.onClose === 'function') props.onClose() },
+                      },
+                      t('cancel'),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'wb-confirm-btn is-primary',
+                        disabled: picked === '' || picked === currentDir,
+                        onClick: () => {
+                          if (picked !== '' && picked !== currentDir) {
+                            setConfirming(true)
+                          }
+                        },
+                      },
+                      t('moveModalConfirm'),
+                    ),
+                  ),
+                ),
           ),
+        )
+      }
+
+      function parseCharacterImagesFromText(text) {
+        const src = String(text || '')
+        const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(src)
+        if (!m) return []
+        const lines = m[1].split(/\r?\n/)
+        const out = []
+        let inList = false
+        for (let i = 0; i < lines.length; i += 1) {
+          const line = lines[i]
+          if (inList) {
+            const lm = /^\s*-\s+(.+?)\s*$/.exec(line)
+            if (lm) {
+              const val = lm[1].trim().replace(/^["']|["']$/g, '')
+              if (val) out.push(val)
+              continue
+            }
+            if (/^\s*$/.test(line)) continue
+            inList = false
+          }
+          const km = /^\s*(?:立绘|人物图)\s*[:：]\s*(.*)$/.exec(line)
+          if (km) {
+            const rest = km[1].trim()
+            if (rest === '' || rest === '[]') {
+              inList = rest === ''
+              continue
+            }
+            if (rest.startsWith('[') && rest.endsWith(']')) {
+              const inner = rest.slice(1, -1).split(',')
+              for (const part of inner) {
+                const val = part.trim().replace(/^["']|["']$/g, '')
+                if (val) out.push(val)
+              }
+            } else {
+              const val = rest.replace(/^["']|["']$/g, '')
+              if (val) out.push(val)
+            }
+          }
+        }
+        return out
+      }
+
+      function updateCharacterImagesInText(text, nextImages) {
+        const src = String(text || '')
+        const imgs = Array.isArray(nextImages) ? nextImages.map((x) => String(x || '').trim()).filter(Boolean) : []
+        const block = imgs.length > 0
+          ? ['立绘:', ...imgs.map((p) => '  - ' + JSON.stringify(p))]
+          : []
+        const m = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/.exec(src)
+        if (m) {
+          const lines = m[1].split(/\r?\n/)
+          const kept = []
+          let skipping = false
+          for (let i = 0; i < lines.length; i += 1) {
+            const line = lines[i]
+            if (skipping) {
+              if (/^\s*-\s+/.test(line)) continue
+              skipping = false
+            }
+            if (/^\s*(?:立绘|人物图)\s*[:：]/.test(line)) {
+              skipping = /^\s*(?:立绘|人物图)\s*[:：]\s*$/.test(line)
+              continue
+            }
+            kept.push(line)
+          }
+          const merged = [...kept, ...block]
+          const body = src.slice(m[0].length)
+          if (merged.length === 0) return body
+          const trail = m[2] || '\n'
+          return '---\n' + merged.join('\n') + '\n---' + trail + body
+        }
+        if (block.length === 0) return src
+        return '---\n' + block.join('\n') + '\n---\n\n' + src
+      }
+
+      function CharacterGallery(props) {
+        const MAX_CHAR_IMAGES = 4
+        const images = (Array.isArray(props.images) ? props.images : []).slice(0, MAX_CHAR_IMAGES)
+        const readOnly = props.readOnly === true
+        const [collapsed, setCollapsed] = useState(false)
+        const [lightboxIdx, setLightboxIdx] = useState(-1)
+        const wrapRef = useRef(null)
+
+        useEffect(() => {
+          setCollapsed(false)
+          setLightboxIdx(-1)
+        }, [props.docPath])
+
+        useEffect(() => {
+          const node = wrapRef.current
+          const docBox = node && typeof node.closest === 'function' ? node.closest('.wbg-doc') : null
+          if (!docBox) return undefined
+          const onToggleAll = (event) => {
+            const foldAll = Boolean(event && event.detail && event.detail.foldAll)
+            setCollapsed(foldAll)
+          }
+          docBox.addEventListener('dsh-toggle-char-gal', onToggleAll)
+          return () => docBox.removeEventListener('dsh-toggle-char-gal', onToggleAll)
+        }, [])
+
+        useEffect(() => {
+          if (lightboxIdx < 0) return undefined
+          const onKey = (event) => {
+            if (event.key === 'Escape') setLightboxIdx(-1)
+            else if (event.key === 'ArrowLeft' && images.length > 1) {
+              setLightboxIdx((i) => (i - 1 + images.length) % images.length)
+            } else if (event.key === 'ArrowRight' && images.length > 1) {
+              setLightboxIdx((i) => (i + 1) % images.length)
+            }
+          }
+          window.addEventListener('keydown', onKey)
+          return () => window.removeEventListener('keydown', onKey)
+        }, [lightboxIdx, images.length])
+
+        const handleAdd = (event) => {
+          if (event) event.stopPropagation()
+          if (readOnly || typeof props.onChange !== 'function') return
+          if (images.length >= MAX_CHAR_IMAGES) return
+          void pickImageFromVault((rel) => {
+            if (!rel) return
+            if (images.includes(rel)) return
+            const next = [...images, rel].slice(0, MAX_CHAR_IMAGES)
+            setCollapsed(false)
+            props.onChange(next)
+          }, (err) => {
+            if (typeof props.onError === 'function') props.onError(messageOf(err))
+          })
+        }
+
+        const handleRemove = (idx, event) => {
+          if (event) event.stopPropagation()
+          if (readOnly || typeof props.onChange !== 'function') return
+          props.onChange(images.filter((_, i) => i !== idx))
+          if (lightboxIdx === idx) setLightboxIdx(-1)
+        }
+
+        const imgSrcOf = (p) => `${VAULT_API}/raw?path=${encodeURIComponent(p)}`
+        const baseNameOf = (p) => String(p || '').split('/').pop().replace(/\.[^.]+$/, '') || '人物图'
+        const full = images.length >= MAX_CHAR_IMAGES
+        const activeImg = lightboxIdx >= 0 && lightboxIdx < images.length ? images[lightboxIdx] : ''
+
+        return h(
+          'section',
+          {
+            ref: wrapRef,
+            className: 'wbg-inline-gal',
+            'data-open': collapsed ? 'false' : 'true',
+            'aria-label': '人物立绘',
+          },
+          h(
+            'div',
+            {
+              className: 'wbg-inline-gal-head',
+              onClick: () => setCollapsed((v) => !v),
+              title: collapsed ? '展开人物立绘' : '收起人物立绘',
+            },
+            h(
+              'div',
+              { className: 'wbg-inline-gal-left' },
+              h('span', { className: 'wbg-inline-gal-caret', 'aria-hidden': 'true' }, '▾'),
+              h('span', { className: 'wbg-inline-gal-title' }, '人物立绘'),
+              h('span', { className: 'wbg-inline-gal-count' }, images.length + ' / ' + MAX_CHAR_IMAGES),
+            ),
+            !readOnly
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'wbg-inline-gal-add',
+                    disabled: full,
+                    onClick: handleAdd,
+                    title: full ? '最多可放 4 张人物图' : '从素材图片添加人物形象图',
+                  },
+                  full ? '已满 4 张' : '+ 添加图片',
+                )
+              : null,
+          ),
+          !collapsed
+            ? h(
+                'div',
+                { className: 'wbg-inline-gal-body' },
+                images.length === 0
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'wbg-char-empty-bar',
+                        disabled: readOnly,
+                        onClick: handleAdd,
+                      },
+                      h(BoardIcon, { name: 'image', className: 'wb-ic' }),
+                      h('span', null, readOnly ? '暂无人物立绘' : '点击添加人物立绘 / 形象设定图（每行 2 张，最多 4 张）'),
+                    )
+                  : h(
+                      'div',
+                      { className: 'wbg-char-grid-2x2' },
+                      images.map((p, idx) => h(
+                        'div',
+                        {
+                          key: p + ':' + idx,
+                          className: 'wbg-char-card',
+                          title: '点击查看大图：' + p,
+                          onClick: () => setLightboxIdx(idx),
+                        },
+                        h(
+                          'div',
+                          { className: 'wbg-char-img-box' },
+                          h('img', { className: 'wbg-char-img', src: imgSrcOf(p), alt: baseNameOf(p), loading: 'lazy' }),
+                        ),
+                        h(
+                          'div',
+                          { className: 'wbg-char-card-foot' },
+                          h('span', { className: 'wbg-char-card-name' }, baseNameOf(p)),
+                          h('span', null, '#' + (idx + 1)),
+                        ),
+                        !readOnly
+                          ? h('button', {
+                              type: 'button',
+                              className: 'wbg-char-del',
+                              title: '移除这张图片',
+                              'aria-label': '移除这张图片',
+                              onClick: (event) => handleRemove(idx, event),
+                            }, '×')
+                          : null,
+                      )),
+                      !readOnly && !full
+                        ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'wbg-char-slot-add',
+                              onClick: handleAdd,
+                            },
+                            h('span', { style: { fontSize: '20px', lineHeight: 1 } }, '+'),
+                            h('span', null, '添加立绘（还可放 ' + (MAX_CHAR_IMAGES - images.length) + ' 张）'),
+                          )
+                        : null,
+                    ),
+              )
+            : null,
+          activeImg
+            ? h(
+                'div',
+                { className: 'wbg-char-lightbox', onClick: () => setLightboxIdx(-1) },
+                h('img', {
+                  className: 'wbg-char-lightbox-img',
+                  src: imgSrcOf(activeImg),
+                  alt: baseNameOf(activeImg),
+                  onClick: (event) => event.stopPropagation(),
+                }),
+                h(
+                  'div',
+                  { className: 'wbg-char-lightbox-bar', onClick: (event) => event.stopPropagation() },
+                  images.length > 1
+                    ? h('button', {
+                        type: 'button',
+                        className: 'wbg-char-lightbox-btn',
+                        onClick: () => setLightboxIdx((i) => (i - 1 + images.length) % images.length),
+                      }, '← 上一张')
+                    : null,
+                  h('span', null, baseNameOf(activeImg) + '（' + (lightboxIdx + 1) + ' / ' + images.length + '）'),
+                  images.length > 1
+                    ? h('button', {
+                        type: 'button',
+                        className: 'wbg-char-lightbox-btn',
+                        onClick: () => setLightboxIdx((i) => (i + 1) % images.length),
+                      }, '下一张 →')
+                    : null,
+                  h('button', {
+                    type: 'button',
+                    className: 'wbg-char-lightbox-btn',
+                    onClick: () => setLightboxIdx(-1),
+                  }, '关闭 (Esc)'),
+                ),
+              )
+            : null,
+        )
+      }
+
+      function FooterDocActions(props) {
+        const t = props.t
+        const hasDoc = props.hasDoc === true
+        const docPath = typeof props.docPath === 'string' ? props.docPath : ''
+        const [open, setOpen] = useState(false)
+        const [snaps, setSnaps] = useState([])
+        const [snapError, setSnapError] = useState('')
+        const [snapPreview, setSnapPreview] = useState(null)
+        const wrapRef = useRef(null)
+
+        useEffect(() => {
+          setOpen(false)
+          setSnapPreview(null)
+        }, [docPath])
+
+        useEffect(() => {
+          if (!open) return undefined
+          if (docPath === '') {
+            setSnaps([])
+            return undefined
+          }
+          let alive = true
+          setSnapError('')
+          vaultApiGet('/snapshots?path=' + encodeURIComponent(docPath))
+            .then((data) => {
+              if (alive) setSnaps(Array.isArray(data.items) ? data.items : [])
+            })
+            .catch((err) => {
+              if (!alive) return
+              setSnaps([])
+              setSnapError(messageOf(err))
+            })
+          return () => { alive = false }
+        }, [open, docPath])
+
+        useEffect(() => {
+          if (!open) return undefined
+          const onDown = (event) => {
+            if (wrapRef.current && wrapRef.current.contains(event.target)) return
+            setOpen(false)
+          }
+          const onKey = (event) => {
+            if (event.key === 'Escape') setOpen(false)
+          }
+          document.addEventListener('mousedown', onDown)
+          document.addEventListener('keydown', onKey)
+          return () => {
+            document.removeEventListener('mousedown', onDown)
+            document.removeEventListener('keydown', onKey)
+          }
+        }, [open])
+
+        const openSnapPreview = async (name) => {
+          if (!name) return
+          setSnapPreview({ name, loading: true, content: '', error: '', restoring: false })
+          try {
+            const data = await vaultApiGet(`/snapshot-get?name=${encodeURIComponent(name)}`)
+            setSnapPreview((prev) => prev && prev.name === name ? { ...prev, loading: false, content: String((data && data.content) || '') } : prev)
+          } catch (err) {
+            setSnapPreview((prev) => prev && prev.name === name ? { ...prev, loading: false, error: messageOf(err) } : prev)
+          }
+        }
+
+        const restoreSnap = async (name) => {
+          if (docPath === '' || !name) return
+          setSnapPreview((prev) => prev ? { ...prev, restoring: true, error: '' } : prev)
+          try {
+            await vaultApiPost('/snapshot-restore', { path: docPath, name })
+            setSnapPreview(null)
+            if (typeof props.onRestored === 'function') await props.onRestored()
+          } catch (err) {
+            setSnapError(messageOf(err))
+            setSnapPreview((prev) => prev ? { ...prev, restoring: false, error: messageOf(err) } : prev)
+          }
+        }
+
+        const items = snapError !== ''
+          ? [{ id: '__err__', label: snapError }]
+          : snaps.length === 0
+            ? [{ id: '__empty__', label: t('vaultHistoryEmpty') }]
+            : snaps.map((item) => ({ id: item.name, label: formatSnapshotLabel(item) }))
+
+        return h(
+          'div',
+          { ref: wrapRef, className: props.className || 'wbg-foot-acts' },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'vpb-pill vpb-ib vpb-ib-icon',
+              disabled: !hasDoc,
+              title: t('vaultCopyAll'),
+              'aria-label': t('vaultCopyAll'),
+              onClick: () => { if (typeof props.onCopy === 'function') props.onCopy() },
+            },
+            h(BoardIcon, { name: 'copy', className: 'wb-ic' }),
+          ),
+          hasDoc
+            ? h(
+                'div',
+                { className: 'vpb-drop', 'data-drop-key': 'history', 'data-align': 'right' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'vpb-pill vpb-dropbtn',
+                    'data-open': open ? 'true' : 'false',
+                    title: t('vaultHistory'),
+                    'aria-haspopup': 'listbox',
+                    'aria-expanded': open ? 'true' : 'false',
+                    'aria-label': t('vaultHistory'),
+                    onClick: () => setOpen((v) => !v),
+                  },
+                  h(BoardIcon, { name: 'history', className: 'wb-ic-xs' }),
+                  h('span', { className: 'vpb-caret' }, '▾'),
+                ),
+                open
+                  ? h(
+                      'div',
+                      { className: 'vpb-menu', role: 'listbox' },
+                      items.map((item) => h(
+                        'button',
+                        {
+                          key: item.id,
+                          type: 'button',
+                          className: 'vpb-menu-item',
+                          role: 'option',
+                          onClick: () => {
+                            setOpen(false)
+                            if (item.id === '__empty__' || item.id === '__err__') return
+                            void openSnapPreview(item.id)
+                          },
+                        },
+                        h('span', { className: 'vpb-menu-t' }, item.label),
+                      )),
+                    )
+                  : null,
+              )
+            : null,
+          snapPreview
+            ? h(SnapshotPreviewModal, {
+                open: true,
+                items: snaps,
+                activeName: snapPreview.name,
+                docTitle: docPath ? vaultTitleOf(docPath) : '',
+                loading: snapPreview.loading,
+                content: snapPreview.content,
+                currentContent: typeof props.currentContent === 'string' ? props.currentContent : undefined,
+                error: snapPreview.error,
+                restoring: snapPreview.restoring,
+                onSelect: (nextName) => { void openSnapPreview(nextName) },
+                onClose: () => setSnapPreview(null),
+                t,
+                onRestore: (targetName) => { void restoreSnap(targetName) },
+              })
+            : null,
         )
       }
 
@@ -11586,7 +12391,16 @@ function useScrollMemo(bucket, selector, ready) {
 
         return h(
           'div',
-          { className: 'vpb-bar', 'data-menu': openMenu === '' ? 'false' : 'true' },
+          {
+            className: 'vpb-bar',
+            'data-menu': openMenu === '' ? 'false' : 'true',
+            onWheel: (event) => {
+              const bar = event.currentTarget
+              if (bar.scrollWidth > bar.clientWidth && Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+                bar.scrollLeft += event.deltaY
+              }
+            },
+          },
           h(
             'div',
             { className: 'vpb-bar-main' },
@@ -11625,26 +12439,6 @@ function useScrollMemo(bucket, selector, ready) {
             h(
               'div',
               { className: 'vpb-grp' },
-              /* 只读文档（电子书）不给折叠入口（2026-12-13 大王要求）：
-                 只读时正文走 .cb-prose / .wbg-prose 阅读态，那里已无折叠能力。 */
-              hasDoc && props.readOnly !== true
-                ? h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'vpb-pill vpb-ib vpb-ib-icon',
-                    'data-active': allFolded ? 'true' : 'false',
-                    title: allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
-                    'aria-label': allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
-                    onClick: (event) => {
-                      const next = !allFolded
-                      toggleAllHeadings(event.currentTarget.closest('.cb-doc, .wbg-doc, .vp-doc'), next)
-                      setAllFolded(next)
-                    },
-                  },
-                  h(BoardIcon, { name: allFolded ? 'chevronsUpDown' : 'chevronsDownUp', className: 'wb-ic' }),
-                )
-                : null,
               h(
                 'button',
                 {
@@ -11686,61 +12480,49 @@ function useScrollMemo(bucket, selector, ready) {
                     h(BoardIcon, { name: 'sparkles', className: 'wb-ic' }),
                   )
                 : null,
-              h(
+            ),
+          ),
+          h(
+            'div',
+            { className: 'vpb-tail' },
+            hasDoc && props.readOnly !== true
+              ? h(
                 'button',
                 {
                   type: 'button',
                   className: 'vpb-pill vpb-ib vpb-ib-icon',
-                  disabled: !hasDoc,
-                  title: t('vaultCopyAll'),
-                  'aria-label': t('vaultCopyAll'),
-                  onClick: () => props.onCopy(),
+                  'data-active': allFolded ? 'true' : 'false',
+                  title: allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
+                  'aria-label': allFolded ? t('readerUnfoldAll') : t('readerFoldAll'),
+                  onClick: (event) => {
+                    const next = !allFolded
+                    toggleAllHeadings(event.currentTarget.closest('.cb-doc, .wbg-doc, .vp-doc'), next)
+                    setAllFolded(next)
+                  },
                 },
-                h(BoardIcon, { name: 'copy', className: 'wb-ic' }),
-              ),
-              hasDoc
-                ? drop(
-                    'history',
-                    '',
-                    t('vaultHistory'),
-                    snapError !== ''
-                      ? [{ id: '__err__', label: snapError }]
-                      : snaps.length === 0
-                        ? [{ id: '__empty__', label: t('vaultHistoryEmpty') }]
-                        : snaps.map((item) => ({
-                            id: item.name,
-                            label: formatSnapshotLabel(item),
-                          })),
-                    '',
-                    (id) => {
-                      if (id === '__empty__' || id === '__err__') return
-                      void openSnapPreview(id)
-                    },
-                    'history',
-                    'right',
-                  )
-                : null,
-            ),
-          ),
-          typeof props.onToggleOutline === 'function'
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'vpb-pill vpb-ib vpb-toc-btn',
-                  disabled: !hasDoc,
-                  'data-active': props.outlineOpen === true ? 'true' : 'false',
-                  'aria-expanded': props.outlineOpen === true ? 'true' : 'false',
-                  title: props.outlineOpen === true ? t('tocCollapse') : t('tocPanel'),
-                  'aria-label': t('tocPanel'),
-                  onClick: () => props.onToggleOutline(),
-                },
-                h(BoardIcon, { name: 'toc', className: 'wb-ic' }),
-                typeof props.outlineCount === 'number' && props.outlineCount > 0
-                  ? h('span', { className: 'vpb-toc-n' }, String(props.outlineCount))
-                  : null,
+                h(BoardIcon, { name: allFolded ? 'chevronsUpDown' : 'chevronsDownUp', className: 'wb-ic' }),
               )
-            : null,
+              : null,
+            typeof props.onToggleOutline === 'function'
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'vpb-pill vpb-ib vpb-toc-btn',
+                    disabled: !hasDoc,
+                    'data-active': props.outlineOpen === true ? 'true' : 'false',
+                    'aria-expanded': props.outlineOpen === true ? 'true' : 'false',
+                    title: props.outlineOpen === true ? t('tocCollapse') : t('tocPanel'),
+                    'aria-label': t('tocPanel'),
+                    onClick: () => props.onToggleOutline(),
+                  },
+                  h(BoardIcon, { name: 'toc', className: 'wb-ic' }),
+                  typeof props.outlineCount === 'number' && props.outlineCount > 0
+                    ? h('span', { className: 'vpb-toc-n' }, String(props.outlineCount))
+                    : null,
+                )
+              : null,
+          ),
           snapPreview
             ? h(SnapshotPreviewModal, {
                 open: true,
@@ -11979,12 +12761,12 @@ function useScrollMemo(bucket, selector, ready) {
             setAssistantPrefill({ board: 'vault', text: promptText, tick: Date.now() })
           }
         }
-        /* 多套工作台主题（墨枢暖色 / 青瓷墨绿 / 群青砚蓝 / 松烟青瓷·浅色 / DSH 原生）并持久化 */
+        /* 多套工作台主题（墨枢暖色 / 青瓷墨绿 / 群青砚蓝 / 宣茶琥珀 / DSH 原生）并持久化 */
         const SKIN_OPTIONS = [
           { id: 'moshu', labelKey: 'skinNameMoshu', swatch: '#E07B53', bg: '#1A110E' },
           { id: 'celadon', labelKey: 'skinNameCeladon', swatch: '#A6D1B1', bg: '#0B0F0C' },
           { id: 'indigo', labelKey: 'skinNameIndigo', swatch: '#B7C6EE', bg: '#0D0E12' },
-          { id: 'songyan', labelKey: 'skinNameSongyan', swatch: '#F7FAF5', bg: '#2E6A51' },
+          { id: 'songyan', labelKey: 'skinNameSongyan', swatch: '#E5B57B', bg: '#14100D' },
           { id: 'native', labelKey: 'skinNameNative', swatch: '#4F7CFF', bg: '#1E2128' },
         ]
         const [skin, setSkin] = useState(() => {
@@ -13339,10 +14121,59 @@ function useScrollMemo(bucket, selector, ready) {
     }
 
     /**
+     * 控制台「快捷键」只读速查清单（与当前前端实现一一对应）。
+     */
+    const WORKBENCH_SHORTCUT_GROUPS = [
+      {
+        id: 'nav',
+        title: '目录与视图交互',
+        items: [
+          { keys: ['双击空白处'], label: '返回板块总览 / 取消选中', desc: '在写作区左栏项目树或素材区左栏（笔记 / 文案）目录空白处双击返回；写作区也可点项目下拉中的「总览」' },
+          { keys: ['鼠标右键'], label: '打开节点操作菜单', desc: '在左栏项目、卷、章、文件夹或文件上右键，可执行重命名、移动、复制路径、打开所在文件夹或删除' },
+          { keys: ['双击文件夹'], label: '展开目标目录', desc: '在「移动到文件夹」弹窗的目录树中双击文件夹可展开或收起子目录' },
+          { keys: ['Esc'], label: '关闭浮层与弹窗', desc: '关闭右键菜单、新建下拉、目录抽屉、图片大图预览、快照预览或确认弹窗' },
+        ],
+      },
+      {
+        id: 'editor',
+        title: '正文编辑与查找',
+        items: [
+          { keys: ['Ctrl', 'Z'], label: '撤销编辑', desc: '编辑态下撤销上一步文本或结构改动（Mac 为 Cmd + Z）' },
+          { keys: ['Ctrl', 'Shift', 'Z'], label: '重做编辑', desc: '恢复刚撤销的编辑内容，也支持 Ctrl + Y（Mac 为 Cmd + Shift + Z）' },
+          { keys: ['Ctrl', 'V'], label: '粘贴图片自动入库', desc: '在正文编辑区粘贴剪贴板图片时，自动保存到「素材/图片/插入图片/」并插入图片语法' },
+          { keys: ['双击图片'], label: '放大预览插图', desc: '在正文中双击图片打开大图灯箱预览，按 Esc 或点背景关闭' },
+          { keys: ['Enter'], label: '查找下一个', desc: '打开本文查找条后，跳到下一个匹配结果' },
+          { keys: ['Shift', 'Enter'], label: '查找上一个', desc: '打开本文查找条后，跳到上一个匹配结果' },
+          { keys: ['Esc'], label: '关闭查找条', desc: '在查找框获得焦点时关闭本文查找条' },
+        ],
+      },
+      {
+        id: 'reader',
+        title: '电子书阅读与原地操作',
+        items: [
+          { keys: ['←', '→'], sep: '/', label: '分章电子书翻章', desc: '在分章加载电子书的阅读态且焦点不在输入框时，快速切换上一章 / 下一章' },
+          { keys: ['Enter'], label: '确认提交 / 聚焦打开', desc: '在原地重命名、新建输入框或确认弹窗中确认提交；聚焦目录或媒体卡片时打开/展开' },
+          { keys: ['Esc'], label: '取消原地改名 / 新建', desc: '放弃当前正在输入的新建或重命名操作，保持原名称不变' },
+        ],
+      },
+      {
+        id: 'assistant',
+        title: '右侧 AI 助手',
+        items: [
+          { keys: ['Enter'], label: '发送消息', desc: '向当前板块助手发送对话内容（输入法选词期间不会误发送）' },
+          { keys: ['Shift', 'Enter'], label: '输入框换行', desc: '在助手输入框内换行继续编辑长提示词' },
+          { keys: ['Ctrl', 'V'], label: '粘贴附件图片', desc: '在助手输入框直接粘贴剪贴板图片作为多模态附件发送（也支持拖拽图片）' },
+          { keys: ['Enter'], label: '快速插入首个匹配技能', desc: '在助手底部打开技能浮窗并输入关键词过滤时，按 Enter 立即插入第一项' },
+        ],
+      },
+    ]
+
+    /**
      * 通用板块控制台（素材区 / 文案区 / 写作区共用）：
-     *   · 顶栏：创作控制台（可切三区） | 切换其他板块控制台 | Agent 配置 | 技能管理 | 恢复初始化 / 切回正文
+     *   · 顶栏：创作控制台（可切三区） | 切换其他板块控制台 | Agent 配置 | 技能管理 | 快捷键 | 恢复初始化 / 切回正文
      *   · AGENT配置：左栏 Agent 列表 + 右栏基础信息/预设提示词/挂载技能（含内容预览）/主控工具
      *   · 技能管理：本区磁盘技能路由图 + 技能检查器/编辑/预览 + 从全局导入
+     *   · 快捷键：只读速查面板（展示全部已启用的键盘快捷键与双击/右键等鼠标交互）
      */
     function BoardConsole(props) {
       const t = typeof props.t === 'function' ? props.t : (k) => k
@@ -14023,6 +14854,37 @@ function useScrollMemo(bucket, selector, ready) {
         )
       }
 
+      const renderShortcutsPanel = () => h('div', { className: 'wbg-shortcuts' },
+        h('div', { className: 'wbg-shortcuts-head' },
+          h('div', { className: 'wbg-cpanel-hl' },
+            h('strong', { className: 'wbg-cpanel-title' }, '工作台快捷键与交互速查'),
+            h('span', { className: 'wbg-cpanel-stat' }, '只读参考 · 共 ' + WORKBENCH_SHORTCUT_GROUPS.reduce((sum, g) => sum + g.items.length, 0) + ' 项'),
+          ),
+        ),
+        h('div', { className: 'wbg-shortcuts-grid' },
+          WORKBENCH_SHORTCUT_GROUPS.map((group) => h('section', { key: group.id, className: 'wbg-shortcut-card' },
+            h('div', { className: 'wbg-shortcut-card-h' },
+              h('strong', null, group.title),
+              h('span', { className: 'wbg-cpanel-stat' }, group.items.length + ' 项'),
+            ),
+            h('div', { className: 'wbg-shortcut-list' },
+              group.items.map((item, idx) => h('div', { key: idx, className: 'wbg-shortcut-row' },
+                h('div', { className: 'wbg-shortcut-info' },
+                  h('div', { className: 'wbg-shortcut-label' }, item.label),
+                  h('div', { className: 'wbg-shortcut-desc' }, item.desc),
+                ),
+                h('div', { className: 'wbg-shortcut-keys' },
+                  item.keys.map((k, ki) => h(Fragment, { key: ki },
+                    ki > 0 ? h('span', { className: 'wbg-kbd-sep' }, item.sep || '+') : null,
+                    h('kbd', { className: 'wbg-kbd' }, k),
+                  )),
+                ),
+              )),
+            ),
+          )),
+        ),
+      )
+
       const handleResetBoard = async () => {
         if (resetBusy) return
         const ok = await confirmDialog(
@@ -14124,6 +14986,13 @@ function useScrollMemo(bucket, selector, ready) {
                   void loadDiskSkills()
                 },
               }, '技能管理'),
+              h('button', {
+                type: 'button',
+                role: 'tab',
+                'aria-selected': view === 'shortcuts' ? 'true' : 'false',
+                className: view === 'shortcuts' ? 'wbg-console-seg-btn is-active' : 'wbg-console-seg-btn',
+                onClick: () => setView('shortcuts'),
+              }, t('consoleTabShortcuts')),
             ),
             /*
              * 2026-12-13 大王要求：去掉写作控制台的「切换项目」下拉。
@@ -14442,7 +15311,9 @@ function useScrollMemo(bucket, selector, ready) {
                   : null,
               )
             })()
-          : renderExpertsPanel(),
+          : view === 'shortcuts'
+            ? renderShortcutsPanel()
+            : renderExpertsPanel(),
       )
     }
 
@@ -16483,51 +17354,11 @@ function useScrollMemo(bucket, selector, ready) {
                 }
               },
             }),
-            h('div', { className: 'cb-input-bar' },
+            h('div', {
+              className: 'cb-input-bar',
+              'data-recording': voiceState === 'recording' || voiceState === 'transcribing' ? 'true' : undefined,
+            },
               h('div', { className: 'cb-input-tools' },
-                h('button', {
-                  type: 'button',
-                  className: 'cb-img-btn',
-                  title: t('assistUploadImageTip'),
-                  'aria-label': t('assistUploadImage'),
-                  disabled: busy || imgBusy || scopeBlocked,
-                  onMouseDown: (event) => event.preventDefault(),
-                  onClick: () => { if (imageInputRef.current) imageInputRef.current.click() },
-                }, h(BoardIcon, { name: 'image', className: 'wb-ic-xs' })),
-                voiceState === 'recording'
-                  ? h('div', { className: 'cb-voice-rec' },
-                    h('button', {
-                      type: 'button',
-                      className: 'cb-voice-stop',
-                      title: t('assistVoiceStop'),
-                      'aria-label': t('assistVoiceStop'),
-                      onMouseDown: (event) => event.preventDefault(),
-                      onClick: () => { void stopVoice(false) },
-                    },
-                      h('span', { className: 'cb-voice-dot', 'aria-hidden': 'true' }),
-                      h(BoardIcon, { name: 'square', className: 'wb-ic-xs' }),
-                      h('span', { className: 'cb-voice-time' }, formatVoiceTime(voiceSec)),
-                    ),
-                    h('button', {
-                      type: 'button',
-                      className: 'cb-voice-cancel',
-                      title: t('assistVoiceCancel'),
-                      'aria-label': t('assistVoiceCancel'),
-                      onMouseDown: (event) => event.preventDefault(),
-                      onClick: () => { void stopVoice(true) },
-                    }, h(BoardIcon, { name: 'x', className: 'wb-ic-xs' })),
-                  )
-                  : voiceState === 'transcribing'
-                    ? h('span', { className: 'cb-voice-busy' }, t('assistVoiceTranscribing'))
-                    : h('button', {
-                      type: 'button',
-                      className: 'cb-img-btn cb-voice-btn',
-                      title: t('assistVoiceStartTip'),
-                      'aria-label': t('assistVoiceStart'),
-                      disabled: busy || scopeBlocked,
-                      onMouseDown: (event) => event.preventDefault(),
-                      onClick: () => { void startVoice() },
-                    }, h(BoardIcon, { name: 'mic', className: 'wb-ic-xs' })),
                 h(
                   'div',
                   { className: 'cb-model', ref: modelBoxRef },
@@ -16537,10 +17368,12 @@ function useScrollMemo(bucket, selector, ready) {
                       type: 'button',
                       className: 'cb-model-btn',
                       'data-open': modelOpen ? 'true' : 'false',
-                      title: t('assistModel'),
+                      title: modelLabel !== '' ? (t('assistModel') + '：' + modelLabel) : t('assistModel'),
+                      'aria-label': t('assistModel'),
                       disabled: modelBusy,
                       onClick: () => void openModels(),
                     },
+                    h(BoardIcon, { name: 'cpu', className: 'wb-ic-xs cb-model-ic' }),
                     h('span', { className: 'cb-model-txt' }, modelLabel !== '' ? modelLabel : t('assistModelPick')),
                     h('span', { className: 'cb-model-caret' }, modelBusy ? '·' : '▾'),
                   ),
@@ -16734,22 +17567,67 @@ function useScrollMemo(bucket, selector, ready) {
                   )
                 })(),
               ),
-              (busy || running)
-                ? h('button', {
+              h('div', { className: 'cb-input-actions' },
+                h('button', {
                   type: 'button',
-                  className: 'cb-send cb-stop',
-                  title: t('assistAbort'),
-                  'aria-label': t('assistAbort'),
-                  disabled: aborting || sessionId === '',
-                  onClick: () => void abortCurrent(),
-                }, h('span', { className: 'cb-stop-sq', 'aria-hidden': 'true' }))
-                : h('button', {
-                  type: 'button',
-                  className: 'cb-send',
-                  title: t('assistSend'),
-                  disabled: scopeBlocked || imgBusy || (draft.trim() === '' && pendingImages.length === 0),
-                  onClick: () => void send(),
-                }, h(CbIcon, { name: 'arrowUp', small: true })),
+                  className: 'cb-img-btn',
+                  title: t('assistUploadImageTip'),
+                  'aria-label': t('assistUploadImage'),
+                  disabled: busy || imgBusy || scopeBlocked,
+                  onMouseDown: (event) => event.preventDefault(),
+                  onClick: () => { if (imageInputRef.current) imageInputRef.current.click() },
+                }, h(BoardIcon, { name: 'image', className: 'wb-ic-xs' })),
+                voiceState === 'recording'
+                  ? h('div', { className: 'cb-voice-rec' },
+                    h('button', {
+                      type: 'button',
+                      className: 'cb-voice-stop',
+                      title: t('assistVoiceStop'),
+                      'aria-label': t('assistVoiceStop'),
+                      onMouseDown: (event) => event.preventDefault(),
+                      onClick: () => { void stopVoice(false) },
+                    },
+                      h('span', { className: 'cb-voice-dot', 'aria-hidden': 'true' }),
+                      h(BoardIcon, { name: 'square', className: 'wb-ic-xs' }),
+                      h('span', { className: 'cb-voice-time' }, formatVoiceTime(voiceSec)),
+                    ),
+                    h('button', {
+                      type: 'button',
+                      className: 'cb-voice-cancel',
+                      title: t('assistVoiceCancel'),
+                      'aria-label': t('assistVoiceCancel'),
+                      onMouseDown: (event) => event.preventDefault(),
+                      onClick: () => { void stopVoice(true) },
+                    }, h(BoardIcon, { name: 'x', className: 'wb-ic-xs' })),
+                  )
+                  : voiceState === 'transcribing'
+                    ? h('span', { className: 'cb-voice-busy' }, t('assistVoiceTranscribing'))
+                    : h('button', {
+                      type: 'button',
+                      className: 'cb-img-btn cb-voice-btn',
+                      title: t('assistVoiceStartTip'),
+                      'aria-label': t('assistVoiceStart'),
+                      disabled: busy || scopeBlocked,
+                      onMouseDown: (event) => event.preventDefault(),
+                      onClick: () => { void startVoice() },
+                    }, h(BoardIcon, { name: 'mic', className: 'wb-ic-xs' })),
+                (busy || running)
+                  ? h('button', {
+                    type: 'button',
+                    className: 'cb-send cb-stop',
+                    title: t('assistAbort'),
+                    'aria-label': t('assistAbort'),
+                    disabled: aborting || sessionId === '',
+                    onClick: () => void abortCurrent(),
+                  }, h('span', { className: 'cb-stop-sq', 'aria-hidden': 'true' }))
+                  : h('button', {
+                    type: 'button',
+                    className: 'cb-send',
+                    title: t('assistSend'),
+                    disabled: scopeBlocked || imgBusy || (draft.trim() === '' && pendingImages.length === 0),
+                    onClick: () => void send(),
+                  }, h(CbIcon, { name: 'arrowUp', small: true })),
+              ),
             ),
           ),
       )
@@ -17370,6 +18248,15 @@ function useScrollMemo(bucket, selector, ready) {
                   h(
                     'div',
                     { className: 'cb-foot-right' },
+                    h(FooterDocActions, {
+                      className: 'cb-foot-acts',
+                      t,
+                      hasDoc: true,
+                      docPath: doc.path,
+                      currentContent: typeof props.draft === 'string' ? props.draft : (typeof doc.text === 'string' ? doc.text : ''),
+                      onCopy: () => props.onCopyAll(),
+                      onRestored: () => props.onReloadDoc(doc.path),
+                    }),
                     props.error !== ''
                       ? h('span', { className: 'cb-foot-err' }, props.error)
                       : h(CbIcon, { name: 'checkCircle', small: true }),
@@ -18693,6 +19580,9 @@ function useScrollMemo(bucket, selector, ready) {
         arrowUp: ['M12 19V5M6 11l6-6 6 6'],
         // Lucide file-text —— 「正文」分区
         fileText: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'M16 13H8', 'M16 17H8'],
+        // Lucide folder & folder-open —— 设定组 / 人物分组文件夹图标
+        folder: ['M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'],
+        folderOpen: ['m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2'],
         // Lucide layers —— 「设定」分区（设定是多层底稿，不是单篇）
         layers: ['m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z', 'm22 12.5-9.17 4.16a2 2 0 0 1-1.66 0L2 12.5', 'm22 17.5-9.17 4.16a2 2 0 0 1-1.66 0L2 17.5'],
       }
@@ -18764,11 +19654,20 @@ function useScrollMemo(bucket, selector, ready) {
        * 设定分类的图标（2026-11-22 新结构）。
        * 八个固定分类各给一个语义相近的图标，自建分类统一用 flag。
        */
+      const CHARACTER_ROLE_GROUPS = ['主角', '重要配角', '配角', '反派', '路人']
+
       function SETTING_ICON_OF(kind) {
         if (kind === '人物') return 'people'
-        /* 固定设定组「调研」（2026-12-11 大王要求）：一组 = 文件夹，用放大镜 */
+        if (kind === '定位') return 'flag'
+        if (kind === '故事梗概') return 'fileText'
+        if (kind === '卷纲') return 'layers'
+        if (kind === '章纲') return 'pen'
+        if (kind === '伏笔') return 'star'
+        if (kind === '想法') return 'quote'
+        if (kind === '考据') return 'search'
+        if (kind === '背景') return 'map'
+        if (kind === '备忘') return 'quote'
         if (kind === '调研') return 'search'
-        /* 固定设定组「灵感」（2026-12-13 大王要求）：用户自己维护的一组，用星星 */
         if (kind === '灵感') return 'star'
         if (kind === '世界地图') return 'map'
         if (kind === '大纲') return 'grid'
@@ -18793,25 +19692,87 @@ function useScrollMemo(bucket, selector, ready) {
          * 合成一个 state 反而要塞 kind 分支到处判断。
          */
         const [nodeMenu, setNodeMenu] = useState(null)
-        /* 正文、设定、人物默认全部收起 */
-        const [bodyOpen, setBodyOpen] = useState(false)
-        const [settingOpen, setSettingOpen] = useState(false)
-        /* 固定设定组（2026-12-11 大王要求）的展开态：组名 → 是否展开 */
+        /* 方案二：左栏三段式胶囊切换（正文 | 设定 | 人物）+ 顶部项目下拉卡片 */
+        const [activeTab, setActiveTab] = useState('body')
+        const [projDropOpen, setProjDropOpen] = useState(false)
+        /* 固定设定组（大纲 / 背景 / 备忘）默认全部展开，用户可随时点单组或「全部收起」 */
         const [settingGroupOpen, setSettingGroupOpen] = useState({})
-        const [charactersOpen, setCharactersOpen] = useState(false)
-        /* v4.6：从写作台主页或快捷入口新建章节/卷/设定/人物时自动展开对应分组 */
+        /* 人物定位固定分组：按 front-matter「定位」自动归组，未选分类的直接放外面 */
+        const [charGroupOpen, setCharGroupOpen] = useState({ 主角: true, 重要配角: true, 配角: true, 反派: true, 路人: true })
+        /* 写作区左栏拖拽排序与拖进文件夹状态 */
+        const [dragWbg, setDragWbg] = useState(null)
+        const [dropWbg, setDropWbg] = useState(null)
+        const reorderNamesList = (names, dragName, targetName, pos) => {
+          const without = (names || []).filter((n) => n !== dragName)
+          const at = without.indexOf(targetName)
+          if (at < 0) return null
+          without.splice(pos === 'after' ? at + 1 : at, 0, dragName)
+          return without
+        }
+        const canDropOutsideWbg = (drag) => Boolean(
+          drag && project && (
+            (activeTab === 'setting' && drag.kind === 'setting-entry' && drag.fixed !== true)
+            || (activeTab === 'character' && drag.kind === 'character' && drag.role !== '')
+          ),
+        )
+        const clearWbgDrag = () => { setDragWbg(null); setDropWbg(null) }
+        /* 点外面 / 按 Esc 关项目下拉菜单 */
+        useEffect(() => {
+          if (!projDropOpen) return undefined
+          const onDown = (event) => {
+            const node = event.target
+            if (node && typeof node.closest === 'function' && (node.closest('.wbg-proj-picker') !== null || node.closest('.vp-ctxmenu') !== null)) return
+            setProjDropOpen(false)
+          }
+          const onKey = (event) => { if (event.key === 'Escape') setProjDropOpen(false) }
+          document.addEventListener('mousedown', onDown)
+          document.addEventListener('keydown', onKey)
+          return () => {
+            document.removeEventListener('mousedown', onDown)
+            document.removeEventListener('keydown', onKey)
+          }
+        }, [projDropOpen])
+        /* 从快捷入口新建卷/章/设定/人物时自动切到对应胶囊 */
         useEffect(() => {
           const item = props.createItem
           if (!item) return
-          if (item.kind === 'volume' || item.kind === 'chapter') setBodyOpen(true)
-          else if (item.kind === 'setting') setSettingOpen(true)
+          if (item.kind === 'volume' || item.kind === 'chapter') setActiveTab('body')
+          else if (item.kind === 'setting') setActiveTab('setting')
           else if (item.kind === 'setting-entry') {
-            setSettingOpen(true)
+            setActiveTab('setting')
             const gi = Number.isInteger(item.vi) ? item.vi : 0
             setSettingGroupOpen((prev) => ({ ...prev, [gi]: true }))
+          } else if (item.kind === 'character') {
+            setActiveTab('character')
+            if (typeof item.group === 'string' && item.group !== '') {
+              setCharGroupOpen((prev) => ({ ...prev, [item.group]: true }))
+            }
           }
-          else if (item.kind === 'character') setCharactersOpen(true)
-        }, [props.createItem && props.createItem.kind, props.createItem && props.createItem.vi])
+        }, [props.createItem && props.createItem.kind, props.createItem && props.createItem.vi, props.createItem && props.createItem.group])
+        /* 切换项目时（且未指向设定/人物文件）默认回到「正文」胶囊 */
+        const projPathKey = props.project && typeof props.project.path === 'string' ? props.project.path : ''
+        useEffect(() => {
+          if (projPathKey === '') return
+          const ap = typeof props.activeSettingPath === 'string' ? props.activeSettingPath : ''
+          if (ap === '') setActiveTab('body')
+          // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [projPathKey])
+        /* 打开正文或设定/人物文件时自动同步左侧胶囊 */
+        useEffect(() => {
+          if (typeof props.activeFile === 'string' && props.activeFile !== '') {
+            setActiveTab('body')
+          }
+        }, [props.activeFile])
+        useEffect(() => {
+          const ap = typeof props.activeSettingPath === 'string' ? props.activeSettingPath : ''
+          if (ap === '') return
+          const curChars = props.project && Array.isArray(props.project.characters) ? props.project.characters : []
+          if (ap.includes('/人物/') || curChars.some((c) => c && c.path === ap)) {
+            setActiveTab('character')
+          } else if (ap.includes('/设定/')) {
+            setActiveTab('setting')
+          }
+        }, [props.activeSettingPath])
 
         /* 点外面 / 按 Esc 关项目右键菜单 */
         useEffect(() => {
@@ -18855,18 +19816,9 @@ function useScrollMemo(bucket, selector, ready) {
         const volumes = project ? (Array.isArray(project.volumes) ? project.volumes : []) : []
         const settings = project && Array.isArray(project.settings) ? project.settings : []
         /*
-         * 设定清单（2026-11-24 大王重做：平铺单文件，不再有分组和子文件；
-         * 2026-12-13 大王取消固定分类，设定按需求自建）。
-         * 每篇就是一个 设定\<分类>.md，path 直接给出来，点一行开一篇。
-         */
-        const settingTotal = settings.length
-        /*
-         * 固定设定组（2026-12-11 大王要求：加一组固定设定，是文件夹不是单个文件）。
-         * 磁盘上是 设定\<组名>\<条目>.md；组本身固定（不可改名不可删），组里条目随便加。
-         * 空组也照样画出来 —— 否则用户看不出「有这一组、还没放东西」。
+         * 固定设定组（「大纲」置顶文件夹，组内按 定位→故事梗概→卷纲→章纲 排序）。
          */
         const settingGroups = project && Array.isArray(project.settingGroups) ? project.settingGroups : []
-        const settingGroupTotal = settingGroups.reduce((sum, g) => sum + (Array.isArray(g && g.entries) ? g.entries.length : 0), 0)
         /*
          * 人物清单（2026-11-24 大王新要求：人物单独做板块）。
          * 磁盘上是 人物\<人名>.md，与 正文\ / 设定\ 平级；阵营在 front-matter 里。
@@ -18935,7 +19887,6 @@ function useScrollMemo(bucket, selector, ready) {
             item.tip !== '' ? h('span', { className: 'wbg-newitem-tip' }, item.tip) : null,
           )
         }
-        const characterTotal = characters.length
 
         /*
          * 收起状态（2026-11-24 大王要求）：整条左栏缩成 30px 窄栏，只留一个展开按钮。
@@ -18959,14 +19910,164 @@ function useScrollMemo(bucket, selector, ready) {
         }
 
         const clearProjectIfBlank = (event) => {
-          if (event.target === event.currentTarget && typeof props.onClearProject === 'function') {
+          if (project && event.target === event.currentTarget && typeof props.onClearProject === 'function') {
             props.onClearProject()
           }
         }
         return h(
           'div',
-          { className: 'wbg-list', style: props.style, onClick: clearProjectIfBlank },
-          /* 搜索框 + 收起左栏按钮同一行（2026-11-24 大王要求：按钮挪到搜索栏右侧） */
+          { className: 'wbg-list', 'data-home': project ? 'false' : 'true', style: props.style, onDoubleClick: clearProjectIfBlank },
+          /* 仅在打开具体项目后显示极简切换条 + 返回总览图标（方案 D）；主页直接列项目，不再摆下拉框 */
+          project
+            ? (() => {
+            const bodyChCount = volumes.reduce((sum, v) => sum + (v.chapters || []).length, 0)
+            const bodyWords = volumes.reduce((sum, v) => sum + (v.chapters || []).reduce((s, c) => s + (Number(c.words) || 0), 0), 0)
+            const wordsLabel = bodyWords >= 10000 ? (bodyWords / 10000).toFixed(1) + '万' + t('writeWordUnit') : bodyWords.toLocaleString() + t('writeWordUnit')
+            const activeProjItem = projects.find((p) => p.path === project.path) || { path: project.path, name: project.title || project.name, chapterCount: bodyChCount }
+            const renamingCurrent = Boolean(
+              activeProjItem
+              && props.editProj
+              && props.editProj.kind === 'rename-project'
+              && props.editProj.path === activeProjItem.path,
+            )
+            return h('div', { className: 'wbg-proj-picker' },
+              h('div', { className: 'wbg-proj-picker-row' },
+                renamingCurrent
+                  ? h('div', { className: 'wbg-proj-card is-editing' },
+                    h('span', { className: 'wbg-proj-card-ic' }, h(BoardIcon, { name: 'bookOpen', className: 'wb-ic-sm' })),
+                    h('input', {
+                      className: 'wbg-nameinput wbg-proj-card-input',
+                      autoFocus: true,
+                      value: props.editProj.draft,
+                      placeholder: props.editProj.placeholder,
+                      onFocus: (event) => event.target.select(),
+                      onClick: (event) => event.stopPropagation(),
+                      onChange: (event) => props.editProj.onDraft(event.target.value),
+                      onKeyDown: (event) => {
+                        if (event.key === 'Enter') { event.preventDefault(); props.editProj.commit() }
+                        else if (event.key === 'Escape') { event.preventDefault(); props.editProj.cancel() }
+                      },
+                      onBlur: () => props.editProj.commit(),
+                    }),
+                  )
+                  : h('button', {
+                    type: 'button',
+                    className: 'wbg-proj-card has-project' + (projDropOpen ? ' is-open' : ''),
+                    title: activeProjItem.name + ' · ' + bodyChCount + ' 章 · ' + wordsLabel,
+                    onClick: () => {
+                      if (projects.length === 0) {
+                        if (typeof props.onCreate === 'function') props.onCreate()
+                        return
+                      }
+                      setProjDropOpen((v) => !v)
+                    },
+                    onContextMenu: (event) => {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      const vw = typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : 1920
+                      const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 1080
+                      setProjMenu({ item: activeProjItem, x: Math.min(event.clientX, Math.max(8, vw - 198)), y: Math.min(event.clientY, Math.max(8, vh - 210)) })
+                    },
+                  },
+                    h('span', { className: 'wbg-proj-card-ic' }, h(BoardIcon, { name: 'bookOpen', className: 'wb-ic-sm' })),
+                    h('span', { className: 'wbg-proj-card-name' }, activeProjItem.name),
+                    projects.length > 0
+                      ? h('span', { className: 'wbg-proj-card-chev' }, projDropOpen ? '▴' : '▾')
+                      : null,
+                  ),
+                typeof props.onClearProject === 'function'
+                  ? h('button', {
+                    type: 'button',
+                    className: 'wbg-proj-home-btn',
+                    title: t('writeOverviewLabel'),
+                    'aria-label': t('writeOverviewLabel'),
+                    onClick: () => {
+                      setProjDropOpen(false)
+                      props.onClearProject()
+                    },
+                  }, h(BoardIcon, { name: 'house', className: 'wb-ic-sm' }))
+                  : null,
+              ),
+              projDropOpen && projects.length > 0
+                ? h('div', { className: 'wbg-proj-drop' },
+                  h('div', { className: 'wbg-proj-drop-hd' },
+                    h('span', null, t('writeProjects') + ' (' + projects.length + ')'),
+                    project && typeof props.onClearProject === 'function'
+                      ? h('button', {
+                        type: 'button',
+                        className: 'wbg-proj-drop-home',
+                        onClick: () => {
+                          setProjDropOpen(false)
+                          props.onClearProject()
+                        },
+                      }, '总览')
+                      : null,
+                  ),
+                  h('div', { className: 'wbg-proj-drop-list' },
+                    projects.map((item) => {
+                      const isActive = Boolean(project && project.path === item.path)
+                      const renamingThis = props.editProj
+                        && props.editProj.kind === 'rename-project'
+                        && props.editProj.path === item.path
+                      if (renamingThis) {
+                        return h('div', { key: item.path, className: 'wbg-proj-drop-item is-editing' },
+                          h(BoardIcon, { name: 'bookOpen', className: 'wb-ic wbg-proj-ic' }),
+                          h('input', {
+                            className: 'wbg-nameinput',
+                            autoFocus: true,
+                            value: props.editProj.draft,
+                            placeholder: props.editProj.placeholder,
+                            onFocus: (event) => event.target.select(),
+                            onClick: (event) => event.stopPropagation(),
+                            onChange: (event) => props.editProj.onDraft(event.target.value),
+                            onKeyDown: (event) => {
+                              if (event.key === 'Enter') { event.preventDefault(); props.editProj.commit() }
+                              else if (event.key === 'Escape') { event.preventDefault(); props.editProj.cancel() }
+                            },
+                            onBlur: () => props.editProj.commit(),
+                          }),
+                        )
+                      }
+                      return h('button', {
+                        key: item.path,
+                        type: 'button',
+                        className: 'wbg-proj-drop-item' + (isActive ? ' is-active' : ''),
+                        title: item.path,
+                        onClick: () => {
+                          setProjDropOpen(false)
+                          props.onProject(item.path)
+                        },
+                        onContextMenu: (event) => {
+                          event.preventDefault()
+                          event.stopPropagation()
+                          const vw = typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : 1920
+                          const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 1080
+                          setProjMenu({ item, x: Math.min(event.clientX, Math.max(8, vw - 198)), y: Math.min(event.clientY, Math.max(8, vh - 210)) })
+                        },
+                      },
+                        h(BoardIcon, { name: 'bookOpen', className: 'wb-ic wbg-proj-ic' }),
+                        h('span', { className: 'wbg-proj-t' }, item.name),
+                        h('span', { className: 'wbg-proj-n' }, String(item.chapterCount) + '章'),
+                      )
+                    }),
+                  ),
+                  h('button', {
+                    type: 'button',
+                    className: 'wbg-proj-drop-new',
+                    onClick: () => {
+                      setProjDropOpen(false)
+                      if (typeof props.onCreate === 'function') props.onCreate()
+                    },
+                  },
+                    h(BoardIcon, { name: 'plus', className: 'wb-ic-xs' }),
+                    h('span', null, t('writeNewProject')),
+                  ),
+                )
+                : null,
+            )
+          })()
+            : null,
+          /* 搜索框 + 收起左栏按钮同一行 */
           h('div', { className: 'wbg-searchrow' },
             h(
               'div',
@@ -18976,8 +20077,10 @@ function useScrollMemo(bucket, selector, ready) {
                 className: 'wbg-search-field',
                 type: 'text',
                 value: query,
-                disabled: !project,
-                placeholder: project ? (t('writeSearchInProjectPre') + (project.title || project.name) + t('writeSearchInProjectPost')) : t('writeSearchNeedProject'),
+                disabled: !project && projects.length === 0 && query.trim() === '',
+                placeholder: project
+                  ? (t('writeSearchInProjectPre') + (project.title || project.name) + t('writeSearchInProjectPost'))
+                  : (projects.length > 0 || query.trim() !== '' ? t('writeSearchProjects') : t('writeSearchNeedProject')),
                 onChange: (event) => props.onQuery(event.target.value),
               }),
               query !== ''
@@ -19000,45 +20103,6 @@ function useScrollMemo(bucket, selector, ready) {
                 onClick: () => { if (typeof props.onTogglePanel === 'function') props.onTogglePanel() },
               }, h(BoardIcon, { name: 'panelLeft', className: 'wb-ic' })),
           ),
-          /* 标题行「项目」+ 新建加号（左）+ 全部展开（右对齐，1:1 复刻设计稿） */
-          h('div', {
-            className: 'wbg-head',
-            onClick: (event) => {
-              if (event.target && event.target.closest && event.target.closest('button')) return
-              if (typeof props.onClearProject === 'function') props.onClearProject()
-            },
-          },
-            h('span', { className: 'wbg-head-title' }, t('writeProjects')),
-            h('button', {
-              type: 'button',
-              className: 'vp-newbtn-round',
-              title: t('writeNewProject'),
-              'aria-label': t('writeNewProject'),
-              onClick: () => { if (typeof props.onCreate === 'function') props.onCreate() },
-            }, '＋'),
-            project
-              ? h('button', {
-                type: 'button',
-                className: 'wbg-expand-all',
-                onClick: () => {
-                  const allOpen = bodyOpen && settingOpen && charactersOpen && volumes.every((_v, idx) => openVolumes[idx] === true)
-                  const nextOpen = !allOpen
-                  setBodyOpen(nextOpen)
-                  setSettingOpen(nextOpen)
-                  setCharactersOpen(nextOpen)
-                  if (typeof props.onSetAllVolumes === 'function') props.onSetAllVolumes(nextOpen)
-                },
-              }, (bodyOpen && settingOpen && charactersOpen && volumes.every((_v, idx) => openVolumes[idx] === true)) ? t('vaultCollapseAll') : t('vaultExpandAll'))
-              : null,
-          ),
-          /*
-           * 新建项目输入条（2026-11-18 改）：
-           * 原来它挂在 WritingBoard 上、position:absolute + bottom:52px，
-           * 但没有定位祖先 —— 于是贴到整个窗口底部、水平居中，
-           * 离这里点的 ＋ 太远，大王根本注意不到。
-           * 现在直接跟在标题行后面走文档流：贴着点击处，不依赖任何坐标测量，
-           * 窗口缩放 / 左栏拖宽 / 列表滚动都不会跑位。
-           */
           props.newProj
             ? h('div', { className: 'wbg-newproj-bar' },
               h('span', { className: 'wbg-newproj-k' }, t('writeNewProjectPrompt')),
@@ -19069,11 +20133,6 @@ function useScrollMemo(bucket, selector, ready) {
               }, t('cancel')),
             )
             : null,
-          /*
-           * 原地改名（2026-11-19 大王要求）：改名不再弹这条输入条，
-           * 直接在项目 / 卷 / 章的标题位置画输入框。
-           * 这里只留一行错误提示（比如重名失败），不再是个带输入框的浮条。
-           */
           props.editProj && props.editProj.tip !== ''
             ? h('div', { className: 'wbg-inline-tip' }, props.editProj.tip)
             : null,
@@ -19094,75 +20153,105 @@ function useScrollMemo(bucket, selector, ready) {
                 )),
             )
             : null,
-          /*
-         * 项目切换（2026-11-18 修）：
-         * 只要有项目就显示，放在标题行下方固定位置 ——
-         * 原来要 projects.length > 1 才出现，新建第一本书后没有切换入口；
-         * 而且它埋在滚动区里，项目多了要翻半天才找到。
-         */
-          projects.length > 0
-            ? h(
-              'div',
-              { className: 'wbg-projs', onClick: clearProjectIfBlank },
-              projects.map((item) => {
-                /*
-                 * 原地改名（2026-11-19）：正在改的这本就地换输入框，不弹底部输入条。
-                 * 整行换成 div —— <button> 里嵌 <input> 是非法内容模型。
-                 */
-                const renamingThis = props.editProj
-                  && props.editProj.kind === 'rename-project'
-                  && props.editProj.path === item.path
-                const projCount = h('span', { className: 'wbg-proj-n' }, String(item.chapterCount))
-                if (renamingThis) {
-                  return h(
-                    'div',
-                    {
-                      key: item.path,
-                      className: 'wbg-proj wbg-proj-edit',
-                      'data-active': project && project.path === item.path,
-                    },
-                    h(BoardIcon, { name: 'bookOpen', className: 'wb-ic wbg-proj-ic' }),
-                    h('input', {
-                      className: 'wbg-nameinput',
-                      autoFocus: true,
-                      value: props.editProj.draft,
-                      placeholder: props.editProj.placeholder,
-                      onFocus: (event) => event.target.select(),
-                      onClick: (event) => event.stopPropagation(),
-                      onChange: (event) => props.editProj.onDraft(event.target.value),
-                      onKeyDown: (event) => {
-                        if (event.key === 'Enter') { event.preventDefault(); props.editProj.commit() }
-                        else if (event.key === 'Escape') { event.preventDefault(); props.editProj.cancel() }
-                      },
-                      onBlur: () => props.editProj.commit(),
-                    }),
-                    projCount,
-                  )
-                }
-                return h(
-                  'button',
-                  {
-                    key: item.path,
-                    type: 'button',
-                    className: 'wbg-proj',
-                    /* 右键删除项目（2026-11-18） */
-                    onContextMenu: (event) => {
-                      event.preventDefault()
-                      event.stopPropagation()
-                      const vw = typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : 1920
-                      const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 1080
-                      setProjMenu({ item, x: Math.min(event.clientX, Math.max(8, vw - 198)), y: Math.min(event.clientY, Math.max(8, vh - 210)) })
-                    },
-                    'data-active': project && project.path === item.path,
-                    onClick: () => props.onProject(item.path),
-                    title: item.path,
-                  },
-                  h(BoardIcon, { name: 'bookOpen', className: 'wb-ic wbg-proj-ic' }),
-                  h('span', { className: 'wbg-proj-t' }, item.name),
-                  projCount,
-                )
-              }),
+          /* 方案二：三段式胶囊切换（正文 | 设定 | 人物，标题后不显示文件数量） */
+          project
+            ? h('div', { className: 'wbg-seg', role: 'tablist' },
+              [
+                { key: 'body', icon: 'fileText', label: t('writeBodyGroup') },
+                { key: 'setting', icon: 'layers', label: t('writeSettings') },
+                { key: 'character', icon: 'people', label: t('writeCharacters') },
+              ].map((tab) => h('button', {
+                key: tab.key,
+                type: 'button',
+                role: 'tab',
+                'aria-selected': activeTab === tab.key,
+                'aria-label': tab.label,
+                title: tab.label,
+                'data-kind': tab.key,
+                className: 'wbg-seg-btn' + (activeTab === tab.key ? ' is-active' : ''),
+                onClick: () => setActiveTab(tab.key),
+              },
+                h(WbgIcon, { name: tab.icon, small: true, className: 'wbg-seg-ic' }),
+                h('span', { className: 'wbg-seg-t' }, tab.label),
+              )),
             )
+            : null,
+          /* 主页（未选项目）：左栏标题 + 「＋ 新建项目」入口 */
+          !project && !loading && exists && (projects.length > 0 || query.trim() !== '')
+            ? h('div', { className: 'wbg-tabbar' },
+              h('span', { className: 'wbg-tabbar-info' }, t('writeProjects')),
+              h('button', {
+                type: 'button',
+                className: 'wbg-tabbar-add',
+                title: t('writeNewProject'),
+                onClick: () => { if (typeof props.onCreate === 'function') props.onCreate() },
+              }, '＋ ' + t('writeNewProject')),
+            )
+            : null,
+          /* 当前胶囊的轻量操作条（展开/收起 + 新建入口） */
+          project
+            ? (() => {
+              if (activeTab === 'body') {
+                const allVolsOpen = volumes.length > 0 && volumes.every((_v, idx) => openVolumes[idx] === true)
+                return h('div', { className: 'wbg-tabbar' },
+                  volumes.length > 0
+                    ? h('button', {
+                      type: 'button',
+                      className: 'wbg-tabbar-link',
+                      onClick: () => { if (typeof props.onSetAllVolumes === 'function') props.onSetAllVolumes(!allVolsOpen) },
+                    }, allVolsOpen ? t('vaultCollapseAll') : t('vaultExpandAll'))
+                    : h('span', { className: 'wbg-tabbar-info' }, '暂无卷'),
+                  h('button', {
+                    type: 'button',
+                    className: 'wbg-tabbar-add',
+                    title: t('writeAddVolumeTip'),
+                    onClick: () => { if (typeof props.onAddVolume === 'function') props.onAddVolume() },
+                  }, '＋ 新建卷'),
+                )
+              }
+              if (activeTab === 'setting') {
+                const allSettingGroupsOpen = settingGroups.length > 0 && settingGroups.every((_g, idx) => settingGroupOpen[idx] !== false)
+                return h('div', { className: 'wbg-tabbar' },
+                  settingGroups.length > 0
+                    ? h('button', {
+                      type: 'button',
+                      className: 'wbg-tabbar-link',
+                      onClick: () => {
+                        const next = !allSettingGroupsOpen
+                        const map = {}
+                        for (let i = 0; i < settingGroups.length; i += 1) map[i] = next
+                        setSettingGroupOpen(map)
+                      },
+                    }, allSettingGroupsOpen ? t('vaultCollapseAll') : t('vaultExpandAll'))
+                    : h('span', { className: 'wbg-tabbar-info' }),
+                  h('button', {
+                    type: 'button',
+                    className: 'wbg-tabbar-add',
+                    title: t('writeAddSettingKindTip'),
+                    onClick: () => { if (typeof props.onAddSettingKind === 'function') props.onAddSettingKind() },
+                  }, '＋ 新建设定'),
+                )
+              }
+              const allCharGroupsOpen = CHARACTER_ROLE_GROUPS.every((role) => charGroupOpen[role] !== false)
+              return h('div', { className: 'wbg-tabbar' },
+                h('button', {
+                  type: 'button',
+                  className: 'wbg-tabbar-link',
+                  onClick: () => {
+                    const next = !allCharGroupsOpen
+                    const map = {}
+                    for (const role of CHARACTER_ROLE_GROUPS) map[role] = next
+                    setCharGroupOpen(map)
+                  },
+                }, allCharGroupsOpen ? t('vaultCollapseAll') : t('vaultExpandAll')),
+                h('button', {
+                  type: 'button',
+                  className: 'wbg-tabbar-add',
+                  title: t('writeAddCharacterTip'),
+                  onClick: () => { if (typeof props.onAddCharacter === 'function') props.onAddCharacter() },
+                }, '＋ 新建人物'),
+              )
+            })()
             : null,
           /* 项目右键菜单（2026-11-18 大王要求：写作台项目要能删） */
           projMenu
@@ -19170,21 +20259,27 @@ function useScrollMemo(bucket, selector, ready) {
               'div',
               {
                 className: 'vp-ctxmenu',
+                ref: (el) => {
+                  if (!el || typeof window === 'undefined') return
+                  const r = el.getBoundingClientRect()
+                  if (r.right > window.innerWidth - 8) el.style.left = Math.max(8, window.innerWidth - r.width - 8) + 'px'
+                  if (r.bottom > window.innerHeight - 8) el.style.top = Math.max(8, window.innerHeight - r.height - 8) + 'px'
+                },
                 style: { left: projMenu.x + 'px', top: projMenu.y + 'px' },
                 onMouseDown: (event) => event.stopPropagation(),
                 onContextMenu: (event) => event.preventDefault(),
               },
               h('div', { className: 'vp-ctxmenu-h' }, projMenu.item.name),
-              /* 改名（2026-11-18 大王要求）：只改 项目.md 里的「书名:」，磁盘目录不动 */
+              /* 打开本地文件夹（放在右键最上面一栏） */
               h('button', {
                 type: 'button',
                 className: 'vp-ctxmenu-item',
                 onClick: () => {
                   const item = projMenu.item
                   setProjMenu(null)
-                  if (typeof props.onRenameProject === 'function') props.onRenameProject(item)
+                  void openFolderAt(item.path)
                 },
-              }, t('writeRenameProject')),
+              }, t('vaultOpenFolder')),
               /* 复制绝对路径（2026-11-22）：复制项目文件夹的路径 */
               h('button', {
                 type: 'button',
@@ -19195,25 +20290,17 @@ function useScrollMemo(bucket, selector, ready) {
                   if (typeof props.onCopyPath === 'function') props.onCopyPath(item.path)
                 },
               }, t('vaultCopyPath')),
+              h('i', { className: 'vp-ctxmenu-sep' }),
+              /* 改名（2026-11-18 大王要求）：只改 项目.md 里的「书名:」，磁盘目录不动 */
               h('button', {
                 type: 'button',
                 className: 'vp-ctxmenu-item',
                 onClick: () => {
                   const item = projMenu.item
                   setProjMenu(null)
-                  if (typeof props.onCopyFile === 'function') props.onCopyFile(item.path)
+                  if (typeof props.onRenameProject === 'function') props.onRenameProject(item)
                 },
-              }, t('vaultCopyFile')),
-              /* 打开文件夹（2026-11-24 大王要求）：项目右键开它所在的 写作\ 目录 */
-              h('button', {
-                type: 'button',
-                className: 'vp-ctxmenu-item',
-                onClick: () => {
-                  const item = projMenu.item
-                  setProjMenu(null)
-                  void openFolderAt(item.path)
-                },
-              }, t('vaultOpenFolder')),
+              }, t('writeRenameProject')),
               h('button', {
                 type: 'button',
                 className: 'vp-ctxmenu-item vp-ctxmenu-danger',
@@ -19231,59 +20318,18 @@ function useScrollMemo(bucket, selector, ready) {
               'div',
               {
                 className: 'vp-ctxmenu',
+                ref: (el) => {
+                  if (!el || typeof window === 'undefined') return
+                  const r = el.getBoundingClientRect()
+                  if (r.right > window.innerWidth - 8) el.style.left = Math.max(8, window.innerWidth - r.width - 8) + 'px'
+                  if (r.bottom > window.innerHeight - 8) el.style.top = Math.max(8, window.innerHeight - r.height - 8) + 'px'
+                },
                 style: { left: nodeMenu.x + 'px', top: nodeMenu.y + 'px' },
                 onMouseDown: (event) => event.stopPropagation(),
                 onContextMenu: (event) => event.preventDefault(),
               },
               h('div', { className: 'vp-ctxmenu-h' }, nodeMenu.title),
-              !(nodeMenu.kind === 'setting-kind' && nodeMenu.settingRow && nodeMenu.settingRow.fixed === true)
-                ? h('button', {
-                type: 'button',
-                className: 'vp-ctxmenu-item',
-                onClick: () => {
-                  const menu = nodeMenu
-                  setNodeMenu(null)
-                  if (menu.kind === 'volume') {
-                    if (typeof props.onRenameVolume === 'function') props.onRenameVolume(menu.vi, menu.title)
-                  } else if (menu.kind === 'chapter') {
-                    if (typeof props.onRenameChapter === 'function') props.onRenameChapter(menu.vi, menu.ci, menu.title)
-                  } else if (menu.kind === 'setting-kind' && typeof props.onRenameSettingKind === 'function') {
-                    props.onRenameSettingKind(menu.settingKind)
-                  } else if (menu.kind === 'setting-entry' && typeof props.onRenameSettingEntry === 'function') {
-                    props.onRenameSettingEntry(menu.settingGroup, menu.settingEntry)
-                  } else if (menu.kind === 'character' && typeof props.onRenameCharacter === 'function') {
-                    props.onRenameCharacter(menu.characterRow)
-                  }
-                },
-              }, t(
-                nodeMenu.kind === 'volume' ? 'writeRenameVolume'
-                  : nodeMenu.kind === 'chapter' ? 'writeRenameChapter'
-                    : nodeMenu.kind === 'character' ? 'writeRenameCharacter'
-                      : nodeMenu.kind === 'setting-entry' ? 'writeRenameSettingEntry'
-                        : 'writeRenameSettingKind',
-              ))
-                : null,
-              /* 复制绝对路径（2026-11-22）：卷 / 章 / 设定分类 / 设定条目 都支持 */
-              h('button', {
-                type: 'button',
-                className: 'vp-ctxmenu-item',
-                onClick: () => {
-                  const menu = nodeMenu
-                  setNodeMenu(null)
-                  if (typeof props.onCopyPath === 'function' && typeof menu.path === 'string' && menu.path !== '') props.onCopyPath(menu.path)
-                },
-              }, t('vaultCopyPath')),
-              h('button', {
-                type: 'button',
-                className: 'vp-ctxmenu-item',
-                disabled: typeof nodeMenu.path !== 'string' || nodeMenu.path === '',
-                onClick: () => {
-                  const menu = nodeMenu
-                  setNodeMenu(null)
-                  if (typeof props.onCopyFile === 'function' && typeof menu.path === 'string' && menu.path !== '') props.onCopyFile(menu.path)
-                },
-              }, t('vaultCopyFile')),
-              /* 打开文件夹（2026-11-24 大王要求）：卷 / 章 / 设定 / 人物都支持 */
+              /* 打开本地文件夹（放在右键最上面一栏） */
               h('button', {
                 type: 'button',
                 className: 'vp-ctxmenu-item',
@@ -19295,32 +20341,120 @@ function useScrollMemo(bucket, selector, ready) {
                   void openFolderAt(dir)
                 },
               }, t('vaultOpenFolder')),
-              !(nodeMenu.kind === 'setting-kind' && nodeMenu.settingRow && nodeMenu.settingRow.fixed === true)
-                ? h('button', {
-                  type: 'button',
-                  className: 'vp-ctxmenu-item vp-ctxmenu-danger',
-                  onClick: () => {
-                    const menu = nodeMenu
-                    setNodeMenu(null)
-                    if (menu.kind === 'volume') {
-                      if (typeof props.onDeleteVolume === 'function') props.onDeleteVolume(menu.vi, menu.title)
-                    } else if (menu.kind === 'chapter') {
-                      if (typeof props.onDeleteChapter === 'function') props.onDeleteChapter(menu.vi, menu.ci, menu.title)
-                    } else if (menu.kind === 'setting-kind' && typeof props.onDeleteSettingKind === 'function') {
-                      props.onDeleteSettingKind(menu.settingKind)
-                    } else if (menu.kind === 'setting-entry' && typeof props.onDeleteSettingEntry === 'function') {
-                      props.onDeleteSettingEntry(menu.settingGroup, menu.settingEntry)
-                    } else if (menu.kind === 'character' && typeof props.onDeleteCharacter === 'function') {
-                      props.onDeleteCharacter(menu.characterRow)
-                    }
-                  },
-                }, t('vaultDelete'))
-                : null,
+              /* 复制绝对路径（2026-11-22）：卷 / 章 / 设定分类 / 设定条目 都支持 */
+              h('button', {
+                type: 'button',
+                className: 'vp-ctxmenu-item',
+                onClick: () => {
+                  const menu = nodeMenu
+                  setNodeMenu(null)
+                  if (typeof props.onCopyPath === 'function' && typeof menu.path === 'string' && menu.path !== '') props.onCopyPath(menu.path)
+                },
+              }, t('vaultCopyPath')),
+              ...(nodeMenu
+                ? (() => {
+                    const isFixedSettingNode = (nodeMenu.kind === 'setting-kind' && nodeMenu.settingRow && nodeMenu.settingRow.fixed === true)
+                      || (nodeMenu.kind === 'setting-entry' && nodeMenu.settingEntryRow && nodeMenu.settingEntryRow.fixed === true)
+                    return [
+                      (nodeMenu.kind === 'volume' || (nodeMenu.kind === 'setting-kind' && nodeMenu.settingRow && nodeMenu.settingRow.fixed === true))
+                        ? null
+                        : h('button', {
+                            key: 'copy-file',
+                            type: 'button',
+                            className: 'vp-ctxmenu-item',
+                            disabled: typeof nodeMenu.path !== 'string' || nodeMenu.path === '',
+                            onClick: () => {
+                              const menu = nodeMenu
+                              setNodeMenu(null)
+                              if (typeof props.onCopyFile === 'function' && typeof menu.path === 'string' && menu.path !== '') props.onCopyFile(menu.path)
+                            },
+                          }, t('vaultCopyFile')),
+                      !isFixedSettingNode
+                        ? h('i', { key: 'sep', className: 'vp-ctxmenu-sep' })
+                        : null,
+                      !isFixedSettingNode
+                        ? h('button', {
+                          key: 'rename',
+                          type: 'button',
+                          className: 'vp-ctxmenu-item',
+                          onClick: () => {
+                            const menu = nodeMenu
+                            setNodeMenu(null)
+                            if (menu.kind === 'volume') {
+                              if (typeof props.onRenameVolume === 'function') props.onRenameVolume(menu.vi, menu.title)
+                            } else if (menu.kind === 'chapter') {
+                              if (typeof props.onRenameChapter === 'function') props.onRenameChapter(menu.vi, menu.ci, menu.title)
+                            } else if (menu.kind === 'setting-kind' && typeof props.onRenameSettingKind === 'function') {
+                              props.onRenameSettingKind(menu.settingKind)
+                            } else if (menu.kind === 'setting-entry' && typeof props.onRenameSettingEntry === 'function') {
+                              props.onRenameSettingEntry(menu.settingGroup, menu.settingEntry)
+                            } else if (menu.kind === 'character' && typeof props.onRenameCharacter === 'function') {
+                              props.onRenameCharacter(menu.characterRow)
+                            }
+                          },
+                        }, t(
+                          nodeMenu.kind === 'volume' ? 'writeRenameVolume'
+                            : nodeMenu.kind === 'chapter' ? 'writeRenameChapter'
+                              : nodeMenu.kind === 'character' ? 'writeRenameCharacter'
+                                : nodeMenu.kind === 'setting-entry' ? 'writeRenameSettingEntry'
+                                  : 'writeRenameSettingKind',
+                        ))
+                        : null,
+                      !isFixedSettingNode
+                        ? h('button', {
+                          key: 'delete',
+                          type: 'button',
+                          className: 'vp-ctxmenu-item vp-ctxmenu-danger',
+                          onClick: () => {
+                            const menu = nodeMenu
+                            setNodeMenu(null)
+                            if (menu.kind === 'volume') {
+                              if (typeof props.onDeleteVolume === 'function') props.onDeleteVolume(menu.vi, menu.title)
+                            } else if (menu.kind === 'chapter') {
+                              if (typeof props.onDeleteChapter === 'function') props.onDeleteChapter(menu.vi, menu.ci, menu.title)
+                            } else if (menu.kind === 'setting-kind' && typeof props.onDeleteSettingKind === 'function') {
+                              props.onDeleteSettingKind(menu.settingKind)
+                            } else if (menu.kind === 'setting-entry' && typeof props.onDeleteSettingEntry === 'function') {
+                              props.onDeleteSettingEntry(menu.settingGroup, menu.settingEntry)
+                            } else if (menu.kind === 'character' && typeof props.onDeleteCharacter === 'function') {
+                              props.onDeleteCharacter(menu.characterRow)
+                            }
+                          },
+                        }, t('vaultDelete'))
+                        : null,
+                    ]
+                  })()
+                : []),
             )
             : null,
           h(
             'div',
-            { className: 'wbg-scroll', onClick: clearProjectIfBlank },
+            {
+              className: 'wbg-scroll',
+              'data-drop-outside': dropWbg && dropWbg.key === '__outside__' ? 'true' : undefined,
+              onDoubleClick: clearProjectIfBlank,
+              onDragOver: (event) => {
+                if (!canDropOutsideWbg(dragWbg)) return
+                event.preventDefault()
+                if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                setDropWbg((prev) => (prev && prev.key === '__outside__' ? prev : { key: '__outside__', pos: 'outside' }))
+              },
+              onDragLeave: (event) => {
+                if (event.currentTarget.contains(event.relatedTarget)) return
+                setDropWbg((prev) => (prev && prev.key === '__outside__' ? null : prev))
+              },
+              onDrop: (event) => {
+                if (!canDropOutsideWbg(dragWbg)) return
+                event.preventDefault()
+                const drag = dragWbg
+                clearWbgDrag()
+                if (drag.kind === 'setting-entry' && typeof props.onMoveWriteFile === 'function') {
+                  props.onMoveWriteFile(drag.path, project.path + '/设定')
+                } else if (drag.kind === 'character' && typeof props.onSetCharRoleDirect === 'function') {
+                  props.onSetCharRoleDirect(drag.row, '')
+                }
+              },
+            },
             loading ? h('div', { className: 'wbg-hint' }, t('writeLoading')) : null,
             !loading && !exists
               ? h(
@@ -19331,7 +20465,7 @@ function useScrollMemo(bucket, selector, ready) {
                   h('button', { type: 'button', className: 'wbg-empty-btn', onClick: props.onCreate }, t('writeNewProject')),
                 )
               : null,
-            !loading && exists && projects.length === 0
+            !loading && exists && projects.length === 0 && query.trim() === ''
               ? h(
                   'div',
                   { className: 'wbg-empty' },
@@ -19339,279 +20473,476 @@ function useScrollMemo(bucket, selector, ready) {
                   h('button', { type: 'button', className: 'wbg-empty-btn', onClick: props.onCreate }, t('writeNewProject')),
                 )
               : null,
-            /*
-             * 「正文」分组头（2026-11-24 大王改定：正文是第一个板块）。
-             * 样式与「设定」「人物」一致：wbg-vol / wbg-vol-t / wbg-vol-n，
-             * 可展开收起，各自的展开态独立。
-             * 左栏三段顺序：正文 → 设定 → 人物。
-             */
-            /*
-             * 「项目信息」行（2026-12-13 大王要求）：放在「正文」上面一行。
-             * 样式借用设定行的 wbg-set / wbg-set-sole，点一下在右栏打开 项目.md。
-             * 没有 onContextMenu —— 这个文件不能改名也不能删，右键给不出任何可用项。
-             */
-            projectFile
-              ? h(
-                  'div',
-                  {
-                    className: 'wbg-set wbg-set-sole wbg-project-info',
-                    'data-active': (typeof props.activeSettingPath === 'string' && props.activeSettingPath !== '' && props.activeSettingPath === projectFile.path) ? 'true' : 'false',
-                    role: 'button',
-                    tabIndex: 0,
-                    title: projectFile.path,
-                    onClick: () => {
-                      if (typeof props.onOpenSetting === 'function') props.onOpenSetting({ kind: t('writeProjectInfo'), name: projectFile.name, path: projectFile.path, noRename: true })
-                    },
-                    onKeyDown: (event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        if (typeof props.onOpenSetting === 'function') props.onOpenSetting({ kind: t('writeProjectInfo'), name: projectFile.name, path: projectFile.path, noRename: true })
-                      }
-                    },
-                  },
-                  h(WbgIcon, { name: 'fileText', className: 'wbg-set-ic' }),
-                  h('div', { className: 'wbg-set-t' }, h('b', null, t('writeProjectInfo'))),
-                  h('span', { className: 'wbg-set-w' }, (projectFile.words || 0) + ' ' + t('writeWordUnit')),
-                )
+            !loading && exists && projects.length === 0 && query.trim() !== ''
+              ? h('div', { className: 'wbg-tab-empty' }, t('writeSearchProjectEmpty'))
               : null,
-            projectFile ? h('div', { className: 'wbg-sep' }) : null,
-            project
-              ? h(
-                'div',
-                {
-                  className: 'wbg-vol wbg-sect',
-                  'data-kind': 'body',
-                  'data-open': bodyOpen ? 'true' : 'false',
-                  role: 'button',
-                  tabIndex: 0,
-                  title: t('writeBodyGroup'),
-                  onClick: () => setBodyOpen((open) => !open),
-                  onKeyDown: (event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault()
-                      setBodyOpen((open) => !open)
-                    }
-                  },
-                },
-                h(WbgIcon, { name: bodyOpen ? 'caretDown' : 'caretRight', small: true, className: 'wbg-vol-caret' }),
-                h(WbgIcon, { name: 'fileText', className: 'wbg-sect-ic' }),
-                h('span', { className: 'wbg-vol-t' }, t('writeBodyGroup')),
-                h('span', { className: 'wbg-vol-n' }, String(volumes.reduce((sum, v) => sum + (v.chapters || []).length, 0))),
-                /*
-                 * 「正文」标题行右侧的 ＋ = 在整个项目最后追加一卷（2026-11-18 大王改定）。
-                 * 分区标题本身是折叠按钮，所以必须 stopPropagation，否则点 ＋ 会把整区收起来。
-                 */
-                h('button', {
-                  type: 'button',
-                  className: 'wbg-vol-add',
-                  title: t('writeAddVolumeTip'),
-                  'aria-label': t('writeAddVolumeTip'),
-                  onClick: (event) => {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    if (typeof props.onAddVolume === 'function') props.onAddVolume()
-                  },
-                }, '＋'),
-              )
-              : null,
-            /* 新建卷：输入行接在「正文」标题行下面 */
-            createRowFor('volume', -1, true),
-            bodyOpen ? volumes.map((vol, vi) => {
-              const open = openVolumes[vi] === true
-              /* 原地改卷名（2026-11-19）：正在改的这一卷把标题换成输入框 */
-              const volRenaming = props.editProj
-                && props.editProj.kind === 'rename-volume'
-                && props.editProj.vi === vi
-              return h(
-                'div',
-                { key: vi },
-                h(
-                  'div',
-                  {
-                    className: 'wbg-vol',
-                    /* 层级：卷在「正文」分组之下，左缩进 8px 区分父子（2026-11-18） */
-                    style: { paddingLeft: '14px' },
-                    'data-open': open,
-                    role: 'button',
-                    tabIndex: 0,
-                    onClick: () => props.onToggleVolume(vi),
-                    /* 右键改卷名 / 删卷（2026-11-18 大王要求） */
+            /* 主页（未选项目）：直接在左侧列出已有项目，方便点选与右键管理 */
+            !project && !loading && exists && projects.length > 0
+              ? h('div', { className: 'wbg-projs wbg-home-projs' },
+                projects.map((item) => {
+                  const renamingThis = props.editProj
+                    && props.editProj.kind === 'rename-project'
+                    && props.editProj.path === item.path
+                  if (renamingThis) {
+                    return h('div', { key: item.path, className: 'wbg-proj wbg-proj-edit' },
+                      h(BoardIcon, { name: 'bookOpen', className: 'wb-ic wbg-proj-ic' }),
+                      h('input', {
+                        className: 'wbg-nameinput',
+                        autoFocus: true,
+                        value: props.editProj.draft,
+                        placeholder: props.editProj.placeholder,
+                        onFocus: (event) => event.target.select(),
+                        onClick: (event) => event.stopPropagation(),
+                        onChange: (event) => props.editProj.onDraft(event.target.value),
+                        onKeyDown: (event) => {
+                          if (event.key === 'Enter') { event.preventDefault(); props.editProj.commit() }
+                          else if (event.key === 'Escape') { event.preventDefault(); props.editProj.cancel() }
+                        },
+                        onBlur: () => props.editProj.commit(),
+                      }),
+                    )
+                  }
+                  return h('button', {
+                    key: item.path,
+                    type: 'button',
+                    className: 'wbg-proj',
+                    title: item.path,
+                    onClick: () => props.onProject(item.path),
                     onContextMenu: (event) => {
                       event.preventDefault()
                       event.stopPropagation()
-                      setNodeMenu({
-                        kind: 'volume',
-                        vi,
-                        title: vol.title !== '' ? vol.title : t('writeUntitledVolume'),
-                        path: project && vol.dir !== '' ? project.path + '/正文/' + vol.dir : '',
-                        x: event.clientX,
-                        y: event.clientY,
-                      })
-                    },
-                    onKeyDown: (event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        props.onToggleVolume(vi)
-                      }
+                      const vw = typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : 1920
+                      const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 1080
+                      setProjMenu({ item, x: Math.min(event.clientX, Math.max(8, vw - 198)), y: Math.min(event.clientY, Math.max(8, vh - 210)) })
                     },
                   },
-                  h(WbgIcon, { name: open ? 'caretDown' : 'caretRight', small: true, className: 'wbg-vol-caret' }),
-                  volRenaming
-                    ? h('input', {
-                      className: 'wbg-nameinput wbg-nameinput-vol',
-                      autoFocus: true,
-                      value: props.editProj.draft,
-                      placeholder: props.editProj.placeholder,
-                      onFocus: (event) => event.target.select(),
-                      /* 卷行整体是 role=button，点输入框不能把卷折叠起来 */
-                      onClick: (event) => event.stopPropagation(),
-                      onChange: (event) => props.editProj.onDraft(event.target.value),
-                      onKeyDown: (event) => {
-                        event.stopPropagation()
-                        if (event.key === 'Enter') { event.preventDefault(); props.editProj.commit() }
-                        else if (event.key === 'Escape') { event.preventDefault(); props.editProj.cancel() }
-                      },
-                      onBlur: () => props.editProj.commit(),
-                    })
-                    : h('span', { className: 'wbg-vol-t' }, vol.title !== '' ? vol.title : t('writeUntitledVolume')),
-                  h('span', { className: 'wbg-vol-n' }, String((vol.chapters || []).length)),
-                  /*
-                   * 卷行右侧只留一个 ＋ = 给这一卷加一章（2026-11-18 大王改定）。
-                   * 「新建卷」的入口移到了「正文」分区标题行右边 —— 加一卷是项目级操作，
-                   * 混在每一行的卷标题后面既重复又容易点错。
-                   * 章行不放入口，只在右键菜单里给重命名 / 删除。
-                   * stopPropagation：不然点 ＋ 会把卷一起折叠起来。
-                   */
-                  h('button', {
-                    type: 'button',
-                    className: 'wbg-vol-add',
-                    title: t('writeAddChapterTip'),
-                    'aria-label': t('writeAddChapterTip'),
-                    onClick: (event) => {
-                      event.preventDefault()
-                      event.stopPropagation()
-                      if (typeof props.onAddChapter === 'function') props.onAddChapter(vi)
-                    },
-                  }, '＋'),
-                ),
-                open
-                  ? (vol.chapters || []).map((ch, ci) => {
-                      /* 原地改章名（2026-11-19）：正在改的这一章把标题换成输入框 */
-                      const chRenaming = props.editProj
-                        && props.editProj.kind === 'rename-chapter'
-                        && props.editProj.vi === vi
-                        && props.editProj.ci === ci
-                      return h(
-                        'div',
-                        {
-                          key: ci,
-                          className: 'wbg-ch',
-                          'data-active': project && props.activeFile === ch.file,
-                          role: 'button',
-                          tabIndex: 0,
-                          title: ch.file ? ch.file : t('writeNoBodyYet'),
-                          onClick: () => {
-                            /* 2026-11-18：没正文文件的章也能点，点开自动补文件（见 openChapter） */
-                            props.onOpenChapter(ch, vi, ci)
-                          },
-                          onContextMenu: (event) => {
+                    h(BoardIcon, { name: 'bookOpen', className: 'wb-ic wbg-proj-ic' }),
+                    h('span', { className: 'wbg-proj-t' }, item.name),
+                  )
+                }),
+              )
+              : null,
+            /* 方案二：按当前胶囊仅渲染对应板块（正文 / 设定 / 人物），彻底消除三区堆叠 */
+            project && activeTab === 'body'
+              ? h(Fragment, null,
+                createRowFor('volume', -1, true),
+                volumes.length === 0 && (!props.createItem || props.createItem.kind !== 'volume')
+                  ? h('div', { className: 'wbg-tab-empty' }, '还没有卷，点上方「＋ 新建卷」开始创作')
+                  : null,
+                volumes.map((vol, vi) => {
+                  const open = openVolumes[vi] === true
+                  const volRenaming = props.editProj
+                    && props.editProj.kind === 'rename-volume'
+                    && props.editProj.vi === vi
+                  return h(
+                    'div',
+                    { key: vi, className: 'wbg-vol-group' },
+                    h(
+                      'div',
+                      {
+                        className: 'wbg-vol',
+                        'data-open': open,
+                        'data-dragging': dragWbg && dragWbg.kind === 'volume' && dragWbg.dir === vol.dir ? 'true' : undefined,
+                        'data-drop': dropWbg && dropWbg.key === 'vol:' + vol.dir ? dropWbg.pos : undefined,
+                        draggable: !volRenaming && vol.dir !== '',
+                        role: 'button',
+                        tabIndex: 0,
+                        onDragStart: !volRenaming && vol.dir !== '' ? (event) => {
+                          event.stopPropagation()
+                          setDragWbg({ kind: 'volume', dir: vol.dir, path: project.path + '/正文/' + vol.dir })
+                          setDropWbg(null)
+                          if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', vol.dir) }
+                        } : undefined,
+                        onDragOver: vol.dir !== '' ? (event) => {
+                          if (!dragWbg) return
+                          if (dragWbg.kind === 'volume' && dragWbg.dir !== vol.dir) {
                             event.preventDefault()
                             event.stopPropagation()
-                            setNodeMenu({
-                              kind: 'chapter',
-                              vi,
-                              ci,
-                              title: ch.title !== '' ? ch.title : t('writeUntitledChapter'),
-                              path: project && ch.file !== '' ? project.path + '/正文/' + ch.file : '',
-                              x: event.clientX,
-                              y: event.clientY,
-                            })
-                          },
-                        },
-                        h('span', { className: 'wbg-ch-n' }, ('0' + (ci + 1)).slice(-2)),
-                        chRenaming
-                          ? h('input', {
-                            className: 'wbg-nameinput wbg-nameinput-ch',
-                            autoFocus: true,
-                            value: props.editProj.draft,
-                            placeholder: props.editProj.placeholder,
-                            onFocus: (event) => event.target.select(),
-                            onClick: (event) => event.stopPropagation(),
-                            onChange: (event) => props.editProj.onDraft(event.target.value),
-                            onKeyDown: (event) => {
-                              event.stopPropagation()
-                              if (event.key === 'Enter') { event.preventDefault(); props.editProj.commit() }
-                              else if (event.key === 'Escape') { event.preventDefault(); props.editProj.cancel() }
-                            },
-                            onBlur: () => props.editProj.commit(),
+                            if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                            const rect = event.currentTarget.getBoundingClientRect()
+                            const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                            setDropWbg((prev) => (prev && prev.key === 'vol:' + vol.dir && prev.pos === pos ? prev : { key: 'vol:' + vol.dir, pos }))
+                          } else if (dragWbg.kind === 'chapter' && dragWbg.dir !== vol.dir) {
+                            event.preventDefault()
+                            event.stopPropagation()
+                            if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                            setDropWbg((prev) => (prev && prev.key === 'vol:' + vol.dir && prev.pos === 'into' ? prev : { key: 'vol:' + vol.dir, pos: 'into' }))
+                          }
+                        } : undefined,
+                        onDragLeave: vol.dir !== '' ? () => {
+                          setDropWbg((prev) => (prev && prev.key === 'vol:' + vol.dir ? null : prev))
+                        } : undefined,
+                        onDrop: vol.dir !== '' ? (event) => {
+                          if (!dragWbg) return
+                          if (dragWbg.kind === 'volume' && dragWbg.dir !== vol.dir) {
+                            event.preventDefault()
+                            event.stopPropagation()
+                            const rect = event.currentTarget.getBoundingClientRect()
+                            const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                            const namedDirs = volumes.filter((v) => v.dir !== '').map((v) => v.dir)
+                            const next = reorderNamesList(namedDirs, dragWbg.dir, vol.dir, pos)
+                            clearWbgDrag()
+                            if (next && typeof props.onReorderWrite === 'function') {
+                              props.onReorderWrite(project.path + '/正文', next)
+                            }
+                          } else if (dragWbg.kind === 'chapter' && dragWbg.dir !== vol.dir) {
+                            event.preventDefault()
+                            event.stopPropagation()
+                            const srcPath = dragWbg.path
+                            clearWbgDrag()
+                            if (typeof props.onMoveWriteFile === 'function') {
+                              if (!open) props.onToggleVolume(vi)
+                              props.onMoveWriteFile(srcPath, project.path + '/正文/' + vol.dir)
+                            }
+                          }
+                        } : undefined,
+                        onDragEnd: clearWbgDrag,
+                        onClick: () => props.onToggleVolume(vi),
+                        onContextMenu: (event) => {
+                          event.preventDefault()
+                          event.stopPropagation()
+                          setNodeMenu({
+                            kind: 'volume',
+                            vi,
+                            title: vol.title !== '' ? vol.title : t('writeUntitledVolume'),
+                            path: project && vol.dir !== '' ? project.path + '/正文/' + vol.dir : '',
+                            x: event.clientX,
+                            y: event.clientY,
                           })
-                          : h('span', { className: 'wbg-ch-t' }, ch.title !== '' ? ch.title : t('writeUntitledChapter')),
-                        h('span', { className: 'wbg-ch-w' }, ch.file ? String(ch.words || 0) : '—'),
-                      )
-                    })
-                  : null,
-                /* 新建章：输入行接在这一卷的最后一行下面 */
-                createRowFor('chapter', vi, open),
-              )
-            }) : null,
-            project
-              ? h('div', { className: 'wbg-sep' })
-              : null,
-            /*
-             * 设定（2026-11-24 大王重做：平铺单文件，不要再分组和子文件；
-             * 2026-12-13 大王取消固定分类）：设定按需求自建，只有「调研」这一组固定。
-             */
-            project
-              ? h(
-                  'div',
-                  {
-                    className: 'wbg-vol wbg-sect',
-                    'data-kind': 'setting',
-                    'data-open': settingOpen ? 'true' : 'false',
-                    role: 'button',
-                    tabIndex: 0,
-                    title: t('writeSettings'),
-                    onClick: () => setSettingOpen((open) => !open),
-                    onKeyDown: (event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        setSettingOpen((open) => !open)
-                      }
-                    },
-                  },
-                  h(WbgIcon, { name: settingOpen ? 'caretDown' : 'caretRight', small: true, className: 'wbg-vol-caret' }),
-                  h(WbgIcon, { name: 'layers', className: 'wbg-sect-ic' }),
-                  h('span', { className: 'wbg-vol-t' }, t('writeSettings')),
-                  h('span', { className: 'wbg-vol-n' }, String(settingTotal + settingGroupTotal)),
-                  /*
-                   * 新建设定分类（2026-11-24 大王要求：确认才落盘）。
-                   * 点 ＋ 只在下面摆一行输入框（预填「新分类」），点确定 / 回车才建文件。
-                   * stopPropagation 否则点 ＋ 会把整个设定区折叠起来。
-                   */
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'wbg-vol-add',
-                      title: t('writeAddSettingKindTip'),
-                      'aria-label': t('writeAddSettingKindTip'),
-                      onClick: (event) => {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        if (typeof props.onAddSettingKind === 'function') props.onAddSettingKind()
+                        },
+                        onKeyDown: (event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            props.onToggleVolume(vi)
+                          }
+                        },
                       },
-                    },
-                    '＋',
-                  ),
-                )
+                      h(WbgIcon, { name: open ? 'caretDown' : 'caretRight', small: true, className: 'wbg-vol-caret' }),
+                      volRenaming
+                        ? h('input', {
+                          className: 'wbg-nameinput wbg-nameinput-vol',
+                          autoFocus: true,
+                          value: props.editProj.draft,
+                          placeholder: props.editProj.placeholder,
+                          onFocus: (event) => event.target.select(),
+                          onClick: (event) => event.stopPropagation(),
+                          onChange: (event) => props.editProj.onDraft(event.target.value),
+                          onKeyDown: (event) => {
+                            event.stopPropagation()
+                            if (event.key === 'Enter') { event.preventDefault(); props.editProj.commit() }
+                            else if (event.key === 'Escape') { event.preventDefault(); props.editProj.cancel() }
+                          },
+                          onBlur: () => props.editProj.commit(),
+                        })
+                        : h('span', { className: 'wbg-vol-t' }, vol.title !== '' ? vol.title : t('writeUntitledVolume')),
+                      h('span', { className: 'wbg-vol-n' }, String((vol.chapters || []).length)),
+                      h('button', {
+                        type: 'button',
+                        className: 'wbg-vol-add',
+                        title: t('writeAddChapterTip'),
+                        'aria-label': t('writeAddChapterTip'),
+                        onClick: (event) => {
+                          event.preventDefault()
+                          event.stopPropagation()
+                          if (typeof props.onAddChapter === 'function') props.onAddChapter(vi)
+                        },
+                      }, '＋'),
+                    ),
+                    open
+                      ? (vol.chapters || []).map((ch, ci) => {
+                        const chRenaming = props.editProj
+                          && props.editProj.kind === 'rename-chapter'
+                          && props.editProj.vi === vi
+                          && props.editProj.ci === ci
+                        const chFileName = ch.file ? ch.file.split('/').pop() : ''
+                        const chPath = project && ch.file !== '' ? project.path + '/正文/' + ch.file : ''
+                        return h(
+                          'div',
+                          {
+                            key: ci,
+                            className: 'wbg-ch',
+                            'data-active': project && props.activeFile === ch.file,
+                            'data-dragging': dragWbg && dragWbg.kind === 'chapter' && dragWbg.file === ch.file ? 'true' : undefined,
+                            'data-drop': dropWbg && dropWbg.key === 'ch:' + ch.file ? dropWbg.pos : undefined,
+                            draggable: !chRenaming && ch.file !== '',
+                            role: 'button',
+                            tabIndex: 0,
+                            title: ch.file ? ch.file : t('writeNoBodyYet'),
+                            onDragStart: !chRenaming && ch.file !== '' ? (event) => {
+                              event.stopPropagation()
+                              setDragWbg({ kind: 'chapter', file: ch.file, dir: vol.dir, name: chFileName, path: chPath })
+                              setDropWbg(null)
+                              if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', chPath) }
+                            } : undefined,
+                            onDragOver: ch.file !== '' ? (event) => {
+                              if (!dragWbg || dragWbg.kind !== 'chapter' || dragWbg.dir !== vol.dir || dragWbg.file === ch.file) return
+                              event.preventDefault()
+                              event.stopPropagation()
+                              if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                              const rect = event.currentTarget.getBoundingClientRect()
+                              const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                              setDropWbg((prev) => (prev && prev.key === 'ch:' + ch.file && prev.pos === pos ? prev : { key: 'ch:' + ch.file, pos }))
+                            } : undefined,
+                            onDragLeave: ch.file !== '' ? () => {
+                              setDropWbg((prev) => (prev && prev.key === 'ch:' + ch.file ? null : prev))
+                            } : undefined,
+                            onDrop: ch.file !== '' ? (event) => {
+                              if (!dragWbg || dragWbg.kind !== 'chapter' || dragWbg.dir !== vol.dir || dragWbg.file === ch.file) return
+                              event.preventDefault()
+                              event.stopPropagation()
+                              const rect = event.currentTarget.getBoundingClientRect()
+                              const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                              const chNames = (vol.chapters || []).filter((c) => c && c.file).map((c) => c.file.split('/').pop())
+                              const next = reorderNamesList(chNames, dragWbg.name, chFileName, pos)
+                              clearWbgDrag()
+                              if (next && typeof props.onReorderWrite === 'function') {
+                                const parent = vol.dir !== '' ? project.path + '/正文/' + vol.dir : project.path + '/正文'
+                                props.onReorderWrite(parent, next)
+                              }
+                            } : undefined,
+                            onDragEnd: clearWbgDrag,
+                            onClick: () => props.onOpenChapter(ch, vi, ci),
+                            onContextMenu: (event) => {
+                              event.preventDefault()
+                              event.stopPropagation()
+                              setNodeMenu({
+                                kind: 'chapter',
+                                vi,
+                                ci,
+                                title: ch.title !== '' ? ch.title : t('writeUntitledChapter'),
+                                path: project && ch.file !== '' ? project.path + '/正文/' + ch.file : '',
+                                x: event.clientX,
+                                y: event.clientY,
+                              })
+                            },
+                          },
+                          h('span', { className: 'wbg-ch-n' }, ('0' + (ci + 1)).slice(-2)),
+                          chRenaming
+                            ? h('input', {
+                              className: 'wbg-nameinput wbg-nameinput-ch',
+                              autoFocus: true,
+                              value: props.editProj.draft,
+                              placeholder: props.editProj.placeholder,
+                              onFocus: (event) => event.target.select(),
+                              onClick: (event) => event.stopPropagation(),
+                              onChange: (event) => props.editProj.onDraft(event.target.value),
+                              onKeyDown: (event) => {
+                                event.stopPropagation()
+                                if (event.key === 'Enter') { event.preventDefault(); props.editProj.commit() }
+                                else if (event.key === 'Escape') { event.preventDefault(); props.editProj.cancel() }
+                              },
+                              onBlur: () => props.editProj.commit(),
+                            })
+                            : h('span', { className: 'wbg-ch-t' }, ch.title !== '' ? ch.title : t('writeUntitledChapter')),
+                          h('span', { className: 'wbg-ch-w' }, ch.file ? String(ch.words || 0) : '—'),
+                        )
+                      })
+                      : null,
+                    createRowFor('chapter', vi, open),
+                  )
+                }),
+              )
               : null,
-            project
-              ? (settingOpen
-                ? settings.map((row) => {
+            project && activeTab === 'setting'
+              ? h(Fragment, null,
+                createRowFor('setting', -1, true),
+                settings.length === 0 && settingGroups.length === 0 && (!props.createItem || props.createItem.kind !== 'setting')
+                  ? h('div', { className: 'wbg-tab-empty' }, '暂无设定，点上方「＋ 新建设定」添加')
+                  : null,
+                /* 固定设定组「大纲」置顶显示（固定文件排序：定位 → 故事梗概 → 卷纲 → 章纲） */
+                settingGroups.map((group, gi) => {
+                  const groupKind = group.kind
+                  const entries = Array.isArray(group.entries) ? group.entries : []
+                  const groupOpen = settingGroupOpen[gi] !== false
+                  const activePath = typeof props.activeSettingPath === 'string' ? props.activeSettingPath : ''
+                  return h(
+                    'div',
+                    { key: group.path || ('__group__' + groupKind), className: 'wbg-vol-group' },
+                    h(
+                      'div',
+                      {
+                        className: 'wbg-vol',
+                        'data-kind': 'setting-group',
+                        'data-open': groupOpen ? 'true' : 'false',
+                        'data-drop': dropWbg && dropWbg.key === 'sg:' + groupKind ? dropWbg.pos : undefined,
+                        role: 'button',
+                        tabIndex: 0,
+                        title: group.path || groupKind,
+                        onDragOver: (event) => {
+                          if (!dragWbg || (dragWbg.kind !== 'setting' && dragWbg.kind !== 'setting-entry')) return
+                          if (dragWbg.kind === 'setting-entry' && dragWbg.fixed === true) return
+                          if (dragWbg.parent === group.path) return
+                          event.preventDefault()
+                          event.stopPropagation()
+                          if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                          setDropWbg((prev) => (prev && prev.key === 'sg:' + groupKind && prev.pos === 'into' ? prev : { key: 'sg:' + groupKind, pos: 'into' }))
+                        },
+                        onDragLeave: () => {
+                          setDropWbg((prev) => (prev && prev.key === 'sg:' + groupKind ? null : prev))
+                        },
+                        onDrop: (event) => {
+                          if (!dragWbg || (dragWbg.kind !== 'setting' && dragWbg.kind !== 'setting-entry')) return
+                          if (dragWbg.kind === 'setting-entry' && dragWbg.fixed === true) return
+                          if (dragWbg.parent === group.path) return
+                          event.preventDefault()
+                          event.stopPropagation()
+                          const srcPath = dragWbg.path
+                          clearWbgDrag()
+                          setSettingGroupOpen((prev) => ({ ...prev, [gi]: true }))
+                          if (typeof props.onMoveWriteFile === 'function') {
+                            props.onMoveWriteFile(srcPath, group.path)
+                          }
+                        },
+                        onClick: () => setSettingGroupOpen((prev) => ({ ...prev, [gi]: prev[gi] === false })),
+                        onKeyDown: (event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            setSettingGroupOpen((prev) => ({ ...prev, [gi]: prev[gi] === false }))
+                          }
+                        },
+                        onContextMenu: (event) => {
+                          event.preventDefault()
+                          event.stopPropagation()
+                          setNodeMenu({
+                            kind: 'setting-kind',
+                            settingKind: groupKind,
+                            settingRow: { fixed: true },
+                            title: groupKind,
+                            path: group.path || '',
+                            x: event.clientX,
+                            y: event.clientY,
+                          })
+                        },
+                      },
+                      h(WbgIcon, { name: groupOpen ? 'caretDown' : 'caretRight', small: true, className: 'wbg-vol-caret' }),
+                      h(WbgIcon, { name: groupOpen ? 'folderOpen' : 'folder', className: 'wbg-set-ic wbg-folder-ic' }),
+                      h('div', { className: 'wbg-set-t' },
+                        h('b', null, groupKind),
+                        h('span', { className: 'wbg-core-tag' }, '固定'),
+                      ),
+                      h('span', { className: 'wbg-set-w' }, String(entries.length)),
+                      h('button', {
+                        type: 'button',
+                        className: 'wbg-vol-add',
+                        title: t('writeAddSettingEntryTip'),
+                        'aria-label': t('writeAddSettingEntryTip'),
+                        onClick: (event) => {
+                          event.preventDefault()
+                          event.stopPropagation()
+                          if (typeof props.onAddSettingEntry === 'function') props.onAddSettingEntry(groupKind, gi)
+                        },
+                      }, '＋'),
+                    ),
+                    groupOpen
+                      ? h('div', { className: 'wbg-group-children' },
+                        entries.map((entry) => {
+                        const entryActive = activePath !== '' && activePath === entry.path
+                        const entryRenaming = props.editProj
+                          && props.editProj.kind === 'rename-setting-entry'
+                          && props.editProj.settingGroup === groupKind
+                          && props.editProj.settingEntry === entry.name
+                        const entryIcon = ['定位', '故事梗概', '卷纲', '章纲', '伏笔', '想法', '考据'].includes(entry.title) ? SETTING_ICON_OF(entry.title) : 'fileText'
+                        return h(
+                          'div',
+                          {
+                            key: entry.path,
+                            className: 'wbg-set wbg-set-sole',
+                            'data-fixed': entry.fixed === true ? 'true' : 'false',
+                            'data-active': entryActive ? 'true' : 'false',
+                            'data-dragging': dragWbg && dragWbg.kind === 'setting-entry' && dragWbg.path === entry.path ? 'true' : undefined,
+                            'data-drop': dropWbg && dropWbg.key === entry.path ? dropWbg.pos : undefined,
+                            draggable: !entryRenaming,
+                            role: 'button',
+                            tabIndex: 0,
+                            title: entry.path,
+                            onDragStart: !entryRenaming ? (event) => {
+                              event.stopPropagation()
+                              setDragWbg({ kind: 'setting-entry', path: entry.path, name: entry.name, parent: group.path, group: groupKind, fixed: entry.fixed === true })
+                              setDropWbg(null)
+                              if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', entry.path) }
+                            } : undefined,
+                            onDragOver: (event) => {
+                              if (!dragWbg || dragWbg.kind !== 'setting-entry' || dragWbg.parent !== group.path || dragWbg.path === entry.path) return
+                              event.preventDefault()
+                              event.stopPropagation()
+                              if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                              const rect = event.currentTarget.getBoundingClientRect()
+                              const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                              setDropWbg((prev) => (prev && prev.key === entry.path && prev.pos === pos ? prev : { key: entry.path, pos }))
+                            },
+                            onDragLeave: () => {
+                              setDropWbg((prev) => (prev && prev.key === entry.path ? null : prev))
+                            },
+                            onDrop: (event) => {
+                              if (!dragWbg || dragWbg.kind !== 'setting-entry' || dragWbg.parent !== group.path || dragWbg.path === entry.path) return
+                              event.preventDefault()
+                              event.stopPropagation()
+                              const rect = event.currentTarget.getBoundingClientRect()
+                              const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                              const allNames = entries.map((e) => e.name)
+                              const next = reorderNamesList(allNames, dragWbg.name, entry.name, pos)
+                              clearWbgDrag()
+                              if (next && typeof props.onReorderWrite === 'function') {
+                                props.onReorderWrite(group.path, next)
+                              }
+                            },
+                            onDragEnd: clearWbgDrag,
+                            onClick: () => {
+                              if (typeof props.onOpenSetting === 'function') props.onOpenSetting({ kind: entry.title, name: entry.name, path: entry.path })
+                            },
+                            onKeyDown: (event) => {
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault()
+                                if (typeof props.onOpenSetting === 'function') props.onOpenSetting({ kind: entry.title, name: entry.name, path: entry.path })
+                              }
+                            },
+                            onContextMenu: (event) => {
+                              event.preventDefault()
+                              event.stopPropagation()
+                              setNodeMenu({
+                                kind: 'setting-entry',
+                                settingGroup: groupKind,
+                                settingEntry: entry.name,
+                                settingEntryRow: entry,
+                                title: entry.title,
+                                path: entry.path,
+                                x: event.clientX,
+                                y: event.clientY,
+                              })
+                            },
+                          },
+                          h(WbgIcon, { name: entryIcon, className: 'wbg-set-ic' }),
+                          h('div', { className: 'wbg-set-t' },
+                            entryRenaming
+                              ? h('input', {
+                                className: 'wbg-nameinput wbg-setk-input',
+                                autoFocus: true,
+                                value: props.editProj.draft,
+                                onFocus: (event) => event.target.select(),
+                                onClick: (event) => event.stopPropagation(),
+                                onChange: (event) => props.editProj.onDraft(event.target.value),
+                                onKeyDown: (event) => {
+                                  event.stopPropagation()
+                                  if (event.key === 'Enter') { event.preventDefault(); props.editProj.commit() } else if (event.key === 'Escape') { event.preventDefault(); props.editProj.cancel() }
+                                },
+                                onBlur: () => props.editProj.commit(),
+                              })
+                              : h('b', null, entry.title),
+                          ),
+                          h('span', { className: 'wbg-set-w' }, entry.words + ' ' + t('writeWordUnit')),
+                        )
+                      }),
+                        createRowFor('setting-entry', gi, true),
+                      )
+                      : null,
+                  )
+                }),
+                settings.length > 0
+                  ? h('div', { className: settingGroups.length > 0 ? 'wbg-ungrouped-list' : undefined },
+                    settings.map((row) => {
                   const kind = row.kind
                   const activePath = typeof props.activeSettingPath === 'string' ? props.activeSettingPath : ''
                   const kindActive = activePath !== '' && activePath === row.path
-                  /* 原地改分类名（2026-11-19 起的做法，设定沿用）：这一行变输入框 */
                   const kindRenaming = props.editProj
                     && props.editProj.kind === 'rename-setting-kind'
                     && props.editProj.settingKind === kind
@@ -19619,13 +20950,47 @@ function useScrollMemo(bucket, selector, ready) {
                     'div',
                     {
                       key: row.path,
-                      /* 2026-12-13 起没有固定设定分类，所有行一视同仁，不再有「核心」标和专属底色 */
                       className: 'wbg-set wbg-set-sole',
                       'data-fixed': row.fixed === true ? 'true' : 'false',
                       'data-active': kindActive ? 'true' : 'false',
+                      'data-dragging': dragWbg && dragWbg.kind === 'setting' && dragWbg.path === row.path ? 'true' : undefined,
+                      'data-drop': dropWbg && dropWbg.key === row.path ? dropWbg.pos : undefined,
+                      draggable: !kindRenaming,
                       role: 'button',
                       tabIndex: 0,
                       title: row.path,
+                      onDragStart: !kindRenaming ? (event) => {
+                        event.stopPropagation()
+                        setDragWbg({ kind: 'setting', path: row.path, name: row.name, parent: project.path + '/设定' })
+                        setDropWbg(null)
+                        if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', row.path) }
+                      } : undefined,
+                      onDragOver: (event) => {
+                        if (!dragWbg || dragWbg.kind !== 'setting' || dragWbg.path === row.path) return
+                        event.preventDefault()
+                        event.stopPropagation()
+                        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                        const rect = event.currentTarget.getBoundingClientRect()
+                        const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                        setDropWbg((prev) => (prev && prev.key === row.path && prev.pos === pos ? prev : { key: row.path, pos }))
+                      },
+                      onDragLeave: () => {
+                        setDropWbg((prev) => (prev && prev.key === row.path ? null : prev))
+                      },
+                      onDrop: (event) => {
+                        if (!dragWbg || dragWbg.kind !== 'setting' || dragWbg.path === row.path) return
+                        event.preventDefault()
+                        event.stopPropagation()
+                        const rect = event.currentTarget.getBoundingClientRect()
+                        const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                        const names = settings.map((s) => s.name)
+                        const next = reorderNamesList(names, dragWbg.name, row.name, pos)
+                        clearWbgDrag()
+                        if (next && typeof props.onReorderWrite === 'function') {
+                          props.onReorderWrite(project.path + '/设定', next)
+                        }
+                      },
+                      onDragEnd: clearWbgDrag,
                       onClick: () => {
                         if (typeof props.onOpenSetting === 'function') props.onOpenSetting(row)
                       },
@@ -19669,259 +21034,204 @@ function useScrollMemo(bucket, selector, ready) {
                     ),
                     h('span', { className: 'wbg-set-w' }, row.words + ' ' + t('writeWordUnit')),
                   )
-                })
-                : null)
+                }),
+                  )
+                  : null,
+              )
               : null,
-            /* 新建设定分类：输入行接在设定列表最后一行下面 */
-            createRowFor('setting', -1, settingOpen),
-            /*
-             * 固定设定组（2026-12-11 大王要求：加一组固定设定，是文件夹不是单个文件）。
-             *
-             * 大王原话：「设定里面加一组固定设定（是组，不是单个设定文件，是文件夹），
-             * 调研都放组里。」
-             *
-             * 磁盘形态：设定\<组名>\<条目>.md。组本身固定（不可更名不可删，右键只给
-             * 复制路径 / 打开文件夹），组里条目随便加 / 改名 / 删。
-             */
-            project && settingOpen
-              ? settingGroups.map((group, gi) => {
-                const groupKind = group.kind
-                const entries = Array.isArray(group.entries) ? group.entries : []
-                const groupOpen = settingGroupOpen[gi] === true
+            project && activeTab === 'character'
+              ? (() => {
                 const activePath = typeof props.activeSettingPath === 'string' ? props.activeSettingPath : ''
-                return h(
-                  'div',
-                  { key: group.path || ('__group__' + groupKind) },
-                  h(
+                const renderCharacterRow = (row, inGroup) => {
+                  const rowActive = activePath !== '' && activePath === row.path
+                  const rowRole = String(row && row.role ? row.role : '').trim()
+                  const rowRenaming = props.editProj
+                    && props.editProj.kind === 'rename-character'
+                    && props.editProj.characterName === row.name
+                  return h(
                     'div',
                     {
-                      className: 'wbg-vol',
-                      style: { paddingLeft: '8px' },
-                      'data-kind': 'setting-group',
-                      'data-open': groupOpen ? 'true' : 'false',
+                      key: row.path,
+                      className: 'wbg-set wbg-set-sole',
+                      'data-active': rowActive ? 'true' : 'false',
+                      'data-dragging': dragWbg && dragWbg.kind === 'character' && dragWbg.path === row.path ? 'true' : undefined,
+                      'data-drop': dropWbg && dropWbg.key === 'ch:' + row.path ? dropWbg.pos : undefined,
+                      draggable: !rowRenaming,
                       role: 'button',
                       tabIndex: 0,
-                      title: group.path || groupKind,
-                      onClick: () => setSettingGroupOpen((prev) => ({ ...prev, [gi]: !prev[gi] })),
+                      title: row.path,
+                      onDragStart: !rowRenaming ? (event) => {
+                        event.stopPropagation()
+                        setDragWbg({ kind: 'character', path: row.path, name: row.name, role: rowRole, row })
+                        setDropWbg(null)
+                        if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', row.path) }
+                      } : undefined,
+                      onDragOver: (event) => {
+                        if (!dragWbg || dragWbg.kind !== 'character' || dragWbg.path === row.path) return
+                        const dragBucket = CHARACTER_ROLE_GROUPS.includes(dragWbg.role) ? dragWbg.role : ''
+                        const rowBucket = CHARACTER_ROLE_GROUPS.includes(rowRole) ? rowRole : ''
+                        if (dragBucket !== rowBucket) return
+                        event.preventDefault()
+                        event.stopPropagation()
+                        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                        const rect = event.currentTarget.getBoundingClientRect()
+                        const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                        setDropWbg((prev) => (prev && prev.key === 'ch:' + row.path && prev.pos === pos ? prev : { key: 'ch:' + row.path, pos }))
+                      },
+                      onDragLeave: () => {
+                        setDropWbg((prev) => (prev && prev.key === 'ch:' + row.path ? null : prev))
+                      },
+                      onDrop: (event) => {
+                        if (!dragWbg || dragWbg.kind !== 'character' || dragWbg.path === row.path) return
+                        const dragBucket = CHARACTER_ROLE_GROUPS.includes(dragWbg.role) ? dragWbg.role : ''
+                        const rowBucket = CHARACTER_ROLE_GROUPS.includes(rowRole) ? rowRole : ''
+                        if (dragBucket !== rowBucket) return
+                        event.preventDefault()
+                        event.stopPropagation()
+                        const rect = event.currentTarget.getBoundingClientRect()
+                        const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                        const next = reorderNamesList(characters.map((c) => c.name), dragWbg.name, row.name, pos)
+                        clearWbgDrag()
+                        if (next && typeof props.onReorderWrite === 'function') {
+                          props.onReorderWrite(project.path + '/人物', next)
+                        }
+                      },
+                      onDragEnd: clearWbgDrag,
+                      onClick: () => {
+                        if (typeof props.onOpenCharacter === 'function') props.onOpenCharacter(row)
+                      },
                       onKeyDown: (event) => {
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault()
-                          setSettingGroupOpen((prev) => ({ ...prev, [gi]: !prev[gi] }))
+                          if (typeof props.onOpenCharacter === 'function') props.onOpenCharacter(row)
                         }
                       },
                       onContextMenu: (event) => {
                         event.preventDefault()
                         event.stopPropagation()
                         setNodeMenu({
-                          kind: 'setting-kind',
-                          settingKind: groupKind,
-                          settingRow: { fixed: true },
-                          title: groupKind,
-                          path: group.path || '',
+                          kind: 'character',
+                          characterRow: row,
+                          title: row.title,
+                          path: row.path,
                           x: event.clientX,
                           y: event.clientY,
                         })
                       },
                     },
-                    h(WbgIcon, { name: groupOpen ? 'caretDown' : 'caretRight', small: true, className: 'wbg-vol-caret' }),
-                    h(WbgIcon, { name: SETTING_ICON_OF(groupKind), className: 'wbg-set-ic' }),
+                    h(WbgIcon, { name: 'people', className: 'wbg-set-ic' }),
                     h('div', { className: 'wbg-set-t' },
-                      h('b', null, groupKind),
-                      h('span', { className: 'wbg-core-tag' }, '核心'),
+                      rowRenaming
+                        ? h('input', {
+                          className: 'wbg-nameinput wbg-setk-input',
+                          autoFocus: true,
+                          value: props.editProj.draft,
+                          onFocus: (event) => event.target.select(),
+                          onClick: (event) => event.stopPropagation(),
+                          onChange: (event) => props.editProj.onDraft(event.target.value),
+                          onKeyDown: (event) => {
+                            event.stopPropagation()
+                            if (event.key === 'Enter') { event.preventDefault(); props.editProj.commit() } else if (event.key === 'Escape') { event.preventDefault(); props.editProj.cancel() }
+                          },
+                          onBlur: () => props.editProj.commit(),
+                        })
+                        : h(Fragment, null,
+                          h('b', null, row.title),
+                          !inGroup && row.role ? h('span', { className: 'wbg-role-tag', 'data-role': row.role }, row.role) : null,
+                        ),
                     ),
-                    h('span', { className: 'wbg-set-w' }, String(entries.length)),
-                    h('button', {
-                      type: 'button',
-                      className: 'wbg-vol-add',
-                      title: t('writeAddSettingEntryTip'),
-                      'aria-label': t('writeAddSettingEntryTip'),
-                      onClick: (event) => {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        if (typeof props.onAddSettingEntry === 'function') props.onAddSettingEntry(groupKind, gi)
-                      },
-                    }, '＋'),
-                  ),
-                  groupOpen
-                    ? entries.map((entry) => {
-                      const entryActive = activePath !== '' && activePath === entry.path
-                      const entryRenaming = props.editProj
-                        && props.editProj.kind === 'rename-setting-entry'
-                        && props.editProj.settingGroup === groupKind
-                        && props.editProj.settingEntry === entry.name
-                      return h(
+                    h('span', { className: row.camp !== '' ? 'wbg-set-w wbg-set-camp' : 'wbg-set-w' },
+                      row.camp !== '' ? row.camp : row.words + ' ' + t('writeWordUnit'),
+                    ),
+                  )
+                }
+                const grouped = new Map(CHARACTER_ROLE_GROUPS.map((role) => [role, []]))
+                const ungrouped = []
+                for (const row of characters) {
+                  const role = String(row && row.role ? row.role : '').trim()
+                  if (grouped.has(role)) grouped.get(role).push(row)
+                  else ungrouped.push(row)
+                }
+                return h(Fragment, null,
+                  createRowFor('character', -1, true),
+                  CHARACTER_ROLE_GROUPS.map((role, ri) => {
+                    const roleRows = grouped.get(role) || []
+                    const isOpen = charGroupOpen[role] !== false
+                    return h(
+                      'div',
+                      { key: '__char_group__' + role, className: 'wbg-vol-group' },
+                      h(
                         'div',
                         {
-                          key: entry.path,
-                          className: 'wbg-set wbg-set-sole',
-                          style: { paddingLeft: '22px' },
-                          'data-active': entryActive ? 'true' : 'false',
+                          className: 'wbg-vol',
+                          'data-kind': 'character-group',
+                          'data-role': role,
+                          'data-open': isOpen ? 'true' : 'false',
+                          'data-drop': dropWbg && dropWbg.key === 'cg:' + role ? dropWbg.pos : undefined,
                           role: 'button',
                           tabIndex: 0,
-                          title: entry.path,
-                          onClick: () => {
-                            if (typeof props.onOpenSetting === 'function') props.onOpenSetting({ kind: entry.title, name: entry.name, path: entry.path })
+                          onDragOver: (event) => {
+                            if (!dragWbg || dragWbg.kind !== 'character' || dragWbg.role === role) return
+                            event.preventDefault()
+                            event.stopPropagation()
+                            if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                            setDropWbg((prev) => (prev && prev.key === 'cg:' + role && prev.pos === 'into' ? prev : { key: 'cg:' + role, pos: 'into' }))
                           },
+                          onDragLeave: () => {
+                            setDropWbg((prev) => (prev && prev.key === 'cg:' + role ? null : prev))
+                          },
+                          onDrop: (event) => {
+                            if (!dragWbg || dragWbg.kind !== 'character' || dragWbg.role === role) return
+                            event.preventDefault()
+                            event.stopPropagation()
+                            const charRow = dragWbg.row
+                            clearWbgDrag()
+                            setCharGroupOpen((prev) => ({ ...prev, [role]: true }))
+                            if (typeof props.onSetCharRoleDirect === 'function') {
+                              props.onSetCharRoleDirect(charRow, role)
+                            }
+                          },
+                          onClick: () => setCharGroupOpen((prev) => ({ ...prev, [role]: prev[role] === false })),
                           onKeyDown: (event) => {
                             if (event.key === 'Enter' || event.key === ' ') {
                               event.preventDefault()
-                              if (typeof props.onOpenSetting === 'function') props.onOpenSetting({ kind: entry.title, name: entry.name, path: entry.path })
+                              setCharGroupOpen((prev) => ({ ...prev, [role]: prev[role] === false }))
                             }
                           },
-                          onContextMenu: (event) => {
+                        },
+                        h(WbgIcon, { name: isOpen ? 'caretDown' : 'caretRight', small: true, className: 'wbg-vol-caret' }),
+                        h(WbgIcon, { name: isOpen ? 'folderOpen' : 'folder', className: 'wbg-set-ic wbg-folder-ic wbg-char-group-ic' }),
+                        h('div', { className: 'wbg-set-t' },
+                          h('b', null, role),
+                          h('span', { className: 'wbg-core-tag' }, '固定'),
+                        ),
+                        h('span', { className: 'wbg-set-w' }, String(roleRows.length)),
+                        h('button', {
+                          type: 'button',
+                          className: 'wbg-vol-add',
+                          title: t('writeAddCharacterTip'),
+                          'aria-label': t('writeAddCharacterTip'),
+                          onClick: (event) => {
                             event.preventDefault()
                             event.stopPropagation()
-                            setNodeMenu({
-                              kind: 'setting-entry',
-                              settingGroup: groupKind,
-                              settingEntry: entry.name,
-                              settingEntryRow: entry,
-                              title: entry.title,
-                              path: entry.path,
-                              x: event.clientX,
-                              y: event.clientY,
-                            })
+                            if (typeof props.onAddCharacter === 'function') props.onAddCharacter(role, ri)
                           },
-                        },
-                        h(WbgIcon, { name: 'fileText', className: 'wbg-set-ic' }),
-                        h('div', { className: 'wbg-set-t' },
-                          entryRenaming
-                            ? h('input', {
-                              className: 'wbg-nameinput wbg-setk-input',
-                              autoFocus: true,
-                              value: props.editProj.draft,
-                              onFocus: (event) => event.target.select(),
-                              onClick: (event) => event.stopPropagation(),
-                              onChange: (event) => props.editProj.onDraft(event.target.value),
-                              onKeyDown: (event) => {
-                                event.stopPropagation()
-                                if (event.key === 'Enter') { event.preventDefault(); props.editProj.commit() } else if (event.key === 'Escape') { event.preventDefault(); props.editProj.cancel() }
-                              },
-                              onBlur: () => props.editProj.commit(),
-                            })
-                            : h('b', null, entry.title),
-                        ),
-                        h('span', { className: 'wbg-set-w' }, entry.words + ' ' + t('writeWordUnit')),
-                      )
-                    })
+                        }, '＋'),
+                      ),
+                      isOpen
+                        ? h('div', { className: 'wbg-group-children' },
+                          roleRows.map((row) => renderCharacterRow(row, true)),
+                          createRowFor('character', ri, true),
+                        )
+                        : null,
+                    )
+                  }),
+                  ungrouped.length > 0
+                    ? h('div', { className: 'wbg-ungrouped-list' }, ungrouped.map((row) => renderCharacterRow(row, false)))
                     : null,
-                  /* 组内新建条目：输入行接在这一组最后一行下面 */
-                  createRowFor('setting-entry', gi, groupOpen),
                 )
-              })
+              })()
               : null,
-            project
-              ? h('div', { className: 'wbg-sep' })
-              : null,
-            /*
-             * 人物（2026-11-24 大王新要求：人物单独做板块）。
-             *
-             * 大王原话：「人物单独做板块，板块位置调整，正文改为第一个板块，
-             * 然后是设定，最后人物。」
-             *
-             * 磁盘上是一人一篇：人物\<人名>.md，与 正文\ / 设定\ 平级。
-             * 阵营写在 front-matter 里，这里显示在行尾当小字标签。
-             */
-            project
-              ? h(
-                'div',
-                {
-                  className: 'wbg-vol wbg-sect',
-                  'data-kind': 'character',
-                  'data-open': charactersOpen ? 'true' : 'false',
-                  role: 'button',
-                  tabIndex: 0,
-                  title: t('writeCharacters'),
-                  onClick: () => setCharactersOpen((open) => !open),
-                  onKeyDown: (event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault()
-                      setCharactersOpen((open) => !open)
-                    }
-                  },
-                },
-                h(WbgIcon, { name: charactersOpen ? 'caretDown' : 'caretRight', small: true, className: 'wbg-vol-caret' }),
-                h(WbgIcon, { name: 'people', className: 'wbg-sect-ic' }),
-                h('span', { className: 'wbg-vol-t' }, t('writeCharacters')),
-                h('span', { className: 'wbg-vol-n' }, String(characterTotal)),
-                h('button', {
-                  type: 'button',
-                  className: 'wbg-vol-add',
-                  title: t('writeAddCharacterTip'),
-                  'aria-label': t('writeAddCharacterTip'),
-                  onClick: (event) => {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    if (typeof props.onAddCharacter === 'function') props.onAddCharacter()
-                  },
-                }, '＋'),
-              )
-              : null,
-            charactersOpen ? characters.map((row) => {
-              const activePath = typeof props.activeSettingPath === 'string' ? props.activeSettingPath : ''
-              const rowActive = activePath !== '' && activePath === row.path
-              const rowRenaming = props.editProj
-                && props.editProj.kind === 'rename-character'
-                && props.editProj.characterName === row.name
-              return h(
-                'div',
-                {
-                  key: row.path,
-                  className: 'wbg-set wbg-set-sole',
-                  'data-active': rowActive ? 'true' : 'false',
-                  role: 'button',
-                  tabIndex: 0,
-                  title: row.path,
-                  onClick: () => {
-                    if (typeof props.onOpenCharacter === 'function') props.onOpenCharacter(row)
-                  },
-                  onKeyDown: (event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault()
-                      if (typeof props.onOpenCharacter === 'function') props.onOpenCharacter(row)
-                    }
-                  },
-                  onContextMenu: (event) => {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    setNodeMenu({
-                      kind: 'character',
-                      characterRow: row,
-                      title: row.title,
-                      path: row.path,
-                      x: event.clientX,
-                      y: event.clientY,
-                    })
-                  },
-                },
-                h(WbgIcon, { name: 'people', className: 'wbg-set-ic' }),
-                h('div', { className: 'wbg-set-t' },
-                  rowRenaming
-                    ? h('input', {
-                      className: 'wbg-nameinput wbg-setk-input',
-                      autoFocus: true,
-                      value: props.editProj.draft,
-                      onFocus: (event) => event.target.select(),
-                      onClick: (event) => event.stopPropagation(),
-                      onChange: (event) => props.editProj.onDraft(event.target.value),
-                      onKeyDown: (event) => {
-                        event.stopPropagation()
-                        if (event.key === 'Enter') { event.preventDefault(); props.editProj.commit() } else if (event.key === 'Escape') { event.preventDefault(); props.editProj.cancel() }
-                      },
-                      onBlur: () => props.editProj.commit(),
-                    })
-                    : h(Fragment, null,
-                      h('b', null, row.title),
-                      row.role ? h('span', { className: 'wbg-role-tag', 'data-role': row.role }, row.role) : null,
-                    ),
-                ),
-                h('span', { className: row.camp !== '' ? 'wbg-set-w wbg-set-camp' : 'wbg-set-w' },
-                  row.camp !== '' ? row.camp : row.words + ' ' + t('writeWordUnit'),
-                ),
-              )
-            }) : null,
-            /* 新建人物：输入行接在人物列表最后一行下面 */
-            createRowFor('character', -1, charactersOpen),
           ),
           props.outlineDock || null,
         )
@@ -20156,7 +21466,7 @@ function useScrollMemo(bucket, selector, ready) {
                     },
                   },
                     h('option', { value: '' }, '未设置'),
-                    ['主角', '重要配角', '配角', '反派', '路人'].map((r) => h('option', { key: r, value: r }, r)),
+                    CHARACTER_ROLE_GROUPS.map((r) => h('option', { key: r, value: r }, r)),
                   ),
                 )
                 : null,
@@ -20201,31 +21511,50 @@ function useScrollMemo(bucket, selector, ready) {
           h(
             'div',
             { className: 'wb-doc-stage' },
-            props.mode === 'read'
-              ? h(
+            (() => {
+              const bodyContent = props.mode === 'read'
+                ? h(
+                    'div',
+                    /* 只读阅读态不给折叠（2026-12-13 大王要求）：标题不可点、无箭头 */
+                    { className: 'wbg-prose' },
+                    info && info.fields.length > 0
+                      ? h(
+                          'dl',
+                          { key: 'wbg-info-card', className: 'wbg-info-card' },
+                          info.fields.map((f, i) => h(
+                            Fragment,
+                            { key: i },
+                            h('dt', null, f.k),
+                            h('dd', null, f.v === '' ? '—' : f.v),
+                          )),
+                        )
+                      : null,
+                    blocks.map((block, index) => {
+                      if (block.t === 'sep') return h('div', { key: index, className: 'wbg-scene-sep' }, '◆')
+                      if (/^h[1-6]$/.test(block.t)) return h(block.t, { key: index, className: 'md-read-' + block.t }, block.text)
+                      if (block.t === 'quote') return h('p', { key: index, className: 'wbg-p-quote' }, block.text)
+                      return h('p', { key: index }, block.text)
+                    }),
+                  )
+                : h('div', { className: 'wbg-edit-wrap' }, props.editor)
+              if (!props.isCharacterDoc) return bodyContent
+              return h(
+                'div',
+                { className: 'wbg-char-scroll' },
+                h(
                   'div',
-                  /* 只读阅读态不给折叠（2026-12-13 大王要求）：标题不可点、无箭头 */
-                  { className: 'wbg-prose' },
-                  info && info.fields.length > 0
-                    ? h(
-                        'dl',
-                        { key: 'wbg-info-card', className: 'wbg-info-card' },
-                        info.fields.map((f, i) => h(
-                          Fragment,
-                          { key: i },
-                          h('dt', null, f.k),
-                          h('dd', null, f.v === '' ? '—' : f.v),
-                        )),
-                      )
-                    : null,
-                  blocks.map((block, index) => {
-                    if (block.t === 'sep') return h('div', { key: index, className: 'wbg-scene-sep' }, '◆')
-                    if (/^h[1-6]$/.test(block.t)) return h(block.t, { key: index, className: 'md-read-' + block.t }, block.text)
-                    if (block.t === 'quote') return h('p', { key: index, className: 'wbg-p-quote' }, block.text)
-                    return h('p', { key: index }, block.text)
+                  { className: 'wbg-char-scroll-inner' },
+                  h(CharacterGallery, {
+                    docPath: file.path,
+                    images: Array.isArray(props.characterImages) ? props.characterImages : [],
+                    readOnly: file.readOnly === true,
+                    onChange: props.onChangeCharacterImages,
+                    onError: props.onError,
                   }),
-                )
-              : h('div', { className: 'wbg-edit-wrap' }, props.editor),
+                  bodyContent,
+                ),
+              )
+            })(),
             h(OutlineDrawer, {
               open: props.outlineOpen === true,
               onClose: props.onCloseOutline,
@@ -20246,6 +21575,15 @@ function useScrollMemo(bucket, selector, ready) {
             h(
               'div',
               { className: 'wbg-foot-right' },
+              h(FooterDocActions, {
+                className: 'wbg-foot-acts',
+                t,
+                hasDoc: true,
+                docPath: file.path,
+                currentContent: typeof props.draft === 'string' ? props.draft : (typeof file.text === 'string' ? file.text : ''),
+                onCopy: () => props.onCopyAll(),
+                onRestored: () => props.onReloadDoc(file.path),
+              }),
               props.error !== ''
                 ? h('span', { className: 'wbg-foot-err' }, props.error)
                 : h(WbgIcon, { name: 'checkCircle', small: true }),
@@ -20669,7 +22007,14 @@ function useScrollMemo(bucket, selector, ready) {
               })
               flash(t('writeSettingEntryAdded'))
             } else if (kind === 'character') {
-              await vaultApiPost('/write-add-character', { path: project.path, title: typed })
+              const created = await vaultApiPost('/write-add-character', { path: project.path, title: typed })
+              if (createItem.group !== '' && created && created.name) {
+                await vaultApiPost('/write-set-character-role', {
+                  path: project.path,
+                  name: created.name,
+                  role: createItem.group,
+                })
+              }
               flash(t('writeCharacterAdded'))
             }
             setCreateItem(null)
@@ -20713,7 +22058,11 @@ function useScrollMemo(bucket, selector, ready) {
          */
         const openCreateSettingEntry = (group, gi) => {
           const stamp = new Date().toISOString().slice(0, 10).replaceAll('-', '')
-          const base = group === '灵感' ? t('writeSettingEntryDefaultIdea') : t('writeSettingEntryDefault')
+          const base = group === '大纲'
+            ? t('writeSettingEntryDefaultOutline')
+            : (group === '背景'
+              ? t('writeSettingEntryDefaultBg')
+              : (group === '备忘' ? t('writeSettingEntryDefaultMemo') : t('writeSettingEntryDefault')))
           openCreate('setting-entry', Number.isInteger(gi) ? gi : -1, base + '-' + stamp, group)
         }
 
@@ -20738,7 +22087,12 @@ function useScrollMemo(bucket, selector, ready) {
           }
         }
 
-        const openCreateCharacter = () => openCreate('character', -1, t('writeCharacterDefault'))
+        const openCreateCharacter = (role, ri) => openCreate(
+          'character',
+          Number.isInteger(ri) ? ri : -1,
+          t('writeCharacterDefault'),
+          typeof role === 'string' ? role : '',
+        )
 
         const deleteChapter = async (vi, ci, title) => {
           if (!project || !Number.isInteger(vi) || !Number.isInteger(ci)) return
@@ -20846,6 +22200,10 @@ function useScrollMemo(bucket, selector, ready) {
               setActiveFile('')
               setFile(null)
               setDraft('')
+              setQuery('')
+              setWriteSearching(false)
+              setWriteSearchResults([])
+              setWriteSearchError('')
               setOpenVolumes({ 0: true })
             }
             setError('')
@@ -21679,9 +23037,8 @@ function useScrollMemo(bucket, selector, ready) {
             exists,
             loading,
             activeFile,
-            /* 设定区的选中态（2026-11-24 改版补上）：点开哪一篇，左栏要把那一行点亮。
-           这里给的是当前打开文件的库内路径（含 设定/<分类>/ 前缀），左栏拿它跟每条 entry.path 比。 */
-            activeSettingPath: file ? file.path : '',
+            /* 设定/人物区的选中态（仅限 设定/ 与 人物/ 路径，绝不把正文路径当成设定路径触发左栏跳转） */
+            activeSettingPath: file && typeof file.path === 'string' && (file.path.includes('/设定/') || file.path.includes('/人物/')) ? file.path : '',
             openVolumes,
             searching: writeSearching,
             searchResults: writeSearchResults,
@@ -21783,9 +23140,60 @@ function useScrollMemo(bucket, selector, ready) {
               String(name || '').replace(/\.md$/i, ''),
             ),
             onDeleteSettingEntry: (group, name) => void deleteSettingEntry(group, name),
+            onReorderWrite: (parentRel, names) => void (async () => {
+              if (!project) return
+              try {
+                await vaultApiPost('/order', { parent: parentRel, names })
+                await loadProject(project.path, { keepOpen: true })
+              } catch (err) {
+                flash(t('writeSaveFailed') + messageOf(err))
+              }
+            })(),
+            onMoveWriteFile: (srcPath, targetDir) => void (async () => {
+              if (!project || !srcPath || !targetDir) return
+              try {
+                if (file && file.path === srcPath && file.readOnly !== true && file.text !== draft) {
+                  await save(true)
+                }
+                const res = await vaultApiPost('/move', { path: srcPath, targetDir })
+                const nextPath = res && typeof res.path === 'string' && res.path !== '' ? res.path : ''
+                if (nextPath !== '' && file && file.path === srcPath) {
+                  setFile((cur) => (cur ? { ...cur, path: nextPath } : cur))
+                  const bodyPrefix = project.path + '/正文/'
+                  if (nextPath.startsWith(bodyPrefix)) {
+                    setActiveFile(nextPath.slice(bodyPrefix.length))
+                  }
+                }
+                await loadProject(project.path, { keepOpen: true })
+                flash(t('vaultMoved'))
+              } catch (err) {
+                flash(t('vaultMoveFailed') + messageOf(err))
+              }
+            })(),
+            onSetCharRoleDirect: (row, nextRole) => void (async () => {
+              if (!project || !row || !row.name) return
+              try {
+                if (file && file.path === row.path && file.readOnly !== true && file.text !== draft) {
+                  await save(true)
+                }
+                const res = await vaultApiPost('/write-set-character-role', {
+                  path: project.path,
+                  name: row.name,
+                  role: nextRole,
+                })
+                if (file && file.path === row.path && res && typeof res.text === 'string') {
+                  setFile((cur) => (cur ? { ...cur, text: res.text, mtime: res.mtime || cur.mtime } : cur))
+                  setDraft(res.text)
+                }
+                await loadProject(project.path, { keepOpen: true })
+                flash(nextRole ? ('已归入「' + nextRole + '」') : '已移出分组')
+              } catch (err) {
+                flash(t('writeSaveFailed') + messageOf(err))
+              }
+            })(),
             /* 人物板块（2026-11-24 新增）：一人一篇，点开就写，右键改名/删除 */
             onOpenCharacter: (row) => { setConsoleOpen(false); void openCharacter(row) },
-            onAddCharacter: () => openCreateCharacter(),
+            onAddCharacter: (role, ri) => openCreateCharacter(role, ri),
             onRenameCharacter: (row) => openEdit(
               'rename-character',
               { characterName: row.name },
@@ -21930,6 +23338,9 @@ function useScrollMemo(bucket, selector, ready) {
               const charFile = file.path.split('/人物/')[1] || ''
               if (!charFile) return
               try {
+                if (file.readOnly !== true && file.text !== draft) {
+                  await save(true)
+                }
                 const res = await vaultApiPost('/write-set-character-role', {
                   path: project.path,
                   name: charFile,
@@ -21945,6 +23356,16 @@ function useScrollMemo(bucket, selector, ready) {
                 setError(messageOf(err))
               }
             },
+            characterImages: (() => {
+              if (!file || typeof file.path !== 'string' || !file.path.includes('/人物/')) return []
+              return parseCharacterImagesFromText(draft || file.text || '')
+            })(),
+            onChangeCharacterImages: (nextImages) => {
+              if (!file || typeof file.path !== 'string' || !file.path.includes('/人物/')) return
+              const nextText = updateCharacterImagesInText(typeof draft === 'string' ? draft : (file.text || ''), nextImages)
+              setDraft(nextText)
+            },
+            onError: (msg) => setError(msg),
             mode,
             dirty,
             saveState,
@@ -22393,7 +23814,7 @@ function useScrollMemo(bucket, selector, ready) {
 /* 标题之后的那个文字按钮（展开/收起）用 auto 左边距顶到行尾 */
 /* 2026-11-26：标题右侧的 ＋ 已删除，选择器不再经过 .vp-newinline */
 .vp-treehead-title + .vp-treehead-btn { margin-left: auto; }
-.vp-treehead-btn { border: 0; background: none; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; padding: 2px 4px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.vp-treehead-btn { display: inline-flex; align-items: center; height: 22px; padding: 0 5px; border: 0; background: none; color: var(--dsw-alias-label-secondary); font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.4; letter-spacing: normal; border-radius: 4px; cursor: pointer; white-space: nowrap; }
 .vp-treehead-btn:hover { color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-2); }
 /* 搜索框：对齐文案台 .cb-search（描边容器 + 图标 + 透明 input） */
 .vp-search { display: flex; align-items: center; gap: 6px; height: 30px; box-sizing: border-box; padding: 0 8px; border-radius: var(--dsw-radius-sm, 8px); border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font-size: 12px; }
@@ -22598,7 +24019,7 @@ body.dsh-resizing, body.dsh-resizing * {
 .vp-searchrow, .cb-searchrow, .wbg-searchrow { display: flex; align-items: center; gap: 6px; flex: none; }
 .vp-tree .vp-searchrow { margin: 12px 12px 6px; }
 .cb-searchrow { margin: 12px 12px 4px; }
-.wbg-searchrow { margin: 12px 12px 4px; }
+.wbg-searchrow { margin: 4px 10px 6px; }
 .cb-searchrow .cb-fold, .wbg-searchrow .cb-fold, .vp-searchrow .cb-fold { margin-left: 0; }
 .vp-tree .vp-searchrow .vp-search, .cb-searchrow .cb-search, .wbg-searchrow .wbg-search { margin: 0; flex: 1 1 auto; min-width: 0; }
 .vp-tree-empty { font-size: 12px; color: var(--dsw-alias-label-secondary); padding: 6px 8px; }
@@ -22837,7 +24258,7 @@ body.dsh-resizing, body.dsh-resizing * {
 /* 2026-12-13 大王定案：只读阅读态（电子书 .vp-read / .cb-prose / .wbg-prose）
    不再有折叠箭头与点击折叠 —— 那三处容器只在 readOnly 文档时才渲染。
    折叠只留在编辑器的实时预览行 .md-line（编辑态才有）上。 */
-.md-line[data-kind^="h"]::before {
+.md-line[data-kind^="h"]:not([data-kind="hr"])::before {
   content: '▾';
   position: absolute;
   left: 2px;
@@ -22851,11 +24272,11 @@ body.dsh-resizing, body.dsh-resizing * {
   user-select: none;
   transition: opacity 0.14s ease, color 0.14s ease;
 }
-.md-line[data-kind^="h"]:hover::before {
+.md-line[data-kind^="h"]:not([data-kind="hr"]):hover::before {
   opacity: 1;
   color: var(--dsw-alias-brand-primary);
 }
-.md-line[data-kind^="h"][data-folded="true"]::before {
+.md-line[data-kind^="h"]:not([data-kind="hr"])[data-folded="true"]::before {
   content: '▸';
   opacity: 1;
   color: var(--dsw-alias-brand-primary);
@@ -23604,12 +25025,14 @@ mark.df-hit[data-active="true"] {
    描边 + 圆角 + 浅底色，标题与「只读」标记都装进去，和下面的正文分开。
    注意只给文案区（.cb-doc-head）；写作区仍是通栏标题。 */
 /* 文案区 / 写作区文档标题美化（2026-11-26 方案 3C：无框 23px 大标题 + 左侧板块色标） */
-.cb-doc-head, .wbg-doc-head { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 10px; margin: 0 auto 4px; padding: 8px 0 6px; border: 0; border-radius: 0; background: transparent; }
-.cb-doc-head .cb-doc-title, .wbg-doc-head .wbg-doc-title { flex: 1 1 auto; min-width: 0; }
-.cb-doc-head .cb-doc-title-input, .wbg-doc-head .wbg-doc-title-input { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; }
-.cb-doc-head .cb-doc-meta, .wbg-doc-head .wbg-doc-meta { flex: 0 0 auto; justify-content: flex-end; }
+.cb-doc-head, .wbg-doc-head { flex: none; box-sizing: border-box; display: flex; align-items: center; flex-wrap: nowrap; gap: 6px 10px; margin: 0 auto 4px; padding: 8px 0 6px; border: 0; border-radius: 0; background: transparent; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.cb-doc-head::-webkit-scrollbar, .wbg-doc-head::-webkit-scrollbar { height: 4px; }
+.cb-doc-head::-webkit-scrollbar-thumb, .wbg-doc-head::-webkit-scrollbar-thumb { background: var(--dsw-alias-border-l2); border-radius: 999px; }
+.cb-doc-head .cb-doc-title, .wbg-doc-head .wbg-doc-title { flex: 1 0 auto; min-width: min-content; }
+.cb-doc-head .cb-doc-title-input, .wbg-doc-head .wbg-doc-title-input { flex: 1 1 auto; width: auto; min-width: 120px; margin: 0; }
+.cb-doc-head .cb-doc-meta, .wbg-doc-head .wbg-doc-meta { flex: 0 0 auto; justify-content: flex-end; white-space: nowrap; }
 .cb-doc-title-input, .wbg-doc-title-input { display: block; width: 100%; box-sizing: border-box; padding: 2px 6px 4px; border: 0; border-bottom: 2px solid var(--dsw-alias-brand-primary); border-radius: 4px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 60%, transparent); color: var(--dsw-alias-label-primary); font: inherit; font-size: 23px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; outline: none; }
-.cb-doc-title, .wbg-doc-title { position: relative; display: flex; align-items: center; gap: 10px; margin: 0; font-size: 23px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; color: var(--dsw-alias-label-primary); transition: color .12s ease; }
+.cb-doc-title, .wbg-doc-title { position: relative; display: flex; align-items: center; gap: 10px; margin: 0; font-size: 23px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; color: var(--dsw-alias-label-primary); transition: color .12s ease; white-space: nowrap; }
 .cb-doc-title::before, .wbg-doc-title::before { content: ""; flex: none; width: 4px; height: 22px; border-radius: 4px; }
 .cb-doc-title::before { background: var(--dsw-alias-state-warn-primary, var(--dsw-alias-brand-primary)); }
 
@@ -23793,30 +25216,32 @@ mark.df-hit[data-active="true"] {
   overflow-x: auto;
 }
 .vp-subbar::-webkit-scrollbar { height: 0; display: none; }
-.vp-subtabs { display: flex; align-items: center; gap: 4px; flex: none; }
+.vp-subtabs { display: flex; align-items: center; gap: 8px; flex: none; }
 .vp-subtab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 3%, transparent);
   color: var(--dsw-alias-label-secondary);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
+  font-family: var(--wb-font-display, inherit);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   cursor: pointer;
-  transition: background .12s ease, color .12s ease;
+  transition: background .12s ease, color .12s ease, border-color .12s ease, box-shadow .12s ease;
 }
-.vp-subtab:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
+.vp-subtab:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); border-color: color-mix(in srgb, var(--vp-tab-accent, var(--dsw-alias-brand-primary)) 35%, var(--dsw-alias-border-l2, var(--dsw-alias-border-l1))); }
 .vp-subtab[data-active="true"] {
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
-  font-weight: 650;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .06), inset 0 -2px 0 0 var(--vp-tab-accent, var(--dsw-alias-brand-primary));
+  font-weight: 700;
+  border-color: color-mix(in srgb, var(--vp-tab-accent, var(--dsw-alias-brand-primary)) 55%, var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .14), inset 0 -2px 0 0 var(--vp-tab-accent, var(--dsw-alias-brand-primary));
 }
 .vp-subtab[data-group="笔记"] { --vp-tab-accent: var(--dsw-alias-state-warn-primary, var(--dsw-alias-brand-primary)); }
 .vp-subtab[data-group="文案"] { --vp-tab-accent: var(--dsw-alias-brand-primary); }
@@ -23847,7 +25272,7 @@ mark.df-hit[data-active="true"] {
 .vp-board-ic[data-group="图片"] { background: color-mix(in srgb, var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)) 13%, transparent); color: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)); }
 .vp-board-ic[data-group="视频"] { background: color-mix(in srgb, var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)) 13%, transparent); color: var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)); }
 .vp-board-ic[data-group="音频"] { background: color-mix(in srgb, var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)) 13%, transparent); color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
-.vp-board-name { font-size: 16px; font-weight: 700; letter-spacing: -.01em; color: var(--dsw-alias-label-primary); }
+.vp-board-name { font-family: var(--wb-font-display, inherit); font-size: 20px; font-weight: 700; letter-spacing: 0.02em; color: var(--dsw-alias-label-primary); }
 .vp-board-count { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
 .vp-board-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .vp-board-search { display: flex; align-items: center; gap: 6px; height: 31px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); min-width: 176px; transition: border-color .14s ease, box-shadow .14s ease; }
@@ -24103,7 +25528,7 @@ mark.df-hit[data-active="true"] {
 .wbg-root { flex-direction: row; }
 .wbg-ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 /* 左栏 240 */
-.wbg-list { width: 240px; flex: none; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1)); }
+.wbg-list { width: 240px; flex: none; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1)); container-type: inline-size; container-name: wbglist; }
 .wbg-search { margin: 12px 12px 4px; height: 30px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: var(--dsw-radius-sm, 8px); border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); font-size: 12px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 .wbg-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px 12px; }
 /*
@@ -24212,6 +25637,8 @@ mark.df-hit[data-active="true"] {
 
 /* 项目切换条（2026-11-26 美化：书本图标 + 13.5px 轻卡片，压过下级正文/设定/人物） */
 .wbg-projs { padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 70%, transparent); margin-bottom: 4px; }
+.wbg-home-projs { border-bottom: 0; margin-bottom: 0; padding: 6px 8px 10px; }
+.wbg-list[data-home="true"] .wbg-searchrow { margin-top: 10px; }
 .wbg-projs-k { padding: 0 4px 4px; font-size: 11px; font-weight: 600; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 .wbg-proj { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 7px 10px; margin-bottom: 0; border: 1px solid transparent; border-radius: var(--dsw-radius-sm, 8px); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; cursor: pointer; transition: background .12s ease, border-color .12s ease, color .12s ease; }
 .wbg-proj:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
@@ -24421,6 +25848,179 @@ mark.df-hit[data-active="true"] {
   background: transparent;
   border: 1px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-secondary);
+}
+
+/* ── 写作台顶部项目切换：极简标题 + 右侧「总览」直达图标（方案 D） ── */
+.wbg-proj-picker { position: relative; flex: none; padding: 8px 10px 2px; }
+.wbg-proj-picker-row { display: flex; align-items: center; gap: 4px; }
+.wbg-proj-card {
+  flex: 1; min-width: 0; height: 30px;
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 7px; border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dsw-alias-label-primary); font: inherit; text-align: left; cursor: pointer;
+  transition: background .12s ease, color .12s ease, border-color .12s ease;
+}
+.wbg-proj-card:hover {
+  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2));
+}
+.wbg-proj-card.is-open {
+  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2));
+}
+.wbg-proj-card.is-editing {
+  background: var(--dsw-alias-bg-layer-1);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, var(--dsw-alias-border-l2));
+}
+.wbg-proj-card-ic {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+}
+.wbg-proj-card.has-project .wbg-proj-card-ic,
+.wbg-proj-card.is-editing .wbg-proj-card-ic {
+  color: var(--dsw-alias-brand-primary);
+}
+.wbg-proj-card-name {
+  flex: 0 1 auto; min-width: 0;
+  font-size: 13px; font-weight: 650; color: var(--dsw-alias-label-primary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25;
+}
+.wbg-proj-card-chev { flex: none; font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.wbg-proj-card-input { height: 24px; font-size: 13px; font-weight: 600; }
+.wbg-proj-home-btn {
+  flex: none; width: 28px; height: 28px; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; cursor: pointer;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  transition: background .12s ease, color .12s ease;
+}
+.wbg-proj-home-btn:hover {
+  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2));
+  color: var(--dsw-alias-brand-primary);
+}
+.wbg-proj-drop {
+  position: absolute; top: calc(100% + 2px); left: 10px; right: 10px; z-index: 40;
+  border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .06);
+  padding: 6px; display: flex; flex-direction: column; gap: 4px;
+}
+.wbg-proj-drop-hd {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 2px 6px 4px; font-size: 11px; font-weight: 600;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+}
+.wbg-proj-drop-home {
+  border: 0; background: none; padding: 1px 6px; border-radius: 4px;
+  font: inherit; font-size: 11px; color: var(--dsw-alias-brand-primary); cursor: pointer;
+}
+.wbg-proj-drop-home:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); }
+.wbg-proj-drop-list { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.wbg-proj-drop-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box;
+  padding: 6px 8px; border-radius: 7px; border: 1px solid transparent;
+  background: transparent; color: var(--dsw-alias-label-primary);
+  font: inherit; font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer;
+  transition: background .12s ease, color .12s ease;
+}
+.wbg-proj-drop-item:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
+.wbg-proj-drop-item.is-active {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+  color: var(--dsw-alias-brand-primary); font-weight: 650;
+}
+.wbg-proj-drop-item.is-active .wbg-proj-ic { color: var(--dsw-alias-brand-primary); }
+.wbg-proj-drop-new {
+  margin-top: 2px; padding: 6px 8px; border-radius: 7px;
+  border: 1px dashed color-mix(in srgb, var(--dsw-alias-border-l2) 85%, transparent);
+  background: transparent; color: var(--dsw-alias-label-secondary);
+  font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  transition: background .12s ease, color .12s ease, border-color .12s ease;
+}
+.wbg-proj-drop-new:hover {
+  border-color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent);
+  color: var(--dsw-alias-brand-primary);
+}
+
+/* 三段式胶囊切换（正文 | 设定 | 人物） */
+.wbg-seg {
+  flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px;
+  margin: 2px 10px 6px; padding: 3px; border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 86%, var(--dsw-alias-border-l1));
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 70%, transparent);
+}
+.wbg-seg-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 0; height: 26px; padding: 0 4px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--dsw-alias-label-secondary);
+  font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer;
+  transition: background .14s ease, color .14s ease, box-shadow .14s ease;
+}
+.wbg-seg-btn:hover { color: var(--dsw-alias-label-primary); }
+.wbg-seg-btn.is-active {
+  background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-brand-primary); font-weight: 650;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .09), 0 0 0 1px color-mix(in srgb, var(--dsw-alias-border-l1) 75%, transparent);
+}
+.wbg-seg-btn[data-kind="setting"].is-active { color: var(--dsw-alias-state-warn-primary); }
+.wbg-seg-btn[data-kind="character"].is-active { color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
+.wbg-seg-ic { display: none; flex: none; }
+.wbg-seg-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wbg-seg-n {
+  flex: none; font-size: 10px; font-variant-numeric: tabular-nums;
+  opacity: .72; font-weight: 500;
+}
+.wbg-seg-btn.is-active .wbg-seg-n { opacity: .95; }
+@container wbglist (max-width: 215px) {
+  .wbg-seg-btn { padding: 0; gap: 0; }
+  .wbg-seg-ic { display: inline-flex; }
+  .wbg-seg-t, .wbg-seg-n { display: none; }
+}
+
+/* 胶囊下方轻量操作条 */
+.wbg-tabbar {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 2px 12px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 65%, transparent);
+}
+.wbg-tabbar-info { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wbg-tabbar-link {
+  border: 0; background: none; padding: 2px 4px; margin-left: -4px; border-radius: 4px;
+  font: inherit; font-size: 11px; color: var(--dsw-alias-label-secondary); cursor: pointer;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.wbg-tabbar-link:hover { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
+.wbg-tabbar-add {
+  flex: none; white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 80%, transparent);
+  background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary);
+  height: 22px; padding: 0 8px; border-radius: 999px;
+  font: inherit; font-size: 11px; font-weight: 500; cursor: pointer;
+  transition: border-color .14s ease, color .14s ease, background .14s ease;
+}
+.wbg-tabbar-add:hover {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsw-alias-border-l2));
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-brand-primary);
+}
+.wbg-vol-group { margin-bottom: 4px; }
+.wbg-tab-empty {
+  padding: 28px 14px; text-align: center; font-size: 11.5px; line-height: 1.65;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+}
+
+/* 中栏专注写作排版精修 */
+.wbg-doc { padding: 14px 28px 12px; }
+.wbg-doc-head {
+  padding: 6px 0 10px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 55%, transparent);
+}
+.wbg-doc-title { letter-spacing: -.01em; }
+.wbg-doc-foot {
+  padding: 0 4px;
+  border-top: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 65%, transparent);
+  font-variant-numeric: tabular-nums;
 }
 /* 7. 列表图标与两行文字对齐（原来垂直居中，飘在两行之间的空隙里）
       .wbg-set-ic 2026-11-24 移出这条：设定区改版后每行是单行，不再需要往下压 2px */
@@ -24668,9 +26268,21 @@ mark.df-hit[data-active="true"] {
 .vpb-state[data-state="saving"] { color: var(--dsw-alias-label-tertiary); }
 .vpb-state[data-state="error"] { color: var(--dsw-alias-state-error-primary); }/* ── 文件树排序下拉（2026-11-17）────────────────────────────────────────── */
 .vp-sortwrap { position: relative; flex: none; }
-.vp-sortbtn { display: inline-flex; align-items: center; gap: 2px; }
+.vp-sortbtn { display: inline-flex; align-items: center; gap: 2px; font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.4; }
+.vp-sortbtn-txt { font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.4; }
 .vp-sortbtn[data-open="true"] { color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-2); }
-.vp-sortbtn-caret { font-size: 10px; opacity: .6; }
+.vp-sortbtn-caret { font-size: 10px; opacity: .6; line-height: 1; }
+.vp-board-addwrap, .vp-search-addwrap { position: relative; flex: none; display: inline-flex; align-items: center; }
+.vp-board-add { width: 31px; padding: 0; justify-content: center; }
+.vp-board-add[data-open="true"] { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); }
+.vp-search-add { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); border-radius: var(--dsw-radius-sm, 8px); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); cursor: pointer; transition: border-color .14s ease, background .14s ease, color .14s ease; }
+.vp-search-add:hover, .vp-search-add[data-open="true"] { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); }
+.vp-board-adddrop, .vp-search-adddrop { position: absolute; right: 0; left: auto; top: calc(100% + 6px); width: 136px; z-index: 65; }
+.wb-move-confirm-box { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-base); font-size: 13px; }
+.wb-move-confirm-row { display: flex; align-items: flex-start; gap: 8px; line-height: 1.45; }
+.wb-move-confirm-k { flex: none; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font-size: 12px; min-width: 60px; }
+.wb-move-confirm-v { flex: 1; min-width: 0; color: var(--dsw-alias-label-primary); word-break: break-all; }
+.wb-move-confirm-v.is-target { color: var(--dsw-alias-brand-primary); font-weight: 600; }
 .vp-sortdrop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; min-width: 148px; padding: 4px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)); box-shadow: 0 10px 30px rgba(0, 0, 0, .28); }
 .vp-sortdrop-item { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 6px 8px; border: 0; border-radius: 4px; background: none; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; text-align: left; cursor: pointer; white-space: nowrap; }
 .vp-sortdrop-item:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
@@ -24720,8 +26332,9 @@ mark.df-hit[data-active="true"] {
 .wb-outline-drawer > .cb-outline { flex: 0 1 auto; min-height: 0; max-height: 100%; box-shadow: none; background: transparent; }
 .wb-outline-drawer .cb-outline-h { height: 34px; min-height: 34px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
 .wb-outline-drawer .cb-outline-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 6px 8px 10px; }
-.vpb-bar-main { flex: 1 1 0; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; }
-.vpb-toc-btn { flex: 0 0 auto; align-self: flex-start; gap: 4px; padding: 0 7px !important; width: auto !important; }
+.vpb-bar-main { flex: 1 0 auto; min-width: max-content; display: flex; align-items: center; flex-wrap: nowrap; gap: 2px 6px; }
+.vpb-tail { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; margin-left: auto; white-space: nowrap; align-self: center; }
+.vpb-toc-btn { flex: 0 0 auto; gap: 4px; padding: 0 7px !important; width: auto !important; white-space: nowrap; }
 .vpb-toc-btn[data-active="true"] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); color: var(--dsw-alias-brand-primary); }
 .vpb-toc-n { font-size: 10px; font-weight: 700; line-height: 1; padding: 2px 5px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
 .vpb-toc-btn[data-active="true"] .vpb-toc-n { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent); color: var(--dsw-alias-brand-primary); }
@@ -25067,24 +26680,76 @@ mark.df-hit[data-active="true"] {
 .wbg-console-reset { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
 .wbg-console-reset:hover:not(:disabled) { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, var(--dsw-alias-bg-layer-1)); }
 .wbg-console-reset:disabled { opacity: 0.5; cursor: not-allowed; }
+/* 控制台「快捷键」只读面板 */
+.wbg-shortcuts { display: flex; flex-direction: column; gap: 12px; }
+.wbg-shortcuts-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wbg-shortcuts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; align-items: start; }
+.wbg-shortcut-card { border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-2); display: flex; flex-direction: column; gap: 8px; }
+.wbg-shortcut-card-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--dsw-alias-border-l1); font-size: 13px; color: var(--dsw-alias-label-primary); }
+.wbg-shortcut-list { display: flex; flex-direction: column; gap: 6px; }
+.wbg-shortcut-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); }
+.wbg-shortcut-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wbg-shortcut-label { font-size: 12.5px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.wbg-shortcut-desc { font-size: 11.5px; line-height: 1.5; color: var(--dsw-alias-label-secondary); }
+.wbg-shortcut-keys { flex: none; display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; padding-top: 1px; }
+.wbg-kbd { display: inline-flex; align-items: center; justify-content: center; min-height: 22px; padding: 2px 7px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.wbg-kbd-sep { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 /* 素材区就地删除确认条 */
 .vp-inline-del { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 5px 8px; margin: 2px 4px 4px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 45%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 10%, var(--dsw-alias-bg-layer-1)); font-size: 11.5px; }
 .vp-inline-del-t { flex: 1 1 auto; min-width: 0; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vp-inline-del-go { padding: 2px 8px; border: 1px solid var(--dsw-alias-state-error-primary, #e5484d); border-radius: 4px; background: var(--dsw-alias-state-error-primary, #e5484d); color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base)); font: inherit; font-size: 11px; cursor: pointer; }
 .vp-inline-del-x { padding: 2px 7px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; cursor: pointer; }
 .vp-inline-del-x:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
-/* 写作区「核心」小标签：只给固定组（调研）用 —— 2026-12-13 起设定分类没有固定项了 */
-.wbg-core-tag { margin-left: 5px; padding: 0 4px; border-radius: 4px; font-size: 10px; font-weight: 500; color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); vertical-align: middle; }
+/* 写作区「固定」小标签：给设定固定组与人物固定分组用 */
+.wbg-core-tag { flex: none; margin-left: 4px; padding: 0 4px; border-radius: 4px; font-size: 10px; font-weight: 500; line-height: 1.45; color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); vertical-align: middle; }
 /* 人物定位色标小标签与顶部下拉框 */
-.wbg-role-tag { display: inline-flex; align-items: center; margin-left: 5px; padding: 0 5px; height: 16px; border-radius: 4px; font-size: 10px; font-weight: 500; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); vertical-align: middle; }
-.wbg-role-tag-lg { height: 20px; padding: 0 7px; font-size: 11px; margin-left: 8px; }
+.wbg-role-tag { display: inline-flex; align-items: center; margin-left: 5px; padding: 0 5px; height: 16px; border-radius: 4px; font-size: 10px; font-weight: 500; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); vertical-align: middle; white-space: nowrap; flex: none; }
+.wbg-role-tag-lg { height: 20px; padding: 0 7px; font-size: 11px; margin-left: 8px; white-space: nowrap; flex: none; }
 .wbg-role-tag[data-role='主角'] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); color: var(--dsw-alias-brand-primary); }
 .wbg-role-tag[data-role='重要配角'] { background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #30a46c) 15%, transparent); color: var(--dsw-alias-state-success-primary, #30a46c); }
 .wbg-role-tag[data-role='反派'] { background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 15%, transparent); color: var(--dsw-alias-state-error-primary, #e5484d); }
 .wbg-role-tag[data-role='配角'] { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f5a623) 14%, transparent); color: var(--dsw-alias-state-warn-primary, #f5a623); }
-.wbg-role-picker { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
-.wbg-role-picker-k { font-size: 11.5px; }
-.wbg-role-select { height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; }
+.wbg-role-picker { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); white-space: nowrap; flex: none; }
+.wbg-role-picker-k { font-size: 11.5px; white-space: nowrap; }
+.wbg-role-select { height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; flex: none; }
+/* 人物正文内嵌可折叠 2×2 立绘区（随正文滚动，每行 2 张最多 4 张） */
+.wbg-char-scroll { flex: 1 1 0; min-height: 0; width: 100%; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; align-items: center; }
+.wbg-char-scroll-inner { width: 100%; max-width: 760px; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 4px 0 24px; box-sizing: border-box; }
+.wbg-char-scroll .wbg-edit-wrap,
+.wbg-char-scroll .wbg-prose { flex: none; overflow: visible; padding: 0; min-height: 280px; max-width: none; width: 100%; min-width: 0; box-sizing: border-box; }
+.wbg-char-scroll .wbg-editor-surface { flex: none; overflow: visible; min-height: 280px; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.wbg-inline-gal { width: 100%; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 72%, transparent); overflow: hidden; box-sizing: border-box; }
+.wbg-inline-gal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; user-select: none; cursor: pointer; border-bottom: 1px solid transparent; transition: background .14s ease; }
+.wbg-inline-gal[data-open="true"] .wbg-inline-gal-head { border-bottom-color: var(--dsw-alias-border-l1); }
+.wbg-inline-gal-head:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
+.wbg-inline-gal-left { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.wbg-inline-gal-caret { display: inline-block; font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); transition: transform .15s ease; flex: none; }
+.wbg-inline-gal[data-open="false"] .wbg-inline-gal-caret { transform: rotate(-90deg); }
+.wbg-inline-gal-title { font-family: var(--wb-font-display, inherit); font-size: 14.5px; font-weight: 700; color: var(--dsw-alias-brand-primary); white-space: nowrap; }
+.wbg-inline-gal-count { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wbg-inline-gal-add { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 11.5px; white-space: nowrap; cursor: pointer; flex: none; transition: border-color .14s ease, color .14s ease, background .14s ease; }
+.wbg-inline-gal-add:hover:not(:disabled) { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); }
+.wbg-inline-gal-add:disabled { opacity: .45; cursor: not-allowed; }
+.wbg-inline-gal-body { padding: 12px; }
+.wbg-char-grid-2x2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wbg-char-card { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); cursor: zoom-in; display: flex; flex-direction: column; transition: border-color .14s ease; }
+.wbg-char-card:hover { border-color: var(--dsw-alias-brand-primary); }
+.wbg-char-card:hover .wbg-char-del { opacity: 1; }
+.wbg-char-img-box { width: 100%; aspect-ratio: 4 / 5; max-height: 290px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 50%, transparent); overflow: hidden; }
+.wbg-char-img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.wbg-char-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px; font-size: 11px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); border-top: 1px solid var(--dsw-alias-border-l1); }
+.wbg-char-card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.wbg-char-del { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(0, 0, 0, .6); color: #fff; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; transition: opacity .14s ease, background .14s ease; }
+.wbg-char-del:hover { background: var(--dsw-alias-state-error-primary, #e5484d); opacity: 1; }
+.wbg-char-slot-add { min-height: 130px; border-radius: 8px; border: 1.5px dashed var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font: inherit; font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; padding: 14px; transition: border-color .14s ease, color .14s ease, background .14s ease; }
+.wbg-char-slot-add:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent); }
+.wbg-char-empty-bar { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 12px; border-radius: 8px; border: 1.5px dashed var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font: inherit; font-size: 12px; cursor: pointer; transition: border-color .14s ease, color .14s ease, background .14s ease; }
+.wbg-char-empty-bar:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent); }
+.wbg-char-lightbox { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(0, 0, 0, .82); padding: 24px; cursor: zoom-out; }
+.wbg-char-lightbox-img { max-width: 90vw; max-height: 82vh; border-radius: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, .65); object-fit: contain; cursor: default; }
+.wbg-char-lightbox-bar { display: flex; align-items: center; gap: 10px; color: #f0f4f1; font-size: 12.5px; cursor: default; }
+.wbg-char-lightbox-btn { border: 1px solid rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .12); color: #fff; padding: 4px 11px; border-radius: 6px; font: inherit; font-size: 12px; cursor: pointer; }
+.wbg-char-lightbox-btn:hover { background: rgba(255, 255, 255, .22); }
 /* 控制台「技能管理」板块 */
 .wbg-dskills { display: flex; flex-direction: column; gap: 12px; }
 .wbg-dskills-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -25367,12 +27032,16 @@ mark.df-hit[data-active="true"] {
 /* 写作区文档标题色标同步顶栏「写作区」语义色 */
 .wbg-doc-title::before { background: var(--dsw-alias-state-done-primary, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary))); }
 
-/* 2. 阅读工具条极简底线（2B）：无外框，左右两端分置，历史菜单右对齐防裁切 */
+/* 2. 阅读工具条极简底线（2B）：单行不折行，空间不足时平滑横向滑动，展开下拉菜单时恢复 overflow:visible */
 .vpb-bar,
 .cb-doc > .vpb-bar,
 .wbg-doc > .vpb-bar {
   width: 100%;
   flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dsw-alias-border-l2) transparent;
   margin-top: 0;
   margin-bottom: 8px;
   padding: 2px 0 8px;
@@ -25382,8 +27051,24 @@ mark.df-hit[data-active="true"] {
   background: transparent;
   gap: 2px 6px;
 }
-.vpb-spacer { flex: 1 1 auto; min-width: 8px; }
+.vpb-bar[data-menu="true"],
+.cb-doc > .vpb-bar[data-menu="true"],
+.wbg-doc > .vpb-bar[data-menu="true"] {
+  overflow: visible;
+}
+.vpb-bar::-webkit-scrollbar { height: 4px; display: block; }
+.vpb-bar::-webkit-scrollbar-thumb { background: var(--dsw-alias-border-l2); border-radius: 999px; }
+.vpb-spacer { flex: 1 1 12px; min-width: 12px; }
 .vpb-drop[data-align="right"] .vpb-menu { left: auto; right: 0; }
+/* 正文区保持自动折行与纯纵向滚动，横向滚动只留给工具条与标题栏 */
+.wbg-editor-surface,
+.cb-editor-surface,
+.vp-editor-surface,
+.wbg-prose,
+.cb-prose {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
 
 /* 3. 素材区视觉统一：去双竖线、标题升级 3C、底栏左对齐、目录头对齐 */
 .vp-tree {
@@ -25454,6 +27139,27 @@ mark.df-hit[data-active="true"] {
   color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
   padding: 0 24px;
 }
+.vp-docfoot-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 0;
+  margin-right: 4px;
+  flex: none;
+}
+.vp-docfoot .vpb-drop,
+.wbg-doc-foot .vpb-drop,
+.cb-doc-foot .vpb-drop {
+  position: relative;
+}
+.vp-docfoot .vpb-menu,
+.wbg-doc-foot .vpb-menu,
+.cb-doc-foot .vpb-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+  right: 0;
+  left: auto;
+}
 .vp-toc-head {
   display: flex;
   align-items: center;
@@ -25483,15 +27189,23 @@ mark.df-hit[data-active="true"] {
   box-sizing: border-box;
 }
 .cb-empty-sub { font-size: 12px; line-height: 1.7; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); max-width: 380px; }
-.wbg-doc-foot { padding: 0; box-sizing: border-box; overflow: hidden; }
+.wbg-doc-foot, .cb-doc-foot { overflow: visible; }
+.wbg-doc-foot { padding: 0; box-sizing: border-box; }
 .wbg-doc-foot > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wbg-foot-right {
+.wbg-foot-right, .cb-foot-right {
   margin-left: auto;
   display: flex;
   align-items: center;
   gap: 6px;
   flex: none;
   white-space: nowrap;
+}
+.wbg-foot-acts, .cb-foot-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 4px;
+  flex: none;
 }
 
 /* 5. 左栏细节统一：写作区章缩进修正、去多余横线、搜索清除键、折叠按钮等高 */
@@ -25574,6 +27288,8 @@ body.dsh-resizing-y * {
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-1);
   transition: border-color .14s ease;
+  container-type: inline-size;
+  container-name: cbbar;
 }
 .cb-input:focus-within { border-color: var(--dsw-alias-brand-primary); }
 .cb-input[data-drag="true"] {
@@ -25753,8 +27469,45 @@ body.dsh-resizing-y * {
   min-width: 0;
   flex: 1 1 auto;
 }
+.cb-input-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
 .cb-input-bar .cb-model { position: static; flex: 0 1 auto; min-width: 0; max-width: 170px; }
-.cb-input-bar .cb-model-btn { max-width: 100%; }
+.cb-input-bar .cb-model-btn { max-width: 100%; height: 24px; gap: 4px; }
+.cb-model-ic { flex: none; opacity: .82; }
+.cb-input-bar .cb-ptool-btn { height: 24px; }
+.cb-input-bar[data-recording="true"] .cb-ptool-btn,
+.cb-input-bar[data-recording="true"] .cb-model-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  justify-content: center;
+}
+.cb-input-bar[data-recording="true"] .cb-ptool-btn span,
+.cb-input-bar[data-recording="true"] .cb-model-txt,
+.cb-input-bar[data-recording="true"] .cb-model-caret { display: none; }
+@container cbbar (max-width: 295px) {
+  .cb-input-bar .cb-ptool-btn {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    justify-content: center;
+  }
+  .cb-input-bar .cb-ptool-btn span { display: none; }
+}
+@container cbbar (max-width: 225px) {
+  .cb-input-bar .cb-model-btn {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    justify-content: center;
+  }
+  .cb-input-bar .cb-model-txt,
+  .cb-input-bar .cb-model-caret { display: none; }
+}
 .cb-input-bar .cb-model-menu {
   right: 0;
   left: auto;
@@ -26481,29 +28234,36 @@ body.dsh-resizing-y * {
 
 /* ── 主题 1：墨枢暖色 (moshu) ── */
 .wb-root[data-skin="moshu"] {
-  --ms-bg: #FFF8F6;
-  --ms-surface: #FFF8F6;
-  --ms-surf-lowest: #FFFFFF;
-  --ms-surf-low: #FFF1EC;
-  --ms-surf: #FCEAE4;
-  --ms-surf-high: #F6E4DF;
-  --ms-surf-highest: #F1DFD9;
-  --ms-primary: #9A4522;
+  --ms-bg: #F2ECE6;
+  --ms-surface: #F2ECE6;
+  --ms-surf-lowest: #F5F0EB;
+  --ms-surf-low: #EAE2DA;
+  --ms-surf: #E2D9CF;
+  --ms-surf-high: #D9CEC3;
+  --ms-surf-highest: #CFC2B5;
+  --ms-primary: #A65232;
   --ms-on-primary: #FFFFFF;
-  --ms-primary-container: #E07B53;
-  --ms-on-primary-container: #581A00;
-  --ms-secondary: #815342;
-  --ms-secondary-container: #FEC1AB;
-  --ms-on-secondary-container: #7A4D3C;
-  --ms-tertiary: #006A66;
+  --ms-primary-container: #EED4C7;
+  --ms-on-primary-container: #4E1F0C;
+  --ms-secondary: #7A5C4F;
+  --ms-secondary-container: #EDE0D8;
+  --ms-on-secondary-container: #4A352C;
+  --ms-tertiary: #2D6F6B;
   --ms-on-tertiary: #FFFFFF;
-  --ms-error: #BA1A1A;
-  --ms-error-container: #FFDAD6;
-  --ms-on-error-container: #93000A;
-  --ms-on-surface: #231A16;
-  --ms-on-surface-variant: #55433C;
-  --ms-outline: #88726B;
-  --ms-outline-variant: #DBC1B8;
+  --ms-error: #B43832;
+  --ms-error-container: #F7DCD9;
+  --ms-on-error-container: #6E1713;
+  --ms-warn: #9E711E;
+  --ms-on-surface: #261E1A;
+  --ms-on-surface-variant: #5C4E47;
+  --ms-outline: #8C7C74;
+  --ms-outline-variant: #C9BCB0;
+  /* 收敛亮色状态色与弱化文字，避免与暖白底色反差过大 */
+  --dsw-alias-state-error-primary: var(--ms-error);
+  --dsw-alias-state-warn-primary: var(--ms-warn);
+  --dsw-alias-state-done-primary: var(--ms-tertiary);
+  --dsw-alias-state-info-primary: var(--ms-tertiary);
+  --dsw-alias-label-dimmed: #B9ADA4;
 }
 
 body[data-ds-dark-theme] .wb-root[data-skin="moshu"],
@@ -26536,13 +28296,13 @@ html.dark .wb-root[data-skin="moshu"],
 
 /* ── 主题 2：青瓷墨绿 (celadon) ── */
 .wb-root[data-skin="celadon"] {
-  --ms-bg: #F7FAF4;
-  --ms-surface: #F7FAF4;
-  --ms-surf-lowest: #FFFFFF;
-  --ms-surf-low: #EFF5EB;
-  --ms-surf: #E7EFE3;
-  --ms-surf-high: #DFE9DA;
-  --ms-surf-highest: #D5E2CF;
+  --ms-bg: #EDF2E8;
+  --ms-surface: #EDF2E8;
+  --ms-surf-lowest: #F1F5ED;
+  --ms-surf-low: #E3EBDD;
+  --ms-surf: #DAE4D3;
+  --ms-surf-high: #D0DCC8;
+  --ms-surf-highest: #C5D4BC;
   --ms-primary: #2E6A44;
   --ms-on-primary: #FFFFFF;
   --ms-primary-container: #BCE6C6;
@@ -26558,46 +28318,46 @@ html.dark .wb-root[data-skin="moshu"],
   --ms-on-surface: #182019;
   --ms-on-surface-variant: #424D43;
   --ms-outline: #727E73;
-  --ms-outline-variant: #C2CEC2;
+  --ms-outline-variant: #B3C2B2;
 }
 
 body[data-ds-dark-theme] .wb-root[data-skin="celadon"],
 html.dark .wb-root[data-skin="celadon"],
 [data-theme="dark"] .wb-root[data-skin="celadon"] {
-  --ms-bg: #0B0F0C;
-  --ms-surface: #0B0F0C;
-  --ms-surf-lowest: #070A08;
-  --ms-surf-low: #0F1510;
-  --ms-surf: #151B16;
-  --ms-surf-high: #1A211C;
-  --ms-surf-highest: #1F2821;
-  --ms-primary: #A6D1B1;
-  --ms-on-primary: #224830;
-  --ms-primary-container: #345A41;
-  --ms-on-primary-container: #C2EECD;
-  --ms-secondary: #8EB899;
-  --ms-secondary-container: #1F3526;
-  --ms-on-secondary-container: #C2EECD;
-  --ms-tertiary: #D7E8A8;
-  --ms-on-tertiary: #243310;
+  --ms-bg: #1A211D;
+  --ms-surface: #1A211D;
+  --ms-surf-lowest: #151B18;
+  --ms-surf-low: #202824;
+  --ms-surf: #26302B;
+  --ms-surf-high: #2E3A34;
+  --ms-surf-highest: #37453E;
+  --ms-primary: #8FD1A6;
+  --ms-on-primary: #143622;
+  --ms-primary-container: #2A523B;
+  --ms-on-primary-container: #C6EED4;
+  --ms-secondary: #8AB39A;
+  --ms-secondary-container: #24382C;
+  --ms-on-secondary-container: #C6EED4;
+  --ms-tertiary: #CFE4A5;
+  --ms-on-tertiary: #233310;
   --ms-error: #FFB4AB;
   --ms-error-container: #93000A;
   --ms-on-error-container: #FFDAD6;
-  --ms-on-surface: #DFE8DE;
-  --ms-on-surface-variant: #A4ADA4;
-  --ms-outline: #758076;
-  --ms-outline-variant: #262E27;
+  --ms-on-surface: #E3ECE6;
+  --ms-on-surface-variant: #A7B5AC;
+  --ms-outline: #7A8A80;
+  --ms-outline-variant: #3B4A42;
 }
 
 /* ── 主题 3：群青砚蓝 (indigo) ── */
 .wb-root[data-skin="indigo"] {
-  --ms-bg: #FAF8FE;
-  --ms-surface: #FAF8FE;
-  --ms-surf-lowest: #FFFFFF;
-  --ms-surf-low: #F2F1FA;
-  --ms-surf: #EAEAF5;
-  --ms-surf-high: #E2E3F0;
-  --ms-surf-highest: #D9DBEB;
+  --ms-bg: #EEEFF7;
+  --ms-surface: #EEEFF7;
+  --ms-surf-lowest: #F2F3F9;
+  --ms-surf-low: #E4E6F2;
+  --ms-surf: #DADFEE;
+  --ms-surf-high: #D0D5E8;
+  --ms-surf-highest: #C4CBE0;
   --ms-primary: #3F5588;
   --ms-on-primary: #FFFFFF;
   --ms-primary-container: #D8E2FF;
@@ -26613,7 +28373,7 @@ html.dark .wb-root[data-skin="celadon"],
   --ms-on-surface: #191B23;
   --ms-on-surface-variant: #444755;
   --ms-outline: #747786;
-  --ms-outline-variant: #C5C7D6;
+  --ms-outline-variant: #B5BAD0;
 }
 
 body[data-ds-dark-theme] .wb-root[data-skin="indigo"],
@@ -26658,9 +28418,9 @@ html.dark .wb-root[data-skin="indigo"],
   min-width: 158px;
   padding: 5px;
   border-radius: 10px;
-  background: var(--dsw-alias-bg-popover, #22252c);
+  background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1));
   border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -26689,7 +28449,7 @@ html.dark .wb-root[data-skin="indigo"],
   transition: background 120ms ease, color 120ms ease;
 }
 .wb-skin-item:hover {
-  background: var(--dsw-alias-bg-hover, rgba(128, 128, 128, 0.14));
+  background: var(--dsw-alias-bg-hover, var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)));
 }
 .wb-skin-item[data-active="true"] {
   background: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 16%, transparent);
@@ -26764,31 +28524,44 @@ html.dark .wb-root[data-skin="indigo"],
   gap: 3px;
   padding: 3px;
   border-radius: 10px;
-  background: var(--ms-surf-lowest);
-  border: none;
+  background: var(--ms-surf);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 48%, transparent);
+}
+body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="studio"] .vp-search,
+body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="studio"] .vp-board-search,
+body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="studio"] .cb-search,
+body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="studio"] .wbg-search {
+  background: #FFFFFF;
+}
+.wb-root {
+  --wb-font-display: "LXGW WenKai", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
 }
 .wb-root[data-tone="studio"] .wb-sw {
   display: inline-flex;
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: 32px;
   min-width: auto;
-  padding: 0 12px;
+  padding: 0 13px;
   border-radius: 7px;
   border: none;
   background: transparent;
   color: var(--ms-on-surface-variant);
-  font-size: 12.5px;
-  font-weight: 500;
+  font-family: var(--wb-font-display);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   transition: background 140ms ease, color 140ms ease;
 }
 .wb-root[data-tone="studio"] .wb-sw svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 .wb-root[data-tone="studio"] .wb-sw .wb-sw-label {
-  font-size: 12.5px;
+  font-family: var(--wb-font-display);
+  font-size: 14.5px;
+  font-weight: 600;
   line-height: 1;
 }
 .wb-root[data-tone="studio"] .wb-sw:hover {
@@ -26798,7 +28571,7 @@ html.dark .wb-root[data-skin="indigo"],
 .wb-root[data-tone="studio"] .wb-sw[data-active="true"] {
   background: var(--ms-surf-high);
   color: var(--ms-primary);
-  font-weight: 600;
+  font-weight: 700;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 .wb-root[data-tone="studio"] .wb-console-btn {
@@ -26806,9 +28579,12 @@ html.dark .wb-root[data-skin="indigo"],
   color: var(--ms-on-surface);
   border: none;
   border-radius: 8px;
-  height: 30px;
-  padding: 0 12px;
-  font-weight: 500;
+  height: 32px;
+  padding: 0 13px;
+  font-family: var(--wb-font-display);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 .wb-root[data-tone="studio"] .wb-console-btn:hover {
   background: var(--ms-surf-highest);
@@ -26816,7 +28592,7 @@ html.dark .wb-root[data-skin="indigo"],
 .wb-root[data-tone="studio"] .wb-console-btn[data-active="true"] {
   background: var(--ms-primary-container);
   color: var(--ms-on-primary-container);
-  font-weight: 600;
+  font-weight: 700;
 }
 .wb-root[data-tone="studio"] .wb-ws-btn,
 .wb-root[data-tone="studio"] .wb-iconbtn {
@@ -26828,8 +28604,12 @@ html.dark .wb-root[data-skin="indigo"],
 .wb-root[data-tone="studio"] .wb-ws-btn {
   background: var(--ms-surf-high);
   color: var(--ms-on-surface);
-  padding: 0 10px;
-  height: 30px;
+  padding: 0 12px;
+  height: 32px;
+  font-family: var(--wb-font-display);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 .wb-root[data-tone="studio"] .wb-ws-btn:hover,
 .wb-root[data-tone="studio"] .wb-iconbtn:hover {
@@ -27108,12 +28888,26 @@ html.dark .wb-root[data-skin="indigo"],
 .wb-root[data-tone="studio"] .cb-aside {
   background: var(--ms-surf-low);
   border-left: 1px solid color-mix(in srgb, var(--ms-outline-variant) 22%, transparent);
+  padding: 0;
+  gap: 0;
+}
+.wb-root[data-tone="studio"] .cb-aside > .cb-chat {
+  padding: 10px 10px;
+  margin: 0;
+}
+.wb-root[data-tone="studio"] .cb-aside[data-split="true"] > .cb-chat {
+  margin: 0;
+  padding: 10px 10px;
 }
 .wb-root[data-tone="studio"] .cb-aside-h {
   background: var(--ms-surf);
-  border-bottom: 1px solid color-mix(in srgb, var(--ms-outline-variant) 20%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ms-outline-variant) 28%, transparent);
+  border-radius: 0;
   min-height: 42px;
   padding: 0 12px;
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 .wb-root[data-tone="studio"] .cb-aside-ic {
   color: var(--ms-primary);
@@ -27164,12 +28958,16 @@ html.dark .wb-root[data-skin="indigo"],
   color: var(--ms-on-primary-container);
   border: none;
   border-radius: 12px 12px 4px 12px;
+  max-width: 92%;
 }
 .wb-root[data-tone="studio"] .cb-msg-ai .cb-msg-text {
   background: var(--ms-surf);
   color: var(--ms-on-surface);
   border: none;
-  border-radius: 12px 12px 12px 4px;
+  border-radius: 10px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .wb-root[data-tone="studio"] .cb-msg-act {
   background: var(--ms-surf-high);
@@ -27188,13 +28986,16 @@ html.dark .wb-root[data-skin="indigo"],
   margin: 0 10px 6px;
   padding: 6px 10px;
   color: var(--ms-on-surface-variant);
+  box-sizing: border-box;
 }
-.wb-root[data-tone="studio"] .cb-input {
+.wb-root[data-tone="studio"] .cb-input,
+.wb-root[data-tone="studio"] .cb-aside[data-split="true"] > .cb-input {
   background: var(--ms-surf-high);
   border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 28%, transparent);
   border-radius: 12px;
-  margin: 0 10px 10px;
+  margin: 6px 10px 10px;
   padding: 8px 10px;
+  box-sizing: border-box;
 }
 .wb-root[data-tone="studio"] .cb-input:focus-within {
   border-color: color-mix(in srgb, var(--ms-primary) 60%, transparent);
@@ -27436,10 +29237,21 @@ html.dark .wb-root[data-skin="indigo"],
 }
 .wb-root[data-tone="studio"] .wbg-step-card,
 .wb-root[data-tone="studio"] .wbg-dskill-card,
-.wb-root[data-tone="studio"] .wbg-skill-inspector {
+.wb-root[data-tone="studio"] .wbg-skill-inspector,
+.wb-root[data-tone="studio"] .wbg-shortcut-card {
   background: var(--ms-surf);
   border: none;
   border-radius: 12px;
+}
+.wb-root[data-tone="studio"] .wbg-shortcut-row {
+  background: var(--ms-surf-low);
+  border: none;
+  border-radius: 8px;
+}
+.wb-root[data-tone="studio"] .wbg-kbd {
+  background: var(--ms-surf-high);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 35%, transparent);
+  color: var(--ms-on-surface);
 }
 .wb-root[data-tone="studio"] .wbg-dskill-card:hover {
   background: var(--ms-surf-high);
@@ -28291,46 +30103,76 @@ html.dark .wb-root[data-skin="indigo"],
   border-color: var(--ms-outline-variant, var(--dsw-alias-border-l2));
 }
 
-/* ── 主题 4：松烟青瓷 · 锁定浅色 (songyan) ── */
-.wb-root[data-skin="songyan"],
-body[data-ds-dark-theme] .wb-root[data-skin="songyan"],
-html.dark .wb-root[data-skin="songyan"],
-[data-theme="dark"] .wb-root[data-skin="songyan"] {
+/* ── 主题 4：宣茶琥珀 (songyan，保留原ID兼容持久化) ── */
+.wb-root[data-skin="songyan"] {
   color-scheme: light;
-  --ms-bg: #F7FAF5;
-  --ms-surface: #F7FAF5;
-  --ms-surf-lowest: #FFFFFF;
-  --ms-surf-low: #EFF5EF;
-  --ms-surf: #E8F0E9;
-  --ms-surf-high: #E2EAE3;
-  --ms-surf-highest: #DBE5DD;
-  --ms-primary: #2E6A51;
-  --ms-on-primary: #E6FFEF;
-  --ms-primary-container: #B1F0D0;
-  --ms-on-primary-container: #1E5C44;
-  --ms-secondary: #4D6458;
-  --ms-secondary-container: #CFE9D9;
-  --ms-on-secondary-container: #40574B;
-  --ms-tertiary: #2D676E;
-  --ms-on-tertiary: #E9FDFF;
-  --ms-error: #BA1A1A;
-  --ms-error-container: #FFDAD6;
-  --ms-on-error-container: #93000A;
-  --ms-warn: #9A6700;
-  --ms-on-surface: #2B352F;
-  --ms-on-surface-variant: #57615B;
-  --ms-outline: #5F6962;
-  --ms-outline-variant: #AAB4AD;
-  /* 补齐浅色主题下容易刺眼的原生状态色与弱化文字别名 */
+  --ms-bg: #F2EBE1;
+  --ms-surface: #F2EBE1;
+  --ms-surf-lowest: #F5EFE6;
+  --ms-surf-low: #E9E0D3;
+  --ms-surf: #E1D6C5;
+  --ms-surf-high: #D8CBB7;
+  --ms-surf-highest: #CEBFA8;
+  --ms-primary: #9E6222;
+  --ms-on-primary: #FFFFFF;
+  --ms-primary-container: #F2D8B6;
+  --ms-on-primary-container: #4E2C08;
+  --ms-secondary: #75583B;
+  --ms-secondary-container: #EFE0CC;
+  --ms-on-secondary-container: #3D2B19;
+  --ms-tertiary: #3C7C72;
+  --ms-on-tertiary: #FFFFFF;
+  --ms-error: #B43832;
+  --ms-error-container: #F7DCD9;
+  --ms-on-error-container: #6E1713;
+  --ms-warn: #B5862A;
+  --ms-on-surface: #2A1F14;
+  --ms-on-surface-variant: #6B5743;
+  --ms-outline: #8D7660;
+  --ms-outline-variant: #C7B6A0;
   --dsw-alias-state-error-primary: var(--ms-error);
   --dsw-alias-state-warn-primary: var(--ms-warn);
   --dsw-alias-state-done-primary: var(--ms-tertiary);
   --dsw-alias-state-info-primary: var(--ms-tertiary);
-  --dsw-alias-label-dimmed: var(--ms-outline-variant);
+  --dsw-alias-label-dimmed: #B7A896;
 }
-.wb-root[data-skin="songyan"] .wb-skin-menu {
+body[data-ds-dark-theme] .wb-root[data-skin="songyan"],
+html.dark .wb-root[data-skin="songyan"],
+[data-theme="dark"] .wb-root[data-skin="songyan"] {
+  color-scheme: dark;
+  --ms-bg: #14100D;
+  --ms-surface: #14100D;
+  --ms-surf-lowest: #0E0B08;
+  --ms-surf-low: #1B1511;
+  --ms-surf: #241C16;
+  --ms-surf-high: #2E241C;
+  --ms-surf-highest: #382C22;
+  --ms-primary: #E5B57B;
+  --ms-on-primary: #2B1A06;
+  --ms-primary-container: #6E471C;
+  --ms-on-primary-container: #FCE6C9;
+  --ms-secondary: #D4B490;
+  --ms-secondary-container: #3D2D1E;
+  --ms-on-secondary-container: #F2DEC6;
+  --ms-tertiary: #7CC2B5;
+  --ms-on-tertiary: #0D332D;
+  --ms-error: #FFB4AB;
+  --ms-error-container: #93000A;
+  --ms-on-error-container: #FFDAD6;
+  --ms-warn: #E8C766;
+  --ms-on-surface: #F5ECE0;
+  --ms-on-surface-variant: #C2B09C;
+  --ms-outline: #9A8570;
+  --ms-outline-variant: #4A3B2D;
+  --dsw-alias-state-error-primary: var(--ms-error);
+  --dsw-alias-state-warn-primary: var(--ms-warn);
+  --dsw-alias-state-done-primary: var(--ms-tertiary);
+  --dsw-alias-state-info-primary: var(--ms-tertiary);
+  --dsw-alias-label-dimmed: #6F5E4D;
+}
+body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="songyan"] .wb-skin-menu {
   background: var(--ms-surf-lowest);
-  box-shadow: 0 10px 28px rgba(43, 53, 47, 0.14);
+  box-shadow: 0 10px 28px rgba(74, 48, 22, 0.14);
 }
 
 /* ══ [v4.5] DSH 审计修复 + 主题工具条精简 + 写作分组放大 + 查找条 + 移动弹窗 ══ */
@@ -28750,6 +30592,8 @@ html.dark .wb-root[data-skin="songyan"],
   font-size: 12px;
   font-weight: 500;
   line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .wb-root .wb-menu-btn {
   border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.22));
@@ -28791,9 +30635,9 @@ html.dark .wb-root[data-skin="songyan"],
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
-  width: 244px;
-  padding: 6px;
-  border-radius: 10px;
+  width: 196px;
+  padding: 5px;
+  border-radius: 9px;
   border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2));
   background: var(--ms-surf-lowest, var(--dsw-alias-bg-base));
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
@@ -28806,10 +30650,10 @@ html.dark .wb-root[data-skin="songyan"],
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 6px 8px;
   border: none;
-  border-radius: 8px;
+  border-radius: 7px;
   background: transparent;
   color: var(--ms-on-surface, var(--dsw-alias-label-primary));
   text-align: left;
@@ -28828,15 +30672,15 @@ html.dark .wb-root[data-skin="songyan"],
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 .wb-root .wb-menu-item-title {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.3;
 }
 .wb-root .wb-menu-item-sub {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--ms-outline, var(--dsw-alias-label-secondary));
   white-space: nowrap;
   overflow: hidden;
@@ -29740,6 +31584,599 @@ html.dark .wb-root[data-skin="songyan"],
   font-size: 12.5px;
   color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
   cursor: pointer;
+}
+
+/* ══ [v5.0] 全站视觉精修层（原生 & Studio 全皮肤统一质感 / 细滚动条 / 微交互） ══ */
+/* 1. 全站细滚动条与聚焦环 */
+.wb-root *::-webkit-scrollbar { width: 6px; height: 6px; }
+.wb-root *::-webkit-scrollbar-track { background: transparent; }
+.wb-root *::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 55%, transparent);
+  border-radius: 999px;
+}
+.wb-root *::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--ms-outline, var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary))) 68%, transparent);
+}
+.wb-root button:focus-visible,
+.wb-root [role="button"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 42%, transparent);
+}
+.wb-root button { -webkit-font-smoothing: antialiased; }
+
+/* 2. 顶栏精致化与按钮高度统一 */
+.wb-root .wb-header {
+  position: relative;
+  z-index: 320;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.wb-root .wb-switch {
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+.wb-root .wb-sw {
+  border-radius: 7px;
+  transition: background .15s cubic-bezier(.2,.8,.2,1), color .15s ease, box-shadow .15s ease;
+}
+.wb-root[data-tone="studio"] .wb-sw[data-active="true"] {
+  background: var(--ms-surf-high);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .1), inset 0 1px 0 color-mix(in srgb, var(--ms-on-surface) 6%, transparent);
+}
+.wb-root .wb-iconbtn,
+.wb-root .wb-ws-btn,
+.wb-root .wb-console-btn,
+.wb-root .wb-menu-btn {
+  transition: background .14s ease, color .14s ease, border-color .14s ease, transform .12s ease;
+}
+.wb-root .wb-iconbtn:active,
+.wb-root .wb-ws-btn:active,
+.wb-root .wb-console-btn:active,
+.wb-root .wb-menu-btn:active {
+  transform: scale(0.97);
+}
+
+/* 3. 素材区二级板块栏 + 媒体画廊/书架/音视频列表 全皮肤融合 */
+.wb-root .vp-subtabs {
+  padding: 6px 14px;
+  gap: 8px;
+}
+.wb-root .vp-subtab {
+  border-radius: 8px;
+  transition: background .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.wb-root[data-tone="studio"] .vp-subtabs {
+  background: var(--ms-surf-low);
+  border-bottom-color: color-mix(in srgb, var(--ms-outline-variant) 28%, transparent);
+}
+.wb-root[data-tone="studio"] .vp-subtab {
+  color: var(--ms-on-surface-variant);
+  background: color-mix(in srgb, var(--ms-surf) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 55%, transparent);
+}
+.wb-root[data-tone="studio"] .vp-subtab:hover {
+  background: var(--ms-surf-high);
+  color: var(--ms-on-surface);
+  border-color: color-mix(in srgb, var(--ms-primary) 38%, var(--ms-outline-variant));
+}
+.wb-root[data-tone="studio"] .vp-subtab[data-active="true"] {
+  background: var(--ms-surf-high);
+  border-color: color-mix(in srgb, var(--vp-tab-accent, var(--ms-primary)) 60%, var(--ms-outline-variant));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .18), inset 0 -2px 0 0 var(--vp-tab-accent, var(--ms-primary));
+}
+.wb-root[data-tone="studio"] .vp-subtab-n {
+  background: color-mix(in srgb, var(--ms-on-surface) 8%, transparent);
+}
+.wb-root[data-tone="studio"] .vp-board-view {
+  background: var(--ms-surface);
+}
+.wb-root[data-tone="studio"] .vp-board-hd {
+  border-bottom-color: color-mix(in srgb, var(--ms-outline-variant) 32%, transparent);
+}
+.wb-root[data-tone="studio"] .vp-board-search {
+  background: var(--ms-surf-low);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 50%, transparent);
+}
+.wb-root[data-tone="studio"] .vp-board-search:focus-within {
+  background: var(--ms-surf-lowest);
+  border-color: var(--ms-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ms-primary) 16%, transparent);
+}
+.wb-root[data-tone="studio"] .vp-board-act {
+  background: var(--ms-surf-low);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 48%, transparent);
+  color: var(--ms-on-surface-variant);
+}
+.wb-root[data-tone="studio"] .vp-board-act:hover {
+  background: var(--ms-surf-high);
+  color: var(--ms-on-surface);
+}
+.wb-root[data-tone="studio"] .vp-board-act.is-primary {
+  background: var(--ms-primary-container);
+  color: var(--ms-on-primary-container);
+  border-color: transparent;
+}
+.wb-root[data-tone="studio"] .vp-folder-pop {
+  background: var(--ms-surf-lowest);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 55%, transparent);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .24);
+}
+.wb-root[data-tone="studio"] .vp-folder-row:hover {
+  background: var(--ms-surf);
+}
+.wb-root[data-tone="studio"] .vp-folder-row.is-active {
+  background: var(--ms-primary-container);
+  color: var(--ms-on-primary-container);
+}
+.wb-root[data-tone="studio"] .vp-album-tab {
+  background: var(--ms-surf-high);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 48%, transparent);
+}
+.wb-root[data-tone="studio"] .vp-album-body,
+.wb-root[data-tone="studio"] .vp-gal-card,
+.wb-root[data-tone="studio"] .vp-book-card {
+  background: var(--ms-surf-low);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 42%, transparent);
+}
+.wb-root[data-tone="studio"] .vp-folder-card {
+  background: linear-gradient(135deg, var(--ms-surf-low), var(--ms-surf));
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 42%, transparent);
+}
+.wb-root[data-tone="studio"] .vp-folder-card:hover,
+.wb-root[data-tone="studio"] .vp-album-card:hover .vp-album-body,
+.wb-root[data-tone="studio"] .vp-gal-card:hover,
+.wb-root[data-tone="studio"] .vp-book-card:hover {
+  border-color: color-mix(in srgb, var(--ms-primary) 48%, var(--ms-outline-variant));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .14);
+}
+.wb-root[data-tone="studio"] .vp-ml-row {
+  background: var(--ms-surf-low);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 34%, transparent);
+}
+.wb-root[data-tone="studio"] .vp-ml-row:hover {
+  background: var(--ms-surf);
+  border-color: color-mix(in srgb, var(--ms-primary) 34%, var(--ms-outline-variant));
+}
+.wb-root[data-tone="studio"] .vp-audio-dock {
+  background: color-mix(in srgb, var(--ms-surf-low) 90%, transparent);
+  border-top-color: color-mix(in srgb, var(--ms-outline-variant) 45%, transparent);
+}
+.wb-root[data-tone="studio"] .vp-media-modal {
+  background: var(--ms-surf-lowest);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 55%, transparent);
+}
+
+/* 4. 写作台顶部极简项目标题 + 三段胶囊 + 卷章列表 Studio 皮肤融合与排版精修 */
+.wb-root[data-tone="studio"] .wbg-proj-card {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ms-on-surface);
+}
+.wb-root[data-tone="studio"] .wbg-proj-card:hover,
+.wb-root[data-tone="studio"] .wbg-proj-card.is-open {
+  background: var(--ms-surf);
+}
+.wb-root[data-tone="studio"] .wbg-proj-card.is-editing {
+  background: var(--ms-surf-lowest);
+  border-color: color-mix(in srgb, var(--ms-primary) 45%, var(--ms-outline-variant));
+}
+.wb-root[data-tone="studio"] .wbg-proj-card-ic {
+  color: var(--ms-on-surface-variant);
+}
+.wb-root[data-tone="studio"] .wbg-proj-card.has-project .wbg-proj-card-ic,
+.wb-root[data-tone="studio"] .wbg-proj-card.is-editing .wbg-proj-card-ic {
+  color: var(--ms-primary);
+}
+.wb-root[data-tone="studio"] .wbg-proj-card-name { color: var(--ms-on-surface); }
+.wb-root[data-tone="studio"] .wbg-proj-card-chev { color: var(--ms-on-surface-variant); }
+.wb-root[data-tone="studio"] .wbg-proj-home-btn {
+  color: var(--ms-on-surface-variant);
+}
+.wb-root[data-tone="studio"] .wbg-proj-home-btn:hover {
+  background: var(--ms-surf);
+  color: var(--ms-primary);
+}
+.wb-root[data-tone="studio"] .wbg-proj {
+  color: var(--ms-on-surface);
+}
+.wb-root[data-tone="studio"] .wbg-proj:hover {
+  background: var(--ms-surf);
+}
+.wb-root[data-tone="studio"] .wbg-proj-drop {
+  background: var(--ms-surf-lowest);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 55%, transparent);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .24);
+}
+.wb-root[data-tone="studio"] .wbg-proj-drop-item { color: var(--ms-on-surface); }
+.wb-root[data-tone="studio"] .wbg-proj-drop-item:hover { background: var(--ms-surf); }
+.wb-root[data-tone="studio"] .wbg-proj-drop-item.is-active {
+  background: var(--ms-primary-container);
+  color: var(--ms-on-primary-container);
+}
+.wb-root[data-tone="studio"] .wbg-seg {
+  background: var(--ms-surf-lowest);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 32%, transparent);
+}
+.wb-root[data-tone="studio"] .wbg-seg-btn { color: var(--ms-on-surface-variant); }
+.wb-root[data-tone="studio"] .wbg-seg-btn:hover { color: var(--ms-on-surface); }
+.wb-root[data-tone="studio"] .wbg-seg-btn.is-active {
+  background: var(--ms-surf-high);
+  color: var(--ms-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+}
+.wb-root[data-tone="studio"] .wbg-seg-btn[data-kind="setting"].is-active { color: var(--ms-warn, var(--dsw-alias-state-warn-primary)); }
+.wb-root[data-tone="studio"] .wbg-seg-btn[data-kind="character"].is-active { color: var(--ms-tertiary, var(--dsw-alias-state-done-primary)); }
+.wb-root[data-tone="studio"] .wbg-tabbar {
+  border-bottom-color: color-mix(in srgb, var(--ms-outline-variant) 28%, transparent);
+}
+.wb-root[data-tone="studio"] .wbg-tabbar-add {
+  background: var(--ms-surf);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 42%, transparent);
+  color: var(--ms-on-surface-variant);
+}
+.wb-root[data-tone="studio"] .wbg-tabbar-add:hover {
+  background: var(--ms-primary-container);
+  color: var(--ms-on-primary-container);
+  border-color: transparent;
+}
+/* 卷与章列表精致间距与人物标签语义配色 */
+.wb-root .wbg-vol {
+  padding: 6px 8px;
+  border-radius: 7px;
+  transition: background .12s ease, color .12s ease;
+}
+.wb-root .wbg-vol:hover {
+  background: var(--ms-surf, var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)));
+}
+.wb-root .wbg-ch {
+  margin: 1px 0 1px 8px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  transition: background .12s ease, color .12s ease, box-shadow .12s ease;
+}
+.wb-root .wbg-set {
+  margin: 1px 0;
+  padding: 6px 9px;
+  border-radius: 7px;
+  transition: background .12s ease, color .12s ease;
+}
+.wb-root .wbg-role-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0 5px;
+  height: 16px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  vertical-align: middle;
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 12%, transparent);
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+}
+.wb-root .wbg-role-tag[data-role="反派"] {
+  background: color-mix(in srgb, var(--ms-error, var(--dsw-alias-state-error-primary)) 12%, transparent);
+  color: var(--ms-error, var(--dsw-alias-state-error-primary));
+}
+.wb-root .wbg-role-tag[data-role="重要配角"] {
+  background: color-mix(in srgb, var(--ms-warn, var(--dsw-alias-state-warn-primary)) 14%, transparent);
+  color: var(--ms-warn, var(--dsw-alias-state-warn-primary));
+}
+.wb-root .wbg-role-tag[data-role="配角"],
+.wb-root .wbg-role-tag[data-role="路人"] {
+  background: color-mix(in srgb, var(--ms-on-surface-variant, var(--dsw-alias-label-secondary)) 11%, transparent);
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+}
+.wb-root .wbg-vol[data-kind="character-group"][data-role="主角"] .wbg-char-group-ic { color: var(--ms-primary, var(--dsw-alias-brand-primary)); }
+.wb-root .wbg-vol[data-kind="character-group"][data-role="重要配角"] .wbg-char-group-ic { color: var(--ms-warn, var(--dsw-alias-state-warn-primary)); }
+.wb-root .wbg-vol[data-kind="character-group"][data-role="反派"] .wbg-char-group-ic { color: var(--ms-error, var(--dsw-alias-state-error-primary)); }
+/* 设定组 / 人物组「文件夹」与组内「文件」清晰层级区分 */
+.wb-root .wbg-vol[data-kind="setting-group"],
+.wb-root .wbg-vol[data-kind="character-group"] {
+  background: color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-2)) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l1)) 42%, transparent);
+}
+.wb-root .wbg-vol[data-kind="setting-group"]:hover,
+.wb-root .wbg-vol[data-kind="character-group"]:hover {
+  background: var(--ms-surf-high, var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)));
+}
+.wb-root .wbg-vol[data-kind="setting-group"] .wbg-set-t,
+.wb-root .wbg-vol[data-kind="character-group"] .wbg-set-t {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.wb-root .wbg-vol[data-kind="setting-group"] .wbg-set-t b,
+.wb-root .wbg-vol[data-kind="character-group"] .wbg-set-t b {
+  font-weight: 650;
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+}
+.wb-root .wbg-vol[data-kind="setting-group"] .wbg-folder-ic {
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+}
+.wb-root .wbg-group-children {
+  margin: 3px 0 4px 13px;
+  padding-left: 8px;
+  border-left: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 58%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.wb-root .wbg-ungrouped-list {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l1)) 48%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.wb-root .wbg-set-sole .wbg-set-ic {
+  opacity: .76;
+}
+.wb-root .wbg-set-sole[data-active="true"] .wbg-set-ic {
+  opacity: 1;
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+}
+.wb-root .vp-group-row { position: relative; }
+.wb-root .vp-group-row[data-drop="into"] {
+  outline: 2px solid var(--ms-primary, var(--dsw-alias-brand-primary));
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 12%, transparent);
+}
+.wb-root .wbg-vol,
+.wb-root .wbg-ch,
+.wb-root .wbg-set {
+  position: relative;
+}
+.wb-root .wbg-vol[data-dragging="true"],
+.wb-root .wbg-ch[data-dragging="true"],
+.wb-root .wbg-set[data-dragging="true"] {
+  opacity: .42;
+}
+.wb-root .wbg-vol[data-drop="before"]::after,
+.wb-root .wbg-vol[data-drop="after"]::after,
+.wb-root .wbg-ch[data-drop="before"]::after,
+.wb-root .wbg-ch[data-drop="after"]::after,
+.wb-root .wbg-set[data-drop="before"]::after,
+.wb-root .wbg-set[data-drop="after"]::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  background: var(--ms-primary, var(--dsw-alias-brand-primary));
+  pointer-events: none;
+  z-index: 5;
+}
+.wb-root .wbg-vol[data-drop="before"]::after,
+.wb-root .wbg-ch[data-drop="before"]::after,
+.wb-root .wbg-set[data-drop="before"]::after { top: -1px; }
+.wb-root .wbg-vol[data-drop="after"]::after,
+.wb-root .wbg-ch[data-drop="after"]::after,
+.wb-root .wbg-set[data-drop="after"]::after { bottom: -1px; }
+.wb-root .wbg-vol[data-drop="into"] {
+  outline: 2px solid var(--ms-primary, var(--dsw-alias-brand-primary));
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 12%, transparent);
+}
+.wb-root .wbg-scroll[data-drop-outside="true"] {
+  outline: 1px dashed var(--ms-primary, var(--dsw-alias-brand-primary));
+  outline-offset: -4px;
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 5%, transparent);
+}
+
+/* 5. 启动台概览页与最近打开列表微交互 */
+.wb-root .vp-stat-card {
+  transition: transform .16s cubic-bezier(.2,.8,.2,1), box-shadow .16s ease, border-color .16s ease;
+}
+.wb-root .vp-stat-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .07);
+}
+.wb-root .vp-lp-btn {
+  border-radius: 8px;
+  transition: background .14s ease, transform .12s ease, box-shadow .14s ease, filter .14s ease;
+}
+.wb-root .vp-lp-btn:active { transform: scale(0.98); }
+.wb-root .vp-recent-item {
+  border-radius: 8px;
+  transition: background .14s ease, transform .14s ease, border-color .14s ease;
+}
+.wb-root .vp-recent-item:hover { transform: translateX(2px); }
+
+/* 6. 文档标题行浅底适配 + 阅读工具栏与右侧悬浮大纲抽屉轻量化 */
+.wb-root .vp-dochead,
+.wb-root .wbg-doc-head,
+.wb-root .cb-doc-head {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  border-bottom: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-2)) 58%, transparent);
+}
+.wb-root .vpb-bar {
+  border-radius: 8px;
+  padding: 4px 8px;
+  border-color: color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l1)) 55%, transparent);
+  background: var(--ms-surf-low, color-mix(in srgb, var(--dsw-alias-bg-layer-2) 78%, transparent));
+}
+.wb-root[data-tone="studio"] .vpb-bar {
+  background: var(--ms-surf-low);
+}
+.wb-root .wb-outline-drawer {
+  border-radius: 10px 0 0 10px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: -10px 8px 28px rgba(0, 0, 0, .16);
+}
+.wb-root[data-tone="studio"] .wb-outline-drawer {
+  background: color-mix(in srgb, var(--ms-surf-low) 92%, transparent);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 50%, transparent);
+}
+
+/* 7. 右侧 AI 助手栏输入框与状态胶囊精修 */
+.wb-root .cb-input {
+  border-radius: 12px;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+.wb-root .cb-input:focus-within {
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 58%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 12%, transparent);
+}
+.wb-root[data-tone="studio"] .cb-input {
+  background: var(--ms-surf-lowest);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 48%, transparent);
+}
+
+/* 8. 全局右键菜单、下拉浮层与确认弹窗统一高阶视觉 */
+.wb-root .vp-ctxmenu {
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .22), 0 2px 6px rgba(0, 0, 0, .08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.wb-root[data-tone="studio"] .vp-ctxmenu {
+  background: color-mix(in srgb, var(--ms-surf-lowest) 94%, transparent);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 55%, transparent);
+}
+.wb-root .vp-ctxmenu-item {
+  border-radius: 7px;
+  transition: background .12s ease, color .12s ease;
+}
+.wb-root .vp-media-modal-mask,
+.wb-root .wbg-mcp-overlay {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+/* 9. 左侧一级分组框 · 方案B「暖光透玻」（全皮肤自适应） */
+.wb-root .cb-list,
+.wb-root .vp-treepanel {
+  background-image:
+    radial-gradient(190px 190px at -10% 18%, color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 16%, transparent), transparent 72%),
+    radial-gradient(170px 170px at 112% 52%, color-mix(in srgb, var(--ms-tertiary, var(--dsw-alias-state-done-primary, #59d9d3)) 11%, transparent), transparent 72%),
+    radial-gradient(160px 160px at 22% 92%, color-mix(in srgb, var(--ms-warn, var(--dsw-alias-state-warn-primary, #e8c766)) 9%, transparent), transparent 72%);
+  background-repeat: no-repeat;
+}
+.wb-root .cb-list .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+.wb-root .vp-tree .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]) {
+  --vp-gb-accent: var(--ms-primary, var(--dsw-alias-brand-primary));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--vp-gb-accent) 13%, rgba(255, 255, 255, 0.05)),
+    color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-2)) 52%, transparent) 68%
+  );
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid color-mix(in srgb, var(--vp-gb-accent) 24%, var(--ms-outline-variant, var(--dsw-alias-border-l2)));
+  border-radius: 10px;
+  padding: 7px 10px;
+  margin: 4px 0;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--vp-gb-accent) 28%, rgba(255, 255, 255, 0.16)),
+    0 4px 14px rgba(0, 0, 0, 0.14);
+  transition: background .18s cubic-bezier(.2, .8, .2, 1), border-color .18s ease, transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s ease;
+}
+.wb-root .cb-list .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]):hover,
+.wb-root .vp-tree .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]):hover {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--vp-gb-accent) 21%, rgba(255, 255, 255, 0.08)),
+    color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)) 62%, transparent) 70%
+  );
+  border-color: color-mix(in srgb, var(--vp-gb-accent) 52%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--vp-gb-accent) 36%, rgba(255, 255, 255, 0.22)),
+    0 6px 18px rgba(0, 0, 0, 0.18);
+  transform: translateY(-1px);
+}
+.wb-root .cb-list .vp-tree-row[data-kind="dir"][data-active="true"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+.wb-root .vp-tree .vp-tree-row[data-kind="dir"][data-active="true"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]) {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--vp-gb-accent) 24%, rgba(255, 255, 255, 0.09)),
+    color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)) 68%, transparent) 72%
+  );
+  border-color: color-mix(in srgb, var(--vp-gb-accent) 60%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--vp-gb-accent) 40%, rgba(255, 255, 255, 0.22)),
+    0 6px 18px rgba(0, 0, 0, 0.16);
+}
+/* 浅色模式下提升透玻亮度，保持通透干净（深色模式自动沿用上方暗玻公式） */
+body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="moshu"] .cb-list .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="moshu"] .vp-tree .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="songyan"] .cb-list .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="songyan"] .vp-tree .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="celadon"] .cb-list .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="celadon"] .vp-tree .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]) {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--vp-gb-accent) 9%, rgba(255, 255, 255, 0.72)),
+    rgba(255, 255, 255, 0.58) 72%
+  );
+  border-color: color-mix(in srgb, var(--vp-gb-accent) 18%, var(--ms-outline-variant, var(--dsw-alias-border-l2)));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.90),
+    0 4px 12px rgba(42, 31, 20, 0.06);
+}
+
+/* 10. 电子书分组卡片 · 暖光透玻毛玻璃（仅材质与光影，不改排版与圆角规范） */
+.wb-root .vp-board-view:has(.vp-folder-card[data-group="电子书"]) {
+  background-image:
+    radial-gradient(280px 220px at 14% 24%, color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 15%, transparent), transparent 72%),
+    radial-gradient(260px 200px at 56% 18%, color-mix(in srgb, var(--ms-tertiary, var(--dsw-alias-state-done-primary, #59d9d3)) 10%, transparent), transparent 72%),
+    radial-gradient(240px 200px at 86% 32%, color-mix(in srgb, var(--ms-warn, var(--dsw-alias-state-warn-primary, #e8c766)) 9%, transparent), transparent 72%);
+  background-repeat: no-repeat;
+}
+.wb-root .vp-folder-card[data-group="电子书"] {
+  --vp-fc-accent: var(--ms-primary, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--vp-fc-accent) 13%, rgba(255, 255, 255, 0.05)),
+    color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-2)) 52%, transparent) 68%
+  );
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border-color: color-mix(in srgb, var(--vp-fc-accent) 24%, var(--ms-outline-variant, var(--dsw-alias-border-l2)));
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--vp-fc-accent) 28%, rgba(255, 255, 255, 0.16)),
+    0 4px 14px rgba(0, 0, 0, 0.14);
+  transition: background .18s cubic-bezier(.2, .8, .2, 1), border-color .18s ease, transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s ease;
+}
+.wb-root .vp-folder-card[data-group="电子书"]:hover {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--vp-fc-accent) 21%, rgba(255, 255, 255, 0.08)),
+    color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)) 62%, transparent) 70%
+  );
+  border-color: color-mix(in srgb, var(--vp-fc-accent) 52%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--vp-fc-accent) 36%, rgba(255, 255, 255, 0.22)),
+    0 8px 20px rgba(0, 0, 0, 0.18);
+}
+.wb-root .vp-folder-card[data-group="电子书"] .vp-folder-card-ic {
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--vp-fc-accent) 16%, rgba(255, 255, 255, 0.06));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--vp-fc-accent) 30%, rgba(255, 255, 255, 0.2));
+}
+/* 浅色模式下提升电子书毛玻璃亮度与通透感 */
+body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="moshu"] .vp-folder-card[data-group="电子书"],
+body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="songyan"] .vp-folder-card[data-group="电子书"],
+body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="celadon"] .vp-folder-card[data-group="电子书"] {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--vp-fc-accent) 9%, rgba(255, 255, 255, 0.72)),
+    rgba(255, 255, 255, 0.58) 72%
+  );
+  border-color: color-mix(in srgb, var(--vp-fc-accent) 18%, var(--ms-outline-variant, var(--dsw-alias-border-l2)));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.90),
+    0 4px 12px rgba(42, 31, 20, 0.06);
 }
 `
 
