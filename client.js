@@ -2000,23 +2000,54 @@ window.__ModuleLoader__.load({
       const updateSettingsCache = (s) => {
         if (s && typeof s === 'object') settingsCache = s
       }
+      let sfxCtx = null
+      const getSfxCtx = () => {
+        if (typeof window === 'undefined') return null
+        const Ctor = window.AudioContext || window.webkitAudioContext
+        if (!Ctor) return null
+        if (!sfxCtx || sfxCtx.state === 'closed') sfxCtx = new Ctor()
+        if (sfxCtx.state === 'suspended') void sfxCtx.resume().catch(() => {})
+        return sfxCtx
+      }
+      const playTone = (ac, freqStart, freqEnd, durSec, gainVal, type = 'sine', delaySec = 0) => {
+        const now = ac.currentTime + delaySec
+        const osc = ac.createOscillator()
+        const gain = ac.createGain()
+        osc.type = type
+        osc.frequency.setValueAtTime(freqStart, now)
+        if (freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + durSec)
+        }
+        gain.gain.setValueAtTime(0.0001, now)
+        gain.gain.linearRampToValueAtTime(gainVal, now + Math.min(0.005, durSec * 0.25))
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + durSec)
+        osc.connect(gain)
+        gain.connect(ac.destination)
+        osc.start(now)
+        osc.stop(now + durSec + 0.01)
+      }
       const playSfx = (kind) => {
         const s = settingsCache
         if (!s || s.soundEnabled === false) return
         if (kind === 'click' && s.clickSounds === false) return
         if (kind === 'task' && s.taskSounds === false) return
-        const fileMap = { click: 'on02.mp3', toggleOn: 'on03.mp3', toggleOff: 'off01.mp3', task: 'auto-on01.mp3', preview: 'volume-01.mp3' }
-        const file = fileMap[kind] || 'on02.mp3'
+        const vol = Math.max(0, Math.min(1, typeof s.soundVolume === 'number' ? s.soundVolume : 0.7))
+        if (vol <= 0.001) return
         try {
-          const url = `${VAULT_API}/speech/audio/${file}`
-          let audio = sfxCache.get(file)
-          if (!audio) {
-            audio = new Audio(url)
-            sfxCache.set(file, audio)
+          const ac = getSfxCtx()
+          if (!ac) return
+          if (kind === 'click') {
+            // 极简清脆按键轻响（28ms，不带任何语音）
+            playTone(ac, 680, 420, 0.028, vol * 0.12, 'triangle', 0)
+          } else if (kind === 'toggleOn') {
+            playTone(ac, 520, 760, 0.045, vol * 0.14, 'sine', 0)
+          } else if (kind === 'toggleOff') {
+            playTone(ac, 640, 420, 0.045, vol * 0.12, 'sine', 0)
+          } else if (kind === 'task' || kind === 'preview') {
+            // 柔和双音任务完成提示音
+            playTone(ac, 587.33, 587.33, 0.11, vol * 0.18, 'sine', 0)
+            playTone(ac, 880, 880, 0.18, vol * 0.18, 'sine', 0.09)
           }
-          audio.volume = Math.max(0, Math.min(1, typeof s.soundVolume === 'number' ? s.soundVolume : 0.7))
-          audio.currentTime = 0
-          void audio.play().catch(() => {})
         } catch {}
       }
       const speak = async (rawText, opts = {}) => {
@@ -2029,6 +2060,10 @@ window.__ModuleLoader__.load({
         try {
           const s = (await loadSettings(false)) || {}
           if (seq !== runSeq) return
+          if (s.enabled === false) {
+            setState({ playing: false, loading: false, ownerId: '', error: '语音朗读总开关已关闭，请在「配音台」右上角开启' })
+            return
+          }
           const segRes = await vaultApiPost('/speech/segments', { text, scope: opts.scope || s.readScope || 'smart', maxChars: 220 })
           if (seq !== runSeq) return
           const segments = Array.isArray(segRes.segments) && segRes.segments.length > 0 ? segRes.segments : [text.slice(0, 300)]
