@@ -13829,7 +13829,7 @@ function useScrollMemo(bucket, selector, ready) {
                         models3d.map((m) => {
                           const mid = m.id || m.path || m.name
                           const isUsing = currentRoleModelId === mid
-                          const thumbUrl = m.path ? vaultFileUrl('/model-thumb?path=' + encodeURIComponent(m.path)) : ''
+                          const thumbUrl = m.path ? (VAULT_API + '/model-thumb?path=' + encodeURIComponent(m.path)) : ''
                           return h(
                             'div',
                             { key: mid, className: 'wb-pet-card' + (isUsing ? ' is-active' : '') },
