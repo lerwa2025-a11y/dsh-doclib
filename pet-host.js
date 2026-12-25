@@ -20,10 +20,14 @@ import { getRoot } from './vault.js'
 import { getBinding, setBinding } from './studio-binding.js'
 import { awaitReply, openSession, sendToSession } from './studio-session.js'
 import { readHistory } from './history.js'
+import { readPublicSpeechSettings, synthesizeSpeech, transcribeSpeechUnified } from './speech-host.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PET_DIR = join(HERE, 'pet')
 const PET_ASSETS_DIR = join(PET_DIR, 'assets')
+const PET_PRESETS_DIR = join(PET_DIR, 'presets')
+const PET_PRESETS_3D_DIR = join(PET_PRESETS_DIR, '3d')
+const PET_PRESETS_2D_DIR = join(PET_PRESETS_DIR, '2d')
 const PET_SHELL_EXE = join(PET_DIR, 'shell', 'dsh-pet-shell.exe')
 const DEFAULT_MODEL_FILE = join(PET_ASSETS_DIR, 'default-model.vrm')
 const PET_NOTES_REL_DIR = '素材/笔记/便签'
@@ -266,6 +270,26 @@ async function ensurePetServer(webCtx) {
         }))
         return
       }
+      if (route === '/speech/settings' && req.method === 'GET') {
+        sendPetJson(res, 200, { ok: true, settings: await readPublicSpeechSettings() })
+        return
+      }
+      if (route === '/speech/synthesize' && req.method === 'POST') {
+        const body = JSON.parse(await readReqBody(req))
+        const result = await synthesizeSpeech({
+          text: body && body.text,
+          provider: body && body.provider,
+          format: 'mp3',
+          scope: body && body.scope,
+        })
+        res.writeHead(200, {
+          'content-type': result.contentType,
+          'content-length': result.buffer.length,
+          'cache-control': 'no-store',
+        })
+        res.end(result.buffer)
+        return
+      }
       if (route === '/studio-speech-transcribe' && req.method === 'POST') {
         const body = JSON.parse(await readReqBody(req))
         const audioBase64 = body && typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : ''
@@ -273,23 +297,13 @@ async function ensurePetServer(webCtx) {
           sendPetJson(res, 400, { error: '没有收到录音数据' })
           return
         }
-        const sc = petWebCtx && typeof petWebCtx.get === 'function' ? petWebCtx.get('speechController') : undefined
-        const stt = petWebCtx && typeof petWebCtx.get === 'function' ? petWebCtx.get('speechToText') : undefined
-        const signal = AbortSignal.timeout(60000)
-        let result
-        if (sc && typeof sc.transcribe === 'function') {
-          result = await sc.transcribe({ audioBase64 }, signal)
-        } else if (stt && typeof stt.resolve === 'function' && typeof stt.transcribe === 'function') {
-          const spec = stt.resolve({ audio: Buffer.from(audioBase64, 'base64') })
-          result = await stt.transcribe(spec, signal)
-        } else {
-          sendPetJson(res, 503, { error: '当前 DSH 环境未启用语音识别服务' })
-          return
-        }
-        sendPetJson(res, 200, {
-          ok: true,
-          text: result && typeof result.text === 'string' ? result.text : '',
+        const result = await transcribeSpeechUnified({
+          audioBase64,
+          providerId: typeof body.providerId === 'string' ? body.providerId : '',
+          language: typeof body.language === 'string' ? body.language : '',
+          webCtx: petWebCtx,
         })
+        sendPetJson(res, 200, result)
         return
       }
 
@@ -421,6 +435,64 @@ export async function launchPet(webCtx) {
 
 function normalizeRole(role) {
   return role === 'write' ? 'write' : 'vault'
+}
+
+async function listPreset3DModels() {
+  const out = []
+  try {
+    const entries = await readdir(PET_PRESETS_3D_DIR, { withFileTypes: true })
+    for (const e of entries) {
+      if (!e.isFile() || e.name.startsWith('.')) continue
+      const ext = extname(e.name).toLowerCase()
+      if (!ALLOWED_MODEL_EXTS.has(ext)) continue
+      const full = join(PET_PRESETS_3D_DIR, e.name)
+      const info = await stat(full).catch(() => null)
+      const rel = `preset/3d/${e.name}`
+      out.push({
+        id: rel,
+        name: e.name,
+        source: 'preset',
+        kind: '3d',
+        path: rel,
+        ext,
+        size: info ? info.size : 0,
+      })
+    }
+  } catch {}
+  out.sort((a, b) => a.name.localeCompare(b.name, 'zh'))
+  return out
+}
+
+async function listPreset2DModels() {
+  const out = []
+  try {
+    const entries = await readdir(PET_PRESETS_2D_DIR, { withFileTypes: true })
+    for (const e of entries) {
+      if (!e.isDirectory() || e.name.startsWith('.')) continue
+      const full = join(PET_PRESETS_2D_DIR, e.name)
+      const rel = `preset/2d/${e.name}`
+      let fileCount = 0
+      try {
+        const sub = await readdir(full)
+        fileCount = sub.filter((n) => !n.startsWith('.')).length
+      } catch {}
+      const previewPath = await find2DPreviewRel(full, rel)
+      out.push({
+        id: rel,
+        name: e.name,
+        source: 'preset',
+        kind: '2d',
+        isDir: true,
+        fileCount,
+        path: rel,
+        previewPath,
+        ext: 'preset',
+        size: 0,
+      })
+    }
+  } catch {}
+  out.sort((a, b) => a.name.localeCompare(b.name, 'zh'))
+  return out
 }
 
 async function listVaultModels(root) {
@@ -556,6 +628,10 @@ async function describe2DModel(absPath, relBase) {
       const idlePool = rows
         .filter((n) => !/^余额-|^报错|失败|崩/i.test(n))
         .map((n) => `${relBase}/webm/${n}`)
+      const actions = rows
+        .slice()
+        .sort((a, b) => a.localeCompare(b, 'zh'))
+        .map((n) => ({ name: n.replace(/\.[^.]+$/, ''), rel: `${relBase}/webm/${n}` }))
       return {
         mediaType: 'video',
         idle: `${relBase}/webm/${idle}`,
@@ -563,6 +639,7 @@ async function describe2DModel(absPath, relBase) {
         happy: `${relBase}/webm/${happy || idle}`,
         drag: `${relBase}/webm/${drag || idle}`,
         idlePool: idlePool.length > 0 ? idlePool : [`${relBase}/webm/${idle}`],
+        actions,
         totalActions: rows.length,
         poster,
       }
@@ -606,11 +683,14 @@ async function describe2DModel(absPath, relBase) {
         const dragMeta = await readSpriteMeta(drag || idle)
 
         const poolEntries = []
+        const actions = []
         const spritesByPath = {}
-        for (const fname of rows) {
-          if (/拖拽|吓一跳/i.test(fname)) continue
+        for (const fname of rows.slice().sort((a, b) => a.localeCompare(b, 'zh'))) {
           const rel = `${relBase}/${sub}/${fname}`
-          poolEntries.push(rel)
+          actions.push({ name: fname.replace(/\.[^.]+$/, ''), rel })
+          if (!/拖拽|吓一跳/i.test(fname)) {
+            poolEntries.push(rel)
+          }
           if (idleMeta) {
             const sm = await readSpriteMeta(fname)
             if (sm) spritesByPath[rel] = sm
@@ -624,6 +704,7 @@ async function describe2DModel(absPath, relBase) {
           happy: `${relBase}/${sub}/${happy || idle}`,
           drag: `${relBase}/${sub}/${drag || idle}`,
           idlePool: poolEntries.length > 0 ? poolEntries : [`${relBase}/${sub}/${idle}`],
+          actions,
           totalActions: rows.length,
           sprites: idleMeta ? {
             idle: idleMeta,
@@ -647,11 +728,19 @@ async function describe2DModel(absPath, relBase) {
 }
 
 export async function readPet2DFile(root, relPath) {
-  if (typeof root !== 'string' || root.trim() === '') throw new Error('未设置资料库根目录')
   const clean = String(relPath || '').replaceAll('\\', '/').replace(/^\/+/, '')
-  if (!clean.startsWith('素材/2D模型/') || clean.includes('..')) throw new Error('非法 2D 模型文件路径')
-  const full = resolve(root, clean)
-  if (!full.startsWith(resolve(root, '素材', '2D模型'))) throw new Error('越界 2D 模型文件路径')
+  if (!clean || clean.includes('..')) throw new Error('非法 2D 模型文件路径')
+  let full = ''
+  if (clean.startsWith('preset/2d/')) {
+    const sub = clean.slice('preset/2d/'.length)
+    full = resolve(PET_PRESETS_2D_DIR, sub)
+    if (!full.startsWith(resolve(PET_PRESETS_2D_DIR))) throw new Error('越界 2D 预设文件路径')
+  } else {
+    if (typeof root !== 'string' || root.trim() === '') throw new Error('未设置资料库根目录')
+    if (!clean.startsWith('素材/2D模型/')) throw new Error('非法 2D 模型文件路径')
+    full = resolve(root, clean)
+    if (!full.startsWith(resolve(root, '素材', '2D模型'))) throw new Error('越界 2D 模型文件路径')
+  }
   const buffer = await readFile(full)
   const ext = extname(full).toLowerCase()
   const contentType = ext === '.webm' ? 'video/webm'
@@ -678,14 +767,53 @@ export async function listPetWriteProjects(root) {
   return { ok: true, projects }
 }
 
+async function resolveFallbackPreset() {
+  const p2d = await listPreset2DModels()
+  if (p2d.length > 0) {
+    const hit = p2d.find((m) => m.name === '大肥鱼') || p2d[0]
+    return { path: join(PET_PRESETS_2D_DIR, hit.name), label: hit.name + ' (2D)', id: hit.id, kind: '2d' }
+  }
+  const p3d = await listPreset3DModels()
+  if (p3d.length > 0) {
+    const hit = p3d[0]
+    return { path: join(PET_PRESETS_3D_DIR, hit.name), label: hit.name, id: hit.id, kind: '3d' }
+  }
+  return { path: DEFAULT_MODEL_FILE, label: '默认 3D 助手 (VRM)', id: 'default', kind: '3d' }
+}
+
 async function resolveModelFilePath(modelId, root) {
-  if (!modelId || modelId === 'default') return { path: DEFAULT_MODEL_FILE, label: '默认 3D 助手 (VRM)', id: 'default', kind: '3d' }
-  const clean = String(modelId).replaceAll('\\', '/')
+  if (!modelId || modelId === 'default') return await resolveFallbackPreset()
+  const clean = String(modelId).replaceAll('\\', '/').replace(/^\/+/, '')
+  if (clean.startsWith('preset/2d/') && !clean.includes('..')) {
+    const sub = clean.slice('preset/2d/'.length)
+    const candidate = resolve(PET_PRESETS_2D_DIR, sub)
+    if (candidate.startsWith(resolve(PET_PRESETS_2D_DIR))) {
+      try {
+        await stat(candidate)
+        return { path: candidate, label: basename(candidate) + ' (2D)', id: clean, kind: '2d' }
+      } catch {}
+    }
+  }
+  if (clean.startsWith('preset/3d/') && !clean.includes('..')) {
+    const sub = clean.slice('preset/3d/'.length)
+    const candidate = resolve(PET_PRESETS_3D_DIR, sub)
+    if (candidate.startsWith(resolve(PET_PRESETS_3D_DIR))) {
+      try {
+        await stat(candidate)
+        return { path: candidate, label: basename(candidate), id: clean, kind: '3d' }
+      } catch {}
+    }
+  }
   if (clean.startsWith('素材/2D模型/') && typeof root === 'string' && root.trim() !== '') {
     const candidate = resolve(root, clean)
     try {
       await stat(candidate)
       return { path: candidate, label: basename(candidate) + ' (2D)', id: clean, kind: '2d' }
+    } catch {}
+    const presetAlt = join(PET_PRESETS_2D_DIR, basename(clean))
+    try {
+      await stat(presetAlt)
+      return { path: presetAlt, label: basename(presetAlt) + ' (2D)', id: `preset/2d/${basename(presetAlt)}`, kind: '2d' }
     } catch {}
   }
   if (clean.startsWith('素材/3D模型/') && typeof root === 'string' && root.trim() !== '') {
@@ -694,8 +822,18 @@ async function resolveModelFilePath(modelId, root) {
       await stat(candidate)
       return { path: candidate, label: basename(candidate), id: clean, kind: '3d' }
     } catch {}
+    const presetAlt = join(PET_PRESETS_3D_DIR, basename(clean))
+    try {
+      await stat(presetAlt)
+      return { path: presetAlt, label: basename(presetAlt), id: `preset/3d/${basename(presetAlt)}`, kind: '3d' }
+    } catch {}
   }
   const safe = basename(clean)
+  const inPreset3d = join(PET_PRESETS_3D_DIR, safe)
+  try {
+    await stat(inPreset3d)
+    return { path: inPreset3d, label: safe, id: `preset/3d/${safe}`, kind: '3d' }
+  } catch {}
   const inPet = join(petModelsDir(), safe)
   try {
     await stat(inPet)
@@ -708,7 +846,7 @@ async function resolveModelFilePath(modelId, root) {
       return { path: inVault, label: safe, id: `素材/3D模型/${safe}`, kind: '3d' }
     } catch {}
   }
-  return { path: DEFAULT_MODEL_FILE, label: '默认 3D 助手 (VRM)', id: 'default', kind: '3d' }
+  return await resolveFallbackPreset()
 }
 
 /** 切换当前助手角色（vault=素材助手 / write=写作助手）与写作项目。 */
@@ -734,9 +872,15 @@ export async function getPetStatus(rootArg) {
   const modelsDir = petModelsDir()
 
   const byName = new Map()
+  const preset3d = await listPreset3DModels()
+  for (const m of preset3d) {
+    byName.set(m.name, m)
+  }
   const vaultModels = await listVaultModels(root)
   for (const m of vaultModels) {
-    byName.set(m.name, { ...m, id: m.path })
+    if (!byName.has(m.name)) {
+      byName.set(m.name, { ...m, id: m.path })
+    }
   }
   try {
     const entries = await readdir(modelsDir, { withFileTypes: true })
@@ -758,7 +902,16 @@ export async function getPetStatus(rootArg) {
     /* 还没有自定义模型目录 */
   }
   const models = Array.from(byName.values())
-  const models2d = await listVault2DModels(root)
+  const by2dName = new Map()
+  for (const m of (await listPreset2DModels())) {
+    by2dName.set(m.name, m)
+  }
+  for (const m of (await listVault2DModels(root))) {
+    if (!by2dName.has(m.name)) {
+      by2dName.set(m.name, m)
+    }
+  }
+  const models2d = Array.from(by2dName.values())
 
   const rawMap = cfg.modelsByRole && typeof cfg.modelsByRole === 'object' ? cfg.modelsByRole : {}
   const fallbackModel = typeof cfg.activeModel === 'string' && cfg.activeModel !== '' ? cfg.activeModel : 'default'
@@ -1278,13 +1431,20 @@ export async function activateVaultPetModel(root, relPath, roleArg) {
  * 缓存落在 $DSH_HOME/dsh-notes/model-thumbs/<hash>.png，工作台只展示静态 <img>，完全不加载 3D 引擎。
  */
 export async function renderModelThumbnail(root, relPath, options = {}) {
-  if (typeof root !== 'string' || root.trim() === '') {
-    throw new Error('请先在工作台设置资料库根目录')
-  }
   const cleanRel = String(relPath || '').replaceAll('\\', '/').replace(/^\/+/, '')
   if (!cleanRel || cleanRel.includes('..')) throw new Error('非法模型路径')
-  const absSrc = resolve(root, cleanRel)
-  if (!absSrc.startsWith(resolve(root))) throw new Error('越界模型路径')
+  let absSrc = ''
+  if (cleanRel.startsWith('preset/3d/')) {
+    const sub = cleanRel.slice('preset/3d/'.length)
+    absSrc = resolve(PET_PRESETS_3D_DIR, sub)
+    if (!absSrc.startsWith(resolve(PET_PRESETS_3D_DIR))) throw new Error('越界预设模型路径')
+  } else {
+    if (typeof root !== 'string' || root.trim() === '') {
+      throw new Error('请先在工作台设置资料库根目录')
+    }
+    absSrc = resolve(root, cleanRel)
+    if (!absSrc.startsWith(resolve(root))) throw new Error('越界模型路径')
+  }
 
   const ext = extname(absSrc).toLowerCase()
   if (!ALLOWED_MODEL_EXTS.has(ext)) {

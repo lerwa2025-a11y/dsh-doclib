@@ -42,6 +42,10 @@
     "studio-session.js",
     "skills-list.js",
     "material-groups.js",
+    "pet-host.js",
+    "pet/**/*",
+    "speech-host.js",
+    "speech/**/*",
     "skills/**/*"
   ],
   "engines": {
@@ -79,7 +83,8 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@lingo-reader/mobi-parser": "^0.4.6"
+    "@lingo-reader/mobi-parser": "^0.4.6",
+    "ws": "^8.18.0"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-tools": "*"

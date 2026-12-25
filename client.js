@@ -118,7 +118,9 @@ window.__ModuleLoader__.load({
         consoleBtnTipBack: '返回主页',
         consoleBtnTipOpen: '打开当前板块控制台（Agent 配置、技能管理）',
         petBtnLabel: '悬浮宠物',
-        petBtnTip: '桌面 3D 悬浮宠物（便签速记 / 语音输入 / 网页抓取 / 素材助手同步）',
+        petBtnTip: '桌面 2D/3D 悬浮宠物（便签速记 / 语音输入 / 网页抓取 / 素材助手同步）',
+        speechBtnLabel: '配音台',
+        speechBtnTip: '配音台（小米/豆包双模型语音合成、文档/助手朗读、全局播报与音效、语音识别引擎）',
         petMenuLaunch: '召唤桌面 3D 宠物',
         petMenuClose: '关闭桌面 3D 宠物',
         petMenuLaunchSub: '置顶悬浮于桌面与网页之上',
@@ -1887,7 +1889,43 @@ window.__ModuleLoader__.load({
         },
       }
       if (typeof ariaLabel === 'string' && ariaLabel !== '') attrs['aria-label'] = ariaLabel
-      return h('div', attrs)
+      const [docSpeaking, setDocSpeaking] = useState(false)
+      useEffect(() => doclibSpeech.subscribe((st) => {
+        setDocSpeaking(st.playing && st.ownerId === (props.speechId || 'doc-editor'))
+      }), [props.speechId])
+      const handleReadDoc = () => {
+        const ownerId = props.speechId || 'doc-editor'
+        if (docSpeaking) {
+          doclibSpeech.stop()
+          return
+        }
+        let targetText = ''
+        try {
+          const sel = window.getSelection ? String(window.getSelection() || '').trim() : ''
+          if (sel && editorRef.current && window.getSelection().anchorNode && editorRef.current.contains(window.getSelection().anchorNode)) {
+            targetText = sel
+          }
+        } catch {}
+        if (!targetText) targetText = String(draft || '')
+        if (!targetText.trim()) return
+        void doclibSpeech.speak(targetText, { ownerId, scope: 'full' })
+      }
+      return h(
+        'div',
+        { className: 'wb-md-speech-wrap' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'wb-doc-read-pill' + (docSpeaking ? ' is-playing' : ''),
+            title: docSpeaking ? '停止朗读' : '朗读文档（选中文字则只读选中部分）',
+            onMouseDown: (e) => e.preventDefault(),
+            onClick: handleReadDoc,
+          },
+          docSpeaking ? '⏹ 停止朗读' : '🔊 朗读',
+        ),
+        h('div', attrs),
+      )
     }
 
     // ── 数据访问 ─────────────────────────────────────────────────────────────
@@ -1917,6 +1955,520 @@ window.__ModuleLoader__.load({
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error((data && data.error) || `HTTP ${response.status}`)
       return data
+    }
+
+    // ── 工作台 + DSH 主界面全局语音播报与音效引擎 ──────────────────────────────
+    const doclibSpeech = (() => {
+      const listeners = new Set()
+      let state = { playing: false, loading: false, ownerId: '', error: '', segIndex: 0, segTotal: 0 }
+      let settingsCache = null
+      let currentAudio = null
+      let currentUrl = ''
+      let runSeq = 0
+      const sfxCache = new Map()
+
+      const emit = () => {
+        const snap = { ...state }
+        for (const fn of listeners) {
+          try { fn(snap) } catch {}
+        }
+      }
+      const setState = (patch) => {
+        state = { ...state, ...patch }
+        emit()
+      }
+      const stop = () => {
+        runSeq += 1
+        if (currentAudio) {
+          try { currentAudio.pause() } catch {}
+          currentAudio = null
+        }
+        if (currentUrl) {
+          try { URL.revokeObjectURL(currentUrl) } catch {}
+          currentUrl = ''
+        }
+        setState({ playing: false, loading: false, ownerId: '', segIndex: 0, segTotal: 0 })
+      }
+      const loadSettings = async (force) => {
+        if (settingsCache && !force) return settingsCache
+        try {
+          const res = await vaultApiGet('/speech/settings')
+          if (res && res.settings) settingsCache = res.settings
+        } catch {}
+        return settingsCache
+      }
+      const updateSettingsCache = (s) => {
+        if (s && typeof s === 'object') settingsCache = s
+      }
+      const playSfx = (kind) => {
+        const s = settingsCache
+        if (!s || s.soundEnabled === false) return
+        if (kind === 'click' && s.clickSounds === false) return
+        if (kind === 'task' && s.taskSounds === false) return
+        const fileMap = { click: 'on02.mp3', toggleOn: 'on03.mp3', toggleOff: 'off01.mp3', task: 'auto-on01.mp3', preview: 'volume-01.mp3' }
+        const file = fileMap[kind] || 'on02.mp3'
+        try {
+          const url = `${VAULT_API}/speech/audio/${file}`
+          let audio = sfxCache.get(file)
+          if (!audio) {
+            audio = new Audio(url)
+            sfxCache.set(file, audio)
+          }
+          audio.volume = Math.max(0, Math.min(1, typeof s.soundVolume === 'number' ? s.soundVolume : 0.7))
+          audio.currentTime = 0
+          void audio.play().catch(() => {})
+        } catch {}
+      }
+      const speak = async (rawText, opts = {}) => {
+        const text = String(rawText || '').trim()
+        if (!text) return
+        stop()
+        const seq = runSeq
+        const ownerId = opts.ownerId || 'global'
+        setState({ playing: true, loading: true, ownerId, error: '', segIndex: 0, segTotal: 1 })
+        try {
+          const s = (await loadSettings(false)) || {}
+          if (seq !== runSeq) return
+          const segRes = await vaultApiPost('/speech/segments', { text, scope: opts.scope || s.readScope || 'smart', maxChars: 220 })
+          if (seq !== runSeq) return
+          const segments = Array.isArray(segRes.segments) && segRes.segments.length > 0 ? segRes.segments : [text.slice(0, 300)]
+          setState({ segTotal: segments.length })
+
+          const fetchSegmentBlob = async (segText) => {
+            const resp = await fetch(`${VAULT_API}/speech/synthesize`, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                text: segText,
+                provider: opts.provider || undefined,
+                format: 'mp3',
+                scope: 'full',
+              }),
+            })
+            if (!resp.ok) {
+              const errJson = await resp.json().catch(() => ({}))
+              throw new Error((errJson && errJson.error) || `HTTP ${resp.status}`)
+            }
+            return await resp.blob()
+          }
+
+          let nextPromise = fetchSegmentBlob(segments[0])
+          for (let i = 0; i < segments.length; i++) {
+            if (seq !== runSeq) return
+            setState({ segIndex: i + 1, loading: true })
+            const blob = await nextPromise
+            if (seq !== runSeq) return
+            if (i + 1 < segments.length) {
+              nextPromise = fetchSegmentBlob(segments[i + 1]).catch((e) => ({ __err: e }))
+            }
+            if (blob && blob.__err) throw blob.__err
+            const url = URL.createObjectURL(blob)
+            currentUrl = url
+            const audio = new Audio(url)
+            audio.volume = Math.max(0, Math.min(1, typeof s.voiceVolume === 'number' ? s.voiceVolume : 0.9))
+            audio.playbackRate = Math.max(0.5, Math.min(2, typeof s.voiceRate === 'number' ? s.voiceRate : 1.0))
+            currentAudio = audio
+            setState({ loading: false })
+            await new Promise((resolvePlay, rejectPlay) => {
+              audio.onended = () => resolvePlay()
+              audio.onerror = () => rejectPlay(new Error('音频播放失败'))
+              audio.play().catch(rejectPlay)
+            })
+            URL.revokeObjectURL(url)
+            currentUrl = ''
+            currentAudio = null
+          }
+          if (seq === runSeq) {
+            setState({ playing: false, loading: false, ownerId: '', segIndex: 0, segTotal: 0 })
+          }
+        } catch (err) {
+          if (seq === runSeq) {
+            setState({ playing: false, loading: false, ownerId: '', error: err && err.message ? err.message : String(err) })
+          }
+        }
+      }
+      return {
+        getSnapshot: () => ({ ...state }),
+        subscribe: (fn) => {
+          listeners.add(fn)
+          return () => listeners.delete(fn)
+        },
+        loadSettings,
+        updateSettingsCache,
+        getSettingsCache: () => settingsCache,
+        speak,
+        stop,
+        playSfx,
+      }
+    })()
+
+    function SpeechStudioBoard(props) {
+      const { onBack, root } = props
+      const [cfg, setCfg] = useState(null)
+      const [saving, setSaving] = useState(false)
+      const [notice, setNotice] = useState('')
+      const [errMsg, setErrMsg] = useState('')
+      const [xiaomiKeyDraft, setXiaomiKeyDraft] = useState('')
+      const [doubaoKeyDraft, setDoubaoKeyDraft] = useState('')
+      const [doubaoAsrKeyDraft, setDoubaoAsrKeyDraft] = useState('')
+      const [sampleText, setSampleText] = useState('你好，这里是工作台配音台。现在可以在文档预览、工作台助手以及 DSH 主界面中随时使用小米或豆包语音朗读，并自由切换语音识别引擎。')
+      const [exportTitle, setExportTitle] = useState('配音试听')
+      const [exporting, setExporting] = useState(false)
+      const [speechState, setSpeechState] = useState(() => doclibSpeech.getSnapshot())
+      const [asrTesting, setAsrTesting] = useState(false)
+      const [asrResult, setAsrResult] = useState('')
+      const recRef = useRef(null)
+
+      useEffect(() => doclibSpeech.subscribe(setSpeechState), [])
+      useEffect(() => {
+        let alive = true
+        vaultApiGet('/speech/settings').then((res) => {
+          if (!alive || !res || !res.settings) return
+          setCfg(res.settings)
+          doclibSpeech.updateSettingsCache(res.settings)
+        }).catch((e) => { if (alive) setErrMsg(messageOf(e)) })
+        return () => { alive = false }
+      }, [])
+
+      const savePatch = async (patch, tip) => {
+        setSaving(true)
+        setErrMsg('')
+        try {
+          const res = await vaultApiPost('/speech/settings', patch)
+          if (res && res.settings) {
+            setCfg(res.settings)
+            doclibSpeech.updateSettingsCache(res.settings)
+          }
+          if (tip) {
+            setNotice(tip)
+            setTimeout(() => setNotice(''), 2600)
+          }
+        } catch (err) {
+          setErrMsg(messageOf(err))
+        } finally {
+          setSaving(false)
+        }
+      }
+
+      const handleExport = async () => {
+        if (!sampleText.trim() || exporting) return
+        setExporting(true)
+        setErrMsg('')
+        try {
+          const res = await vaultApiPost('/speech/export', { text: sampleText, title: exportTitle || '配音音频' })
+          setNotice('已导出到：' + (res.path || '素材/音频/'))
+          setTimeout(() => setNotice(''), 3600)
+        } catch (err) {
+          setErrMsg(messageOf(err))
+        } finally {
+          setExporting(false)
+        }
+      }
+
+      const toggleAsrTest = async () => {
+        if (asrTesting && recRef.current) {
+          recRef.current.stop()
+          return
+        }
+        setErrMsg('')
+        setAsrResult('正在录音，再次点击结束识别...')
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+          const AudioCtx = window.AudioContext || window.webkitAudioContext
+          const actx = new AudioCtx({ sampleRate: 16000 })
+          const src = actx.createMediaStreamSource(stream)
+          const proc = actx.createScriptProcessor(4096, 1, 1)
+          const chunks = []
+          proc.onaudioprocess = (ev) => {
+            chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)))
+          }
+          src.connect(proc)
+          proc.connect(actx.destination)
+          setAsrTesting(true)
+          recRef.current = {
+            stop: async () => {
+              setAsrTesting(false)
+              recRef.current = null
+              try { proc.disconnect(); src.disconnect(); await actx.close() } catch {}
+              stream.getTracks().forEach((tr) => tr.stop())
+              const total = chunks.reduce((a, b) => a + b.length, 0)
+              const merged = new Float32Array(total)
+              let off = 0
+              for (const c of chunks) { merged.set(c, off); off += c.length }
+              const wavBuf = new ArrayBuffer(44 + merged.length * 2)
+              const view = new DataView(wavBuf)
+              const wStr = (p, s) => { for (let i = 0; i < s.length; i++) view.setUint8(p + i, s.charCodeAt(i)) }
+              wStr(0, 'RIFF'); view.setUint32(4, 36 + merged.length * 2, true); wStr(8, 'WAVE'); wStr(12, 'fmt ')
+              view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true)
+              view.setUint32(24, 16000, true); view.setUint32(28, 32000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true)
+              wStr(36, 'data'); view.setUint32(40, merged.length * 2, true)
+              for (let i = 0; i < merged.length; i++) {
+                const v = Math.max(-1, Math.min(1, merged[i]))
+                view.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true)
+              }
+              const bytes = new Uint8Array(wavBuf)
+              let bin = ''
+              for (let i = 0; i < bytes.length; i += 0x8000) {
+                bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000))
+              }
+              setAsrResult('识别中...')
+              try {
+                const res = await vaultApiPost('/studio-speech-transcribe', { audioBase64: btoa(bin) })
+                setAsrResult('[' + (res.provider || 'asr') + '] ' + (res.text || '（未识别到文字）'))
+              } catch (e) {
+                setAsrResult('')
+                setErrMsg(messageOf(e))
+              }
+            },
+          }
+        } catch (e) {
+          setAsrTesting(false)
+          setAsrResult('')
+          setErrMsg('无法开启麦克风：' + messageOf(e))
+        }
+      }
+
+      if (!cfg) {
+        return h('div', { className: 'wb-speech-page' }, h('div', { className: 'wb-speech-loading' }, '正在加载配音台配置...'))
+      }
+      const catalog = cfg.catalog || { xiaomiVoices: [], xiaomiVoiceDesignPresets: [], doubaoVoices: [] }
+      const isPlayingStudio = speechState.playing && speechState.ownerId === 'speech-studio'
+
+      return h(
+        'div',
+        { className: 'wb-speech-page' },
+        h(
+          'div',
+          { className: 'wb-speech-hd' },
+          h('div', { className: 'wb-speech-hd-left' },
+            h('button', { type: 'button', className: 'wb-sc-btn', onClick: onBack }, '← 返回工作台'),
+            h('div', { className: 'wb-speech-title' }, '配音台 · 语音合成与播报中心'),
+            h('span', { className: 'wb-speech-badge' }, cfg.provider === 'doubao' ? '当前引擎：豆包语音' : '当前引擎：小米 MiMo'),
+          ),
+          h('div', { className: 'wb-speech-hd-right' },
+            speechState.playing
+              ? h('button', { type: 'button', className: 'wb-sc-btn', onClick: () => doclibSpeech.stop() }, '⏹ 停止朗读')
+              : null,
+            h('label', { className: 'wb-speech-switch' },
+              h('input', { type: 'checkbox', checked: cfg.enabled !== false, onChange: (e) => void savePatch({ enabled: e.target.checked }, '已更新语音总开关') }),
+              h('span', null, '启用语音朗读'),
+            ),
+          ),
+        ),
+        notice ? h('div', { className: 'wb-speech-notice ok' }, notice) : null,
+        (errMsg || speechState.error) ? h('div', { className: 'wb-speech-notice err' }, errMsg || speechState.error) : null,
+        h(
+          'div',
+          { className: 'wb-speech-grid' },
+          // 1. 配音合成与试听
+          h('section', { className: 'wb-speech-card wb-speech-card-wide' },
+            h('div', { className: 'wb-speech-card-hd' },
+              h('h3', null, '文本配音与试听'),
+              h('div', { className: 'wb-speech-seg' },
+                h('button', { type: 'button', className: cfg.provider === 'xiaomi' ? 'is-on' : '', onClick: () => void savePatch({ provider: 'xiaomi' }, '已切换为小米 MiMo') }, '小米 MiMo'),
+                h('button', { type: 'button', className: cfg.provider === 'doubao' ? 'is-on' : '', onClick: () => void savePatch({ provider: 'doubao' }, '已切换为豆包语音') }, '豆包语音'),
+              ),
+            ),
+            h('textarea', {
+              className: 'wb-speech-ta',
+              rows: 4,
+              value: sampleText,
+              onChange: (e) => setSampleText(e.target.value),
+              placeholder: '输入或粘贴要配音的文案，可实时试听或导出 MP3 到 素材/音频/ ...',
+            }),
+            h('div', { className: 'wb-speech-row' },
+              h('button', {
+                type: 'button',
+                className: 'wb-sc-btn wb-sc-btn-primary',
+                onClick: () => {
+                  if (isPlayingStudio) doclibSpeech.stop()
+                  else void doclibSpeech.speak(sampleText, { ownerId: 'speech-studio', scope: 'full' })
+                },
+              }, isPlayingStudio ? (speechState.loading ? '合成中...' : '⏹ 停止试听') : '🔊 试听朗读'),
+              h('input', {
+                type: 'text',
+                className: 'wb-speech-inp',
+                style: { maxWidth: '180px' },
+                value: exportTitle,
+                onChange: (e) => setExportTitle(e.target.value),
+                placeholder: '导出文件名',
+              }),
+              h('button', {
+                type: 'button',
+                className: 'wb-sc-btn',
+                disabled: exporting || !root,
+                onClick: () => void handleExport(),
+              }, exporting ? '导出中...' : '导出到 素材/音频/'),
+              h('div', { className: 'wb-speech-slider-grp' },
+                h('span', null, '语速 ' + Number(cfg.voiceRate || 1).toFixed(1) + 'x'),
+                h('input', { type: 'range', min: 0.5, max: 2.0, step: 0.1, value: cfg.voiceRate || 1.0, onChange: (e) => void savePatch({ voiceRate: Number(e.target.value) }) }),
+              ),
+              h('div', { className: 'wb-speech-slider-grp' },
+                h('span', null, '音量 ' + Math.round((cfg.voiceVolume ?? 0.9) * 100) + '%'),
+                h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: cfg.voiceVolume ?? 0.9, onChange: (e) => void savePatch({ voiceVolume: Number(e.target.value) }) }),
+              ),
+            ),
+          ),
+
+          // 2. 小米 MiMo 模型配置
+          h('section', { className: 'wb-speech-card' },
+            h('div', { className: 'wb-speech-card-hd' },
+              h('h3', null, '小米 MiMo 模型配置'),
+              h('span', { className: 'wb-speech-key-tag' + (cfg.hasXiaomiKey ? ' is-ok' : '') }, cfg.hasXiaomiKey ? ('已配置 ' + cfg.xiaomiApiKeyMasked) : '未配置 Key'),
+            ),
+            h('div', { className: 'wb-speech-field' },
+              h('label', null, 'API Key'),
+              h('div', { className: 'wb-speech-row' },
+                h('input', { type: 'password', className: 'wb-speech-inp', value: xiaomiKeyDraft, onChange: (e) => setXiaomiKeyDraft(e.target.value), placeholder: cfg.hasXiaomiKey ? '留空保持当前 Key，输入新 Key 覆盖' : '粘贴小米 MiMo API Key' }),
+                h('button', { type: 'button', className: 'wb-sc-btn wb-sc-btn-primary', disabled: saving || !xiaomiKeyDraft.trim(), onClick: () => { const k = xiaomiKeyDraft.trim(); setXiaomiKeyDraft(''); void savePatch({ xiaomiApiKey: k }, '已保存小米 API Key') } }, '保存 Key'),
+                cfg.hasXiaomiKey ? h('button', { type: 'button', className: 'wb-sc-btn', disabled: saving, onClick: () => void savePatch({ clearXiaomiKey: true }, '已清除小米 Key') }, '清除') : null,
+              ),
+            ),
+            h('div', { className: 'wb-speech-field' },
+              h('label', null, '接口地址 (Base URL)'),
+              h('input', { type: 'text', className: 'wb-speech-inp', value: cfg.xiaomiBaseURL || '', onChange: (e) => setCfg({ ...cfg, xiaomiBaseURL: e.target.value }), onBlur: () => void savePatch({ xiaomiBaseURL: cfg.xiaomiBaseURL }, '已保存接口地址') }),
+            ),
+            h('div', { className: 'wb-speech-field' },
+              h('label', null, '合成模式'),
+              h('select', { className: 'wb-speech-sel', value: cfg.xiaomiModel, onChange: (e) => void savePatch({ xiaomiModel: e.target.value }, '已切换小米合成模式') },
+                h('option', { value: 'mimo-v2.5-tts' }, 'mimo-v2.5-tts（预设音色）'),
+                h('option', { value: 'mimo-v2.5-tts-voicedesign' }, 'mimo-v2.5-tts-voicedesign（音色设计）'),
+              ),
+            ),
+            cfg.xiaomiModel === 'mimo-v2.5-tts'
+              ? h('div', { className: 'wb-speech-field' },
+                h('label', null, '预设音色'),
+                h('select', { className: 'wb-speech-sel', value: cfg.xiaomiVoice, onChange: (e) => void savePatch({ xiaomiVoice: e.target.value }, '已切换小米音色') },
+                  catalog.xiaomiVoices.map((v) => h('option', { key: v.value, value: v.value }, `${v.value} · ${v.summary}`)),
+                ),
+              )
+              : h('div', { className: 'wb-speech-field' },
+                h('label', null, '音色设计提示词（点下方预设快速填入）'),
+                h('div', { className: 'wb-speech-chips' },
+                  catalog.xiaomiVoiceDesignPresets.map((p) => h('button', {
+                    key: p.id,
+                    type: 'button',
+                    className: 'wb-speech-chip',
+                    onClick: () => void savePatch({ xiaomiVoiceDesignPrompt: p.prompt }, '已套用音色预设：' + p.label),
+                  }, p.label)),
+                ),
+                h('textarea', { className: 'wb-speech-ta', rows: 2, value: cfg.xiaomiVoiceDesignPrompt || '', onChange: (e) => setCfg({ ...cfg, xiaomiVoiceDesignPrompt: e.target.value }), onBlur: () => void savePatch({ xiaomiVoiceDesignPrompt: cfg.xiaomiVoiceDesignPrompt }, '已保存音色设计') }),
+              ),
+            h('div', { className: 'wb-speech-field' },
+              h('label', null, '朗读指令'),
+              h('input', { type: 'text', className: 'wb-speech-inp', value: cfg.xiaomiInstruction || '', onChange: (e) => setCfg({ ...cfg, xiaomiInstruction: e.target.value }), onBlur: () => void savePatch({ xiaomiInstruction: cfg.xiaomiInstruction }, '已保存朗读指令') }),
+            ),
+          ),
+
+          // 3. 豆包语音模型配置
+          h('section', { className: 'wb-speech-card' },
+            h('div', { className: 'wb-speech-card-hd' },
+              h('h3', null, '豆包语音模型配置'),
+              h('span', { className: 'wb-speech-key-tag' + (cfg.hasDoubaoKey ? ' is-ok' : '') }, cfg.hasDoubaoKey ? ('已配置 ' + cfg.doubaoApiKeyMasked) : '未配置 Key'),
+            ),
+            h('div', { className: 'wb-speech-field' },
+              h('label', null, 'X-Api-Key / Agent Plan Key'),
+              h('div', { className: 'wb-speech-row' },
+                h('input', { type: 'password', className: 'wb-speech-inp', value: doubaoKeyDraft, onChange: (e) => setDoubaoKeyDraft(e.target.value), placeholder: cfg.hasDoubaoKey ? '留空保持当前 Key，输入新 Key 覆盖' : '粘贴火山引擎 / 豆包 X-Api-Key' }),
+                h('button', { type: 'button', className: 'wb-sc-btn wb-sc-btn-primary', disabled: saving || !doubaoKeyDraft.trim(), onClick: () => { const k = doubaoKeyDraft.trim(); setDoubaoKeyDraft(''); void savePatch({ doubaoApiKey: k }, '已保存豆包 API Key') } }, '保存 Key'),
+                cfg.hasDoubaoKey ? h('button', { type: 'button', className: 'wb-sc-btn', disabled: saving, onClick: () => void savePatch({ clearDoubaoKey: true }, '已清除豆包 Key') }, '清除') : null,
+              ),
+            ),
+            h('div', { className: 'wb-speech-field' },
+              h('label', null, '合成资源模型'),
+              h('select', { className: 'wb-speech-sel', value: cfg.doubaoModel, onChange: (e) => void savePatch({ doubaoModel: e.target.value }, '已切换豆包模型') },
+                h('option', { value: 'seed-tts-2.0' }, 'seed-tts-2.0（豆包语音合成 2.0）'),
+                h('option', { value: 'seed-icl-2.0' }, 'seed-icl-2.0（豆包声音复刻 2.0）'),
+              ),
+            ),
+            cfg.doubaoModel === 'seed-tts-2.0'
+              ? h('div', { className: 'wb-speech-field' },
+                h('label', null, '发音人音色'),
+                h('select', { className: 'wb-speech-sel', value: cfg.doubaoVoice, onChange: (e) => void savePatch({ doubaoVoice: e.target.value }, '已切换豆包音色') },
+                  catalog.doubaoVoices.map((v) => h('option', { key: v.value, value: v.value }, `${v.name}（${v.scene}）`)),
+                ),
+              )
+              : h('div', { className: 'wb-speech-field' },
+                h('label', null, '复刻音色 ID (Speaker ID)'),
+                h('input', { type: 'text', className: 'wb-speech-inp', value: cfg.doubaoClonedVoice || '', onChange: (e) => setCfg({ ...cfg, doubaoClonedVoice: e.target.value }), onBlur: () => void savePatch({ doubaoClonedVoice: cfg.doubaoClonedVoice }, '已保存复刻音色 ID'), placeholder: '例如 S_xxxxxxxx' }),
+              ),
+            h('div', { className: 'wb-speech-field' },
+              h('label', null, '情绪 / 语气指令（可选）'),
+              h('input', { type: 'text', className: 'wb-speech-inp', value: cfg.doubaoInstruction || '', onChange: (e) => setCfg({ ...cfg, doubaoInstruction: e.target.value }), onBlur: () => void savePatch({ doubaoInstruction: cfg.doubaoInstruction }, '已保存情绪指令'), placeholder: '例如：用轻松自然的口吻娓娓道来' }),
+            ),
+          ),
+
+          // 4. 全局播报与 DSH 主界面音效
+          h('section', { className: 'wb-speech-card' },
+            h('div', { className: 'wb-speech-card-hd' },
+              h('h3', null, 'DSH 主界面播报与音效'),
+              h('button', { type: 'button', className: 'wb-sc-btn', onClick: () => doclibSpeech.playSfx('preview') }, '试听音效'),
+            ),
+            h('div', { className: 'wb-speech-checks' },
+              h('label', null, h('input', { type: 'checkbox', checked: Boolean(cfg.autoPlayMain), onChange: (e) => void savePatch({ autoPlayMain: e.target.checked }, '已更新主界面自动朗读') }), h('span', null, 'DSH 主界面助手回复自动朗读')),
+              h('label', null, h('input', { type: 'checkbox', checked: Boolean(cfg.autoPlayWorkbench), onChange: (e) => void savePatch({ autoPlayWorkbench: e.target.checked }, '已更新工作台自动朗读') }), h('span', null, '工作台助手回复自动朗读')),
+              h('label', null, h('input', { type: 'checkbox', checked: cfg.broadcastEvents !== false, onChange: (e) => void savePatch({ broadcastEvents: e.target.checked }, '已更新事件播报') }), h('span', null, '启用主界面任务完成播报')),
+              h('label', null, h('input', { type: 'checkbox', checked: cfg.soundEnabled !== false, onChange: (e) => void savePatch({ soundEnabled: e.target.checked }, '已更新主界面音效开关') }), h('span', null, '启用主界面交互音效总开关')),
+              h('label', null, h('input', { type: 'checkbox', checked: cfg.clickSounds !== false, onChange: (e) => void savePatch({ clickSounds: e.target.checked }, '已更新按键音效') }), h('span', null, '按钮/开关点击音效')),
+              h('label', null, h('input', { type: 'checkbox', checked: cfg.taskSounds !== false, onChange: (e) => void savePatch({ taskSounds: e.target.checked }, '已更新任务提示音') }), h('span', null, '任务完成提示音')),
+            ),
+            h('div', { className: 'wb-speech-row', style: { marginTop: '8px' } },
+              h('div', { className: 'wb-speech-field', style: { flex: 1 } },
+                h('label', null, '自动朗读范围'),
+                h('select', { className: 'wb-speech-sel', value: cfg.readScope || 'smart', onChange: (e) => void savePatch({ readScope: e.target.value }, '已更新朗读范围') },
+                  h('option', { value: 'smart' }, '智能（900字内自然截断）'),
+                  h('option', { value: 'full' }, '全文朗读'),
+                  h('option', { value: 'concise' }, '精简摘要（前 260 字）'),
+                ),
+              ),
+              h('div', { className: 'wb-speech-slider-grp' },
+                h('span', null, '音效音量 ' + Math.round((cfg.soundVolume ?? 0.7) * 100) + '%'),
+                h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: cfg.soundVolume ?? 0.7, onChange: (e) => void savePatch({ soundVolume: Number(e.target.value) }) }),
+              ),
+            ),
+          ),
+
+          // 5. 语音识别 (ASR) 三引擎切换
+          h('section', { className: 'wb-speech-card' },
+            h('div', { className: 'wb-speech-card-hd' },
+              h('h3', null, '语音识别 (ASR) 引擎'),
+              h('button', { type: 'button', className: 'wb-sc-btn' + (asrTesting ? ' wb-sc-btn-primary' : ''), onClick: () => void toggleAsrTest() }, asrTesting ? '⏹ 结束录音并识别' : '🎤 测试语音识别'),
+            ),
+            h('div', { className: 'wb-speech-field' },
+              h('label', null, '默认语音识别引擎（工作台、悬浮宠物、DSH 主界面同步生效）'),
+              h('select', { className: 'wb-speech-sel', value: cfg.asrProvider || 'dsh', onChange: (e) => void savePatch({ asrProvider: e.target.value }, '已切换语音识别引擎') },
+                h('option', { value: 'dsh' }, 'DSH 原生云端语音识别'),
+                h('option', { value: 'xiaomi' }, '小米 MiMo 语音识别 (mimo-v2.5-asr)'),
+                h('option', { value: 'doubao' }, '豆包语音识别 (openspeech v3)'),
+              ),
+            ),
+            h('div', { className: 'wb-speech-row' },
+              h('div', { className: 'wb-speech-field', style: { flex: 1 } },
+                h('label', null, '识别语言'),
+                h('select', { className: 'wb-speech-sel', value: cfg.asrLanguage || 'auto', onChange: (e) => void savePatch({ asrLanguage: e.target.value }, '已更新识别语言') },
+                  h('option', { value: 'auto' }, '自动检测'),
+                  h('option', { value: 'zh' }, '中文'),
+                  h('option', { value: 'en' }, 'English'),
+                ),
+              ),
+              h('div', { className: 'wb-speech-field', style: { flex: 1 } },
+                h('label', null, '豆包 ASR Resource ID'),
+                h('input', { type: 'text', className: 'wb-speech-inp', value: cfg.doubaoAsrResourceId || 'volc.bigasr.auc_turbo', onChange: (e) => setCfg({ ...cfg, doubaoAsrResourceId: e.target.value }), onBlur: () => void savePatch({ doubaoAsrResourceId: cfg.doubaoAsrResourceId }, '已保存豆包 ASR Resource ID') }),
+              ),
+            ),
+            h('div', { className: 'wb-speech-field' },
+              h('label', null, '豆包 ASR 独立 Key（可选，留空默认复用上方豆包 TTS Key）'),
+              h('div', { className: 'wb-speech-row' },
+                h('input', { type: 'password', className: 'wb-speech-inp', value: doubaoAsrKeyDraft, onChange: (e) => setDoubaoAsrKeyDraft(e.target.value), placeholder: cfg.hasDoubaoAsrKey ? ('已单独配置 ' + cfg.doubaoAsrApiKeyMasked) : '留空即复用豆包 TTS Key' }),
+                h('button', { type: 'button', className: 'wb-sc-btn', disabled: saving || !doubaoAsrKeyDraft.trim(), onClick: () => { const k = doubaoAsrKeyDraft.trim(); setDoubaoAsrKeyDraft(''); void savePatch({ doubaoAsrApiKey: k }, '已保存豆包 ASR Key') } }, '保存'),
+                cfg.hasDoubaoAsrKey ? h('button', { type: 'button', className: 'wb-sc-btn', disabled: saving, onClick: () => void savePatch({ clearDoubaoAsrKey: true }, '已恢复复用 TTS Key') }, '清除') : null,
+              ),
+            ),
+            asrResult ? h('div', { className: 'wb-speech-asr-out' }, asrResult) : null,
+          ),
+        ),
+      )
     }
 
     /**
@@ -13057,7 +13609,8 @@ function useScrollMemo(bucket, selector, ready) {
         const [skinMenuOpen, setSkinMenuOpen] = useState(false)
         const skinBoxRef = useRef(null)
         const [petReturnTab, setPetReturnTab] = useState('vault')
-        const [petStatus, setPetStatus] = useState({ running: false, activeName: '', activeModel: 'default', activeRole: 'vault', custom: false, models: [], models2d: [], modelsByRole: { vault: 'default', write: 'default' }, modelNamesByRole: { vault: '默认 3D 助手 (VRM)', write: '默认 3D 助手 (VRM)' } })
+        const [speechReturnTab, setSpeechReturnTab] = useState('vault')
+        const [petStatus, setPetStatus] = useState({ running: false, activeName: '', activeModel: '', activeRole: 'vault', custom: false, models: [], models2d: [], modelsByRole: { vault: '', write: '' }, modelNamesByRole: { vault: '内置桌宠预设', write: '内置桌宠预设' } })
         const [petRoleTarget, setPetRoleTarget] = useState('vault')
         const [petModelTab, setPetModelTab] = useState('3d')
         const [petBusy, setPetBusy] = useState(false)
@@ -13349,7 +13902,27 @@ function useScrollMemo(bucket, selector, ready) {
               h('span', null, t('petBtnLabel')),
               petStatus.running ? h('span', { className: 'wb-pet-live-dot', title: '悬浮宠物运行中' }) : null,
             ),
-            tab !== 'trash' && tab !== 'pet'
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'wb-console-btn wb-speech-entry-btn',
+                'data-active': tab === 'speech' ? 'true' : 'false',
+                title: tab === 'speech' ? '返回工作台' : t('speechBtnTip'),
+                onClick: () => {
+                  if (tab === 'speech') {
+                    setTab(speechReturnTab || 'vault')
+                  } else {
+                    const backTo = tab === 'copy' || tab === 'write' ? tab : 'vault'
+                    setSpeechReturnTab(backTo)
+                    setTab('speech')
+                  }
+                },
+              },
+              h(BoardIcon, { name: 'music', className: 'wb-ic-sm' }),
+              h('span', null, t('speechBtnLabel')),
+            ),
+            tab !== 'trash' && tab !== 'pet' && tab !== 'speech'
               ? h(
                 'button',
                 {
@@ -13809,23 +14382,6 @@ function useScrollMemo(bucket, selector, ready) {
                       ? h(
                         'div',
                         { className: 'wb-pet-grid' },
-                        h(
-                          'div',
-                          { className: 'wb-pet-card' + (currentRoleModelId === 'default' ? ' is-active' : '') },
-                          h('div', { className: 'wb-pet-card-thumb is-default' },
-                            h(BoardIcon, { name: 'cube', className: 'wb-ic-lg' }),
-                            h('span', { className: 'wb-pet-card-ext' }, '内置 VRM'),
-                          ),
-                          h('div', { className: 'wb-pet-card-body' },
-                            h('div', { className: 'wb-pet-card-name' }, '默认 3D 助手 (VRM)'),
-                            h('div', { className: 'wb-pet-card-path' }, '插件内置默认皮肤'),
-                          ),
-                          h('div', { className: 'wb-pet-card-foot' },
-                            currentRoleModelId === 'default'
-                              ? h('span', { className: 'wb-pet-using-tag' }, '当前使用中')
-                              : h('button', { type: 'button', className: 'wb-pet-use-btn', disabled: petBusy, onClick: () => void selectPetSkinById('default') }, '设为皮肤'),
-                          ),
-                        ),
                         models3d.map((m) => {
                           const mid = m.id || m.path || m.name
                           const isUsing = currentRoleModelId === mid
@@ -13842,11 +14398,11 @@ function useScrollMemo(bucket, selector, ready) {
                                   onError: (e) => { e.currentTarget.style.display = 'none' },
                                 })
                                 : h(BoardIcon, { name: 'cube', className: 'wb-ic-lg' }),
-                              h('span', { className: 'wb-pet-card-ext' }, String(m.ext || '.vrm').replace(/^\./, '').toUpperCase()),
+                              h('span', { className: 'wb-pet-card-ext' }, (m.source === 'preset' ? '内置预设 · ' : '') + String(m.ext || '.glb').replace(/^\./, '').toUpperCase()),
                             ),
                             h('div', { className: 'wb-pet-card-body' },
                               h('div', { className: 'wb-pet-card-name', title: m.name }, m.name),
-                              h('div', { className: 'wb-pet-card-path', title: m.path || 'pet-models' }, m.path || '自定义模型缓存'),
+                              h('div', { className: 'wb-pet-card-path', title: m.path || 'pet-models' }, m.source === 'preset' ? '工作台自带 3D 桌宠预设' : (m.path || '自定义模型缓存')),
                             ),
                             h('div', { className: 'wb-pet-card-foot' },
                               isUsing
@@ -13861,8 +14417,8 @@ function useScrollMemo(bucket, selector, ready) {
                           'div',
                           { className: 'wb-pet-empty' },
                           h(BoardIcon, { name: 'layers', className: 'wb-ic-lg' }),
-                          h('div', { className: 'wb-pet-empty-t' }, '素材/2D模型 分组暂无模型'),
-                          h('div', { className: 'wb-pet-empty-d' }, 'Live2D / Spine 等二维模型通常以文件夹形式存放（含 .model3.json、.moc3 与贴图）。点击右上角「+ 导入 2D 模型文件夹」即可整体归档到 素材/2D模型。'),
+                          h('div', { className: 'wb-pet-empty-t' }, '暂无 2D 桌宠模型'),
+                          h('div', { className: 'wb-pet-empty-d' }, '点击右上角「+ 导入 2D 模型文件夹」即可归档到 素材/2D模型。'),
                         )
                         : h(
                           'div',
@@ -13870,7 +14426,11 @@ function useScrollMemo(bucket, selector, ready) {
                           models2d.map((m) => {
                             const mid = m.id || m.path || m.name
                             const isUsing = currentRoleModelId === mid
-                            const prevUrl = m.previewPath ? (VAULT_API + '/raw?path=' + encodeURIComponent(m.previewPath)) : ''
+                            const prevUrl = m.previewPath
+                              ? (m.previewPath.startsWith('preset/')
+                                ? (VAULT_API + '/pet-2d-file?path=' + encodeURIComponent(m.previewPath))
+                                : (VAULT_API + '/raw?path=' + encodeURIComponent(m.previewPath)))
+                              : ''
                             return h(
                               'div',
                               { key: mid, className: 'wb-pet-card' + (isUsing ? ' is-active' : '') },
@@ -13883,11 +14443,11 @@ function useScrollMemo(bucket, selector, ready) {
                                     onError: (e) => { e.currentTarget.style.display = 'none' },
                                   })
                                   : h(BoardIcon, { name: m.isDir ? 'folder' : 'layers', className: 'wb-ic-lg' }),
-                                h('span', { className: 'wb-pet-card-ext' }, m.isDir ? ('2D · ' + (m.fileCount || 0) + ' 项') : String(m.ext || '2D').replace(/^\./, '').toUpperCase()),
+                                h('span', { className: 'wb-pet-card-ext' }, m.source === 'preset' ? '内置 2D 预设' : (m.isDir ? ('2D · ' + (m.fileCount || 0) + ' 项') : String(m.ext || '2D').replace(/^\./, '').toUpperCase())),
                               ),
                               h('div', { className: 'wb-pet-card-body' },
                                 h('div', { className: 'wb-pet-card-name', title: m.name }, m.name),
-                                h('div', { className: 'wb-pet-card-path', title: m.path }, m.path),
+                                h('div', { className: 'wb-pet-card-path', title: m.path }, m.source === 'preset' ? '工作台自带 2D 预设（见 pet/presets/CREDITS.md）' : m.path),
                               ),
                               h('div', { className: 'wb-pet-card-foot' },
                                 isUsing
@@ -13900,6 +14460,9 @@ function useScrollMemo(bucket, selector, ready) {
                   ),
                 )
               })()
+              : null,
+            tab === 'speech'
+              ? h(SpeechStudioBoard, { root, onBack: () => setTab(speechReturnTab || 'vault') })
               : null,
             !needsWorkspaceSetup && tab === 'trash' ? h(TrashBoard, { t, root, refreshTick, onVaultMutated: () => setRefreshTick((tk) => tk + 1), onBack: () => setTab(trashReturnTab || 'vault') }) : null,
             !needsWorkspaceSetup && tab === 'scratch'
@@ -17729,6 +18292,21 @@ function useScrollMemo(bucket, selector, ready) {
                         '查看暂存文件',
                       )
                     })(),
+                    h('button', {
+                      key: 'tts',
+                      type: 'button',
+                      className: 'cb-msg-act',
+                      title: '朗读此条助手回复',
+                      onClick: () => {
+                        const oid = 'assist-msg-' + index
+                        const snap = doclibSpeech.getSnapshot()
+                        if (snap.playing && snap.ownerId === oid) doclibSpeech.stop()
+                        else void doclibSpeech.speak(msg.text, { ownerId: oid, scope: 'smart' })
+                      },
+                    },
+                      h(BoardIcon, { name: 'music', className: 'wb-ic-xs' }),
+                      h('span', null, '朗读'),
+                    ),
                     h('button', {
                       key: 'cp',
                       type: 'button',
@@ -33251,6 +33829,82 @@ html.dark .wb-root[data-skin="moshu"] .vp-dir-children[data-sub-level="1"],
   font-size: 13px; line-height: 1.65; resize: vertical; outline: none;
 }
 .wbg-skedit-ta:focus { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); }
+
+/* ── 文档朗读悬浮按钮 + 配音台样式 ── */
+.wb-md-speech-wrap { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.wb-doc-read-pill {
+  position: sticky; top: 8px; align-self: flex-end; margin: 0 12px -28px 0; z-index: 6;
+  height: 26px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 88%, transparent);
+  backdrop-filter: blur(10px); color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px; cursor: pointer; opacity: 0.72; transition: opacity .15s, border-color .15s, color .15s;
+}
+.wb-doc-read-pill:hover, .wb-doc-read-pill.is-playing {
+  opacity: 1; border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary);
+}
+.wb-speech-page {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 18px 22px 32px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.wb-speech-loading { padding: 40px; text-align: center; color: var(--dsw-alias-label-secondary); }
+.wb-speech-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.wb-speech-hd-left, .wb-speech-hd-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wb-speech-title { font-size: 16px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.wb-speech-badge {
+  font-size: 11.5px; padding: 3px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+  color: var(--dsw-alias-brand-primary); border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent);
+}
+.wb-speech-switch { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; }
+.wb-speech-notice { padding: 8px 12px; border-radius: 8px; font-size: 12.5px; }
+.wb-speech-notice.ok { background: color-mix(in srgb, var(--dsw-alias-state-done-primary) 14%, transparent); color: var(--dsw-alias-state-done-primary); border: 1px solid color-mix(in srgb, var(--dsw-alias-state-done-primary) 30%, transparent); }
+.wb-speech-notice.err { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 14%, transparent); color: var(--dsw-alias-state-error-primary); border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 30%, transparent); }
+.wb-speech-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 900px) { .wb-speech-grid { grid-template-columns: 1fr; } }
+.wb-speech-card {
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 14px 16px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 78%, transparent);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.wb-speech-card-wide { grid-column: 1 / -1; }
+.wb-speech-card-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wb-speech-card-hd h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.wb-speech-seg { display: inline-flex; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; overflow: hidden; }
+.wb-speech-seg button {
+  border: 0; background: transparent; padding: 4px 12px; font-size: 12px; cursor: pointer; color: var(--dsw-alias-label-secondary);
+}
+.wb-speech-seg button.is-on { background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted); font-weight: 600; }
+.wb-speech-field { display: flex; flex-direction: column; gap: 4px; }
+.wb-speech-field label { font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.wb-speech-inp, .wb-speech-sel, .wb-speech-ta {
+  width: 100%; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary);
+  font: inherit; font-size: 12.5px; padding: 6px 10px; outline: none;
+}
+.wb-speech-ta { resize: vertical; line-height: 1.55; }
+.wb-speech-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wb-speech-slider-grp { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.wb-speech-key-tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(150,150,150,0.16); color: var(--dsw-alias-label-secondary); }
+.wb-speech-key-tag.is-ok { background: color-mix(in srgb, var(--dsw-alias-state-done-primary) 16%, transparent); color: var(--dsw-alias-state-done-primary); }
+.wb-speech-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 4px; }
+.wb-speech-chip {
+  border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary);
+  border-radius: 999px; padding: 2px 9px; font-size: 11.5px; cursor: pointer;
+}
+.wb-speech-chip:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
+.wb-speech-checks { display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; }
+.wb-speech-checks label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.wb-speech-asr-out {
+  padding: 8px 10px; border-radius: 8px; font-size: 12.5px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent);
+}
+.wb-dsh-read-btn {
+  display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border-radius: 6px;
+  border: 1px solid transparent; background: transparent; color: inherit; font-size: 12px; cursor: pointer; opacity: 0.78;
+}
+.wb-dsh-read-btn:hover, .wb-dsh-read-btn.is-playing { opacity: 1; background: rgba(128,128,128,0.14); }
 `
 
     const appliedContexts = typeof WeakSet === 'function' ? new WeakSet() : null
@@ -33291,6 +33945,140 @@ html.dark .wb-root[data-skin="moshu"] .vp-dir-children[data-sub-level="1"],
           VaultIcon,
         ),
       )
+
+      // ── DSH 主界面全局朗读按钮 + 主界面交互音效（合并自原音色工坊） ──
+      void doclibSpeech.loadSettings(true)
+      try {
+        ctx.slots.inject('conversation.chat.assistant-actions', () =>
+          ctx.slots.register(
+            { name: 'conversation.chat.assistant-actions', id: 'dsh-doclib-read-aloud', order: 20 },
+            function DshMainReadAloudAction(slotProps) {
+              const [sp, setSp] = useState(() => doclibSpeech.getSnapshot())
+              useEffect(() => doclibSpeech.subscribe(setSp), [])
+              const msg = slotProps && (slotProps.message || slotProps.item)
+              const msgId = (msg && (msg.id || msg.messageId)) || (slotProps && slotProps.messageId) || 'main-msg'
+              const extractText = (m) => {
+                if (!m) return ''
+                if (typeof m.text === 'string') return m.text
+                if (typeof m.content === 'string') return m.content
+                if (Array.isArray(m.content)) return m.content.map((p) => (typeof p === 'string' ? p : (p && p.text) || '')).join('\n')
+                if (Array.isArray(m.parts)) return m.parts.map((p) => (p && p.text) || '').join('\n')
+                return ''
+              }
+              const ownerId = 'dsh-main-' + msgId
+              const active = sp.playing && sp.ownerId === ownerId
+              return h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'wb-dsh-read-btn' + (active ? ' is-playing' : ''),
+                  title: active ? '停止朗读' : '使用配音台朗读此条回复',
+                  onClick: () => {
+                    if (active) {
+                      doclibSpeech.stop()
+                      return
+                    }
+                    const txt = extractText(msg) || (slotProps && typeof slotProps.text === 'string' ? slotProps.text : '')
+                    if (txt.trim()) void doclibSpeech.speak(txt, { ownerId, scope: 'smart' })
+                  },
+                },
+                active ? '⏹ 停止' : '🔊 朗读',
+              )
+            },
+          ),
+        )
+      } catch {
+        /* 测试环境或未提供主界面插槽时静默跳过 */
+      }
+
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        ctx.effect(() => {
+          const onPointerDown = (ev) => {
+            const target = ev && ev.target
+            if (!target || typeof target.closest !== 'function') return
+            if (target.closest('button, [role="button"], [role="switch"], input[type="checkbox"], summary')) {
+              doclibSpeech.playSfx('click')
+            }
+          }
+          document.addEventListener('pointerdown', onPointerDown, true)
+          return () => document.removeEventListener('pointerdown', onPointerDown, true)
+        }, 'dsh-doclib: main ui click sounds')
+      }
+
+      // ── DSH 主界面任务完成提示音 + 自动朗读/播报 ──
+      try {
+        if (typeof ctx.inject === 'function') {
+          ctx.inject(['sessions', 'uiConversation'], (child) => {
+            const sessions = child.sessions
+            const uiConv = child.uiConversation
+            if (!sessions || !sessions.list || !uiConv) return
+            let watchedId
+            let offSession = () => {}
+            let retryTimer
+            const watchCurrent = () => {
+              const list = sessions.list.getSnapshot()
+              const id = list && list.phase === 'ready'
+                ? (Object.values(list.byId || {}).find((row) => row && row.retainedBy && (row.retainedBy.mainView || 0) > 0) || {}).id
+                : undefined
+              if (id === watchedId) return
+              offSession()
+              offSession = () => {}
+              watchedId = undefined
+              clearTimeout(retryTimer)
+              if (!id) return
+              const binding = sessions.binding(id)
+              if (!binding) { retryTimer = setTimeout(watchCurrent, 250); return }
+              watchedId = id
+              const chat = uiConv.binding(binding).target('chat')
+              let lastRunning = Boolean(binding.session.getSnapshot().running)
+              let observedRun = lastRunning
+              const tick = () => {
+                const snap = binding.session.getSnapshot()
+                if (snap.running && !lastRunning) {
+                  observedRun = true
+                }
+                if (!snap.running && observedRun) {
+                  observedRun = false
+                  doclibSpeech.playSfx('task')
+                  const s = doclibSpeech.getSettingsCache()
+                  if (s && s.enabled !== false) {
+                    if (s.autoPlayMain) {
+                      try {
+                        const cSnap = chat.getSnapshot()
+                        const items = Array.isArray(cSnap && cSnap.items) ? cSnap.items : []
+                        for (let i = items.length - 1; i >= 0; i--) {
+                          const it = items[i]
+                          if (it && (it.role === 'assistant' || it.kind === 'assistant')) {
+                            const txt = typeof it.text === 'string' ? it.text : (typeof it.content === 'string' ? it.content : '')
+                            if (txt.trim()) {
+                              void doclibSpeech.speak(txt, { ownerId: 'dsh-main-auto', scope: s.readScope || 'smart' })
+                              break
+                            }
+                          }
+                        }
+                      } catch {}
+                    } else if (s.broadcastEvents) {
+                      /* 仅在有配置密钥时轻量播报完成 */
+                      if (s.hasXiaomiKey || s.hasDoubaoKey) {
+                        void doclibSpeech.speak('主界面任务已完成', { ownerId: 'dsh-main-event', scope: 'concise' })
+                      }
+                    }
+                  }
+                }
+                lastRunning = Boolean(snap.running)
+              }
+              const offState = binding.session.subscribe(tick)
+              const offChat = chat && typeof chat.subscribe === 'function' ? chat.subscribe(tick) : () => {}
+              offSession = () => { offState(); offChat() }
+            }
+            const offList = sessions.list.subscribe(watchCurrent)
+            watchCurrent()
+            child.effect(() => () => { offList(); offSession(); clearTimeout(retryTimer) }, 'dsh-doclib: main ui task watcher')
+          })
+        }
+      } catch {
+        /* 测试环境无 sessions/uiConversation 时静默跳过 */
+      }
     }
 
     return { name: 'dsh-doclib', inject: ['slots', 'locale'], apply }

@@ -87,6 +87,7 @@ import {
   launchPet,
   pickLocalPetModel,
   readActivePetModel,
+  readPet2DFile,
   readPetAsset,
   readStickyNotes,
   renderModelThumbnail,
@@ -95,6 +96,17 @@ import {
   selectPetModel,
   setPetRole,
 } from './pet-host.js'
+import {
+  exportSpeechToVault,
+  prepareSpeakableText,
+  readPublicSpeechSettings,
+  readSpeechAudioAsset,
+  registerDshAsrProviders,
+  splitTextSegments,
+  synthesizeSpeech,
+  transcribeSpeechUnified,
+  writeSpeechSettings,
+} from './speech-host.js'
 
 /*
  * 请求体上限（2026-12-14 统一）：库内文本单文件上限是 5MB（见 vault.js 的 TEXT_MAX_BYTES，
@@ -305,6 +317,7 @@ function prefixTreePaths(nodes, prefix) {
 export function apply(ctx) {
   void cleanTempFiles()
   startArchiveWatcher(ctx, (sid) => unbindSessionEverywhere(sid))
+  registerDshAsrProviders(ctx)
   if (typeof ctx.on === 'function') {
     ctx.on('dispose', () => { try { closePet() } catch {} })
   }
@@ -537,6 +550,64 @@ export function apply(ctx) {
                 return
               }
 
+              if (route === '/pet-2d-file' && req.method === 'GET') {
+                const rel = query.get('path') || ''
+                const asset = await readPet2DFile(root, rel)
+                res.writeHead(200, {
+                  'content-type': asset.contentType,
+                  'content-length': asset.buffer.length,
+                  'cache-control': 'public, max-age=3600',
+                })
+                res.end(asset.buffer)
+                return
+              }
+              if (route === '/speech/settings') {
+                if (req.method === 'GET') {
+                  sendJson(res, 200, { ok: true, settings: await readPublicSpeechSettings() })
+                  return
+                }
+                if (req.method === 'POST') {
+                  const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                  sendJson(res, 200, { ok: true, settings: await writeSpeechSettings(body) })
+                  return
+                }
+              }
+              if (route === '/speech/segments' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                const clean = prepareSpeakableText(body && body.text, body && body.scope)
+                const segments = splitTextSegments(clean, Number(body && body.maxChars) || 220)
+                sendJson(res, 200, { ok: true, text: clean, segments })
+                return
+              }
+              if (route === '/speech/synthesize' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                const result = await synthesizeSpeech({
+                  text: body && body.text,
+                  provider: body && body.provider,
+                  format: body && body.format === 'wav' ? 'wav' : 'mp3',
+                  scope: body && body.scope,
+                  override: body && body.override,
+                })
+                res.writeHead(200, {
+                  'content-type': result.contentType,
+                  'content-length': result.buffer.length,
+                  'cache-control': 'no-store',
+                })
+                res.end(result.buffer)
+                return
+              }
+              if (route.startsWith('/speech/audio/') && req.method === 'GET') {
+                const fname = route.slice('/speech/audio/'.length)
+                const asset = await readSpeechAudioAsset(fname)
+                res.writeHead(200, {
+                  'content-type': asset.contentType,
+                  'content-length': asset.buffer.length,
+                  'cache-control': 'public, max-age=86400',
+                })
+                res.end(asset.buffer)
+                return
+              }
+
               if (root === null) {
                 sendJson(res, 409, { error: '还没有设置笔记库文件夹' })
                 return
@@ -560,8 +631,19 @@ export function apply(ctx) {
                 sendJson(res, 200, st)
                 return
               }
+              if (route === '/speech/export' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, await exportSpeechToVault(root, {
+                  text: body && body.text,
+                  title: body && body.title,
+                  provider: body && body.provider,
+                  format: body && body.format === 'wav' ? 'wav' : 'mp3',
+                }))
+                return
+              }
               if (route === '/model-thumb' && req.method === 'GET') {
-                const rel = assertInLibraryOrScratch(query.get('path') || '', '3D模型路径')
+                const rawPath = String(query.get('path') || '').replaceAll('\\', '/').replace(/^\/+/, '')
+                const rel = rawPath.startsWith('preset/3d/') ? rawPath : assertInLibraryOrScratch(rawPath, '3D模型路径')
                 const force = query.get('refresh') === '1'
                 const result = await renderModelThumbnail(root, rel, { force })
                 if (!result || !result.supported || !result.buffer) {
@@ -1090,34 +1172,13 @@ export function apply(ctx) {
                   sendJson(res, 400, { error: '没有收到录音数据' })
                   return
                 }
-                const sc = typeof webCtx.get === 'function' ? webCtx.get('speechController') : undefined
-                const stt = typeof webCtx.get === 'function' ? webCtx.get('speechToText') : undefined
-                const signal = AbortSignal.timeout(60000)
-                let result
-                if (sc && typeof sc.transcribe === 'function') {
-                  result = await sc.transcribe({
-                    audioBase64,
-                    ...(typeof body.providerId === 'string' && body.providerId !== '' ? { providerId: body.providerId } : {}),
-                    ...(typeof body.language === 'string' && body.language !== '' ? { language: body.language } : {}),
-                  }, signal)
-                } else if (stt && typeof stt.resolve === 'function' && typeof stt.transcribe === 'function') {
-                  const audio = Buffer.from(audioBase64, 'base64')
-                  const spec = stt.resolve({
-                    audio,
-                    ...(typeof body.providerId === 'string' && body.providerId !== '' ? { providerId: body.providerId } : {}),
-                    ...(typeof body.language === 'string' && body.language !== '' ? { language: body.language } : {}),
-                  })
-                  result = await stt.transcribe(spec, signal)
-                } else {
-                  sendJson(res, 503, { error: '当前 DSH 环境未启用语音识别服务' })
-                  return
-                }
-                sendJson(res, 200, {
-                  ok: true,
-                  text: result && typeof result.text === 'string' ? result.text : '',
-                  audioSeconds: result && typeof result.audioSeconds === 'number' ? result.audioSeconds : 0,
-                  inferenceSeconds: result && typeof result.inferenceSeconds === 'number' ? result.inferenceSeconds : 0,
+                const result = await transcribeSpeechUnified({
+                  audioBase64,
+                  providerId: typeof body.providerId === 'string' ? body.providerId : '',
+                  language: typeof body.language === 'string' ? body.language : '',
+                  webCtx,
                 })
+                sendJson(res, 200, result)
                 return
               }
 

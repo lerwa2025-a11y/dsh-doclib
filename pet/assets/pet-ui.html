@@ -313,10 +313,11 @@
       display: none;
       width: 262px;
       height: 254px;
-      align-items: center;
+      align-items: flex-end;
       justify-content: center;
       cursor: grab;
       overflow: hidden;
+      margin-bottom: -14px;
     }
     .pet-2d-stage:active { cursor: grabbing; }
     .pet-2d-stage video,
@@ -325,9 +326,14 @@
       width: 260px;
       height: 252px;
       object-fit: contain;
+      object-position: center bottom;
       pointer-events: none;
       user-select: none;
       display: none;
+    }
+    .pet-2d-stage video {
+      transform: translateY(22px) scale(1.12);
+      transform-origin: center bottom;
     }
 
     .pet-bubble {
@@ -372,6 +378,72 @@
     }
     .exit-confirm.show { display: flex; }
     .exit-confirm .btn { height: 22px; padding: 0 8px; font-size: 11px; }
+
+    /* 2D 动作 / 表情选择浮层（右键宠物或点底栏「动作」按钮打开） */
+    .action-menu {
+      position: absolute;
+      bottom: 38px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 244px;
+      max-height: 224px;
+      display: none;
+      flex-direction: column;
+      background: rgba(18, 20, 27, 0.97);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 11px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58);
+      overflow: hidden;
+      z-index: 15;
+    }
+    .action-menu.show { display: flex; }
+    .action-menu-hd {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 11px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .action-menu-hd label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .action-menu-hd .btn {
+      margin-left: auto;
+      height: 20px;
+      padding: 0 7px;
+      font-size: 10.5px;
+    }
+    .action-menu-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-content: flex-start;
+    }
+    .action-chip {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 11px;
+      cursor: pointer;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .action-chip:hover { background: rgba(106, 167, 255, 0.25); border-color: rgba(106, 167, 255, 0.5); }
+    .action-chip.is-cur { background: var(--accent); color: #0e1420; border-color: var(--accent); font-weight: 600; }
 
     .pet-dock {
       display: inline-flex;
@@ -487,8 +559,16 @@
         <button class="btn danger" id="btnExitOk">确认</button>
         <button class="btn" id="btnExitCancel">取消</button>
       </div>
+      <div class="action-menu" id="actionMenu">
+        <div class="action-menu-hd">
+          <label><input type="checkbox" id="chkAutoRotate" checked />自动轮播</label>
+          <button class="btn" id="btnRandomAction" title="随机换一个动作">随机</button>
+        </div>
+        <div class="action-menu-list" id="actionMenuList"></div>
+      </div>
       <div class="pet-dock" id="petDock">
         <button class="dock-btn" id="dockNote" title="打开便签">便签</button>
+        <button class="dock-btn" id="dockAction" title="选择动作 / 表情（也可右键宠物）" style="display:none">动作</button>
         <button class="dock-btn" id="dockChat" title="打开助手">助手</button>
         <button class="dock-btn" id="dockClose" title="退出悬浮宠物">×</button>
       </div>
@@ -657,6 +737,8 @@
     let loadedModelId = ''
     let activeSkinKind = '3d'
     let active2dMeta = null
+    let current2dRel = ''
+    let autoRotateEnabled = true
     let happyTimer = null
     let idleRotateTimer = null
     let petSpeaking = false
@@ -712,7 +794,7 @@
       const dw = cellW * scale
       const dh = cellH * scale
       const dx = (cw - dw) / 2
-      const dy = (ch - dh) / 2
+      const dy = ch - dh + Math.round(12 * dpr)
       spriteCtx.drawImage(spriteImgObj, col * cellW, row * cellH, cellW, cellH, dx, dy, dw, dh)
       spriteFrame = (spriteFrame + 1) % frames
     }
@@ -745,8 +827,50 @@
       img.src = url
     }
 
+    const actionMenuEl = document.getElementById('actionMenu')
+    const actionMenuListEl = document.getElementById('actionMenuList')
+    const dockActionBtn = document.getElementById('dockAction')
+    const chkAutoRotate = document.getElementById('chkAutoRotate')
+
+    function renderActionMenu() {
+      const list = (activeSkinKind === '2d' && active2dMeta && Array.isArray(active2dMeta.actions))
+        ? active2dMeta.actions
+        : []
+      dockActionBtn.style.display = list.length > 1 ? '' : 'none'
+      actionMenuListEl.innerHTML = ''
+      for (const act of list) {
+        const b = document.createElement('button')
+        b.type = 'button'
+        b.className = 'action-chip' + (act.rel === current2dRel ? ' is-cur' : '')
+        b.textContent = act.name
+        b.title = act.name
+        b.addEventListener('click', (e) => {
+          e.stopPropagation()
+          play2dRelPath(act.rel)
+          showBubble(act.name, 1800)
+          actionMenuEl.classList.remove('show')
+        })
+        actionMenuListEl.appendChild(b)
+      }
+    }
+
+    function playRandom2dAction(showTip) {
+      if (activeSkinKind !== '2d' || !active2dMeta) return
+      const pool = Array.isArray(active2dMeta.idlePool) ? active2dMeta.idlePool : []
+      if (pool.length <= 1) return
+      const candidates = pool.filter((r) => r !== current2dRel)
+      const pickPool = candidates.length > 0 ? candidates : pool
+      const nextRel = pickPool[Math.floor(Math.random() * pickPool.length)]
+      play2dRelPath(nextRel)
+      if (showTip) {
+        const hit = Array.isArray(active2dMeta.actions) ? active2dMeta.actions.find((a) => a.rel === nextRel) : null
+        showBubble(hit ? hit.name : '换个动作~', 1500)
+      }
+    }
+
     function play2dRelPath(rel, spriteMetaOverride) {
       if (activeSkinKind !== '2d' || !active2dMeta || !rel) return
+      current2dRel = rel
       const url = `${API}/pet-2d-file?path=${encodeURIComponent(rel)}`
 
       if (active2dMeta.mediaType === 'spritesheet') {
@@ -755,6 +879,7 @@
           || (active2dMeta.sprites && active2dMeta.sprites.idle)
         if (meta) {
           playSpriteSheet(url, meta)
+          renderActionMenu()
           return
         }
       }
@@ -767,6 +892,7 @@
         if (pet2dVideo.dataset.src !== url) {
           pet2dVideo.dataset.src = url
           pet2dVideo.src = url
+          pet2dVideo.load()
           pet2dVideo.play().catch(() => {})
         }
       } else {
@@ -778,6 +904,7 @@
           pet2dImg.src = url
         }
       }
+      renderActionMenu()
     }
 
     function set2dAnimState(state) {
@@ -793,10 +920,9 @@
       const pool = Array.isArray(active2dMeta.idlePool) ? active2dMeta.idlePool : []
       if (pool.length <= 1) return
       idleRotateTimer = setInterval(() => {
-        if (activeSkinKind !== '2d' || chatBusy || petSpeaking) return
-        const nextRel = pool[Math.floor(Math.random() * pool.length)]
-        play2dRelPath(nextRel)
-      }, 15000)
+        if (!autoRotateEnabled || activeSkinKind !== '2d' || chatBusy || petSpeaking) return
+        playRandom2dAction(false)
+      }, 10000)
     }
 
     function flash2dHappy(ms = 2400) {
@@ -829,6 +955,7 @@
         canvas.style.display = 'none'
         pet2dStage.style.display = 'flex'
         set2dAnimState('idle')
+        renderActionMenu()
         startIdleRotate()
         showBubble((st.activeRole === 'write' ? '写作助手' : '素材助手') + '已就位')
         return
@@ -837,6 +964,9 @@
       stopIdleRotate()
       activeSkinKind = '3d'
       active2dMeta = null
+      current2dRel = ''
+      actionMenuEl.classList.remove('show')
+      dockActionBtn.style.display = 'none'
       pet2dStage.style.display = 'none'
       pet2dVideo.pause()
       canvas.style.display = 'block'
@@ -1293,6 +1423,50 @@
             if (m.role !== 'user' && m.text) {
               const tools = document.createElement('div')
               tools.className = 'msg-tools'
+              tools.style.gap = '8px'
+              const speakBtn = document.createElement('button')
+              speakBtn.className = 'msg-mini'
+              speakBtn.textContent = '🔊 朗读'
+              speakBtn.addEventListener('click', async () => {
+                if (window.__petTtsAudio) {
+                  try { window.__petTtsAudio.pause() } catch {}
+                  window.__petTtsAudio = null
+                  if (speakBtn.dataset.playing === '1') {
+                    speakBtn.dataset.playing = '0'
+                    speakBtn.textContent = '🔊 朗读'
+                    return
+                  }
+                }
+                speakBtn.textContent = '合成中...'
+                try {
+                  const res = await fetch(API + '/speech/synthesize', {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ text: m.text, scope: 'smart' }),
+                  })
+                  if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}))
+                    throw new Error(errData.error || `HTTP ${res.status}`)
+                  }
+                  const blob = await res.blob()
+                  const url = URL.createObjectURL(blob)
+                  const audio = new Audio(url)
+                  window.__petTtsAudio = audio
+                  speakBtn.dataset.playing = '1'
+                  speakBtn.textContent = '⏹ 停止'
+                  audio.onended = audio.onerror = () => {
+                    URL.revokeObjectURL(url)
+                    if (window.__petTtsAudio === audio) window.__petTtsAudio = null
+                    speakBtn.dataset.playing = '0'
+                    speakBtn.textContent = '🔊 朗读'
+                  }
+                  await audio.play()
+                } catch (err) {
+                  speakBtn.dataset.playing = '0'
+                  speakBtn.textContent = '🔊 朗读'
+                  showBubble('朗读失败：' + (err.message || err), 2600)
+                }
+              })
               const saveBtn = document.createElement('button')
               saveBtn.className = 'msg-mini'
               saveBtn.textContent = '存进便签'
@@ -1307,6 +1481,7 @@
                   showBubble('存入失败：' + err.message)
                 }
               })
+              tools.appendChild(speakBtn)
               tools.appendChild(saveBtn)
               div.appendChild(tools)
             }
@@ -1448,17 +1623,47 @@
       }
     })
 
-    // ── 宠物底部快捷栏：便签 / 助手 独立开关，退出带二次确认 ──
+    // ── 宠物底部快捷栏：便签 / 动作 / 助手 独立开关，退出带二次确认 ──
+    dockActionBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      exitConfirmEl.classList.remove('show')
+      renderActionMenu()
+      actionMenuEl.classList.toggle('show')
+    })
+    chkAutoRotate.addEventListener('change', () => {
+      autoRotateEnabled = chkAutoRotate.checked
+      showBubble(autoRotateEnabled ? '已开启自动轮播动作' : '已固定当前动作', 1600)
+    })
+    document.getElementById('btnRandomAction').addEventListener('click', (e) => {
+      e.stopPropagation()
+      playRandom2dAction(true)
+    })
+    pet2dStage.addEventListener('contextmenu', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (activeSkinKind !== '2d' || !active2dMeta || !Array.isArray(active2dMeta.actions) || active2dMeta.actions.length <= 1) return
+      exitConfirmEl.classList.remove('show')
+      renderActionMenu()
+      actionMenuEl.classList.toggle('show')
+    })
+    document.addEventListener('click', (e) => {
+      if (actionMenuEl.classList.contains('show') && !actionMenuEl.contains(e.target) && e.target !== dockActionBtn) {
+        actionMenuEl.classList.remove('show')
+      }
+    })
     document.getElementById('dockNote').addEventListener('click', (e) => {
       e.stopPropagation()
+      actionMenuEl.classList.remove('show')
       setOpenMode(openMode === 'notes' ? '' : 'notes')
     })
     document.getElementById('dockChat').addEventListener('click', (e) => {
       e.stopPropagation()
+      actionMenuEl.classList.remove('show')
       setOpenMode(openMode === 'chat' ? '' : 'chat')
     })
     document.getElementById('dockClose').addEventListener('click', (e) => {
       e.stopPropagation()
+      actionMenuEl.classList.remove('show')
       exitConfirmEl.classList.toggle('show')
     })
     document.getElementById('btnExitCancel').addEventListener('click', (e) => {

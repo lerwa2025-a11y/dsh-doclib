@@ -102,4 +102,21 @@ dsh plugin install dsh-doclib
 
 ## License
 
+## 悬浮宠物内置预设与致谢
+
+插件源码 `pet/presets/` 目录内置 2 套 3D 桌宠预设与 2 套 2D 桌宠预设（详见 `pet/presets/CREDITS.md`）：
+
+- **大肥鱼（2D WebM 多动作动画集）**：引用自开源项目 [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)
+- **哈Gemi（2D 精灵表动画集）**：引用自开源项目 [LYW199911/DesktopGeminiGirl](https://github.com/LYW199911/DesktopGeminiGirl)
+- **3D 桌宠预设（2 套 `.glb`）**：工作台自带 3D 桌宠模型
+
+## 配音台与语音播报
+
+工作台顶栏内置「配音台」，支持 **小米 MiMo** 与 **豆包语音** 双模型配置，覆盖：
+- 工作台文档编辑/预览朗读、工作台助手与悬浮宠物助手朗读、配音导出至 `素材/音频/`；
+- DSH 主界面消息朗读按钮、主界面任务完成播报与交互音效（点击音/任务提示音）；
+- 语音识别（ASR）支持在 **DSH 原生 / 小米 MiMo (`mimo-v2.5-asr`) / 豆包语音 (`openspeech v3`)** 之间切换。
+
+## License
+
 MIT
