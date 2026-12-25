@@ -563,7 +563,7 @@ async function describe2DModel(absPath, relBase) {
     }
   } catch {}
 
-  // 2. 检查 actions/ 或 dynamic_actions/ 目录（如 哈Gemi 透明动态 WebP）
+  // 2. 检查 actions/ 或 dynamic_actions/ 目录（如 哈Gemi 透明动态 WebP / 精灵图）
   for (const sub of ['actions', 'dynamic_actions']) {
     try {
       const actDir = join(absPath, sub)
@@ -574,12 +574,43 @@ async function describe2DModel(absPath, relBase) {
         const happy = pickMatch(rows, [/开心|跃动|回应|happy/i])
         const drag = pickMatch(rows, [/拖拽|悬空|吓一跳|drag/i])
         const poster = await find2DPreviewRel(absPath, relBase)
+
+        const readSpriteMeta = async (fname) => {
+          if (!fname) return null
+          const jsonPath = join(actDir, fname.replace(/\.[^.]+$/, '.json'))
+          try {
+            const parsed = JSON.parse(await readFile(jsonPath, 'utf8'))
+            if (parsed && Number(parsed.Columns) > 0 && Number(parsed.Rows) > 0) {
+              return {
+                cols: Number(parsed.Columns),
+                rows: Number(parsed.Rows),
+                frames: Number(parsed.FrameCount) || (Number(parsed.Columns) * Number(parsed.Rows)),
+                fps: Number(parsed.SampleFps) || 12,
+                fw: Number(parsed.FrameWidth) || 0,
+                fh: Number(parsed.FrameHeight) || 0,
+              }
+            }
+          } catch {}
+          return null
+        }
+
+        const idleMeta = await readSpriteMeta(idle)
+        const thinkMeta = await readSpriteMeta(thinking || idle)
+        const happyMeta = await readSpriteMeta(happy || idle)
+        const dragMeta = await readSpriteMeta(drag || idle)
+
         return {
-          mediaType: 'image',
+          mediaType: idleMeta ? 'spritesheet' : 'image',
           idle: `${relBase}/${sub}/${idle}`,
           thinking: `${relBase}/${sub}/${thinking || idle}`,
           happy: `${relBase}/${sub}/${happy || idle}`,
           drag: `${relBase}/${sub}/${drag || idle}`,
+          sprites: idleMeta ? {
+            idle: idleMeta,
+            thinking: thinkMeta || idleMeta,
+            happy: happyMeta || idleMeta,
+            drag: dragMeta || idleMeta,
+          } : null,
           poster,
         }
       }

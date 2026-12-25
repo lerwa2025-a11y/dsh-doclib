@@ -190,10 +190,10 @@ public sealed class PetWindow : Window
     private readonly WebView2 _webView;
     private readonly DispatcherTimer _parentWatchTimer;
 
-    private const double CompactW = 224;
-    private const double CompactH = 204;
-    private const double ExpandedW = 608;
-    private const double ExpandedH = 500;
+    private const double CompactW = 240;
+    private const double CompactH = 252;
+    private const double ExpandedW = 684;
+    private const double ExpandedH = 564;
 
     public PetWindow(string url, int parentPid)
     {
