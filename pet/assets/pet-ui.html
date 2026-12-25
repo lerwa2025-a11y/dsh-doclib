@@ -50,7 +50,7 @@
       padding: 6px;
     }
 
-    /* ── 左侧弹出面板（高信息密度，自适应高度绝不裁切） ── */
+    /* ── 独立弹出卡片（便签与助手完全分开，不互相切换） ── */
     .panel {
       display: none;
       flex: 1;
@@ -66,63 +66,49 @@
       overflow: hidden;
     }
     body.expanded .panel { display: flex; }
-    body.expanded.tab-notes .panel {
+    body.expanded.mode-notes .panel {
       height: auto;
       max-height: 100%;
     }
 
-    /* 单行紧凑顶栏：便签/助手 + 助手切换 + 会话抽屉开关 + 刷新图标 + 关闭叉号 */
     .panel-hd {
       display: flex;
       align-items: center;
       gap: 6px;
-      height: 38px;
-      padding: 0 8px;
+      height: 36px;
+      padding: 0 10px;
       border-bottom: 1px solid var(--border);
       cursor: move;
       flex-shrink: 0;
     }
-    .tabs {
-      display: flex;
-      gap: 2px;
-      background: rgba(255, 255, 255, 0.06);
-      padding: 2px;
-      border-radius: 7px;
-    }
-    .tab-btn {
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      font-size: 11.5px;
-      padding: 3px 9px;
-      border-radius: 5px;
-      cursor: pointer;
-    }
-    .tab-btn.active {
-      background: var(--accent-soft);
-      color: #fff;
+    .panel-title {
+      font-size: 12.5px;
       font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
     }
     .spacer { flex: 1; }
 
     .chat-hd-tools {
       display: none;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
     }
-    body.tab-chat .chat-hd-tools { display: flex; }
+    body.mode-chat .chat-hd-tools { display: flex; }
+    body.mode-chat .note-only { display: none; }
+    body.mode-notes .chat-only { display: none; }
 
     .role-pill {
       display: inline-flex;
       align-items: center;
       gap: 4px;
       height: 24px;
-      padding: 0 8px;
+      padding: 0 9px;
       border-radius: 999px;
       border: 1px solid rgba(106, 167, 255, 0.35);
       background: var(--accent-soft);
       color: #dcecff;
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
@@ -134,7 +120,6 @@
       color: #ede4ff;
     }
 
-    /* 紧凑圆形/方形纯图标按钮（刷新 / 关闭 / 语音 / 截屏 / 会话） */
     .ic-btn {
       display: inline-flex;
       align-items: center;
@@ -149,27 +134,12 @@
       flex-shrink: 0;
       transition: background .14s, color .14s, border-color .14s;
     }
-    .ic-btn:hover {
-      background: rgba(255, 255, 255, 0.1);
-      color: var(--text);
-    }
-    .ic-btn.is-active {
-      background: var(--accent-soft);
-      color: #fff;
-      border-color: rgba(106, 167, 255, 0.4);
-    }
-    .ic-btn.is-close:hover {
-      background: rgba(249, 112, 102, 0.24);
-      color: #fff;
-    }
-    .ic-btn.recording {
-      background: rgba(249, 112, 102, 0.28);
-      border-color: var(--danger);
-      color: #ffd3cf;
-    }
+    .ic-btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+    .ic-btn.is-active { background: var(--accent-soft); color: #fff; border-color: rgba(106, 167, 255, 0.4); }
+    .ic-btn.is-close:hover { background: rgba(249, 112, 102, 0.24); color: #fff; }
+    .ic-btn.recording { background: rgba(249, 112, 102, 0.28); border-color: var(--danger); color: #ffd3cf; }
     .ic-btn svg { width: 15px; height: 15px; display: block; }
 
-    /* 可折叠会话与项目抽屉：默认收起，点开才显示 */
     .session-drawer {
       display: none;
       align-items: center;
@@ -186,7 +156,7 @@
       display: flex;
       flex-direction: column;
       min-height: 0;
-      padding: 8px;
+      padding: 8px 10px;
       gap: 7px;
     }
     .pane {
@@ -215,21 +185,17 @@
       user-select: text;
     }
     select:focus, textarea:focus { border-color: var(--accent); }
-    select {
-      padding: 3px 6px;
-      height: 26px;
-      min-width: 0;
-      cursor: pointer;
-    }
+    select { padding: 3px 6px; height: 26px; min-width: 0; cursor: pointer; }
 
     .note-input {
       width: 100%;
-      min-height: 76px;
-      max-height: 196px;
+      min-height: 84px;
+      max-height: 200px;
       resize: none;
       overflow-y: auto;
       padding: 8px 10px;
-      line-height: 1.5;
+      line-height: 1.55;
+      font-size: 12.5px;
     }
 
     .btn {
@@ -239,17 +205,13 @@
       border-radius: 7px;
       font-size: 12px;
       height: 26px;
-      padding: 0 10px;
+      padding: 0 11px;
       cursor: pointer;
       white-space: nowrap;
     }
     .btn:hover { background: rgba(255, 255, 255, 0.16); }
-    .btn.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #0e1420;
-      font-weight: 600;
-    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #0e1420; font-weight: 600; }
+    .btn.danger { background: var(--danger); border-color: var(--danger); color: #1a0b0a; font-weight: 600; }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .chat-list {
@@ -271,16 +233,8 @@
       word-break: break-word;
       max-width: 94%;
     }
-    .msg.user {
-      align-self: flex-end;
-      background: var(--accent-soft);
-      border: 1px solid rgba(106, 167, 255, 0.35);
-    }
-    .msg.assistant {
-      align-self: flex-start;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-    }
+    .msg.user { align-self: flex-end; background: var(--accent-soft); border: 1px solid rgba(106, 167, 255, 0.35); }
+    .msg.assistant { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border); }
     .msg-tools { margin-top: 4px; display: flex; justify-content: flex-end; }
     .msg-mini { border: 0; background: transparent; color: var(--muted); font-size: 10.5px; cursor: pointer; }
     .msg-mini:hover { color: var(--accent); }
@@ -300,7 +254,6 @@
     .cap-preview img { width: 42px; height: 26px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); }
     .cap-meta { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    /* 紧凑一体化输入栏：输入框 + 内嵌底行（截屏图标 / 麦克风图标 / 状态提示 / 发送） */
     .composer {
       display: flex;
       flex-direction: column;
@@ -324,11 +277,7 @@
       line-height: 1.45;
       font-size: 12.5px;
     }
-    .composer-bar {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
+    .composer-bar { display: flex; align-items: center; gap: 4px; }
     .mini-status {
       flex: 1;
       min-width: 0;
@@ -342,11 +291,11 @@
     .mini-status .ok { color: var(--ok); }
     .mini-status .err { color: var(--danger); }
 
-    /* ── 右侧放大后的 2D / 3D 宠物舞台（226×240） ── */
+    /* ── 右侧大尺寸高清 2D / 3D 宠物舞台（272×292） ── */
     .pet-stage {
       position: relative;
-      width: 226px;
-      height: 240px;
+      width: 272px;
+      height: 292px;
       flex-shrink: 0;
       display: flex;
       flex-direction: column;
@@ -354,16 +303,16 @@
       justify-content: flex-end;
     }
     #petCanvas {
-      width: 214px;
-      height: 204px;
+      width: 262px;
+      height: 254px;
       display: block;
       cursor: grab;
     }
     #petCanvas:active { cursor: grabbing; }
     .pet-2d-stage {
       display: none;
-      width: 214px;
-      height: 204px;
+      width: 262px;
+      height: 254px;
       align-items: center;
       justify-content: center;
       cursor: grab;
@@ -373,8 +322,8 @@
     .pet-2d-stage video,
     .pet-2d-stage img,
     .pet-2d-stage canvas {
-      max-width: 210px;
-      max-height: 200px;
+      width: 260px;
+      height: 252px;
       object-fit: contain;
       pointer-events: none;
       user-select: none;
@@ -386,7 +335,7 @@
       top: 0;
       left: 50%;
       transform: translateX(-50%);
-      max-width: 218px;
+      max-width: 260px;
       padding: 3px 10px;
       border-radius: 999px;
       background: rgba(18, 20, 26, 0.92);
@@ -403,13 +352,33 @@
     }
     .pet-bubble.show { opacity: 1; }
 
-    /* 底部极简快捷栏：仅 便签 / 助手 / × */
+    /* 退出宠物二次确认小气泡 */
+    .exit-confirm {
+      position: absolute;
+      bottom: 38px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(18, 20, 26, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.52);
+      font-size: 11.5px;
+      white-space: nowrap;
+      z-index: 12;
+    }
+    .exit-confirm.show { display: flex; }
+    .exit-confirm .btn { height: 22px; padding: 0 8px; font-size: 11px; }
+
     .pet-dock {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 2px;
-      padding: 3px 7px;
+      padding: 3px 8px;
       border-radius: 999px;
       background: rgba(18, 21, 28, 0.92);
       border: 1px solid rgba(255, 255, 255, 0.16);
@@ -421,7 +390,7 @@
       background: transparent;
       color: #eef2f9;
       font-size: 11.5px;
-      padding: 4px 8px;
+      padding: 4px 9px;
       border-radius: 999px;
       cursor: pointer;
       line-height: 1;
@@ -432,13 +401,10 @@
 </head>
 <body>
   <div class="shell">
-    <!-- 左侧弹出卡片：便签 / 助手（皮肤统一在工作台更改） -->
+    <!-- 左侧独立弹出卡片：便签与助手各自独立打开与关闭 -->
     <div class="panel" id="panel">
       <div class="panel-hd" id="panelHeader">
-        <div class="tabs">
-          <button class="tab-btn active" data-tab="notes">便签</button>
-          <button class="tab-btn" data-tab="chat">助手</button>
-        </div>
+        <span class="panel-title note-only">便签</span>
 
         <div class="chat-hd-tools">
           <button class="role-pill" id="btnSwitchRole" title="点击切换素材助手 / 写作助手">素材助手 ⇄</button>
@@ -449,36 +415,36 @@
 
         <div class="spacer"></div>
 
-        <button class="ic-btn" id="btnChatRefresh" title="刷新消息" style="display:none;">
+        <button class="ic-btn chat-only" id="btnChatRefresh" title="刷新消息">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
         </button>
-        <button class="ic-btn is-close" id="btnCollapse" title="关闭弹窗">
+        <button class="ic-btn is-close" id="btnCollapse" title="关闭">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
 
-      <!-- 折叠会话与写作项目抽屉（默认收起，点顶栏会话图标展开） -->
+      <!-- 折叠会话与写作项目抽屉（仅助手页点图标展开） -->
       <div class="session-drawer" id="sessionDrawer">
-        <select id="writeProjSelect" style="max-width:110px;display:none;" title="选择写作项目"></select>
+        <select id="writeProjSelect" style="max-width:116px;display:none;" title="选择写作项目"></select>
         <select id="sessionSelect" style="flex:1" title="切换历史会话"></select>
         <button class="btn" id="btnNewSession" title="新建会话">+</button>
       </div>
 
       <div class="panel-body">
-        <!-- 便签页：单条速记小弹窗 -->
-        <div class="pane active" id="paneNotes">
-          <textarea class="note-input" id="noteQuickInput" placeholder="打字或点麦克风语音记一条便签（按日期自动保存）..."></textarea>
+        <!-- 独立便签页 -->
+        <div class="pane" id="paneNotes">
+          <textarea class="note-input" id="noteQuickInput" placeholder="打字或点麦克风语音记一条便签（按日期自动保存到 素材/笔记/便签/）..."></textarea>
 
           <div class="row">
             <button class="ic-btn" id="btnNoteVoice" title="语音输入">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
             </button>
-            <div class="mini-status" id="noteStatus"><span>自动按日期落盘：素材/笔记/便签/</span></div>
+            <div class="mini-status" id="noteStatus"><span></span></div>
             <button class="btn primary" id="btnNoteSave">保存</button>
           </div>
         </div>
 
-        <!-- 助手页：高密度聊天流 + 紧凑一体化输入框 -->
+        <!-- 独立助手页 -->
         <div class="pane" id="paneChat">
           <div class="chat-list" id="chatList"></div>
 
@@ -507,14 +473,19 @@
       </div>
     </div>
 
-    <!-- 右侧放大后的 2D / 3D 宠物本体 -->
+    <!-- 右侧大尺寸高清 2D / 3D 宠物本体 -->
     <div class="pet-stage" id="petStage">
       <div class="pet-bubble" id="petBubble">点我记便签或打开助手</div>
       <canvas id="petCanvas"></canvas>
       <div class="pet-2d-stage" id="pet2dStage">
         <video id="pet2dVideo" autoplay loop muted playsinline></video>
         <img id="pet2dImg" alt="2D 桌宠" draggable="false" />
-        <canvas id="pet2dSprite" width="210" height="200"></canvas>
+        <canvas id="pet2dSprite"></canvas>
+      </div>
+      <div class="exit-confirm" id="exitConfirm">
+        <span>退出宠物？</span>
+        <button class="btn danger" id="btnExitOk">确认</button>
+        <button class="btn" id="btnExitCancel">取消</button>
       </div>
       <div class="pet-dock" id="petDock">
         <button class="dock-btn" id="dockNote" title="打开便签">便签</button>
@@ -565,63 +536,40 @@
       bubbleTimer = setTimeout(() => bubbleEl.classList.remove('show'), ms)
     }
 
-    // ── 展开/收起面板 ──
-    let expanded = false
-    let currentTab = 'notes'
-    const btnRefresh = document.getElementById('btnChatRefresh')
+    // ── 独立展开/关闭便签或助手 ──
+    let openMode = '' // '' | 'notes' | 'chat'
     const sessionDrawer = document.getElementById('sessionDrawer')
     const btnToggleSessions = document.getElementById('btnToggleSessions')
+    const exitConfirmEl = document.getElementById('exitConfirm')
 
     function syncHostSize() {
-      if (!expanded) {
-        postHost({ type: 'resize', expanded: false, width: 240, height: 252 })
+      if (!openMode) {
+        postHost({ type: 'resize', expanded: false, width: 286, height: 304 })
         return
       }
-      if (currentTab === 'notes') {
-        postHost({ type: 'resize', expanded: true, width: 584, height: 320 })
+      if (openMode === 'notes') {
+        postHost({ type: 'resize', expanded: true, width: 642, height: 320 })
       } else {
-        postHost({ type: 'resize', expanded: true, width: 684, height: 564 })
+        postHost({ type: 'resize', expanded: true, width: 736, height: 580 })
       }
     }
 
-    function setExpanded(next, tabName) {
-      expanded = Boolean(next)
-      if (tabName) currentTab = tabName
-      document.body.classList.toggle('expanded', expanded)
-      document.body.classList.toggle('tab-notes', currentTab === 'notes')
-      document.body.classList.toggle('tab-chat', currentTab === 'chat')
-      if (!expanded) {
-        sessionDrawer.classList.remove('open')
-        btnToggleSessions.classList.remove('is-active')
-      }
-      if (tabName) switchTab(tabName)
-      else syncHostSize()
-      if (expanded && currentTab === 'chat') {
-        void refreshAssistantView()
-      } else if (expanded && currentTab === 'notes') {
-        setTimeout(() => {
-          noteQuick.focus()
-          autoResizeNoteInput()
-        }, 30)
-      }
-    }
-
-    function switchTab(name) {
-      currentTab = name
-      document.body.classList.toggle('tab-notes', name === 'notes')
-      document.body.classList.toggle('tab-chat', name === 'chat')
-      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name))
-      document.getElementById('paneNotes').classList.toggle('active', name === 'notes')
-      document.getElementById('paneChat').classList.toggle('active', name === 'chat')
-      btnRefresh.style.display = name === 'chat' ? 'inline-flex' : 'none'
-      if (name !== 'chat') {
+    function setOpenMode(nextMode) {
+      exitConfirmEl.classList.remove('show')
+      openMode = nextMode || ''
+      document.body.classList.toggle('expanded', openMode !== '')
+      document.body.classList.toggle('mode-notes', openMode === 'notes')
+      document.body.classList.toggle('mode-chat', openMode === 'chat')
+      document.getElementById('paneNotes').classList.toggle('active', openMode === 'notes')
+      document.getElementById('paneChat').classList.toggle('active', openMode === 'chat')
+      if (openMode !== 'chat') {
         sessionDrawer.classList.remove('open')
         btnToggleSessions.classList.remove('is-active')
       }
       syncHostSize()
-      if (name === 'chat') {
+      if (openMode === 'chat') {
         void refreshAssistantView()
-      } else {
+      } else if (openMode === 'notes') {
         setTimeout(() => {
           noteQuick.focus()
           autoResizeNoteInput()
@@ -629,10 +577,7 @@
       }
     }
 
-    document.querySelectorAll('.tab-btn').forEach((b) => {
-      b.addEventListener('click', () => switchTab(b.dataset.tab))
-    })
-    document.getElementById('btnCollapse').addEventListener('click', () => setExpanded(false))
+    document.getElementById('btnCollapse').addEventListener('click', () => setOpenMode(''))
     btnToggleSessions.addEventListener('click', () => {
       const open = sessionDrawer.classList.toggle('open')
       btnToggleSessions.classList.toggle('is-active', open)
@@ -679,17 +624,17 @@
 
     attachWindowDrag(document.getElementById('panelHeader'))
 
-    // ── Three.js 3D 场景（214×204） ──
+    // ── Three.js 3D 场景（262×254，HiDPI） ──
     const canvas = document.getElementById('petCanvas')
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-    renderer.setSize(214, 204, false)
+    renderer.setSize(262, 254, false)
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.setClearColor(0x000000, 0)
 
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(32, 214 / 204, 0.1, 30)
-    camera.position.set(0, 0.04, 3.0)
+    const camera = new THREE.PerspectiveCamera(32, 262 / 254, 0.1, 30)
+    camera.position.set(0, 0.04, 2.95)
     camera.lookAt(0, 0.0, 0)
 
     const hemi = new THREE.HemisphereLight(0xffffff, 0x5c7399, 1.45)
@@ -713,15 +658,24 @@
     let activeSkinKind = '3d'
     let active2dMeta = null
     let happyTimer = null
+    let idleRotateTimer = null
     let petSpeaking = false
     let lookTarget = { x: 0, y: 0 }
 
-    // ── 2D 播放引擎（支持透明 WebM 视频 + 精灵表 SpriteSheet + 普通动/静图） ──
+    // ── 2D 高清播放引擎（HiDPI Canvas 精灵表 + 透明 WebM + 随机动作轮播） ──
     const pet2dStage = document.getElementById('pet2dStage')
     const pet2dVideo = document.getElementById('pet2dVideo')
     const pet2dImg = document.getElementById('pet2dImg')
     const pet2dSprite = document.getElementById('pet2dSprite')
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    pet2dSprite.width = Math.round(260 * dpr)
+    pet2dSprite.height = Math.round(252 * dpr)
     const spriteCtx = pet2dSprite.getContext('2d')
+    if (spriteCtx) {
+      spriteCtx.imageSmoothingEnabled = true
+      spriteCtx.imageSmoothingQuality = 'high'
+    }
+
     let spriteTimer = null
     let spriteImgObj = null
     let spriteFrame = 0
@@ -737,6 +691,13 @@
       spriteImgObj = null
     }
 
+    function stopIdleRotate() {
+      if (idleRotateTimer) {
+        clearInterval(idleRotateTimer)
+        idleRotateTimer = null
+      }
+    }
+
     function drawSpriteFrame() {
       if (!spriteImgObj || !spriteMetaCur || !spriteCtx) return
       const { cols, rows, frames, fw, fh } = spriteMetaCur
@@ -747,7 +708,7 @@
       const col = spriteFrame % cols
       const row = Math.floor(spriteFrame / cols)
       spriteCtx.clearRect(0, 0, cw, ch)
-      const scale = Math.min(cw / cellW, ch / cellH) * 1.12
+      const scale = Math.min(cw / cellW, ch / cellH) * 1.24
       const dw = cellW * scale
       const dh = cellH * scale
       const dx = (cw - dw) / 2
@@ -784,14 +745,14 @@
       img.src = url
     }
 
-    function set2dAnimState(state) {
-      if (activeSkinKind !== '2d' || !active2dMeta) return
-      const rel = active2dMeta[state] || active2dMeta.idle
-      if (!rel) return
+    function play2dRelPath(rel, spriteMetaOverride) {
+      if (activeSkinKind !== '2d' || !active2dMeta || !rel) return
       const url = `${API}/pet-2d-file?path=${encodeURIComponent(rel)}`
 
-      if (active2dMeta.mediaType === 'spritesheet' && active2dMeta.sprites) {
-        const meta = active2dMeta.sprites[state] || active2dMeta.sprites.idle
+      if (active2dMeta.mediaType === 'spritesheet') {
+        const meta = spriteMetaOverride
+          || (active2dMeta.spritesByPath && active2dMeta.spritesByPath[rel])
+          || (active2dMeta.sprites && active2dMeta.sprites.idle)
         if (meta) {
           playSpriteSheet(url, meta)
           return
@@ -819,7 +780,26 @@
       }
     }
 
-    function flash2dHappy(ms = 2200) {
+    function set2dAnimState(state) {
+      if (activeSkinKind !== '2d' || !active2dMeta) return
+      const rel = active2dMeta[state] || active2dMeta.idle
+      const sm = active2dMeta.sprites && (active2dMeta.sprites[state] || active2dMeta.sprites.idle)
+      play2dRelPath(rel, sm)
+    }
+
+    function startIdleRotate() {
+      stopIdleRotate()
+      if (activeSkinKind !== '2d' || !active2dMeta) return
+      const pool = Array.isArray(active2dMeta.idlePool) ? active2dMeta.idlePool : []
+      if (pool.length <= 1) return
+      idleRotateTimer = setInterval(() => {
+        if (activeSkinKind !== '2d' || chatBusy || petSpeaking) return
+        const nextRel = pool[Math.floor(Math.random() * pool.length)]
+        play2dRelPath(nextRel)
+      }, 15000)
+    }
+
+    function flash2dHappy(ms = 2400) {
       if (activeSkinKind !== '2d' || !active2dMeta) return
       clearTimeout(happyTimer)
       set2dAnimState('happy')
@@ -849,10 +829,12 @@
         canvas.style.display = 'none'
         pet2dStage.style.display = 'flex'
         set2dAnimState('idle')
+        startIdleRotate()
         showBubble((st.activeRole === 'write' ? '写作助手' : '素材助手') + '已就位')
         return
       }
       stopSpriteLoop()
+      stopIdleRotate()
       activeSkinKind = '3d'
       active2dMeta = null
       pet2dStage.style.display = 'none'
@@ -882,7 +864,7 @@
         const size = new THREE.Vector3()
         box.getSize(size)
         const maxDim = Math.max(size.y || 1, size.x || 1, size.z || 1)
-        const scale = 1.56 / maxDim
+        const scale = 1.62 / maxDim
         rootObj.scale.setScalar(scale)
 
         const scaledBox = new THREE.Box3().setFromObject(rootObj)
@@ -959,10 +941,15 @@
       lookTarget.y = (e.clientY / window.innerHeight - 0.5) * 2
     })
 
-    attachWindowDrag(canvas, () => setExpanded(!expanded))
+    // 轻点宠物切换随机互动动作（不再抢便签/助手的独立开关）
+    attachWindowDrag(canvas, () => showBubble('点下方「便签」或「助手」打开'))
     attachWindowDrag(pet2dStage, () => {
-      flash2dHappy(1800)
-      setExpanded(!expanded)
+      if (active2dMeta && Array.isArray(active2dMeta.idlePool) && active2dMeta.idlePool.length > 1) {
+        const nextRel = active2dMeta.idlePool[Math.floor(Math.random() * active2dMeta.idlePool.length)]
+        play2dRelPath(nextRel)
+      } else {
+        flash2dHappy(2000)
+      }
     })
 
     // 定期同步工作台侧换皮结果
@@ -1093,7 +1080,7 @@
 
     function autoResizeNoteInput() {
       noteQuick.style.height = 'auto'
-      const target = Math.max(76, Math.min(196, noteQuick.scrollHeight))
+      const target = Math.max(84, Math.min(200, noteQuick.scrollHeight))
       noteQuick.style.height = target + 'px'
     }
     noteQuick.addEventListener('input', autoResizeNoteInput)
@@ -1101,14 +1088,14 @@
     document.getElementById('btnNoteSave').addEventListener('click', async () => {
       const text = noteQuick.value.trim()
       if (!text) {
-        setNoteMsg('请先输入便签内容', 'err')
+        setNoteMsg('请先输入内容', 'err')
         return
       }
       try {
-        const res = await apiPost('/pet-notes-append', { text })
+        await apiPost('/pet-notes-append', { text })
         noteQuick.value = ''
         autoResizeNoteInput()
-        setNoteMsg('已存入 ' + res.path, 'ok')
+        setNoteMsg('已保存', 'ok')
         showBubble('已保存到今日便签')
       } catch (err) {
         setNoteMsg('保存失败：' + err.message, 'err')
@@ -1120,7 +1107,7 @@
         noteQuick.value = (noteQuick.value ? noteQuick.value + ' ' : '') + txt
         autoResizeNoteInput()
         noteQuick.focus()
-        setNoteMsg('语音已识别，确认后点保存', 'ok')
+        setNoteMsg('已识别，确认后保存', 'ok')
       }, e.currentTarget)
     })
 
@@ -1251,7 +1238,7 @@
         vaultRoot = r && typeof r.root === 'string' ? r.root : ''
       }
       if (!vaultRoot) {
-        setChatMsg('请先在工作台设置资料库根目录', 'err')
+        setChatMsg('请先设置资料库根目录', 'err')
         return ''
       }
       if (activeRole === 'write' && writeProjects.length === 0) {
@@ -1390,7 +1377,7 @@
       }
     })
 
-    btnRefresh.addEventListener('click', () => void loadChatHistory())
+    document.getElementById('btnChatRefresh').addEventListener('click', () => void loadChatHistory())
     document.getElementById('btnChatVoice').addEventListener('click', (e) => {
       void toggleVoiceRecord((txt) => {
         chatInput.value = (chatInput.value ? chatInput.value + ' ' : '') + txt
@@ -1461,16 +1448,24 @@
       }
     })
 
-    // ── 宠物底部快捷栏（仅 便签 / 助手 / ×） ──
+    // ── 宠物底部快捷栏：便签 / 助手 独立开关，退出带二次确认 ──
     document.getElementById('dockNote').addEventListener('click', (e) => {
       e.stopPropagation()
-      setExpanded(true, 'notes')
+      setOpenMode(openMode === 'notes' ? '' : 'notes')
     })
     document.getElementById('dockChat').addEventListener('click', (e) => {
       e.stopPropagation()
-      setExpanded(true, 'chat')
+      setOpenMode(openMode === 'chat' ? '' : 'chat')
     })
     document.getElementById('dockClose').addEventListener('click', (e) => {
+      e.stopPropagation()
+      exitConfirmEl.classList.toggle('show')
+    })
+    document.getElementById('btnExitCancel').addEventListener('click', (e) => {
+      e.stopPropagation()
+      exitConfirmEl.classList.remove('show')
+    })
+    document.getElementById('btnExitOk').addEventListener('click', (e) => {
       e.stopPropagation()
       void apiPost('/pet-close', {}).catch(() => {})
       postHost({ type: 'close' })

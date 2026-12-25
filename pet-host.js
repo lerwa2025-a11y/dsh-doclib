@@ -542,7 +542,7 @@ async function describe2DModel(absPath, relBase) {
     return files[0] || ''
   }
 
-  // 1. 优先检查 webm/ 目录（如 大肥鱼 透明 WebM 动画集）
+  // 1. 优先检查 webm/ 目录（如 大肥鱼 透明 WebM 动画集：支持多动作随机轮播）
   try {
     const webmDir = join(absPath, 'webm')
     const rows = (await readdir(webmDir)).filter((n) => /\.webm$/i.test(n))
@@ -552,12 +552,18 @@ async function describe2DModel(absPath, relBase) {
       const happy = pickMatch(rows, [/优雅女仆舞|可爱宅舞|凭空生花|开心/i])
       const drag = pickMatch(rows, [/侧身急躁跑|跳跃|拖拽|悬空/i])
       const poster = await find2DPreviewRel(absPath, relBase)
+      // 把全部非报错/非余额告警的日常动作纳入待机轮播池，让 100+ 动作都能活起来
+      const idlePool = rows
+        .filter((n) => !/^余额-|^报错|失败|崩/i.test(n))
+        .map((n) => `${relBase}/webm/${n}`)
       return {
         mediaType: 'video',
         idle: `${relBase}/webm/${idle}`,
         thinking: `${relBase}/webm/${thinking || idle}`,
         happy: `${relBase}/webm/${happy || idle}`,
         drag: `${relBase}/webm/${drag || idle}`,
+        idlePool: idlePool.length > 0 ? idlePool : [`${relBase}/webm/${idle}`],
+        totalActions: rows.length,
         poster,
       }
     }
@@ -599,18 +605,33 @@ async function describe2DModel(absPath, relBase) {
         const happyMeta = await readSpriteMeta(happy || idle)
         const dragMeta = await readSpriteMeta(drag || idle)
 
+        const poolEntries = []
+        const spritesByPath = {}
+        for (const fname of rows) {
+          if (/拖拽|吓一跳/i.test(fname)) continue
+          const rel = `${relBase}/${sub}/${fname}`
+          poolEntries.push(rel)
+          if (idleMeta) {
+            const sm = await readSpriteMeta(fname)
+            if (sm) spritesByPath[rel] = sm
+          }
+        }
+
         return {
           mediaType: idleMeta ? 'spritesheet' : 'image',
           idle: `${relBase}/${sub}/${idle}`,
           thinking: `${relBase}/${sub}/${thinking || idle}`,
           happy: `${relBase}/${sub}/${happy || idle}`,
           drag: `${relBase}/${sub}/${drag || idle}`,
+          idlePool: poolEntries.length > 0 ? poolEntries : [`${relBase}/${sub}/${idle}`],
+          totalActions: rows.length,
           sprites: idleMeta ? {
             idle: idleMeta,
             thinking: thinkMeta || idleMeta,
             happy: happyMeta || idleMeta,
             drag: dragMeta || idleMeta,
           } : null,
+          spritesByPath: idleMeta ? spritesByPath : null,
           poster,
         }
       }
