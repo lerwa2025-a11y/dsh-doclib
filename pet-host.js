@@ -146,6 +146,17 @@ async function ensurePetServer(webCtx) {
         res.end(model.buffer)
         return
       }
+      if (route === '/pet-2d-file' && req.method === 'GET') {
+        const rel = url.searchParams.get('path') || ''
+        const asset = await readPet2DFile(await getRoot(), rel)
+        res.writeHead(200, {
+          'content-type': asset.contentType,
+          'content-length': asset.buffer.length,
+          'cache-control': 'public, max-age=3600',
+        })
+        res.end(asset.buffer)
+        return
+      }
       if (route === '/pet-model-pick' && req.method === 'POST') {
         const raw = await readReqBody(req).catch(() => '{}')
         const body = raw ? JSON.parse(raw) : {}
@@ -446,6 +457,25 @@ async function listVaultModels(root) {
   return out
 }
 
+async function find2DPreviewRel(absDir, relDir) {
+  const preferred = ['main-character.png', 'avatar_standing.png', 'avatar_bust.png', 'preview.png', 'cover.png']
+  for (const p of preferred) {
+    try {
+      const st = await stat(join(absDir, p))
+      if (st.isFile()) return `${relDir}/${p}`
+    } catch {}
+  }
+  try {
+    const sub = await readdir(absDir, { withFileTypes: true })
+    for (const s of sub) {
+      if (s.isFile() && /\.(png|webp|gif|jpg|jpeg)$/i.test(s.name)) {
+        return `${relDir}/${s.name}`
+      }
+    }
+  } catch {}
+  return ''
+}
+
 async function listVault2DModels(root) {
   if (typeof root !== 'string' || root.trim() === '') return []
   const dir = join(resolve(root), '素材', '2D模型')
@@ -455,40 +485,130 @@ async function listVault2DModels(root) {
     for (const e of entries) {
       if (e.name.startsWith('.')) continue
       const full = join(dir, e.name)
+      const rel = `素材/2D模型/${e.name}`
       if (e.isDirectory()) {
         let fileCount = 0
         try {
           const sub = await readdir(full)
           fileCount = sub.filter((n) => !n.startsWith('.')).length
         } catch {}
+        const previewPath = await find2DPreviewRel(full, rel)
         out.push({
-          id: `素材/2D模型/${e.name}`,
+          id: rel,
           name: e.name,
           source: 'vault',
           kind: '2d',
           isDir: true,
           fileCount,
-          path: `素材/2D模型/${e.name}`,
+          path: rel,
+          previewPath,
           ext: 'folder',
           size: 0,
         })
       } else if (e.isFile()) {
         const info = await stat(full).catch(() => null)
+        const ext = extname(e.name).toLowerCase()
         out.push({
-          id: `素材/2D模型/${e.name}`,
+          id: rel,
           name: e.name,
           source: 'vault',
           kind: '2d',
           isDir: false,
           fileCount: 1,
-          path: `素材/2D模型/${e.name}`,
-          ext: extname(e.name).toLowerCase() || 'file',
+          path: rel,
+          previewPath: /\.(png|webp|gif|jpg|jpeg)$/i.test(ext) ? rel : '',
+          ext: ext || 'file',
           size: info ? info.size : 0,
         })
       }
     }
   } catch {}
   return out
+}
+
+async function describe2DModel(absPath, relBase) {
+  const info = await stat(absPath)
+  if (info.isFile()) {
+    const ext = extname(absPath).toLowerCase()
+    const mediaType = ext === '.webm' || ext === '.mp4' ? 'video' : 'image'
+    return { mediaType, idle: relBase, thinking: relBase, happy: relBase, drag: relBase, poster: mediaType === 'image' ? relBase : '' }
+  }
+
+  const pickMatch = (files, patterns) => {
+    for (const pat of patterns) {
+      const hit = files.find((f) => pat.test(f))
+      if (hit) return hit
+    }
+    return files[0] || ''
+  }
+
+  // 1. 优先检查 webm/ 目录（如 大肥鱼 透明 WebM 动画集）
+  try {
+    const webmDir = join(absPath, 'webm')
+    const rows = (await readdir(webmDir)).filter((n) => /\.webm$/i.test(n))
+    if (rows.length > 0) {
+      const idle = pickMatch(rows, [/原地漂浮|待机|呼吸|东张西望/i, /玩魔方|小憩/i])
+      const thinking = pickMatch(rows, [/写代码|吃Token|思考/i, /专心/i])
+      const happy = pickMatch(rows, [/优雅女仆舞|可爱宅舞|凭空生花|开心/i])
+      const drag = pickMatch(rows, [/侧身急躁跑|跳跃|拖拽|悬空/i])
+      const poster = await find2DPreviewRel(absPath, relBase)
+      return {
+        mediaType: 'video',
+        idle: `${relBase}/webm/${idle}`,
+        thinking: `${relBase}/webm/${thinking || idle}`,
+        happy: `${relBase}/webm/${happy || idle}`,
+        drag: `${relBase}/webm/${drag || idle}`,
+        poster,
+      }
+    }
+  } catch {}
+
+  // 2. 检查 actions/ 或 dynamic_actions/ 目录（如 哈Gemi 透明动态 WebP）
+  for (const sub of ['actions', 'dynamic_actions']) {
+    try {
+      const actDir = join(absPath, sub)
+      const rows = (await readdir(actDir)).filter((n) => /\.(webp|gif|png)$/i.test(n))
+      if (rows.length > 0) {
+        const idle = pickMatch(rows, [/待机呼吸|待机|idle/i])
+        const thinking = pickMatch(rows, [/思考|写代码|工作/i])
+        const happy = pickMatch(rows, [/开心|跃动|回应|happy/i])
+        const drag = pickMatch(rows, [/拖拽|悬空|吓一跳|drag/i])
+        const poster = await find2DPreviewRel(absPath, relBase)
+        return {
+          mediaType: 'image',
+          idle: `${relBase}/${sub}/${idle}`,
+          thinking: `${relBase}/${sub}/${thinking || idle}`,
+          happy: `${relBase}/${sub}/${happy || idle}`,
+          drag: `${relBase}/${sub}/${drag || idle}`,
+          poster,
+        }
+      }
+    } catch {}
+  }
+
+  // 3. 兜底：直接找目录内的静态/动态图片或视频
+  const entries = (await readdir(absPath)).filter((n) => /\.(webm|webp|gif|png|jpg|jpeg)$/i.test(n))
+  const first = entries[0] || ''
+  const mediaType = /\.webm$/i.test(first) ? 'video' : 'image'
+  const rel = first ? `${relBase}/${first}` : ''
+  return { mediaType, idle: rel, thinking: rel, happy: rel, drag: rel, poster: mediaType === 'image' ? rel : '' }
+}
+
+export async function readPet2DFile(root, relPath) {
+  if (typeof root !== 'string' || root.trim() === '') throw new Error('未设置资料库根目录')
+  const clean = String(relPath || '').replaceAll('\\', '/').replace(/^\/+/, '')
+  if (!clean.startsWith('素材/2D模型/') || clean.includes('..')) throw new Error('非法 2D 模型文件路径')
+  const full = resolve(root, clean)
+  if (!full.startsWith(resolve(root, '素材', '2D模型'))) throw new Error('越界 2D 模型文件路径')
+  const buffer = await readFile(full)
+  const ext = extname(full).toLowerCase()
+  const contentType = ext === '.webm' ? 'video/webm'
+    : ext === '.webp' ? 'image/webp'
+    : ext === '.png' ? 'image/png'
+    : ext === '.gif' ? 'image/gif'
+    : ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg'
+    : 'application/octet-stream'
+  return { buffer, contentType }
 }
 
 export async function listPetWriteProjects(root) {
@@ -507,29 +627,36 @@ export async function listPetWriteProjects(root) {
 }
 
 async function resolveModelFilePath(modelId, root) {
-  if (!modelId || modelId === 'default') return { path: DEFAULT_MODEL_FILE, label: '默认 3D 助手 (VRM)', id: 'default' }
+  if (!modelId || modelId === 'default') return { path: DEFAULT_MODEL_FILE, label: '默认 3D 助手 (VRM)', id: 'default', kind: '3d' }
   const clean = String(modelId).replaceAll('\\', '/')
+  if (clean.startsWith('素材/2D模型/') && typeof root === 'string' && root.trim() !== '') {
+    const candidate = resolve(root, clean)
+    try {
+      await stat(candidate)
+      return { path: candidate, label: basename(candidate) + ' (2D)', id: clean, kind: '2d' }
+    } catch {}
+  }
   if (clean.startsWith('素材/3D模型/') && typeof root === 'string' && root.trim() !== '') {
     const candidate = resolve(root, clean)
     try {
       await stat(candidate)
-      return { path: candidate, label: basename(candidate), id: clean }
+      return { path: candidate, label: basename(candidate), id: clean, kind: '3d' }
     } catch {}
   }
   const safe = basename(clean)
   const inPet = join(petModelsDir(), safe)
   try {
     await stat(inPet)
-    return { path: inPet, label: safe, id: safe }
+    return { path: inPet, label: safe, id: safe, kind: '3d' }
   } catch {}
   if (typeof root === 'string' && root.trim() !== '') {
     const inVault = join(resolve(root), '素材', '3D模型', safe)
     try {
       await stat(inVault)
-      return { path: inVault, label: safe, id: `素材/3D模型/${safe}` }
+      return { path: inVault, label: safe, id: `素材/3D模型/${safe}`, kind: '3d' }
     } catch {}
   }
-  return { path: DEFAULT_MODEL_FILE, label: '默认 3D 助手 (VRM)', id: 'default' }
+  return { path: DEFAULT_MODEL_FILE, label: '默认 3D 助手 (VRM)', id: 'default', kind: '3d' }
 }
 
 /** 切换当前助手角色（vault=素材助手 / write=写作助手）与写作项目。 */
@@ -593,6 +720,14 @@ export async function getPetStatus(rootArg) {
     shellReady = true
   } catch {}
 
+  const activeKind = activeResolved.kind === '2d' ? '2d' : '3d'
+  let active2d = null
+  if (activeKind === '2d') {
+    try {
+      active2d = await describe2DModel(activeResolved.path, activeResolved.id)
+    } catch {}
+  }
+
   return {
     ok: true,
     running: isPetRunning(),
@@ -601,7 +736,9 @@ export async function getPetStatus(rootArg) {
     activeWriteProject: typeof cfg.activeWriteProject === 'string' ? cfg.activeWriteProject : '',
     activeModel: activeResolved.id,
     activeName: activeResolved.label,
-    activeExt: extname(activeResolved.path).toLowerCase() || '.vrm',
+    activeKind,
+    active2d,
+    activeExt: activeKind === '2d' ? '2d' : (extname(activeResolved.path).toLowerCase() || '.vrm'),
     custom: activeResolved.id !== 'default',
     modelsByRole: {
       vault: vaultResolved.id,

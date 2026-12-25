@@ -13867,21 +13867,35 @@ function useScrollMemo(bucket, selector, ready) {
                         : h(
                           'div',
                           { className: 'wb-pet-grid' },
-                          models2d.map((m) => h(
-                            'div',
-                            { key: m.id, className: 'wb-pet-card' },
-                            h('div', { className: 'wb-pet-card-thumb is-2d' },
-                              h(BoardIcon, { name: m.isDir ? 'folder' : 'layers', className: 'wb-ic-lg' }),
-                              h('span', { className: 'wb-pet-card-ext' }, m.isDir ? ('文件夹 · ' + (m.fileCount || 0) + ' 项') : String(m.ext || '2D').replace(/^\./, '').toUpperCase()),
-                            ),
-                            h('div', { className: 'wb-pet-card-body' },
-                              h('div', { className: 'wb-pet-card-name', title: m.name }, m.name),
-                              h('div', { className: 'wb-pet-card-path', title: m.path }, m.path),
-                            ),
-                            h('div', { className: 'wb-pet-card-foot' },
-                              h('span', { className: 'wb-pet-2d-badge' }, '已归档至 2D模型'),
-                            ),
-                          )),
+                          models2d.map((m) => {
+                            const mid = m.id || m.path || m.name
+                            const isUsing = currentRoleModelId === mid
+                            const prevUrl = m.previewPath ? (VAULT_API + '/raw?path=' + encodeURIComponent(m.previewPath)) : ''
+                            return h(
+                              'div',
+                              { key: mid, className: 'wb-pet-card' + (isUsing ? ' is-active' : '') },
+                              h('div', { className: 'wb-pet-card-thumb is-2d' },
+                                prevUrl
+                                  ? h('img', {
+                                    src: prevUrl,
+                                    alt: m.name,
+                                    loading: 'lazy',
+                                    onError: (e) => { e.currentTarget.style.display = 'none' },
+                                  })
+                                  : h(BoardIcon, { name: m.isDir ? 'folder' : 'layers', className: 'wb-ic-lg' }),
+                                h('span', { className: 'wb-pet-card-ext' }, m.isDir ? ('2D · ' + (m.fileCount || 0) + ' 项') : String(m.ext || '2D').replace(/^\./, '').toUpperCase()),
+                              ),
+                              h('div', { className: 'wb-pet-card-body' },
+                                h('div', { className: 'wb-pet-card-name', title: m.name }, m.name),
+                                h('div', { className: 'wb-pet-card-path', title: m.path }, m.path),
+                              ),
+                              h('div', { className: 'wb-pet-card-foot' },
+                                isUsing
+                                  ? h('span', { className: 'wb-pet-using-tag' }, '当前使用中')
+                                  : h('button', { type: 'button', className: 'wb-pet-use-btn', disabled: petBusy, onClick: () => void selectPetSkinById(mid) }, '设为皮肤'),
+                              ),
+                            )
+                          }),
                         )),
                   ),
                 )
