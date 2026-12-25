@@ -17,8 +17,8 @@
 import { mkdir, readdir, rename, rmdir, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
-/** 六个固定分类文件夹，顺序就是界面上的顺序：笔记 / 文案 / 电子书 / 图片 / 视频 / 音频。 */
-export const MATERIAL_GROUPS = ['笔记', '文案', '电子书', '图片', '视频', '音频']
+/** 八个固定分类文件夹，顺序就是界面上的顺序：笔记 / 文案 / 电子书 / 图片 / 视频 / 音频 / 3D模型 / 2D模型。 */
+export const MATERIAL_GROUPS = ['笔记', '文案', '电子书', '图片', '视频', '音频', '3D模型', '2D模型']
 
 /** 「笔记」是兜底分类：判不出类型的都进这里（md / txt / 无扩展名的文本）。 */
 export const MATERIAL_NOTE_GROUP = '笔记'
@@ -43,6 +43,8 @@ const AUDIO_EXTS = new Set([
 ])
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg', '.ico', '.avif'])
 const BOOK_EXTS = new Set(['.mobi', '.azw3', '.azw', '.epub', '.pdf', '.docx', '.doc'])
+const MODEL_EXTS = new Set(['.glb', '.gltf', '.vrm', '.fbx', '.obj', '.stl', '.usdz'])
+const MODEL2D_EXTS = new Set(['.moc3', '.moc', '.spine', '.skel', '.l2d'])
 
 /** 取小写扩展名（含点）。没有扩展名返回空串。 */
 function extOfName(name) {
@@ -57,11 +59,15 @@ function extOfName(name) {
  * 判不出来（无扩展名、md、txt、zip…）一律「笔记」—— 笔记是兜底的文本区。
  */
 export function groupOfName(name) {
+  const lower = typeof name === 'string' ? name.toLowerCase() : ''
+  if (lower.endsWith('.model3.json') || lower.endsWith('.model.json')) return '2D模型'
   const ext = extOfName(name)
   if (VIDEO_EXTS.has(ext)) return '视频'
   if (AUDIO_EXTS.has(ext)) return '音频'
   if (IMAGE_EXTS.has(ext)) return '图片'
   if (BOOK_EXTS.has(ext)) return '电子书'
+  if (MODEL_EXTS.has(ext)) return '3D模型'
+  if (MODEL2D_EXTS.has(ext)) return '2D模型'
   return MATERIAL_NOTE_GROUP
 }
 

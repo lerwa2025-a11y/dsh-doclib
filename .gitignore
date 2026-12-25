@@ -3,8 +3,10 @@ node_modules/
 .DS_Store
 Thumbs.db
 
-# 开发机专用，不进公开仓库
+# 寮€鍙戞満涓撶敤锛屼笉杩涘叕寮€浠撳簱
 test_*.mjs
-维护说明.md
-同步源码.ps1
-架构说明_文案台与写作台.md
+缁存姢璇存槑.md
+鍚屾婧愮爜.ps1
+鏋舵瀯璇存槑_鏂囨鍙颁笌鍐欎綔鍙?md
+pet/shell-src/bin/
+pet/shell-src/obj/

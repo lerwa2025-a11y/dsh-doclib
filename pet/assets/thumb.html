@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>3D Thumb Renderer</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three.module.min.js",
+        "@pixiv/three-vrm": "/vendor/three-vrm.module.min.js"
+      }
+    }
+  </script>
+  <style>
+    * { margin: 0; padding: 0; }
+    html, body { width: 400px; height: 400px; overflow: hidden; background: transparent; }
+    canvas { width: 400px; height: 400px; display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="c" width="400" height="400"></canvas>
+  <script type="module">
+    import * as THREE from 'three'
+    import { GLTFLoader } from '/vendor/GLTFLoader.js'
+    import { VRMLoaderPlugin } from '@pixiv/three-vrm'
+
+    const postHost = (msg) => {
+      try {
+        if (window.chrome && window.chrome.webview) {
+          window.chrome.webview.postMessage(JSON.stringify(msg))
+        }
+      } catch {}
+    }
+
+    async function run() {
+      const canvas = document.getElementById('c')
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true })
+      renderer.setPixelRatio(1)
+      renderer.setSize(400, 400, false)
+      renderer.outputColorSpace = THREE.SRGBColorSpace
+      renderer.setClearColor(0x000000, 0)
+
+      const scene = new THREE.Scene()
+      const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 30)
+      camera.position.set(0, 0.04, 3.1)
+      camera.lookAt(0, 0, 0)
+
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x5c7399, 1.5)
+      hemi.position.set(0, 3, 2)
+      scene.add(hemi)
+      const dir = new THREE.DirectionalLight(0xfff8f0, 1.2)
+      dir.position.set(1.8, 2.8, 3.0)
+      scene.add(dir)
+      const rim = new THREE.DirectionalLight(0x88c0ff, 0.55)
+      rim.position.set(-2.0, 1.0, -2.0)
+      scene.add(rim)
+
+      const loader = new GLTFLoader()
+      loader.register((parser) => new VRMLoaderPlugin(parser))
+
+      const res = await fetch('/model', { cache: 'no-store' })
+      if (!res.ok) throw new Error('model fetch failed ' + res.status)
+      const buf = await res.arrayBuffer()
+      const gltf = await loader.parseAsync(buf, '')
+
+      const vrm = gltf.userData && gltf.userData.vrm ? gltf.userData.vrm : null
+      const rootObj = vrm ? vrm.scene : gltf.scene
+
+      const box = new THREE.Box3().setFromObject(rootObj)
+      const size = new THREE.Vector3()
+      box.getSize(size)
+      const maxDim = Math.max(size.y || 1, size.x || 1, size.z || 1)
+      const scale = 1.56 / maxDim
+      rootObj.scale.setScalar(scale)
+
+      const scaledBox = new THREE.Box3().setFromObject(rootObj)
+      const scaledCenter = new THREE.Vector3()
+      scaledBox.getCenter(scaledCenter)
+      rootObj.position.x -= scaledCenter.x
+      rootObj.position.y -= scaledCenter.y
+      rootObj.position.z -= scaledCenter.z
+
+      if (vrm && vrm.meta && vrm.meta.metaVersion === '0') {
+        rootObj.rotation.y = Math.PI
+      }
+      if (vrm && vrm.humanoid) {
+        const lArm = vrm.humanoid.getNormalizedBoneNode('leftUpperArm')
+        const rArm = vrm.humanoid.getNormalizedBoneNode('rightUpperArm')
+        if (lArm) lArm.rotation.z = -1.15
+        if (rArm) rArm.rotation.z = 1.15
+        vrm.update(0.016)
+      }
+
+      scene.add(rootObj)
+      renderer.render(scene, camera)
+      await new Promise((r) => requestAnimationFrame(() => { renderer.render(scene, camera); r() }))
+
+      const pngBase64 = canvas.toDataURL('image/png')
+      postHost({ type: 'thumb-data', pngBase64 })
+    }
+
+    run().catch((err) => {
+      postHost({ type: 'thumb-error', error: String(err && err.message ? err.message : err) })
+    })
+  </script>
+</body>
+</html>

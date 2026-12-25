@@ -1,0 +1,1473 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DSH 3D 悬浮宠物</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/dsh-notes/vault/pet-asset/vendor/three.module.min.js",
+        "@pixiv/three-vrm": "/dsh-notes/vault/pet-asset/vendor/three-vrm.module.min.js"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-glass: rgba(20, 22, 28, 0.94);
+      --bg-card: rgba(31, 35, 44, 0.94);
+      --bg-input: rgba(15, 17, 22, 0.94);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #eef1f6;
+      --muted: #98a2b3;
+      --accent: #6aa7ff;
+      --accent-soft: rgba(106, 167, 255, 0.22);
+      --danger: #f97066;
+      --ok: #47cd89;
+      font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *::-webkit-scrollbar { width: 6px; height: 6px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 999px; }
+    *::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.32); }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent !important;
+      color: var(--text);
+      user-select: none;
+    }
+    .shell {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 6px;
+    }
+
+    /* ── 左侧弹出面板：完全自适应窗口高度与宽度，绝不裁切顶部圆角 ── */
+    .panel {
+      display: none;
+      flex: 1;
+      min-width: 0;
+      flex-direction: column;
+      height: 100%;
+      max-height: 100%;
+      background: var(--bg-glass);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+    body.expanded .panel { display: flex; }
+    body.expanded.tab-notes .panel,
+    body.expanded.tab-settings .panel {
+      height: auto;
+      max-height: 100%;
+    }
+
+    .panel-hd {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      cursor: move;
+      flex-shrink: 0;
+    }
+    .tabs {
+      display: flex;
+      gap: 3px;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 3px;
+      border-radius: 8px;
+    }
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent-soft);
+      color: #fff;
+      font-weight: 600;
+    }
+    .spacer { flex: 1; }
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      border-radius: 7px;
+      font-size: 11.5px;
+      padding: 4px 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .icon-btn.recording {
+      background: rgba(249, 112, 102, 0.28);
+      border-color: var(--danger);
+      color: #ffd3cf;
+    }
+    .close-btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      border-radius: 7px;
+      font-size: 12px;
+      padding: 3px 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .close-btn:hover {
+      background: rgba(249, 112, 102, 0.25);
+      border-color: rgba(249, 112, 102, 0.55);
+      color: #fff;
+    }
+
+    .panel-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 9px 10px;
+      gap: 8px;
+    }
+    .pane {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+      gap: 8px;
+    }
+    .pane.active { display: flex; }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    select, textarea {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+      user-select: text;
+    }
+    select:focus, textarea:focus { border-color: var(--accent); }
+    select {
+      padding: 4px 7px;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    /* 便签单输入框：随字数自动撑大，最大 196px 后出现滑轮 */
+    .note-input {
+      width: 100%;
+      min-height: 76px;
+      max-height: 196px;
+      resize: none;
+      overflow-y: auto;
+      padding: 8px 10px;
+      line-height: 1.5;
+    }
+
+    .quick-input {
+      width: 100%;
+      min-height: 54px;
+      max-height: 92px;
+      resize: none;
+      overflow-y: auto;
+      padding: 7px 9px;
+      line-height: 1.45;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border-radius: 8px;
+      font-size: 12px;
+      padding: 5px 10px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0e1420;
+      font-weight: 600;
+    }
+    .btn.recording {
+      background: rgba(249, 112, 102, 0.28);
+      border-color: var(--danger);
+      color: #ffd3cf;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .status-bar {
+      font-size: 11px;
+      color: var(--muted);
+      min-height: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .status-bar .ok { color: var(--ok); }
+    .status-bar .err { color: var(--danger); }
+
+    /* 助手顶部控制区：当前助手 + 切换按钮 + 写作项目 + 会话切换 */
+    .assist-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 7px 8px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+    .role-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: #d8e9ff;
+      white-space: nowrap;
+    }
+    .role-badge.write {
+      background: rgba(167, 139, 250, 0.24);
+      color: #e9dfff;
+    }
+
+    .chat-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+      user-select: text;
+    }
+    .msg {
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-width: 94%;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--accent-soft);
+      border: 1px solid rgba(106, 167, 255, 0.35);
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+    .msg-tools { margin-top: 4px; display: flex; justify-content: flex-end; }
+    .msg-mini { border: 0; background: transparent; color: var(--muted); font-size: 10px; cursor: pointer; }
+    .msg-mini:hover { color: var(--accent); }
+
+    .cap-preview {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(106, 167, 255, 0.14);
+      border: 1px solid rgba(106, 167, 255, 0.34);
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+    .cap-preview.show { display: flex; }
+    .cap-preview img { width: 46px; height: 28px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); }
+    .cap-meta { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* 设置页卡片 */
+    .set-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .set-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .set-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* ── 右侧 3D 宠物舞台（居中留白充足，底部 4 按钮 100% 完整不裁切） ── */
+    .pet-stage {
+      position: relative;
+      width: 210px;
+      height: 192px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    #petCanvas {
+      width: 158px;
+      height: 150px;
+      display: block;
+      cursor: grab;
+    }
+    #petCanvas:active { cursor: grabbing; }
+
+    .pet-bubble {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: 202px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(18, 20, 26, 0.92);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 5;
+    }
+    .pet-bubble.show { opacity: 1; }
+
+    .pet-dock {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(18, 21, 28, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      z-index: 6;
+    }
+    .dock-btn {
+      border: 0;
+      background: transparent;
+      color: #eef2f9;
+      font-size: 11.5px;
+      padding: 4px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .dock-btn:hover { background: rgba(106, 167, 255, 0.28); color: #fff; }
+
+    .drop-ring {
+      position: absolute;
+      inset: 6px;
+      border: 2px dashed var(--accent);
+      border-radius: 14px;
+      background: rgba(106, 167, 255, 0.2);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      pointer-events: none;
+      z-index: 8;
+    }
+    .pet-stage.dragover .drop-ring { display: flex; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- 左侧弹出卡片：便签 / 助手 / 设置 -->
+    <div class="panel" id="panel">
+      <div class="panel-hd" id="panelHeader">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="notes">便签</button>
+          <button class="tab-btn" data-tab="chat">助手</button>
+          <button class="tab-btn" data-tab="settings">设置</button>
+        </div>
+        <div class="spacer"></div>
+        <button class="close-btn" id="btnCollapse" title="关闭弹窗">关闭</button>
+      </div>
+
+      <div class="panel-body">
+        <!-- 便签页：单条速记小弹窗（打字/语音输入 + 自动撑高 + 保存，不重复关闭按钮） -->
+        <div class="pane active" id="paneNotes">
+          <textarea class="note-input" id="noteQuickInput" placeholder="打字或语音输入一条便签（同一天自动保存在今日文件）..."></textarea>
+
+          <div class="row">
+            <button class="btn" id="btnNoteVoice">语音输入</button>
+            <div class="spacer"></div>
+            <button class="btn primary" id="btnNoteSave">保存</button>
+          </div>
+
+          <div class="status-bar" id="noteStatus"><span>自动按日期落盘：素材/笔记/便签/</span></div>
+        </div>
+
+        <!-- 双助手同步页（素材助手 ↔ 写作助手 + 历史会话切换） -->
+        <div class="pane" id="paneChat">
+          <div class="assist-bar">
+            <div class="row">
+              <span class="role-badge" id="roleBadge">素材助手</span>
+              <button class="icon-btn" id="btnSwitchRole" title="在素材助手与写作助手之间切换（自动切换对应皮肤）">切换助手</button>
+              <select id="writeProjSelect" style="flex:1;display:none;" title="选择写作项目"></select>
+            </div>
+            <div class="row">
+              <select id="sessionSelect" style="flex:1" title="切换历史会话"></select>
+              <button class="icon-btn" id="btnNewSession" title="新建一条会话">+ 新建</button>
+            </div>
+          </div>
+
+          <div class="chat-list" id="chatList"></div>
+
+          <div class="cap-preview" id="capPreview">
+            <img id="capThumb" alt="截屏预览" />
+            <div class="cap-meta" id="capMeta">已截取当前屏幕</div>
+            <button class="icon-btn" id="btnCapClear">移除</button>
+          </div>
+
+          <textarea class="quick-input" id="chatInput" placeholder="给助手发消息（语音识别后请确认再点发送）..."></textarea>
+
+          <div class="row">
+            <button class="icon-btn" id="btnChatVoice">语音输入</button>
+            <button class="icon-btn" id="btnChatCapture">截屏</button>
+            <div class="spacer"></div>
+            <button class="btn" id="btnChatRefresh">刷新</button>
+            <button class="btn primary" id="btnChatSend">发送</button>
+          </div>
+
+          <div class="status-bar" id="chatStatus"><span>已连接助手</span></div>
+        </div>
+
+        <!-- 设置页：素材助手 & 写作助手独立 3D 皮肤配置 -->
+        <div class="pane" id="paneSettings">
+          <div class="set-card">
+            <div class="set-title">
+              <span>素材助手皮肤</span>
+              <button class="icon-btn" id="btnPickVaultSkin">导入本地</button>
+            </div>
+            <select id="selVaultSkin" style="width:100%"></select>
+          </div>
+
+          <div class="set-card">
+            <div class="set-title">
+              <span>写作助手皮肤</span>
+              <button class="icon-btn" id="btnPickWriteSkin">导入本地</button>
+            </div>
+            <select id="selWriteSkin" style="width:100%"></select>
+          </div>
+
+          <div class="set-sub">两个助手皮肤独立保存；在「助手」顶部切换素材/写作助手时，桌面宠物会自动换上对应模型。模型列表自动同步自工作台「素材/3D模型」。</div>
+          <div class="status-bar" id="settingsStatus"><span></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧 3D 宠物本体 -->
+    <div class="pet-stage" id="petStage">
+      <div class="pet-bubble" id="petBubble">点我记便签或打开助手</div>
+      <canvas id="petCanvas"></canvas>
+      <div class="drop-ring">松开导入 3D 模型<br/>(.vrm / .glb)</div>
+      <div class="pet-dock" id="petDock">
+        <button class="dock-btn" id="dockNote" title="打开便签">便签</button>
+        <button class="dock-btn" id="dockChat" title="打开助手">助手</button>
+        <button class="dock-btn" id="dockSettings" title="宠物设置（换模型）">设置</button>
+        <button class="dock-btn" id="dockClose" title="退出悬浮宠物">×</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three'
+    import { GLTFLoader } from '/dsh-notes/vault/pet-asset/vendor/GLTFLoader.js'
+    import { VRMLoaderPlugin } from '@pixiv/three-vrm'
+
+    const API = '/dsh-notes/vault'
+    const postHost = (msg) => {
+      try {
+        if (window.chrome && window.chrome.webview) {
+          window.chrome.webview.postMessage(JSON.stringify(msg))
+        }
+      } catch {}
+    }
+
+    async function apiGet(path) {
+      const res = await fetch(API + path, { cache: 'no-store' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+      return data
+    }
+
+    async function apiPost(path, body) {
+      const res = await fetch(API + path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body || {}),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+      return data
+    }
+
+    const bubbleEl = document.getElementById('petBubble')
+    let bubbleTimer = null
+    function showBubble(text, ms = 2400) {
+      bubbleEl.textContent = text
+      bubbleEl.classList.add('show')
+      clearTimeout(bubbleTimer)
+      bubbleTimer = setTimeout(() => bubbleEl.classList.remove('show'), ms)
+    }
+
+    // ── 展开/收起面板 ──
+    let expanded = false
+    let currentTab = 'notes'
+
+    function syncHostSize() {
+      if (!expanded) {
+        postHost({ type: 'resize', expanded: false, width: 224, height: 204 })
+        return
+      }
+      if (currentTab === 'notes') {
+        postHost({ type: 'resize', expanded: true, width: 560, height: 320 })
+      } else if (currentTab === 'settings') {
+        postHost({ type: 'resize', expanded: true, width: 560, height: 340 })
+      } else {
+        postHost({ type: 'resize', expanded: true, width: 608, height: 500 })
+      }
+    }
+
+    function setExpanded(next, tabName) {
+      expanded = Boolean(next)
+      if (tabName) currentTab = tabName
+      document.body.classList.toggle('expanded', expanded)
+      document.body.classList.toggle('tab-notes', currentTab === 'notes')
+      document.body.classList.toggle('tab-chat', currentTab === 'chat')
+      document.body.classList.toggle('tab-settings', currentTab === 'settings')
+      if (tabName) switchTab(tabName)
+      else syncHostSize()
+      if (expanded && currentTab === 'chat') {
+        void refreshAssistantView()
+      } else if (expanded && currentTab === 'settings') {
+        void loadSettingsView()
+      } else if (expanded && currentTab === 'notes') {
+        setTimeout(() => {
+          noteQuick.focus()
+          autoResizeNoteInput()
+        }, 30)
+      }
+    }
+
+    function switchTab(name) {
+      currentTab = name
+      document.body.classList.toggle('tab-notes', name === 'notes')
+      document.body.classList.toggle('tab-chat', name === 'chat')
+      document.body.classList.toggle('tab-settings', name === 'settings')
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name))
+      document.getElementById('paneNotes').classList.toggle('active', name === 'notes')
+      document.getElementById('paneChat').classList.toggle('active', name === 'chat')
+      document.getElementById('paneSettings').classList.toggle('active', name === 'settings')
+      syncHostSize()
+      if (name === 'chat') {
+        void refreshAssistantView()
+      } else if (name === 'settings') {
+        void loadSettingsView()
+      } else {
+        setTimeout(() => {
+          noteQuick.focus()
+          autoResizeNoteInput()
+        }, 30)
+      }
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((b) => {
+      b.addEventListener('click', () => switchTab(b.dataset.tab))
+    })
+    document.getElementById('btnCollapse').addEventListener('click', () => setExpanded(false))
+
+    // ── 通用可靠拖拽（基于 screenX/screenY 增量） ──
+    function attachWindowDrag(el, onClickFallback) {
+      let dragging = false
+      let moved = false
+      let startX = 0
+      let startY = 0
+      let lastX = 0
+      let lastY = 0
+
+      el.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return
+        if (e.target && e.target.closest && e.target.closest('button, input, textarea, select')) return
+        dragging = true
+        moved = false
+        startX = lastX = e.screenX
+        startY = lastY = e.screenY
+      })
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return
+        const dx = e.screenX - lastX
+        const dy = e.screenY - lastY
+        if (!moved && Math.hypot(e.screenX - startX, e.screenY - startY) > 4) {
+          moved = true
+        }
+        if (moved && (dx !== 0 || dy !== 0)) {
+          lastX = e.screenX
+          lastY = e.screenY
+          postHost({ type: 'drag-delta', dx, dy })
+        }
+      })
+      window.addEventListener('mouseup', () => {
+        if (!dragging) return
+        dragging = false
+        if (!moved && typeof onClickFallback === 'function') {
+          onClickFallback()
+        }
+      })
+    }
+
+    attachWindowDrag(document.getElementById('panelHeader'))
+
+    // ── Three.js 场景（158x150） ──
+    const canvas = document.getElementById('petCanvas')
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true })
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.setSize(158, 150, false)
+    renderer.outputColorSpace = THREE.SRGBColorSpace
+    renderer.setClearColor(0x000000, 0)
+
+    const scene = new THREE.Scene()
+    const camera = new THREE.PerspectiveCamera(32, 158 / 150, 0.1, 30)
+    camera.position.set(0, 0.04, 3.1)
+    camera.lookAt(0, 0.0, 0)
+
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x5c7399, 1.45)
+    hemi.position.set(0, 3, 2)
+    scene.add(hemi)
+    const dir = new THREE.DirectionalLight(0xfff8f0, 1.15)
+    dir.position.set(1.8, 2.8, 3.0)
+    scene.add(dir)
+    const rim = new THREE.DirectionalLight(0x88c0ff, 0.55)
+    rim.position.set(-2.0, 1.0, -2.0)
+    scene.add(rim)
+
+    const loader = new GLTFLoader()
+    loader.register((parser) => new VRMLoaderPlugin(parser))
+
+    let currentRoot = null
+    let currentVrm = null
+    let currentMixer = null
+    let loadedModelVersion = 0
+    let loadedModelId = ''
+    let petSpeaking = false
+    let lookTarget = { x: 0, y: 0 }
+
+    function disposeCurrentModel() {
+      if (currentRoot) {
+        scene.remove(currentRoot)
+        currentRoot = null
+      }
+      currentVrm = null
+      currentMixer = null
+    }
+
+    async function loadCustomExternalModel(versionHint, roleHint, modelIdHint) {
+      if (modelIdHint && modelIdHint === loadedModelId && currentRoot) {
+        if (versionHint) loadedModelVersion = versionHint
+        return
+      }
+      try {
+        showBubble('正在加载 3D 模型...', 8000)
+        const roleQ = roleHint ? `&role=${encodeURIComponent(roleHint)}` : ''
+        const res = await fetch(`${API}/pet-model?v=${Date.now()}${roleQ}`, { cache: 'no-store' })
+        if (!res.ok) throw new Error('模型加载失败')
+        const buf = await res.arrayBuffer()
+        const gltf = await loader.parseAsync(buf, '')
+        disposeCurrentModel()
+
+        const vrm = gltf.userData && gltf.userData.vrm ? gltf.userData.vrm : null
+        const rootObj = vrm ? vrm.scene : gltf.scene
+
+        const box = new THREE.Box3().setFromObject(rootObj)
+        const size = new THREE.Vector3()
+        box.getSize(size)
+        const maxDim = Math.max(size.y || 1, size.x || 1, size.z || 1)
+        const scale = 1.52 / maxDim
+        rootObj.scale.setScalar(scale)
+
+        const scaledBox = new THREE.Box3().setFromObject(rootObj)
+        const scaledCenter = new THREE.Vector3()
+        scaledBox.getCenter(scaledCenter)
+        rootObj.position.x -= scaledCenter.x
+        rootObj.position.y -= scaledCenter.y
+        rootObj.position.z -= scaledCenter.z
+
+        if (vrm && vrm.meta && vrm.meta.metaVersion === '0') {
+          rootObj.rotation.y = Math.PI
+        }
+        if (vrm && vrm.humanoid) {
+          const lArm = vrm.humanoid.getNormalizedBoneNode('leftUpperArm')
+          const rArm = vrm.humanoid.getNormalizedBoneNode('rightUpperArm')
+          if (lArm) lArm.rotation.z = -1.15
+          if (rArm) rArm.rotation.z = 1.15
+        }
+        if (!vrm && Array.isArray(gltf.animations) && gltf.animations.length > 0) {
+          currentMixer = new THREE.AnimationMixer(rootObj)
+          currentMixer.clipAction(gltf.animations[0]).play()
+        }
+
+        camera.position.set(0, 0.04, 3.1)
+        camera.lookAt(0, 0.0, 0)
+
+        scene.add(rootObj)
+        currentRoot = rootObj
+        currentVrm = vrm
+        if (versionHint) loadedModelVersion = versionHint
+        if (modelIdHint) loadedModelId = modelIdHint
+        showBubble(roleHint === 'write' ? '写作助手已就位' : '素材助手已就位')
+      } catch (err) {
+        showBubble('模型加载失败：' + (err.message || err), 3500)
+      }
+    }
+
+    const clock = new THREE.Clock()
+    let blinkTimer = 2.6
+    function animate() {
+      requestAnimationFrame(animate)
+      const dt = Math.min(clock.getDelta(), 0.05)
+      const t = clock.elapsedTime
+
+      if (currentMixer) currentMixer.update(dt)
+
+      if (currentVrm) {
+        const spine = currentVrm.humanoid && currentVrm.humanoid.getNormalizedBoneNode('spine')
+        if (spine) spine.rotation.x = Math.sin(t * 2.1) * 0.02
+        const head = currentVrm.humanoid && currentVrm.humanoid.getNormalizedBoneNode('head')
+        if (head) {
+          head.rotation.y = THREE.MathUtils.lerp(head.rotation.y, lookTarget.x * 0.24, 0.08)
+          head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, lookTarget.y * 0.14, 0.08)
+        }
+        blinkTimer -= dt
+        const em = currentVrm.expressionManager
+        if (em) {
+          if (blinkTimer <= 0) {
+            em.setValue('blink', 1.0)
+            if (blinkTimer <= -0.12) {
+              em.setValue('blink', 0.0)
+              blinkTimer = 2.5 + Math.random() * 3.0
+            }
+          }
+          em.setValue('aa', petSpeaking ? 0.25 + Math.abs(Math.sin(t * 14)) * 0.55 : 0)
+        }
+        currentVrm.update(dt)
+      } else if (currentRoot) {
+        currentRoot.rotation.y = THREE.MathUtils.lerp(currentRoot.rotation.y, lookTarget.x * 0.35 + Math.sin(t * 1.1) * 0.08, 0.08)
+        currentRoot.rotation.x = THREE.MathUtils.lerp(currentRoot.rotation.x, lookTarget.y * 0.12, 0.08)
+      }
+
+      renderer.render(scene, camera)
+    }
+    animate()
+
+    window.addEventListener('mousemove', (e) => {
+      lookTarget.x = (e.clientX / window.innerWidth - 0.5) * 2
+      lookTarget.y = (e.clientY / window.innerHeight - 0.5) * 2
+    })
+
+    attachWindowDrag(canvas, () => setExpanded(!expanded))
+
+    // 拖放 .vrm / .glb 直接为当前助手换皮
+    const stageEl = document.getElementById('petStage')
+    stageEl.addEventListener('dragover', (e) => {
+      e.preventDefault()
+      stageEl.classList.add('dragover')
+    })
+    stageEl.addEventListener('dragleave', () => stageEl.classList.remove('dragover'))
+    stageEl.addEventListener('drop', async (e) => {
+      e.preventDefault()
+      stageEl.classList.remove('dragover')
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]
+      if (!file) return
+      if (!/\.(vrm|glb|gltf)$/i.test(file.name)) {
+        showBubble('请拖入 .vrm 或 .glb 3D 模型', 2800)
+        return
+      }
+      showBubble('正在导入 3D 模型...')
+      const reader = new FileReader()
+      reader.onload = async () => {
+        try {
+          const st = await apiPost('/pet-model-upload', {
+            filename: file.name,
+            dataBase64: String(reader.result || ''),
+            role: activeRole,
+          })
+          await loadCustomExternalModel(st.version, st.activeRole, st.activeModel)
+        } catch (err) {
+          showBubble('换皮失败：' + err.message, 3200)
+        }
+      }
+      reader.readAsDataURL(file)
+    })
+
+    // 定期检查工作台侧是否切换了新模型
+    setInterval(async () => {
+      try {
+        const st = await apiGet('/pet-status')
+        if (st.version && loadedModelVersion && st.version !== loadedModelVersion) {
+          loadedModelVersion = st.version
+          await loadCustomExternalModel(st.version, st.activeRole, st.activeModel)
+        }
+      } catch {}
+    }, 3500)
+
+    // ── 16kHz Mono WAV 录音 + DSH 语音识别 ──
+    function encodeWav16kBase64(chunks, srcRate) {
+      let total = 0
+      for (const c of chunks) total += c.length
+      if (total === 0) return { base64: '', seconds: 0 }
+      const merged = new Float32Array(total)
+      let off = 0
+      for (const c of chunks) { merged.set(c, off); off += c.length }
+
+      const targetRate = 16000
+      const ratio = srcRate / targetRate
+      const outLen = Math.max(1, Math.floor(merged.length / ratio))
+      const pcm = new Int16Array(outLen)
+      for (let i = 0; i < outLen; i++) {
+        const idx = Math.min(merged.length - 1, Math.floor(i * ratio))
+        const s = Math.max(-1, Math.min(1, merged[idx]))
+        pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff
+      }
+
+      const buf = new ArrayBuffer(44 + pcm.length * 2)
+      const view = new DataView(buf)
+      const writeStr = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)) }
+      writeStr(0, 'RIFF')
+      view.setUint32(4, 36 + pcm.length * 2, true)
+      writeStr(8, 'WAVE')
+      writeStr(12, 'fmt ')
+      view.setUint32(16, 16, true)
+      view.setUint16(20, 1, true)
+      view.setUint16(22, 1, true)
+      view.setUint32(24, targetRate, true)
+      view.setUint32(28, targetRate * 2, true)
+      view.setUint16(32, 2, true)
+      view.setUint16(34, 16, true)
+      writeStr(36, 'data')
+      view.setUint32(40, pcm.length * 2, true)
+      for (let i = 0; i < pcm.length; i++) view.setInt16(44 + i * 2, pcm[i], true)
+
+      const bytes = new Uint8Array(buf)
+      let bin = ''
+      const step = 0x8000
+      for (let i = 0; i < bytes.length; i += step) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + step))
+      }
+      return { base64: btoa(bin), seconds: outLen / targetRate }
+    }
+
+    let activeRec = null
+    async function toggleVoiceRecord(onText, btnEl) {
+      if (activeRec) {
+        const rec = activeRec
+        activeRec = null
+        petSpeaking = false
+        rec.cleanup()
+        if (rec.btnEl) {
+          rec.btnEl.classList.remove('recording')
+          rec.btnEl.textContent = rec.origLabel
+        }
+        const encoded = encodeWav16kBase64(rec.chunks, rec.sampleRate)
+        if (encoded.seconds < 0.25) {
+          showBubble('说话时间太短啦')
+          return
+        }
+        showBubble('正在语音识别...')
+        try {
+          const res = await apiPost('/studio-speech-transcribe', { audioBase64: encoded.base64 })
+          const text = res && typeof res.text === 'string' ? res.text.trim() : ''
+          if (text) {
+            onText(text)
+            showBubble('识别完成，请确认')
+          } else {
+            showBubble('没有听清，请再试一次')
+          }
+        } catch (err) {
+          showBubble('识别失败：' + err.message, 3200)
+        }
+        return
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)()
+        const src = audioCtx.createMediaStreamSource(stream)
+        const proc = audioCtx.createScriptProcessor(4096, 1, 1)
+        const chunks = []
+        proc.onaudioprocess = (ev) => {
+          chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)))
+        }
+        src.connect(proc)
+        proc.connect(audioCtx.destination)
+
+        const origLabel = btnEl ? btnEl.textContent : ''
+        if (btnEl) {
+          btnEl.classList.add('recording')
+          btnEl.textContent = '停止录音'
+        }
+        petSpeaking = true
+        showBubble('正在听，再点一次结束...', 12000)
+
+        activeRec = {
+          chunks,
+          sampleRate: audioCtx.sampleRate,
+          origLabel,
+          btnEl,
+          cleanup: () => {
+            try { proc.disconnect() } catch {}
+            try { src.disconnect() } catch {}
+            try { stream.getTracks().forEach((t) => t.stop()) } catch {}
+            try { audioCtx.close() } catch {}
+          },
+        }
+      } catch (err) {
+        showBubble('无法打开麦克风：' + err.message, 3200)
+      }
+    }
+
+    // ── 便签功能 ──
+    const noteQuick = document.getElementById('noteQuickInput')
+    const noteStatus = document.getElementById('noteStatus')
+
+    function setNoteMsg(msg, cls = '') {
+      noteStatus.innerHTML = `<span class="${cls}">${msg}</span>`
+    }
+
+    function autoResizeNoteInput() {
+      noteQuick.style.height = 'auto'
+      const target = Math.max(76, Math.min(196, noteQuick.scrollHeight))
+      noteQuick.style.height = target + 'px'
+    }
+    noteQuick.addEventListener('input', autoResizeNoteInput)
+
+    document.getElementById('btnNoteSave').addEventListener('click', async () => {
+      const text = noteQuick.value.trim()
+      if (!text) {
+        setNoteMsg('请先输入便签内容', 'err')
+        return
+      }
+      try {
+        const res = await apiPost('/pet-notes-append', { text })
+        noteQuick.value = ''
+        autoResizeNoteInput()
+        setNoteMsg('已存入 ' + res.path, 'ok')
+        showBubble('已保存到今日便签')
+      } catch (err) {
+        setNoteMsg('保存失败：' + err.message, 'err')
+      }
+    })
+
+    document.getElementById('btnNoteVoice').addEventListener('click', (e) => {
+      void toggleVoiceRecord((txt) => {
+        noteQuick.value = (noteQuick.value ? noteQuick.value + ' ' : '') + txt
+        autoResizeNoteInput()
+        noteQuick.focus()
+        setNoteMsg('语音已识别，确认无误后点击保存', 'ok')
+      }, e.currentTarget)
+    })
+
+    // ── 纯截屏（当前整个屏幕快照） ──
+    let pendingCapture = null
+    const capPreview = document.getElementById('capPreview')
+    const capThumb = document.getElementById('capThumb')
+    const capMeta = document.getElementById('capMeta')
+
+    async function doCapture() {
+      showBubble('正在截屏...')
+      postHost({ type: 'hide-briefly', ms: 380 })
+      await new Promise((r) => setTimeout(r, 180))
+      const cap = await apiPost('/pet-capture', {})
+      pendingCapture = cap
+      capThumb.src = cap.dataUrl
+      capMeta.textContent = cap.width && cap.height
+        ? `已截取当前屏幕 (${cap.width}×${cap.height})`
+        : '已截取当前屏幕'
+      capPreview.classList.add('show')
+      return cap
+    }
+
+    document.getElementById('btnCapClear').addEventListener('click', () => {
+      pendingCapture = null
+      capPreview.classList.remove('show')
+    })
+
+    // ── 双助手（素材助手 ↔ 写作助手）+ 历史会话切换 ──
+    const roleBadge = document.getElementById('roleBadge')
+    const btnSwitchRole = document.getElementById('btnSwitchRole')
+    const writeProjSelect = document.getElementById('writeProjSelect')
+    const sessionSelect = document.getElementById('sessionSelect')
+    const chatList = document.getElementById('chatList')
+    const chatInput = document.getElementById('chatInput')
+    const chatStatus = document.getElementById('chatStatus')
+
+    let vaultRoot = ''
+    let activeRole = 'vault' // 'vault' | 'write'
+    let activeWriteProject = ''
+    let writeProjects = []
+    let chatSessionId = ''
+    let sessionHistory = []
+    let chatBusy = false
+
+    function setChatMsg(msg, cls = '') {
+      chatStatus.innerHTML = `<span class="${cls}">${msg}</span>`
+    }
+
+    function updateRoleHeader() {
+      if (activeRole === 'write') {
+        roleBadge.textContent = '写作助手'
+        roleBadge.classList.add('write')
+        btnSwitchRole.textContent = '切到素材助手'
+        writeProjSelect.style.display = ''
+      } else {
+        roleBadge.textContent = '素材助手'
+        roleBadge.classList.remove('write')
+        btnSwitchRole.textContent = '切到写作助手'
+        writeProjSelect.style.display = 'none'
+      }
+    }
+
+    function currentBindKey() {
+      if (!vaultRoot) return ''
+      if (activeRole === 'write') {
+        return activeWriteProject ? `${vaultRoot}::write::${activeWriteProject}` : `${vaultRoot}::write`
+      }
+      return `${vaultRoot}::vault`
+    }
+
+    function renderSessionSelect() {
+      sessionSelect.innerHTML = ''
+      const list = Array.isArray(sessionHistory) ? sessionHistory : []
+      if (list.length === 0 && chatSessionId) {
+        const opt = document.createElement('option')
+        opt.value = chatSessionId
+        opt.textContent = '当前会话 (' + chatSessionId.slice(-6) + ')'
+        sessionSelect.appendChild(opt)
+        return
+      }
+      if (list.length === 0) {
+        const opt = document.createElement('option')
+        opt.value = ''
+        opt.textContent = '暂无历史会话'
+        sessionSelect.appendChild(opt)
+        return
+      }
+      list.forEach((item, idx) => {
+        const opt = document.createElement('option')
+        opt.value = item.sessionId
+        const shortId = item.sessionId.replace(/^session-/, '').slice(0, 6)
+        const label = item.title && item.title.trim() ? item.title.trim() : `会话 #${idx + 1} (${shortId})`
+        opt.textContent = label
+        if (item.sessionId === chatSessionId) opt.selected = true
+        sessionSelect.appendChild(opt)
+      })
+    }
+
+    async function loadWriteProjects() {
+      try {
+        const res = await apiGet('/write-projects')
+        writeProjects = Array.isArray(res.projects) ? res.projects : []
+        writeProjSelect.innerHTML = ''
+        if (writeProjects.length === 0) {
+          const opt = document.createElement('option')
+          opt.value = ''
+          opt.textContent = '暂无写作项目'
+          writeProjSelect.appendChild(opt)
+          activeWriteProject = ''
+          return
+        }
+        if (!activeWriteProject || !writeProjects.some((p) => p.path === activeWriteProject)) {
+          activeWriteProject = writeProjects[0].path
+        }
+        writeProjects.forEach((p) => {
+          const opt = document.createElement('option')
+          opt.value = p.path
+          opt.textContent = p.name
+          if (p.path === activeWriteProject) opt.selected = true
+          writeProjSelect.appendChild(opt)
+        })
+      } catch {}
+    }
+
+    async function ensureChatSession(forceNew = false) {
+      if (!vaultRoot) {
+        const r = await apiGet('/root')
+        vaultRoot = r && typeof r.root === 'string' ? r.root : ''
+      }
+      if (!vaultRoot) {
+        setChatMsg('请先在工作台设置资料库根目录', 'err')
+        return ''
+      }
+      if (activeRole === 'write' && writeProjects.length === 0) {
+        await loadWriteProjects()
+      }
+
+      const bindKey = currentBindKey()
+      if (!forceNew) {
+        const bind = await apiGet('/studio-binding?root=' + encodeURIComponent(bindKey))
+        sessionHistory = Array.isArray(bind.history) ? bind.history : []
+        if (bind && bind.sessionId) {
+          chatSessionId = bind.sessionId
+          renderSessionSelect()
+          return chatSessionId
+        }
+      }
+
+      const isWrite = activeRole === 'write'
+      const sessionRoot = isWrite ? `${vaultRoot}\\写作` : `${vaultRoot}\\素材`
+      const preset = isWrite ? 'write-assistant' : 'material-assistant'
+      const title = isWrite
+        ? (activeWriteProject ? `写作助手 · ${activeWriteProject.split('/').pop()}` : '写作助手')
+        : '素材助手'
+
+      const opened = await apiPost('/studio-session-open', { root: sessionRoot, preset, title })
+      chatSessionId = opened.sessionId
+      const saved = await apiPost('/studio-binding', { root: bindKey, sessionId: chatSessionId, title })
+      sessionHistory = Array.isArray(saved.history) ? saved.history : sessionHistory
+      renderSessionSelect()
+      return chatSessionId
+    }
+
+    async function loadChatHistory() {
+      try {
+        const sid = chatSessionId || (await ensureChatSession(false))
+        if (!sid) return
+        const data = await apiGet(`/ai-history?sessionId=${encodeURIComponent(sid)}&limit=24`)
+        const msgs = Array.isArray(data.messages) ? data.messages : []
+        chatList.innerHTML = ''
+        if (msgs.length === 0) {
+          const empty = document.createElement('div')
+          empty.className = 'msg assistant'
+          empty.textContent = activeRole === 'write'
+            ? '你好！已连通工作台「写作助手」，你可以在上方切换写作项目或历史会话。'
+            : '你好！已连通工作台「素材助手」，支持语音输入、截屏发图与历史会话切换。'
+          chatList.appendChild(empty)
+        } else {
+          for (const m of msgs) {
+            const div = document.createElement('div')
+            div.className = 'msg ' + (m.role === 'user' ? 'user' : 'assistant')
+            div.textContent = m.text || (m.images && m.images.length ? '[图片]' : '')
+            if (m.role !== 'user' && m.text) {
+              const tools = document.createElement('div')
+              tools.className = 'msg-tools'
+              const saveBtn = document.createElement('button')
+              saveBtn.className = 'msg-mini'
+              saveBtn.textContent = '存进便签'
+              saveBtn.addEventListener('click', async () => {
+                try {
+                  await apiPost('/pet-notes-append', {
+                    text: m.text,
+                    tag: activeRole === 'write' ? '写作助手' : '素材助手',
+                  })
+                  showBubble('已存入今日便签')
+                } catch (err) {
+                  showBubble('存入失败：' + err.message)
+                }
+              })
+              tools.appendChild(saveBtn)
+              div.appendChild(tools)
+            }
+            chatList.appendChild(div)
+          }
+        }
+        chatList.scrollTop = chatList.scrollHeight
+        setChatMsg(activeRole === 'write' ? '已连通写作助手' : '已连通素材助手', 'ok')
+      } catch (err) {
+        setChatMsg('刷新失败：' + err.message, 'err')
+      }
+    }
+
+    async function refreshAssistantView() {
+      updateRoleHeader()
+      if (activeRole === 'write') await loadWriteProjects()
+      chatSessionId = ''
+      await ensureChatSession(false)
+      await loadChatHistory()
+    }
+
+    btnSwitchRole.addEventListener('click', async () => {
+      const nextRole = activeRole === 'vault' ? 'write' : 'vault'
+      activeRole = nextRole
+      updateRoleHeader()
+      try {
+        if (activeRole === 'write' && writeProjects.length === 0) await loadWriteProjects()
+        const st = await apiPost('/pet-role', { role: activeRole, writeProject: activeWriteProject })
+        await loadCustomExternalModel(st.version, st.activeRole, st.activeModel)
+      } catch {}
+      chatSessionId = ''
+      await ensureChatSession(false)
+      await loadChatHistory()
+    })
+
+    writeProjSelect.addEventListener('change', async () => {
+      activeWriteProject = writeProjSelect.value
+      try {
+        await apiPost('/pet-role', { role: 'write', writeProject: activeWriteProject })
+      } catch {}
+      chatSessionId = ''
+      await ensureChatSession(false)
+      await loadChatHistory()
+    })
+
+    sessionSelect.addEventListener('change', async () => {
+      const sid = sessionSelect.value
+      if (!sid) return
+      chatSessionId = sid
+      const hit = sessionHistory.find((s) => s.sessionId === sid)
+      try {
+        await apiPost('/studio-binding', {
+          root: currentBindKey(),
+          sessionId: sid,
+          title: hit ? hit.title : '',
+        })
+      } catch {}
+      await loadChatHistory()
+    })
+
+    document.getElementById('btnNewSession').addEventListener('click', async () => {
+      try {
+        setChatMsg('正在新建会话...')
+        await ensureChatSession(true)
+        await loadChatHistory()
+      } catch (err) {
+        setChatMsg('新建失败：' + err.message, 'err')
+      }
+    })
+
+    document.getElementById('btnChatRefresh').addEventListener('click', () => void loadChatHistory())
+    document.getElementById('btnChatVoice').addEventListener('click', (e) => {
+      void toggleVoiceRecord((txt) => {
+        chatInput.value = (chatInput.value ? chatInput.value + ' ' : '') + txt
+        chatInput.focus()
+        setChatMsg('语音已识别，确认无误后点击发送', 'ok')
+      }, e.currentTarget)
+    })
+    document.getElementById('btnChatCapture').addEventListener('click', async () => {
+      try {
+        await doCapture()
+        setChatMsg('已截取当前屏幕，可补充说明后点击发送', 'ok')
+        showBubble('截屏已附加')
+      } catch (err) {
+        setChatMsg('截屏失败：' + err.message, 'err')
+      }
+    })
+
+    document.getElementById('btnChatSend').addEventListener('click', async () => {
+      if (chatBusy) return
+      const raw = chatInput.value.trim()
+      if (!raw && !pendingCapture) return
+      chatBusy = true
+      petSpeaking = true
+      const sendBtn = document.getElementById('btnChatSend')
+      sendBtn.disabled = true
+      try {
+        const sid = chatSessionId || (await ensureChatSession(false))
+        if (!sid) return
+
+        const cap = pendingCapture
+        const textToSend = raw || '请帮我看看这张当前屏幕截图。'
+        const images = cap && cap.absPath ? [cap.absPath] : []
+
+        chatInput.value = ''
+        pendingCapture = null
+        capPreview.classList.remove('show')
+
+        setChatMsg('正在发送...')
+        const sent = await apiPost('/studio-session-send', {
+          sessionId: sid,
+          text: textToSend,
+          board: activeRole === 'write' ? 'write' : 'vault',
+          images,
+        })
+        await loadChatHistory()
+        setChatMsg(activeRole === 'write' ? '写作助手正在思考...' : '素材助手正在思考...')
+        await apiPost('/studio-session-await', {
+          sessionId: sid,
+          timeoutMs: 90000,
+          afterSeq: sent && typeof sent.seq === 'number' ? sent.seq : undefined,
+        })
+        await loadChatHistory()
+        showBubble('助手已回复')
+      } catch (err) {
+        setChatMsg('发送失败：' + err.message, 'err')
+      } finally {
+        chatBusy = false
+        petSpeaking = false
+        sendBtn.disabled = false
+      }
+    })
+
+    chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault()
+        document.getElementById('btnChatSend').click()
+      }
+    })
+
+    // ── 设置页：双助手独立换模型 ──
+    const selVaultSkin = document.getElementById('selVaultSkin')
+    const selWriteSkin = document.getElementById('selWriteSkin')
+    const settingsStatus = document.getElementById('settingsStatus')
+
+    function setSettingsMsg(msg, cls = '') {
+      settingsStatus.innerHTML = `<span class="${cls}">${msg}</span>`
+    }
+
+    function fillSkinSelect(sel, models, currentId) {
+      sel.innerHTML = ''
+      const defOpt = document.createElement('option')
+      defOpt.value = 'default'
+      defOpt.textContent = '默认 3D 助手 (VRM)'
+      sel.appendChild(defOpt)
+
+      for (const m of models) {
+        const opt = document.createElement('option')
+        opt.value = m.id
+        opt.textContent = m.name
+        sel.appendChild(opt)
+      }
+      if (currentId && Array.from(sel.options).some((o) => o.value === currentId)) {
+        sel.value = currentId
+      } else {
+        sel.value = 'default'
+      }
+    }
+
+    async function loadSettingsView() {
+      try {
+        const st = await apiGet('/pet-status')
+        const models = Array.isArray(st.models) ? st.models : []
+        const byRole = st.modelsByRole || {}
+        fillSkinSelect(selVaultSkin, models, byRole.vault || 'default')
+        fillSkinSelect(selWriteSkin, models, byRole.write || 'default')
+        setSettingsMsg(`共找到 ${models.length} 个 3D 模型`, 'ok')
+      } catch (err) {
+        setSettingsMsg('加载模型列表失败：' + err.message, 'err')
+      }
+    }
+
+    selVaultSkin.addEventListener('change', async () => {
+      try {
+        const st = await apiPost('/pet-model-select', { role: 'vault', model: selVaultSkin.value })
+        setSettingsMsg('已更新素材助手皮肤', 'ok')
+        if (activeRole === 'vault') {
+          await loadCustomExternalModel(st.version, st.activeRole, st.activeModel)
+        }
+      } catch (err) {
+        setSettingsMsg('切换失败：' + err.message, 'err')
+      }
+    })
+
+    selWriteSkin.addEventListener('change', async () => {
+      try {
+        const st = await apiPost('/pet-model-select', { role: 'write', model: selWriteSkin.value })
+        setSettingsMsg('已更新写作助手皮肤', 'ok')
+        if (activeRole === 'write') {
+          await loadCustomExternalModel(st.version, st.activeRole, st.activeModel)
+        }
+      } catch (err) {
+        setSettingsMsg('切换失败：' + err.message, 'err')
+      }
+    })
+
+    document.getElementById('btnPickVaultSkin').addEventListener('click', async () => {
+      try {
+        const st = await apiPost('/pet-model-pick', { role: 'vault' })
+        if (!st.cancelled) {
+          await loadSettingsView()
+          if (activeRole === 'vault') await loadCustomExternalModel(st.version, st.activeRole, st.activeModel)
+        }
+      } catch (err) {
+        setSettingsMsg('导入失败：' + err.message, 'err')
+      }
+    })
+
+    document.getElementById('btnPickWriteSkin').addEventListener('click', async () => {
+      try {
+        const st = await apiPost('/pet-model-pick', { role: 'write' })
+        if (!st.cancelled) {
+          await loadSettingsView()
+          if (activeRole === 'write') await loadCustomExternalModel(st.version, st.activeRole, st.activeModel)
+        }
+      } catch (err) {
+        setSettingsMsg('导入失败：' + err.message, 'err')
+      }
+    })
+
+    // ── 宠物底部快捷栏（仅 便签 / 助手 / 设置 / ×，彻底去掉外部语音与截屏） ──
+    document.getElementById('dockNote').addEventListener('click', (e) => {
+      e.stopPropagation()
+      setExpanded(true, 'notes')
+    })
+    document.getElementById('dockChat').addEventListener('click', (e) => {
+      e.stopPropagation()
+      setExpanded(true, 'chat')
+    })
+    document.getElementById('dockSettings').addEventListener('click', (e) => {
+      e.stopPropagation()
+      setExpanded(true, 'settings')
+    })
+    document.getElementById('dockClose').addEventListener('click', (e) => {
+      e.stopPropagation()
+      void apiPost('/pet-close', {}).catch(() => {})
+      postHost({ type: 'close' })
+    })
+
+    // 启动初始化
+    apiGet('/pet-status').then((st) => {
+      activeRole = st.activeRole === 'write' ? 'write' : 'vault'
+      activeWriteProject = st.activeWriteProject || ''
+      loadedModelVersion = st.version || 1
+      updateRoleHeader()
+      void loadCustomExternalModel(st.version, activeRole, st.activeModel)
+    }).catch(() => void loadCustomExternalModel(1, 'vault', ''))
+  </script>
+</body>
+</html>

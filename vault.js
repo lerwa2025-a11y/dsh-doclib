@@ -35,6 +35,7 @@ const SNAPSHOT_KEEP = 10
 const MEDIA_EXTS = new Set([
   '.mp4', '.m4v', '.mkv', '.mov', '.avi', '.wmv', '.flv', '.webm', '.mpg', '.mpeg', '.ts', '.3gp',
   '.mp3', '.wav', '.flac', '.aac', '.m4a', '.ogg', '.opus', '.wma', '.aiff', '.ape',
+  '.glb', '.gltf', '.vrm', '.fbx', '.obj', '.stl', '.usdz',
   '.psd', '.zip', '.7z', '.rar', '.gz', '.tar', '.iso',
 ])
 const SNAPSHOT_INTERVAL_MS = 5 * 60 * 1000

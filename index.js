@@ -77,6 +77,24 @@ import {
   writeBinary,
   writeText,
 } from './vault.js'
+import {
+  activateVaultPetModel,
+  appendStickyNote,
+  captureDesktopContext,
+  closePet,
+  getPetStatus,
+  importPetModelToVault,
+  launchPet,
+  pickLocalPetModel,
+  readActivePetModel,
+  readPetAsset,
+  readStickyNotes,
+  renderModelThumbnail,
+  saveCustomPetModel,
+  saveStickyNote,
+  selectPetModel,
+  setPetRole,
+} from './pet-host.js'
 
 /*
  * 请求体上限（2026-12-14 统一）：库内文本单文件上限是 5MB（见 vault.js 的 TEXT_MAX_BYTES，
@@ -287,6 +305,9 @@ function prefixTreePaths(nodes, prefix) {
 export function apply(ctx) {
   void cleanTempFiles()
   startArchiveWatcher(ctx, (sid) => unbindSessionEverywhere(sid))
+  if (typeof ctx.on === 'function') {
+    ctx.on('dispose', () => { try { closePet() } catch {} })
+  }
   ctx.inject(['webServer'], (webCtx) => {
 
     // ── 笔记库路由（前缀匹配，路径含 /dsh-notes/vault/…）──────────────────
@@ -447,8 +468,113 @@ export function apply(ctx) {
                 }
               }
 
+              // ── 桌面 3D 悬浮宠物（静态页 / 状态 / 启动 / 模型换皮，不依赖库根） ──
+              if (route === '/pet-ui' && req.method === 'GET') {
+                const asset = await readPetAsset('pet-ui.html')
+                res.writeHead(200, {
+                  'content-type': asset.contentType,
+                  'content-length': asset.buffer.length,
+                  'cache-control': 'no-store',
+                })
+                res.end(asset.buffer)
+                return
+              }
+              if (route.startsWith('/pet-asset/') && req.method === 'GET') {
+                const asset = await readPetAsset(route.slice('/pet-asset/'.length))
+                res.writeHead(200, {
+                  'content-type': asset.contentType,
+                  'content-length': asset.buffer.length,
+                  'cache-control': 'public, max-age=3600',
+                })
+                res.end(asset.buffer)
+                return
+              }
+              if (route === '/pet-status' && req.method === 'GET') {
+                sendJson(res, 200, await getPetStatus(root || undefined))
+                return
+              }
+              if (route === '/pet-role' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, await setPetRole({ role: body && body.role, writeProject: body && body.writeProject, root }))
+                return
+              }
+              if (route === '/pet-launch' && req.method === 'POST') {
+                const launched = await launchPet(webCtx)
+                sendJson(res, 200, { ...launched, ...(await getPetStatus()) })
+                return
+              }
+              if (route === '/pet-close' && req.method === 'POST') {
+                closePet()
+                sendJson(res, 200, await getPetStatus())
+                return
+              }
+              if (route === '/pet-model' && req.method === 'GET') {
+                const model = await readActivePetModel()
+                res.writeHead(200, {
+                  'content-type': model.contentType,
+                  'content-length': model.buffer.length,
+                  'x-pet-model-ext': model.ext,
+                  'cache-control': 'no-store',
+                })
+                res.end(model.buffer)
+                return
+              }
+              if (route === '/pet-model-pick' && req.method === 'POST') {
+                sendJson(res, 200, await pickLocalPetModel())
+                return
+              }
+              if (route === '/pet-model-select' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, await selectPetModel(body && body.model, body && body.role, root))
+                return
+              }
+              if (route === '/pet-model-upload' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, 96 * 1024 * 1024))
+                sendJson(res, 200, await saveCustomPetModel({
+                  filename: body && body.filename,
+                  dataBase64: body && body.dataBase64,
+                }))
+                return
+              }
+
               if (root === null) {
                 sendJson(res, 409, { error: '还没有设置笔记库文件夹' })
+                return
+              }
+
+              if (route === '/pet-model-import' && req.method === 'POST') {
+                const raw = await readBody(req, BODY_LIMIT)
+                const body = raw ? JSON.parse(raw) : {}
+                sendJson(res, 200, await importPetModelToVault({ kind: body && body.kind, root }))
+                return
+              }
+              if (route === '/pet-model-use-vault' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                const rel = assertInLibraryOrScratch(body && body.path, '3D模型路径')
+                const st = await activateVaultPetModel(root, rel, body && body.role)
+                if (body && body.launch === true && !st.running) {
+                  await launchPet(webCtx)
+                  sendJson(res, 200, await getPetStatus(root))
+                  return
+                }
+                sendJson(res, 200, st)
+                return
+              }
+              if (route === '/model-thumb' && req.method === 'GET') {
+                const rel = assertInLibraryOrScratch(query.get('path') || '', '3D模型路径')
+                const force = query.get('refresh') === '1'
+                const result = await renderModelThumbnail(root, rel, { force })
+                if (!result || !result.supported || !result.buffer) {
+                  res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' })
+                  res.end(JSON.stringify({ error: 'unsupported model format' }))
+                  return
+                }
+                res.writeHead(200, {
+                  'content-type': 'image/png',
+                  'content-length': result.buffer.length,
+                  'cache-control': force ? 'no-store' : 'public, max-age=3600',
+                })
+                res.end(result.buffer)
                 return
               }
 
@@ -1550,6 +1676,33 @@ export function apply(ctx) {
                   'cache-control': 'no-store',
                 })
                 res.end(data)
+                return
+              }
+
+              // ── 桌面 3D 悬浮宠物（需要库根的路由：便签落盘 & 桌面截屏抓取） ──
+              if (route === '/pet-notes' && req.method === 'GET') {
+                sendJson(res, 200, await readStickyNotes(root, query.get('file') || ''))
+                return
+              }
+              if (route === '/pet-notes-append' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, await appendStickyNote(root, {
+                  text: body && body.text,
+                  fileName: body && body.fileName,
+                  tag: body && body.tag,
+                }))
+                return
+              }
+              if (route === '/pet-notes-save' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, await saveStickyNote(root, {
+                  fileName: body && body.fileName,
+                  content: body && body.content,
+                }))
+                return
+              }
+              if (route === '/pet-capture' && req.method === 'POST') {
+                sendJson(res, 200, await captureDesktopContext(root))
                 return
               }
 
