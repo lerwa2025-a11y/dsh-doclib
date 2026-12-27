@@ -38775,6 +38775,59 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
   display: block;
   flex: none;
 }
+.wb-fs-media-pill {
+  position: fixed;
+  left: 56px;
+  bottom: 64px;
+  z-index: 870;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 8px 0 11px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.28)));
+  background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+.wb-fs-media-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)) 24%, transparent);
+  flex: none;
+}
+.wb-fs-media-txt {
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wb-fs-media-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 36%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 12%, transparent);
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .14s ease, color .14s ease;
+}
+.wb-fs-media-stop:hover {
+  background: var(--dsw-alias-state-error-primary, #e5484d);
+  color: white;
+}
 
 /* ── 插件详情页「设置」：工作台双入口开关面板 ── */
 .wb-cfg-panel {
@@ -39015,9 +39068,69 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
         const prefs = useEntryPrefs()
         const [open, setOpen] = useState(false)
         const [everOpened, setEverOpened] = useState(false)
+        const [bgPlayingKind, setBgPlayingKind] = useState('') // '' | 'media' | 'speech'
+
         useEffect(() => {
           if (!prefs.dock && open) setOpen(false)
         }, [prefs.dock, open])
+
+        // 监测工作台后台是否仍有音视频或朗读在播放，切出到 DSH 时在图标旁弹出快捷暂停条
+        useEffect(() => {
+          const checkPlaying = () => {
+            let hasMedia = false
+            try {
+              if (typeof document !== 'undefined') {
+                for (const el of document.querySelectorAll('.wb-root video, .wb-root audio')) {
+                  if (el && el.controls && !el.paused && !el.ended) {
+                    hasMedia = true
+                    break
+                  }
+                }
+              }
+            } catch {}
+            if (hasMedia) {
+              setBgPlayingKind('media')
+              return
+            }
+            const sp = doclibSpeech.getSnapshot()
+            setBgPlayingKind(sp && sp.playing ? 'speech' : '')
+          }
+          checkPlaying()
+          const unsubSpeech = doclibSpeech.subscribe(checkPlaying)
+          const onMediaEvt = () => checkPlaying()
+          if (typeof document !== 'undefined') {
+            document.addEventListener('play', onMediaEvt, true)
+            document.addEventListener('pause', onMediaEvt, true)
+            document.addEventListener('ended', onMediaEvt, true)
+            document.addEventListener('emptied', onMediaEvt, true)
+          }
+          const timer = setInterval(checkPlaying, 1200)
+          return () => {
+            unsubSpeech()
+            clearInterval(timer)
+            if (typeof document !== 'undefined') {
+              document.removeEventListener('play', onMediaEvt, true)
+              document.removeEventListener('pause', onMediaEvt, true)
+              document.removeEventListener('ended', onMediaEvt, true)
+              document.removeEventListener('emptied', onMediaEvt, true)
+            }
+          }
+        }, [])
+
+        const stopAllWorkbenchAudio = () => {
+          try {
+            if (typeof document !== 'undefined') {
+              for (const el of document.querySelectorAll('.wb-root video, .wb-root audio')) {
+                try { if (!el.paused) el.pause() } catch {}
+              }
+            }
+          } catch {}
+          try {
+            if (doclibSpeech && doclibSpeech.getSnapshot().playing) doclibSpeech.stop()
+          } catch {}
+          setBgPlayingKind('')
+        }
+
         if (!prefs.dock) return null
         const toggle = () => {
           setOpen((prev) => {
@@ -39059,6 +39172,33 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
               draggable: false,
             }),
           ),
+          !open && bgPlayingKind !== ''
+            ? h(
+              'div',
+              { className: 'wb-fs-media-pill', role: 'status' },
+              h('span', { className: 'wb-fs-media-dot', 'aria-hidden': true }),
+              h(
+                'span',
+                {
+                  className: 'wb-fs-media-txt',
+                  title: '点击返回工作台查看',
+                  onClick: () => { setEverOpened(true); setOpen(true) },
+                },
+                bgPlayingKind === 'speech' ? '工作台朗读中' : '工作台播放中',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'wb-fs-media-stop',
+                  title: '暂停工作台播放',
+                  onClick: stopAllWorkbenchAudio,
+                },
+                h(BoardIcon, { name: 'square', className: 'wb-ic-xs' }),
+                h('span', null, '暂停'),
+              ),
+            )
+            : null,
         )
       }
 
