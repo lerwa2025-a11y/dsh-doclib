@@ -46,6 +46,7 @@
     "pet/**/*",
     "speech-host.js",
     "speech/**/*",
+    "win-dialog-process.js",
     "skills/**/*"
   ],
   "engines": {

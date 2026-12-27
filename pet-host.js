@@ -21,6 +21,7 @@ import { getBinding, setBinding } from './studio-binding.js'
 import { awaitReply, getWorkbenchFocusSnapshot, openSession, resolvePetChatContext, sendToSession } from './studio-session.js'
 import { readHistory } from './history.js'
 import { readPublicSpeechSettings, readSpeechSettings, synthesizeSpeech, transcribeSpeechUnified } from './speech-host.js'
+import { runPowerShellDialog } from './win-dialog-process.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PET_DIR = join(HERE, 'pet')
@@ -1059,17 +1060,7 @@ export async function pickLocalPetModel(roleArg, rootArg) {
     'if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dlg.FileName }',
   ].join('; ')
 
-  const picked = await new Promise((resolvePath, rejectPath) => {
-    const child = spawn('pwsh', ['-NoProfile', '-STA', '-Command', ps], {
-      windowsHide: true,
-    })
-    const chunks = []
-    child.stdout.on('data', (c) => chunks.push(c))
-    child.on('error', rejectPath)
-    child.on('close', () => {
-      resolvePath(Buffer.concat(chunks).toString('utf8').trim())
-    })
-  })
+  const picked = (await runPowerShellDialog(ps)).stdout
 
   if (!picked) return { ok: true, cancelled: true, ...(await getPetStatus(rootArg)) }
   const ext = extname(picked).toLowerCase()
@@ -1108,7 +1099,6 @@ export async function importPetModelToVault({ kind = '3d', root } = {}) {
       '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
       'Add-Type -AssemblyName System.Windows.Forms',
       '$dlg = New-Object System.Windows.Forms.FolderBrowserDialog',
-      '$dlg.AutoUpgradeEnabled = $true',
       '$dlg.Description = "选择要导入的 2D 模型文件夹（将录入 素材/2D模型）"',
       '$dlg.ShowNewFolderButton = $false',
       'if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dlg.SelectedPath }',
@@ -1131,17 +1121,7 @@ export async function importPetModelToVault({ kind = '3d', root } = {}) {
         'if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dlg.FileName }',
       ].join('; ')
 
-  const picked = await new Promise((resolvePath, rejectPath) => {
-    const child = spawn('pwsh', ['-NoProfile', '-STA', '-Command', ps], {
-      windowsHide: true,
-    })
-    const chunks = []
-    child.stdout.on('data', (c) => chunks.push(c))
-    child.on('error', rejectPath)
-    child.on('close', () => {
-      resolvePath(Buffer.concat(chunks).toString('utf8').trim())
-    })
-  })
+  const picked = (await runPowerShellDialog(ps)).stdout
 
   if (!picked) return { ok: true, cancelled: true, ...(await getPetStatus(root)) }
 

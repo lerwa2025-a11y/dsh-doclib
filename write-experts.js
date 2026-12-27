@@ -10,7 +10,6 @@
  *      · 各板块主控（lead）的预设提示词与挂载工具直接读写 cordis.patch.yml 对应预设；
  *      · 子智能体的预设提示词与挂载技能保存在 dataDir()/write-experts.json，下轮派发即时生效。
  */
-import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { cp, mkdir, readdir, readFile, rename, stat, writeFile, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -19,6 +18,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dataDir } from './store.js'
 import { shapeCatalog } from './skills-list.js'
+import { runPowerShellDialog } from './win-dialog-process.js'
 
 const PLUGIN_ROOT = dirname(fileURLToPath(import.meta.url))
 const META_FILE = 'write-experts.json'
@@ -887,25 +887,13 @@ export async function pickLocalSkillFolder() {
     '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
     'Add-Type -AssemblyName System.Windows.Forms',
     '$dlg = New-Object System.Windows.Forms.FolderBrowserDialog',
-    '$dlg.AutoUpgradeEnabled = $true',
     '$dlg.Description = "选择要导入的技能文件夹（包含 SKILL.md，或其上级目录）"',
     '$dlg.ShowNewFolderButton = $false',
     'if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dlg.SelectedPath }',
   ].join('; ')
-  const picked = await new Promise((resolvePath, rejectPath) => {
-    const child = spawn('pwsh', ['-NoProfile', '-STA', '-Command', ps], { windowsHide: true })
-    let stdout = ''
-    let stderr = ''
-    child.stdout.setEncoding('utf8')
-    child.stderr.setEncoding('utf8')
-    child.stdout.on('data', (d) => { stdout += d })
-    child.stderr.on('data', (d) => { stderr += d })
-    child.on('error', rejectPath)
-    child.on('close', (code) => {
-      if (code !== 0 && stdout.trim() === '') rejectPath(new Error(stderr.trim() || '文件夹选择框调用失败'))
-      else resolvePath(stdout.trim())
-    })
-  })
+  const res = await runPowerShellDialog(ps)
+  if (res.code !== 0 && res.stdout === '') throw new Error(res.stderr || '文件夹选择框调用失败')
+  const picked = res.stdout
   if (!picked) return { ok: true, cancelled: true, path: '', skills: [] }
   const inspected = await inspectLocalSkillPath(picked)
   return { ...inspected, cancelled: false }

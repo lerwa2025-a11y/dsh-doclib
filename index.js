@@ -12,6 +12,7 @@ import { copyFile, mkdir, readFile, stat } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { mergeSettings, readSettings } from './reader-settings.js'
 import { cleanTempFiles } from './store.js'
+import { runPowerShellDialog } from './win-dialog-process.js'
 import { parseBook, readEbookAsText, readEbookChapter, isEbookName, ebookAssetPath } from './ebook.js'
 import { clearBinding, getBinding, pruneBindingsTo, setBinding, unbindSessionEverywhere } from './studio-binding.js'
 import { copyStatuses, listCopyDocs } from './copy-desk.js'
@@ -737,7 +738,7 @@ export function apply(ctx) {
               if (route === '/pick-image' && req.method === 'POST') {
                 const imgDir = join(resolve(root), '素材', '图片')
                 await mkdir(imgDir, { recursive: true })
-                const runPicker = () => new Promise((resolvePick, rejectPick) => {
+                const runPicker = async () => {
                   if (process.platform === 'win32') {
                     const ps = [
                       '[Console]::InputEncoding = [System.Text.Encoding]::UTF8',
@@ -748,28 +749,22 @@ export function apply(ctx) {
                       "$d.Filter = 'Images|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.svg;*.avif|All|*.*'",
                       'if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.FileName) }',
                     ].join('; ')
-                    const child = spawn('pwsh', ['-NoProfile', '-STA', '-Command', ps], {
-                      windowsHide: true,
-                      env: { ...process.env, DSH_PICK_DIR: imgDir },
-                    })
-                    const chunks = []
-                    child.stdout.on('data', (chunk) => { chunks.push(chunk) })
-                    child.on('error', rejectPick)
-                    child.on('close', () => resolvePick(Buffer.concat(chunks).toString('utf8').trim()))
-                    return
+                    const res = await runPowerShellDialog(ps, { env: { ...process.env, DSH_PICK_DIR: imgDir } })
+                    return res.stdout
                   }
                   if (process.platform === 'darwin') {
-                    const escaped = imgDir.replace(/"/g, '\\"')
-                    const script = `POSIX path of (choose file with prompt "选择图片" default location (POSIX file "${escaped}") of type {"public.image"})`
-                    const child = spawn('osascript', ['-e', script])
-                    let out = ''
-                    child.stdout.on('data', (chunk) => { out += String(chunk) })
-                    child.on('error', rejectPick)
-                    child.on('close', (code) => resolvePick(code === 0 ? out.trim() : ''))
-                    return
+                    return await new Promise((resolvePick, rejectPick) => {
+                      const escaped = imgDir.replace(/"/g, '\\"')
+                      const script = `POSIX path of (choose file with prompt "选择图片" default location (POSIX file "${escaped}") of type {"public.image"})`
+                      const child = spawn('osascript', ['-e', script])
+                      let out = ''
+                      child.stdout.on('data', (chunk) => { out += String(chunk) })
+                      child.on('error', rejectPick)
+                      child.on('close', (code) => resolvePick(code === 0 ? out.trim() : ''))
+                    })
                   }
-                  resolvePick(null)
-                })
+                  return null
+                }
                 const picked = await runPicker()
                 if (picked === null) {
                   sendJson(res, 200, { unsupported: true })
