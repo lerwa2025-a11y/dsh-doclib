@@ -38885,19 +38885,19 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
 }
 .wb-seek-tip {
   position: fixed;
-  z-index: 995;
+  z-index: 2147483647;
   transform: translate(-50%, -100%);
   max-width: min(320px, calc(100vw - 24px));
   padding: 6px 11px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(16, 18, 24, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(16, 18, 24, 0.96);
   color: white;
   font-size: 11.5px;
   font-weight: 500;
   line-height: 1.4;
   white-space: nowrap;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
   pointer-events: none;
   opacity: 0;
   transition: opacity .16s ease;
@@ -39179,6 +39179,31 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
               }, 2600)
             } catch {}
           }
+          const checkMediaTimelineEvent = (ev) => {
+            if (!ev || typeof ev.clientX !== 'number' || typeof ev.clientY !== 'number') return
+            const target = ev.target
+            if (!target || typeof target.closest !== 'function') return
+            if (!target.closest('.wb-root')) return
+            const mediaEl = target.closest('video[controls], audio[controls]')
+            if (!mediaEl || typeof mediaEl.getBoundingClientRect !== 'function') return
+            const tag = mediaEl.tagName ? String(mediaEl.tagName).toUpperCase() : ''
+            const rect = mediaEl.getBoundingClientRect()
+            if (rect.width <= 40 || rect.height <= 20) return
+            if (tag === 'VIDEO') {
+              // Chromium 视频进度条在视频容器底部约 46px 区间内
+              const inTimeline = ev.clientY >= rect.bottom - 46 && ev.clientY <= rect.bottom + 4
+                && ev.clientX >= rect.left && ev.clientX <= rect.right
+              if (inTimeline) {
+                showSeekTipAt(ev.clientX, rect.bottom - 48)
+              }
+            } else {
+              const inTimeline = ev.clientX >= rect.left + 38 && ev.clientX <= rect.right - 38
+                && ev.clientY >= rect.top - 2 && ev.clientY <= rect.bottom + 2
+              if (inTimeline) {
+                showSeekTipAt(ev.clientX, rect.top - 8)
+              }
+            }
+          }
           const onPointerDown = (ev) => {
             const target = ev && ev.target
             if (!target || typeof target.closest !== 'function') return
@@ -39186,26 +39211,13 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
             if (target.closest('button, [role="button"], [role="switch"], input[type="checkbox"], summary')) {
               doclibSpeech.playSfx('click')
             }
-            // 检测用户点击/拖动内置 <video>/<audio> 进度条区域，直接在进度条上方弹出提示
-            const tag = target.tagName ? String(target.tagName).toUpperCase() : ''
-            if ((tag === 'VIDEO' || tag === 'AUDIO') && target.controls && typeof target.getBoundingClientRect === 'function') {
-              const rect = target.getBoundingClientRect()
-              if (rect.width > 40 && rect.height > 20) {
-                if (tag === 'VIDEO') {
-                  const inTimeline = ev.clientY >= rect.bottom - 30 && ev.clientY <= rect.bottom + 2
-                    && ev.clientX >= rect.left + 8 && ev.clientX <= rect.right - 8
-                  if (inTimeline) {
-                    showSeekTipAt(ev.clientX, rect.bottom - 34)
-                  }
-                } else {
-                  const inTimeline = ev.clientX >= rect.left + 44 && ev.clientX <= rect.right - 44
-                    && ev.clientY >= rect.top && ev.clientY <= rect.bottom
-                  if (inTimeline) {
-                    showSeekTipAt(ev.clientX, rect.top - 8)
-                  }
-                }
-              }
-            }
+            checkMediaTimelineEvent(ev)
+          }
+          const onMouseDown = (ev) => {
+            checkMediaTimelineEvent(ev)
+          }
+          const onPointerMove = (ev) => {
+            if (ev && ev.buttons === 1) checkMediaTimelineEvent(ev)
           }
           const onMediaSeeking = (ev) => {
             const target = ev && ev.target
@@ -39216,12 +39228,17 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
             if (!target.closest('.wb-root')) return
             if (typeof target.currentTime === 'number' && target.currentTime < 0.25) return
             const rect = target.getBoundingClientRect()
-            showSeekTipAt(rect.left + rect.width / 2, tag === 'VIDEO' ? rect.bottom - 34 : rect.top - 8)
+            showSeekTipAt(rect.left + rect.width / 2, tag === 'VIDEO' ? rect.bottom - 48 : rect.top - 8)
           }
-          document.addEventListener('pointerdown', onPointerDown, true)
+          const hostWin = typeof window !== 'undefined' ? window : document
+          hostWin.addEventListener('pointerdown', onPointerDown, true)
+          hostWin.addEventListener('mousedown', onMouseDown, true)
+          hostWin.addEventListener('pointermove', onPointerMove, true)
           document.addEventListener('seeking', onMediaSeeking, true)
           return () => {
-            document.removeEventListener('pointerdown', onPointerDown, true)
+            hostWin.removeEventListener('pointerdown', onPointerDown, true)
+            hostWin.removeEventListener('mousedown', onMouseDown, true)
+            hostWin.removeEventListener('pointermove', onPointerMove, true)
             document.removeEventListener('seeking', onMediaSeeking, true)
             if (seekTipTimer) clearTimeout(seekTipTimer)
             if (seekTipEl && seekTipEl.parentNode) seekTipEl.parentNode.removeChild(seekTipEl)
