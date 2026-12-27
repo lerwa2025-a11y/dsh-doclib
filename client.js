@@ -14,6 +14,8 @@ window.__ModuleLoader__.load({
   factory: (require) => {
     const React = require('react')
     const h = React.createElement
+    let reactDom = null
+    try { reactDom = require('react-dom') } catch { /* 宿主没有暴露 react-dom 时退化为就地渲染 */ }
     const Fragment = React.Fragment
     const { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } = React
 
@@ -16829,6 +16831,18 @@ function useScrollMemo(bucket, selector, ready) {
       const [localPicking, setLocalPicking] = useState(false)
       const [resetBusy, setResetBusy] = useState(false)
 
+      useEffect(() => {
+        if (!globalOpen) return undefined
+        const onKeyDown = (ev) => {
+          if (ev && ev.key === 'Escape') {
+            ev.stopPropagation()
+            setGlobalOpen(false)
+          }
+        }
+        window.addEventListener('keydown', onKeyDown, true)
+        return () => window.removeEventListener('keydown', onKeyDown, true)
+      }, [globalOpen])
+
       const loadExperts = async (preferId) => {
         const seq = ++expertsSeqRef.current
         try {
@@ -17386,82 +17400,129 @@ function useScrollMemo(bucket, selector, ready) {
                 globalOpen
                   ? (() => {
                     const existingNames = new Set((avail || []).map((s) => String(s && s.name || '').toLowerCase()))
-                    return h('div', {
-                      className: 'wb-confirm-backdrop',
+                    const modalNode = h('div', {
+                      className: 'wb-confirm-backdrop wbg-skill-import-backdrop',
                       role: 'dialog',
                       'aria-modal': 'true',
+                      'aria-labelledby': 'wbg-skill-import-title',
                       onClick: (e) => { if (e.target === e.currentTarget) setGlobalOpen(false) },
                     },
                       h('div', { className: 'wbg-gskill-modal' },
-                        h('div', { className: 'wbg-gskill-head' },
-                          h('strong', null, '从本地磁盘导入技能到本区「扩展技能」'),
-                          h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setGlobalOpen(false) }, '关闭'),
-                        ),
-                        h('div', { className: 'wbg-mcp-modal-desc' }, '说明：选择磁盘上的技能文件夹（含 SKILL.md，或含多个技能子目录的父目录），导入后会完整复制一份到当前板块的「扩展技能」目录（skills/<板块>-agents/），仅在本板块生效，不影响原文件。'),
-                        h('div', { className: 'wbg-lskill-bar' },
-                          h('button', {
-                            type: 'button',
-                            className: 'dn-btn dn-btn-primary',
-                            disabled: localPicking,
-                            onClick: () => void doPickLocalSkill(),
-                          }, localPicking ? '正在读取…' : '选择文件夹…'),
-                          h('input', {
-                            type: 'text',
-                            className: 'wbg-exp-input',
-                            value: localSkillPath,
-                            placeholder: '或粘贴本地技能目录路径…',
-                            onChange: (e) => setLocalSkillPath(e.target.value),
-                            onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); void doScanLocalSkill() } },
-                          }),
-                          h('button', {
-                            type: 'button',
-                            className: 'wbg-crefresh',
-                            disabled: localPicking || !localSkillPath.trim(),
-                            onClick: () => void doScanLocalSkill(),
-                          }, '扫描'),
-                        ),
-                        localScanError ? h('div', { className: 'wbg-lskill-err' }, localScanError) : null,
-                        h('div', { className: 'wbg-gskill-list' },
-                          localFoundSkills.length === 0
-                            ? h('div', { className: 'wbg-cevents-empty' }, '点击上方「选择文件夹…」选中包含 SKILL.md 的技能目录，或粘贴路径后点「扫描」。')
-                            : localFoundSkills.map((sk) => {
-                              const alreadyIn = existingNames.has(String(sk.name || '').toLowerCase())
-                              return h('div', { key: sk.dir || sk.name, className: 'wbg-gskill-row' },
-                                h('div', { className: 'wbg-gskill-info' },
-                                  h('div', { className: 'wbg-gskill-top' },
-                                    h('strong', null, sk.name),
-                                    alreadyIn ? h('span', { className: 'wbg-gskill-grp' }, '本区已有') : null,
-                                  ),
-                                  h('div', { className: 'wbg-gskill-desc' }, sk.description || sk.path || '暂无简介'),
-                                ),
-                                h('div', { className: 'wbg-gskill-acts' },
-                                  h('button', {
-                                    type: 'button',
-                                    className: 'wbg-crefresh',
-                                    onClick: () => setGlobalPreview(globalPreview && globalPreview.path === sk.path ? null : sk),
-                                  }, globalPreview && globalPreview.path === sk.path ? '收起' : '预览'),
-                                  h('button', {
-                                    type: 'button',
-                                    className: alreadyIn ? 'wbg-crefresh' : 'dn-btn dn-btn-primary',
-                                    disabled: globalBusy,
-                                    onClick: () => void doImportLocalSkill(sk),
-                                  }, alreadyIn ? '覆盖导入' : '导入并挂载'),
-                                ),
-                              )
-                            }),
-                        ),
-                        globalPreview
-                          ? h('div', { className: 'wbg-skill-preview wbg-gskill-prev' },
-                            h('div', { className: 'wbg-skill-preview-h' },
-                              h('strong', null, globalPreview.name),
-                              globalPreview.path ? h('code', null, globalPreview.path) : null,
-                              h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setGlobalPreview(null) }, '关闭预览'),
+                        h('div', { className: 'wbg-skill-import-head' },
+                          h('div', { className: 'wbg-skill-import-head-l' },
+                            h('span', { className: 'wbg-skill-import-ic' }, h(BoardIcon, { name: 'sparkles', className: 'wb-ic' })),
+                            h('div', { className: 'wbg-skill-import-titles' },
+                              h('strong', { id: 'wbg-skill-import-title', className: 'wbg-skill-import-title' }, '导入技能'),
+                              h('div', { className: 'wbg-skill-import-sub' }, '从本地磁盘复制到「' + (boardTitle || '本板块') + '」的扩展技能 · 仅在本板块生效'),
                             ),
-                            h('pre', { className: 'wbg-skill-preview-body' }, globalPreview.content || globalPreview.description || '（无正文内容）'),
-                          )
-                          : null,
+                          ),
+                          h('button', {
+                            type: 'button',
+                            className: 'wbg-skill-import-close',
+                            title: '关闭',
+                            'aria-label': '关闭',
+                            onClick: () => setGlobalOpen(false),
+                          }, h(BoardIcon, { name: 'x', className: 'wb-ic-sm' })),
+                        ),
+                        h('div', { className: 'wbg-skill-import-body' },
+                          h('div', { className: 'wbg-skill-import-guide' },
+                            h('div', { className: 'wbg-skill-import-guide-item' },
+                              h('span', { className: 'wbg-skill-import-step' }, '1'),
+                              h('span', null, '选择包含 ', h('code', null, 'SKILL.md'), ' 的技能目录，或包含多个技能子目录的父目录'),
+                            ),
+                            h('div', { className: 'wbg-skill-import-guide-item' },
+                              h('span', { className: 'wbg-skill-import-step' }, '2'),
+                              h('span', null, '扫描后点击「导入并挂载」，会完整复制一份到本区「扩展技能」，不影响原文件'),
+                            ),
+                          ),
+                          h('div', { className: 'wbg-lskill-bar wbg-skill-import-picker' },
+                            h('button', {
+                              type: 'button',
+                              className: 'wbg-skill-import-pick-btn',
+                              disabled: localPicking,
+                              onClick: () => void doPickLocalSkill(),
+                            },
+                              h(BoardIcon, { name: 'folderOpen', className: 'wb-ic-sm' }),
+                              h('span', null, localPicking ? '正在读取…' : '选择文件夹'),
+                            ),
+                            h('div', { className: 'wbg-skill-import-pathbox' },
+                              h('input', {
+                                type: 'text',
+                                className: 'wbg-skill-import-input',
+                                value: localSkillPath,
+                                placeholder: '或粘贴本地技能目录路径…',
+                                onChange: (e) => setLocalSkillPath(e.target.value),
+                                onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); void doScanLocalSkill() } },
+                              }),
+                              h('button', {
+                                type: 'button',
+                                className: 'wbg-skill-import-scan-btn',
+                                disabled: localPicking || !localSkillPath.trim(),
+                                onClick: () => void doScanLocalSkill(),
+                              }, '扫描'),
+                            ),
+                          ),
+                          localScanError ? h('div', { className: 'wbg-lskill-err wbg-skill-import-err' }, localScanError) : null,
+                          h('div', { className: 'wbg-skill-import-list-meta' },
+                            h('span', null, localFoundSkills.length > 0 ? ('扫描到 ' + localFoundSkills.length + ' 个技能') : '还没有扫描到技能'),
+                            h('span', { className: 'wbg-skill-import-tag' }, '导入到 skills/' + boardKey + '-agents/'),
+                          ),
+                          h('div', { className: 'wbg-gskill-list wbg-skill-import-list' },
+                            localFoundSkills.length === 0
+                              ? h('div', { className: 'wbg-skill-import-empty' },
+                                h('div', { className: 'wbg-skill-import-empty-ic' }, h(BoardIcon, { name: 'folderOpen', className: 'wb-ic-lg' })),
+                                h('div', { className: 'wbg-skill-import-empty-t' }, '选择本地技能文件夹开始导入'),
+                                h('div', { className: 'wbg-skill-import-empty-d' }, '支持单个技能目录（含 SKILL.md），也支持包含多个技能子目录的父目录。'),
+                              )
+                              : localFoundSkills.map((sk) => {
+                                const alreadyIn = existingNames.has(String(sk.name || '').toLowerCase())
+                                return h('div', { key: sk.dir || sk.name, className: 'wbg-gskill-row wbg-skill-import-row' },
+                                  h('div', { className: 'wbg-gskill-info wbg-skill-import-info' },
+                                    h('div', { className: 'wbg-gskill-top wbg-skill-import-row-top' },
+                                      h('span', { className: 'wbg-skill-import-row-ic' }, h(BoardIcon, { name: 'fileText', className: 'wb-ic-sm' })),
+                                      h('strong', null, sk.name),
+                                      alreadyIn
+                                        ? h('span', { className: 'wbg-gskill-grp wbg-skill-import-badge' }, '本区已有')
+                                        : h('span', { className: 'wbg-skill-import-badge is-new' }, '可导入'),
+                                    ),
+                                    h('div', { className: 'wbg-gskill-desc wbg-skill-import-desc' }, sk.description || sk.path || '暂无简介'),
+                                  ),
+                                  h('div', { className: 'wbg-gskill-acts wbg-skill-import-acts' },
+                                    h('button', {
+                                      type: 'button',
+                                      className: 'wbg-skill-import-ghost-btn',
+                                      onClick: () => setGlobalPreview(globalPreview && globalPreview.path === sk.path ? null : sk),
+                                    }, globalPreview && globalPreview.path === sk.path ? '收起' : '预览'),
+                                    h('button', {
+                                      type: 'button',
+                                      className: alreadyIn ? 'wbg-skill-import-ghost-btn' : 'wbg-skill-import-primary-btn',
+                                      disabled: globalBusy,
+                                      onClick: () => void doImportLocalSkill(sk),
+                                    }, globalBusy ? '处理中…' : (alreadyIn ? '覆盖导入' : '导入并挂载')),
+                                  ),
+                                )
+                              }),
+                          ),
+                          globalPreview
+                            ? h('div', { className: 'wbg-skill-preview wbg-gskill-prev wbg-skill-import-preview' },
+                              h('div', { className: 'wbg-skill-preview-h' },
+                                h('strong', null, globalPreview.name),
+                                globalPreview.path ? h('code', null, globalPreview.path) : null,
+                                h('button', { type: 'button', className: 'wbg-skill-import-ghost-btn', onClick: () => setGlobalPreview(null) }, '关闭预览'),
+                              ),
+                              h('pre', { className: 'wbg-skill-preview-body' }, globalPreview.content || globalPreview.description || '（无正文内容）'),
+                            )
+                            : null,
+                          h('div', { className: 'wbg-skill-import-foot' },
+                            h('span', { className: 'wbg-skill-import-foot-tip' }, '导入后会在下方挂载列表出现，可随时开关或删除；别忘了点「保存配置」。'),
+                            h('button', { type: 'button', className: 'wbg-skill-import-ghost-btn', onClick: () => setGlobalOpen(false) }, '完成'),
+                          ),
+                        ),
                       ),
                     )
+                    const canPortal = reactDom && typeof reactDom.createPortal === 'function' && typeof document !== 'undefined'
+                    const portalHost = canPortal ? (document.querySelector('.wb-root') || document.body) : null
+                    return canPortal && portalHost ? reactDom.createPortal(modalNode, portalHost) : modalNode
                   })()
                   : null,
                 h('div', { className: 'wbg-exp-foot' },
@@ -36918,6 +36979,396 @@ html.dark .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-lev
 .wb-root .vp-subtab:active {
   transform: translateY(1px);
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.26);
+}
+
+/* ── 2026-12-27 控制台「导入技能」弹窗：挂到 .wb-root，视口居中、高信息密度 ── */
+.wb-root .wb-confirm-backdrop.wbg-skill-import-backdrop,
+.wb-root[data-tone="studio"] .wb-confirm-backdrop.wbg-skill-import-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 980 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 32px 18px !important;
+  margin: 0 !important;
+  background: rgba(8, 10, 14, 0.56) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+  animation: wbg-skill-import-fade .16s ease-out;
+}
+.wb-root .wbg-skill-import-backdrop .wbg-gskill-modal {
+  width: min(640px, calc(100vw - 32px)) !important;
+  max-height: min(84vh, 700px) !important;
+  padding: 0 !important;
+  border-radius: 12px !important;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 55%, transparent) !important;
+  background: var(--ms-surf-high, var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1))) !important;
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary)) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42), 0 4px 14px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  overflow: hidden !important;
+  animation: wbg-skill-import-pop .18s cubic-bezier(.2, .8, .2, 1);
+}
+.wb-root .wbg-skill-import-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 18px 13px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 28%, transparent);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 11%, transparent), transparent 68%);
+  flex-shrink: 0;
+}
+.wb-root .wbg-skill-import-head-l { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.wb-root .wbg-skill-import-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 26%, transparent);
+}
+.wb-root .wbg-skill-import-ic svg { width: 17px; height: 17px; display: block; }
+.wb-root .wbg-skill-import-titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wb-root .wbg-skill-import-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+}
+.wb-root .wbg-skill-import-sub { font-size: 11.5px; line-height: 1.5; color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary)); }
+.wb-root .wbg-skill-import-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+  transition: background .14s ease, color .14s ease;
+}
+.wb-root .wbg-skill-import-close:hover {
+  background: color-mix(in srgb, var(--ms-on-surface, var(--dsw-alias-label-primary)) 12%, transparent);
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+}
+.wb-root .wbg-skill-import-close svg { width: 15px; height: 15px; }
+.wb-root .wbg-skill-import-body {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 14px 18px 16px;
+  min-height: 0;
+  overflow: hidden;
+  flex: 1 1 auto;
+}
+.wb-root .wbg-skill-import-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 30%, transparent);
+  background: color-mix(in srgb, var(--ms-surf-lowest, var(--dsw-alias-bg-layer-1)) 62%, transparent);
+}
+.wb-root .wbg-skill-import-guide-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+}
+.wb-root .wbg-skill-import-guide-item code {
+  padding: 0 4px;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  background: color-mix(in srgb, var(--ms-on-surface, var(--dsw-alias-label-primary)) 10%, transparent);
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+}
+.wb-root .wbg-skill-import-step {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin-top: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ms-on-primary, var(--dsw-alias-label-primary-inverted, inherit));
+  background: var(--ms-primary, var(--dsw-alias-brand-primary));
+}
+.wb-root .wbg-skill-import-picker { display: flex; align-items: center; gap: 8px; }
+.wb-root .wbg-skill-import-pick-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 42%, transparent);
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 12%, transparent);
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease;
+}
+.wb-root .wbg-skill-import-pick-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 20%, transparent);
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 68%, transparent);
+}
+.wb-root .wbg-skill-import-pick-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.wb-root .wbg-skill-import-pick-btn svg { width: 15px; height: 15px; }
+.wb-root .wbg-skill-import-pathbox {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 3px 0 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 42%, transparent);
+  background: var(--ms-surf-lowest, var(--dsw-alias-bg-base));
+  transition: border-color .14s ease, box-shadow .14s ease;
+}
+.wb-root .wbg-skill-import-pathbox:focus-within {
+  border-color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 18%, transparent);
+}
+.wb-root .wbg-skill-import-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary)) !important;
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+  padding: 0;
+}
+.wb-root .wbg-skill-import-input::placeholder { color: var(--ms-outline, var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary))); }
+.wb-root .wbg-skill-import-scan-btn {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 0;
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 16%, transparent);
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex: none;
+  transition: background .14s ease;
+}
+.wb-root .wbg-skill-import-scan-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 26%, transparent); }
+.wb-root .wbg-skill-import-scan-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.wb-root .wbg-skill-import-err {
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 26%, transparent);
+  line-height: 1.5;
+}
+.wb-root .wbg-skill-import-list-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+  flex-shrink: 0;
+}
+.wb-root .wbg-skill-import-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: color-mix(in srgb, var(--ms-on-surface, var(--dsw-alias-label-primary)) 8%, transparent);
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 55%;
+}
+.wb-root .wbg-gskill-list.wbg-skill-import-list {
+  flex: 1 1 auto;
+  min-height: 132px;
+  max-height: 310px;
+  gap: 8px;
+  padding: 2px 4px 2px 0;
+  overflow-y: auto;
+}
+.wb-root .wbg-skill-import-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 26px 16px;
+  text-align: center;
+  border-radius: 8px;
+  border: 1px dashed color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 50%, transparent);
+  background: color-mix(in srgb, var(--ms-surf-lowest, var(--dsw-alias-bg-layer-1)) 48%, transparent);
+}
+.wb-root .wbg-skill-import-empty-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 11%, transparent);
+}
+.wb-root .wbg-skill-import-empty-ic svg { width: 19px; height: 19px; }
+.wb-root .wbg-skill-import-empty-t { font-size: 13px; font-weight: 600; color: var(--ms-on-surface, var(--dsw-alias-label-primary)); }
+.wb-root .wbg-skill-import-empty-d { max-width: 400px; font-size: 11.5px; line-height: 1.6; color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary)); }
+.wb-root .wbg-gskill-row.wbg-skill-import-row {
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 28%, transparent);
+  background: color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-2)) 56%, transparent);
+  transition: border-color .14s ease, background .14s ease;
+}
+.wb-root .wbg-gskill-row.wbg-skill-import-row:hover {
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 45%, transparent);
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 7%, var(--ms-surf-low, var(--dsw-alias-bg-layer-2)));
+}
+.wb-root .wbg-skill-import-info { gap: 4px; }
+.wb-root .wbg-skill-import-row-top { display: flex; align-items: center; gap: 6px; font-size: 13px; min-width: 0; }
+.wb-root .wbg-skill-import-row-top strong { font-weight: 600; color: var(--ms-on-surface, var(--dsw-alias-label-primary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-root .wbg-skill-import-row-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  opacity: 0.86;
+  flex: none;
+}
+.wb-root .wbg-skill-import-row-ic svg { width: 14px; height: 14px; }
+.wb-root .wbg-skill-import-badge {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+  background: color-mix(in srgb, var(--ms-on-surface, var(--dsw-alias-label-primary)) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 30%, transparent);
+}
+.wb-root .wbg-skill-import-badge.is-new {
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 12%, transparent);
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 26%, transparent);
+}
+.wb-root .wbg-gskill-desc.wbg-skill-import-desc {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  word-break: break-word;
+}
+.wb-root .wbg-skill-import-acts { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.wb-root .wbg-skill-import-ghost-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 42%, transparent);
+  background: transparent;
+  color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary));
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color .14s ease, border-color .14s ease, background .14s ease;
+}
+.wb-root .wbg-skill-import-ghost-btn:hover:not(:disabled) {
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 52%, transparent);
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 8%, transparent);
+}
+.wb-root .wbg-skill-import-primary-btn {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 72%, transparent);
+  background: var(--ms-primary, var(--dsw-alias-brand-primary));
+  color: var(--ms-on-primary, var(--dsw-alias-label-primary-inverted, inherit));
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter .14s ease, transform .14s ease;
+}
+.wb-root .wbg-skill-import-primary-btn:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+.wb-root .wbg-skill-import-primary-btn:active:not(:disabled) { transform: translateY(0); }
+.wb-root .wbg-skill-import-primary-btn:disabled,
+.wb-root .wbg-skill-import-ghost-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.wb-root .wbg-skill-import-preview {
+  margin-top: 0;
+  max-height: 170px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.wb-root .wbg-skill-import-preview .wbg-skill-preview-h { padding: 7px 10px; gap: 8px; }
+.wb-root .wbg-skill-import-preview .wbg-skill-preview-h code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-root .wbg-skill-import-preview .wbg-skill-preview-body { max-height: 124px; overflow-y: auto; padding: 9px 12px; font-size: 11.5px; line-height: 1.6; }
+.wb-root .wbg-skill-import-preview .wbg-skill-import-ghost-btn { height: 24px; padding: 0 8px; font-size: 11px; }
+.wb-root .wbg-skill-import-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 2px;
+  flex-shrink: 0;
+}
+.wb-root .wbg-skill-import-foot-tip { flex: 1 1 auto; min-width: 0; font-size: 11.5px; line-height: 1.5; color: var(--ms-on-surface-variant, var(--dsw-alias-label-secondary)); }
+@keyframes wbg-skill-import-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wbg-skill-import-pop { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (max-width: 640px) {
+  .wb-root .wb-confirm-backdrop.wbg-skill-import-backdrop,
+  .wb-root[data-tone="studio"] .wb-confirm-backdrop.wbg-skill-import-backdrop { padding: 14px !important; }
+  .wb-root .wbg-skill-import-backdrop .wbg-gskill-modal { max-height: 90vh !important; }
+  .wb-root .wbg-skill-import-picker { flex-wrap: wrap; }
+  .wb-root .wbg-skill-import-pathbox { flex-basis: 100%; }
+  .wb-root .wbg-gskill-row.wbg-skill-import-row { flex-direction: column; align-items: stretch; }
+  .wb-root .wbg-skill-import-acts { justify-content: flex-end; }
+  .wb-root .wbg-skill-import-foot { flex-direction: column; align-items: stretch; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-root .wb-confirm-backdrop.wbg-skill-import-backdrop,
+  .wb-root .wbg-skill-import-backdrop .wbg-gskill-modal { animation: none; }
 }
 `
 
