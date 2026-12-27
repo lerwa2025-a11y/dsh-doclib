@@ -38883,6 +38883,28 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
   align-items: center;
   gap: 5px;
 }
+.wb-seek-tip {
+  position: fixed;
+  z-index: 995;
+  transform: translate(-50%, -100%);
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(16, 18, 24, 0.94);
+  color: white;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .16s ease;
+}
+.wb-seek-tip.is-show {
+  opacity: 1;
+}
 `
 
     const appliedContexts = typeof WeakSet === 'function' ? new WeakSet() : null
@@ -39126,10 +39148,37 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
         ),
       )
 
-      // ── 仅作用于工作台容器（.wb-root）内的纯电子交互点击音效 + 音视频拖进度条提示 ──
+      // ── 仅作用于工作台容器（.wb-root）内的纯电子交互点击音效 + 音视频拖进度条就地提示 ──
       void doclibSpeech.loadSettings(true)
       if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
         ctx.effect(() => {
+          let seekTipEl = null
+          let seekTipTimer = null
+          let lastSeekTipAt = 0
+          const showSeekTipAt = (x, y) => {
+            const now = Date.now()
+            if (now - lastSeekTipAt < 1200) return
+            lastSeekTipAt = now
+            try {
+              if (!seekTipEl) {
+                seekTipEl = document.createElement('div')
+                seekTipEl.className = 'wb-seek-tip'
+                seekTipEl.setAttribute('role', 'status')
+                document.body.appendChild(seekTipEl)
+              }
+              seekTipEl.textContent = '内置预览暂不支持拖动进度条，请点「用系统播放器打开」'
+              const vw = typeof window !== 'undefined' ? window.innerWidth : 1200
+              const clampedX = Math.max(150, Math.min(vw - 150, x))
+              const clampedY = Math.max(44, y)
+              seekTipEl.style.left = Math.round(clampedX) + 'px'
+              seekTipEl.style.top = Math.round(clampedY) + 'px'
+              seekTipEl.classList.add('is-show')
+              if (seekTipTimer) clearTimeout(seekTipTimer)
+              seekTipTimer = setTimeout(() => {
+                if (seekTipEl) seekTipEl.classList.remove('is-show')
+              }, 2600)
+            } catch {}
+          }
           const onPointerDown = (ev) => {
             const target = ev && ev.target
             if (!target || typeof target.closest !== 'function') return
@@ -39137,8 +39186,27 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
             if (target.closest('button, [role="button"], [role="switch"], input[type="checkbox"], summary')) {
               doclibSpeech.playSfx('click')
             }
+            // 检测用户点击/拖动内置 <video>/<audio> 进度条区域，直接在进度条上方弹出提示
+            const tag = target.tagName ? String(target.tagName).toUpperCase() : ''
+            if ((tag === 'VIDEO' || tag === 'AUDIO') && target.controls && typeof target.getBoundingClientRect === 'function') {
+              const rect = target.getBoundingClientRect()
+              if (rect.width > 40 && rect.height > 20) {
+                if (tag === 'VIDEO') {
+                  const inTimeline = ev.clientY >= rect.bottom - 30 && ev.clientY <= rect.bottom + 2
+                    && ev.clientX >= rect.left + 8 && ev.clientX <= rect.right - 8
+                  if (inTimeline) {
+                    showSeekTipAt(ev.clientX, rect.bottom - 34)
+                  }
+                } else {
+                  const inTimeline = ev.clientX >= rect.left + 44 && ev.clientX <= rect.right - 44
+                    && ev.clientY >= rect.top && ev.clientY <= rect.bottom
+                  if (inTimeline) {
+                    showSeekTipAt(ev.clientX, rect.top - 8)
+                  }
+                }
+              }
+            }
           }
-          let lastSeekTipAt = 0
           const onMediaSeeking = (ev) => {
             const target = ev && ev.target
             if (!target || typeof target.closest !== 'function') return
@@ -39147,16 +39215,17 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
             if (!target.controls) return
             if (!target.closest('.wb-root')) return
             if (typeof target.currentTime === 'number' && target.currentTime < 0.25) return
-            const now = Date.now()
-            if (now - lastSeekTipAt < 3500) return
-            lastSeekTipAt = now
-            doclibSpeech.showToast('内置预览暂不支持拖动进度条，如需跳转进度请点「用系统播放器打开」')
+            const rect = target.getBoundingClientRect()
+            showSeekTipAt(rect.left + rect.width / 2, tag === 'VIDEO' ? rect.bottom - 34 : rect.top - 8)
           }
           document.addEventListener('pointerdown', onPointerDown, true)
           document.addEventListener('seeking', onMediaSeeking, true)
           return () => {
             document.removeEventListener('pointerdown', onPointerDown, true)
             document.removeEventListener('seeking', onMediaSeeking, true)
+            if (seekTipTimer) clearTimeout(seekTipTimer)
+            if (seekTipEl && seekTipEl.parentNode) seekTipEl.parentNode.removeChild(seekTipEl)
+            seekTipEl = null
           }
         }, 'dsh-doclib: workbench click sounds')
       }
