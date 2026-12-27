@@ -444,9 +444,9 @@ export function createDoclibToolSpecs(options = {}) {
     },
     {
       name: 'doclib_tts_voices',
-      description: '查询工作台内置「配音台」当前已就绪的语音合成渠道（DSH 原生 / 小米 MiMo / 豆包语音，已自动复用 DSH 与配音台现成密钥）、默认阅读音色及全部可用发音人列表。在给文档或文案配音前可调用本工具查看可用音色。',
+      description: '查询工作台内置「配音台」当前已就绪的语音合成渠道（DSH 原生 / 小米 MiMo，已自动复用 DSH 与配音台现成密钥）、默认阅读音色及全部可用发音人列表。在给文档或文案配音前可调用本工具查看可用音色。',
       parameters: {
-        provider: { type: 'string', description: '可选，按渠道过滤："dsh" | "xiaomi" | "doubao"；留空返回所有已就绪渠道的音色。' },
+        provider: { type: 'string', description: '可选，按渠道过滤："dsh" | "xiaomi"；留空返回所有已就绪渠道的音色。' },
       },
       output: {
         schema: { type: 'string' },
@@ -474,12 +474,12 @@ export function createDoclibToolSpecs(options = {}) {
       ? [
           {
             name: 'doclib_tts_dub',
-            description: '优先调用工作台内置「配音台」现成引擎与密钥（DSH 原生 / 小米 MiMo / 豆包语音），将素材库内的文档（笔记/文案）或指定文本合成为完整配音音频并保存到 素材/音频/（长文自动切段拼接）。当用户要求给素材、文案、笔记配音或转成朗读音频时，必须优先调用本工具，无需索要已配置密钥或手写外部脚本。',
+            description: '优先调用工作台内置「配音台」现成引擎与密钥（DSH 原生 / 小米 MiMo），将素材库内的文档（笔记/文案）或指定文本合成为完整配音音频并保存到 素材/音频/（长文自动切段拼接）。当用户要求给素材、文案、笔记配音或转成朗读音频时，必须优先调用本工具，无需索要已配置密钥或手写外部脚本。',
             parameters: {
               sourcePath: { type: 'string', description: '可选，要配音的库内文档相对路径，如 "素材/文案/口播稿.md" 或 "素材/笔记/摘要.md"（与 text 二选一）' },
               text: { type: 'string', description: '可选，直接传入要合成配音的文本内容（与 sourcePath 二选一；同时传入时优先使用 text）' },
-              voiceKey: { type: 'string', description: '可选，音色键（来自 doclib_tts_voices，如 "xiaomi:冰糖"、"doubao:zh_female_vv_uranus_bigtts"、"dsh:stella"）。留空默认使用配音台「阅读音色」。' },
-              provider: { type: 'string', description: '可选，渠道标识："dsh" | "xiaomi" | "doubao"（未传 voiceKey 时生效）' },
+              voiceKey: { type: 'string', description: '可选，音色键（来自 doclib_tts_voices，如 "xiaomi:冰糖"、"xiaomi:preset:energetic-girl"、"dsh:stella"）。留空默认使用配音台「阅读音色」。' },
+              provider: { type: 'string', description: '可选，渠道标识："dsh" | "xiaomi"（未传 voiceKey 时生效）' },
               voice: { type: 'string', description: '可选，指定该渠道下的音色名或 ID（未传 voiceKey 时生效）' },
               title: { type: 'string', description: '可选，导出音频文件名标题前缀（默认取源文档标题），自动保存到 素材/音频/' },
               outputPath: { type: 'string', description: '可选，自定义输出相对路径（必须位于 "素材/音频/..." 或 ".scratch/素材/..." 下）' },

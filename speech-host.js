@@ -8,7 +8,7 @@
 //   5. 文本清理与按句切段、长文自动分段拼接导出音频落盘到 素材/音频/（供配音台与素材助手 doclib_tts_dub 工具直接调用）。
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, extname, join, resolve } from 'node:path'
+import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { dataDir } from './store.js'
@@ -1188,6 +1188,14 @@ export async function synthesizeSpeech({ text, provider, voice, voiceKey, format
 
 export async function exportSpeechToVault(root, { text, title = '配音音频', provider, voice, voiceKey, outputPath, format = 'mp3', webCtx } = {}) {
   if (typeof root !== 'string' || !root.trim()) throw new Error('尚未设置工作台根目录')
+  const rootAbs = resolve(root)
+  const rootPrefix = rootAbs.endsWith(sep) ? rootAbs : rootAbs + sep
+  if (typeof outputPath === 'string' && outputPath.trim() !== '') {
+    const probeAbs = resolve(rootAbs, outputPath.trim().replaceAll('\\', '/'))
+    if (probeAbs !== rootAbs && !probeAbs.startsWith(rootPrefix)) {
+      throw new Error('配音输出路径越界，必须位于工作台根目录内')
+    }
+  }
   const settings = await readSpeechSettings()
   const pubSettings = await readPublicSpeechSettings(webCtx)
   const cleanText = prepareSpeakableText(text, 'full')
@@ -1258,7 +1266,10 @@ export async function exportSpeechToVault(root, { text, title = '配音音频', 
     relOut = `素材/音频/${safeTitle}_${stamp}.${fmt}`
   }
 
-  const abs = resolve(root, relOut)
+  const abs = resolve(rootAbs, relOut)
+  if (abs !== rootAbs && !abs.startsWith(rootPrefix)) {
+    throw new Error('配音输出路径越界，必须位于工作台根目录内')
+  }
   await mkdir(dirname(abs), { recursive: true })
   await writeFile(abs, finalBuf)
 
