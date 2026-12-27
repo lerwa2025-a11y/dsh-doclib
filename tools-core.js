@@ -10,8 +10,9 @@
  *      确保每次 AI 改稿都能在「历史版本 ▾」里一键恢复，且恢复前还会再拍一份实现反悔可逆。
  */
 import { mkdir, readFile, stat } from 'node:fs/promises'
-import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import { basename, dirname, extname, isAbsolute, relative, resolve } from 'node:path'
 import { isEbookName } from './ebook.js'
+import { exportSpeechToVault, readPublicSpeechSettings } from './speech-host.js'
 import { LIBRARY_NAMES, SCRATCH_DIR, ensureLibraries, ensureScratchDirs, insideLibraries, insideScratch, listLibraries, requireInside, requireInsideScratch, scratchAreaOf } from './libraries.js'
 import { isMaterialGroupName } from './material-groups.js'
 import {
@@ -441,5 +442,87 @@ export function createDoclibToolSpecs(options = {}) {
         return JSON.stringify({ ok: true, path: rel, restoredFrom: args.snapshotName, ...res }, null, 2)
       },
     },
+    {
+      name: 'doclib_tts_voices',
+      description: '查询工作台内置「配音台」当前已就绪的语音合成渠道（DSH 原生 / 小米 MiMo / 豆包语音，已自动复用 DSH 与配音台现成密钥）、默认阅读音色及全部可用发音人列表。在给文档或文案配音前可调用本工具查看可用音色。',
+      parameters: {
+        provider: { type: 'string', description: '可选，按渠道过滤："dsh" | "xiaomi" | "doubao"；留空返回所有已就绪渠道的音色。' },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value }],
+      },
+      async execute(args = {}) {
+        const pub = await readPublicSpeechSettings()
+        const filterProv = typeof args.provider === 'string' ? args.provider.trim().toLowerCase() : ''
+        const readyProviders = Object.values(pub.providersStatus || {})
+          .filter((p) => p && p.ready)
+          .map((p) => ({ id: p.id, name: p.name, keySource: p.keySource }))
+        const voices = (Array.isArray(pub.availableVoices) ? pub.availableVoices : [])
+          .filter((v) => v && v.ready && (!filterProv || v.provider === filterProv))
+          .map((v) => ({ key: v.key, provider: v.provider, providerName: v.providerName, voice: v.voice, label: v.label }))
+        return JSON.stringify({
+          ok: true,
+          effectiveReadingVoice: pub.effectiveReadingVoice,
+          readyProviders,
+          count: voices.length,
+          voices,
+        }, null, 2)
+      },
+    },
+    ...(writeAreas.includes('素材')
+      ? [
+          {
+            name: 'doclib_tts_dub',
+            description: '优先调用工作台内置「配音台」现成引擎与密钥（DSH 原生 / 小米 MiMo / 豆包语音），将素材库内的文档（笔记/文案）或指定文本合成为完整配音音频并保存到 素材/音频/（长文自动切段拼接）。当用户要求给素材、文案、笔记配音或转成朗读音频时，必须优先调用本工具，无需索要已配置密钥或手写外部脚本。',
+            parameters: {
+              sourcePath: { type: 'string', description: '可选，要配音的库内文档相对路径，如 "素材/文案/口播稿.md" 或 "素材/笔记/摘要.md"（与 text 二选一）' },
+              text: { type: 'string', description: '可选，直接传入要合成配音的文本内容（与 sourcePath 二选一；同时传入时优先使用 text）' },
+              voiceKey: { type: 'string', description: '可选，音色键（来自 doclib_tts_voices，如 "xiaomi:冰糖"、"doubao:zh_female_vv_uranus_bigtts"、"dsh:stella"）。留空默认使用配音台「阅读音色」。' },
+              provider: { type: 'string', description: '可选，渠道标识："dsh" | "xiaomi" | "doubao"（未传 voiceKey 时生效）' },
+              voice: { type: 'string', description: '可选，指定该渠道下的音色名或 ID（未传 voiceKey 时生效）' },
+              title: { type: 'string', description: '可选，导出音频文件名标题前缀（默认取源文档标题），自动保存到 素材/音频/' },
+              outputPath: { type: 'string', description: '可选，自定义输出相对路径（必须位于 "素材/音频/..." 或 ".scratch/素材/..." 下）' },
+            },
+            output: {
+              schema: { type: 'string' },
+              render: (_args, value) => [{ type: 'text', text: value }],
+            },
+            async execute(args = {}) {
+              const root = await resolveActiveRoot(getRootFn)
+              let rawText = typeof args.text === 'string' ? args.text.trim() : ''
+              let srcRel = ''
+              if (!rawText) {
+                if (typeof args.sourcePath !== 'string' || !args.sourcePath.trim()) {
+                  throw new Error('请提供 sourcePath（库内文档路径）或 text（要配音的文本）')
+                }
+                srcRel = assertReadablePath(root, args.sourcePath)
+                const docData = await readText(root, srcRel, { paged: false })
+                rawText = (docData && docData.text) || ''
+              }
+              if (!rawText.trim()) throw new Error('目标文档或文本为空，无法生成配音')
+              const fallbackTitle = srcRel
+                ? basename(srcRel, extname(srcRel)) || '配音音频'
+                : '配音音频'
+              const useTitle = typeof args.title === 'string' && args.title.trim() ? args.title.trim() : fallbackTitle
+              const outRel = typeof args.outputPath === 'string' && args.outputPath.trim()
+                ? assertWritablePath(root, args.outputPath, writeAreas)
+                : ''
+              const result = await exportSpeechToVault(root, {
+                text: rawText,
+                title: useTitle,
+                provider: typeof args.provider === 'string' ? args.provider.trim() : undefined,
+                voice: typeof args.voice === 'string' ? args.voice.trim() : undefined,
+                voiceKey: typeof args.voiceKey === 'string' ? args.voiceKey.trim() : undefined,
+                outputPath: outRel || undefined,
+              })
+              return JSON.stringify({
+                ...result,
+                ...(srcRel ? { sourcePath: srcRel } : {}),
+              }, null, 2)
+            },
+          },
+        ]
+      : []),
   ]
 }

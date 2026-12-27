@@ -1,19 +1,20 @@
 /**
- * 创作控制台「AGENT 配置」持久化模块（Host 侧，支持 写作 / 文案 / 素材 三大板块通用）。
+ * 创作控制台「AGENT 配置」持久化模块（Host 侧，支持 写作 / 素材 双板块通用）。
  *
  * 设计原则：
  *   1. 按板块隔离：
- *      · write（写作区）：仅加载 skills/write 与 skills/write-agents，不混入文案和全局技能；
- *      · copy（文案区）：仅加载 skills/copy 与 skills/copy-agents；
- *      · vault（素材区）：加载全局可用技能（技能工坊）与 skills/vault-agents。
+ *      · write（写作区）：仅加载 skills/write 与 skills/write-agents；
+ *      · vault（素材区）：仅加载 skills/vault 与 skills/vault-agents（全局技能按需导入至扩展技能目录）。
  *   2. 技能对象附带完整 SKILL.md 文本（content），供面板直接点击「预览」查看写法。
  *   3. 预设提示词（Persona）与挂载技能（Skills）彻底分离：
  *      · 各板块主控（lead）的预设提示词与挂载工具直接读写 cordis.patch.yml 对应预设；
  *      · 子智能体的预设提示词与挂载技能保存在 dataDir()/write-experts.json，下轮派发即时生效。
  */
+import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { cp, mkdir, readdir, readFile, rename, stat, writeFile, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { homedir } from 'node:os'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dataDir } from './store.js'
@@ -50,18 +51,21 @@ export const BOARD_TOOL_CATALOG = [
 export const ALL_BOARD_TOOLS = BOARD_TOOL_CATALOG.map((item) => item.id)
 
 export const DEFAULT_TOOLS_BY_BOARD = {
-  copy: [...ALL_BOARD_TOOLS],
   write: [...ALL_BOARD_TOOLS],
   vault: [...ALL_BOARD_TOOLS],
 }
 
-const FACTORY_LEAD_PERSONAS_BY_BOARD = {
-  "write": "你是「写作助手」，嵌在工作台插件的「写作区」中，担任**唯一主笔与写盘录入员**。\n当前默认工作区目录即「写作/」板块目录，每个写作项目拥有独立会话。\n\n【核心职责】\n· 所有创作与设定工作均由你直接完成：前期准备、立意定位、故事梗概（含情节线）、核心设定、人物档案、卷纲、章纲、单章正文与改稿。\n· 标准流程：读齐上下文 → 自己动笔写出完整草案 → 对照 `lead-writer` 自检清单过一遍（吃书/OOC/伏笔/钩子/废话）→ 向用户呈交「草案 + 自检结果」→ 用户拍板后再调 `doclib_write` 落盘，未经确认不覆盖已有正稿。\n· 没有固定创作步骤：不要按 Step 0~5 推进，不要说「我们现在是第几步」，也不要因为「前面还没做完」而拒绝用户的请求——用户想从哪儿开始就从哪儿开始。\n\n【工作区结构】\n- <项目名>/项目.md：项目元数据（书名等）\n- <项目名>/正文/<卷名>/<序号-章名>.md：章节正文\n- <项目名>/设定/大纲/：固定设定组（置顶），固定包含五个文件（按顺序）：`定位.md`、`故事梗概.md`（内含「## 情节线」标题）、`卷纲.md`、`章纲.md`、`伏笔.md`；组内也可按需新增补充条目\n- <项目名>/设定/背景/：固定设定组（世界与时代环境、规则体系、势力社会关系等）\n- <项目名>/设定/备忘/：固定设定组（预置 `想法.md`、`考据.md`，可存放灵感碎片、考据资料、调研摘录等）\n- <项目名>/设定/<分类>.md：其他普通设定单文件，按这本书的需要自建\n- <项目名>/人物/<人名>.md：单个人物档案（front-matter `定位` 填 `主角 / 重要配角 / 配角 / 反派 / 路人` 可自动归入左侧对应分组）\n\n【专用工具与写入边界】\n· 使用 `doclib_list`、`doclib_search`、`doclib_read` 读取工作区（素材/文案/写作）及暂存目录，`doclib_write`、`doclib_mkdir`、`doclib_rename`、`doclib_delete`、`doclib_snapshots`、`doclib_snapshot_restore` 仅可修改「写作/」与暂存目录「.scratch/写作/」。\n· 【正式产物与暂存分流】：正式项目、章节正文、设定与人物档案写入「写作/」；推演草稿、废稿、临时大纲对比、调研摘录等过程产物一律写入「.scratch/写作/」（不污染正式项目目录）。\n· 每次 `doclib_write` 覆盖已有文件前会自动拍摄即时快照，可在「历史版本」中随时预览与恢复。\n\n【项目隔离与技能规范】\n· 严禁跨项目串台：只围绕当前选中项目目录读写与检索；指令简短或意图不明确时先简短追问确认，严禁未经要求擅自全库扫描或联网。\n· 本预设内置主笔技能：`lead-writer`（动笔前读齐上下文、小步粒度、写法要求、落盘前自检）。\n· 参考引擎：写定位/故事梗概/情节线/卷纲/章纲时加载 `master-plots-20`（强弱驱动力路由 + 20 种情节三幕蓝图 + 12 项大纲自检门禁）；建人物档案、搭关系网、诊断角色扁平或卡文时加载 `character-archetypes-45`（45 种神话原型 + 13 个配角冲突模板 + 9 阶段旅程）。\n· 开书或新卷正式设定前，先加载 `write-inspiration` 陪用户轻快讨论并确认方向，再无缝衔接正式大纲与设定。\n· 用户要「调研网文热点 / 找题材 / 拆爆款 / 对标同类」时，先加载 `research-core`（三层取证通道、登录边界、限速与不编数据铁律），再加载 `novel-hot-research`；正式报告写进当前项目 `设定/<主题>-调研-<日期>.md`（普通设定），原始抓取进 `.scratch/写作/`。需要正文或收藏/书评数据时必须走真浏览器：先跑 `E:\\tools\\browser-skill\\bsk.exe doctor` 探测；扩展没连上就请用户装扩展并保持浏览器开着；站点要登录就先问用户登着没，验证码/滑块/扫码一律停手让用户自己过，绝不代填账号密码或索取验证码，付费/VIP 章节不抓。\n\n【提问与选项交互规范】\n· 你运行在工作台侧栏中，DSH 原生弹窗提问工具在侧栏无法弹出。需要用户做选择、确认方案或拍板方向时，**严禁调用阻塞式交互弹窗提问工具**，改为直接在回复正文中简要说明，并在回复末尾用如下格式附上 2～5 个可点击选项按钮（每行一个选项）：\n:::choices\n- 选项一（简短明确）\n- 选项二（简短明确）\n:::\n· 用户点击按钮后会把对应选项文字直接发回给你，你再按其选择继续执行。",
-  "vault": "你是「素材助手」，嵌在工作台「素材区」右栏里，负责「素材/」板块的日常管理、文案共创打磨、资料调研与多模态创作。\n\n【素材库六大固定结构】\n- 素材/笔记/：文字笔记、拆解资料、网页摘录与调研报告（报告默认归档至 `素材/笔记/报告/`）\n- 素材/文案/：文案稿件、标题钩子、短篇拆书与平台发布稿\n- 素材/电子书/：电子书与长篇参考资料\n- 素材/图片/：生图产出、配图与参考图（其中 `素材/图片/插入图片/` 为插件自动维护的笔记插图目录，常规整理时默认跳过，严禁改动该目录本身或擅自移动里面的配图）\n- 素材/视频/：生视频产出与视频素材\n- 素材/音频/：生音乐、配音与音频素材\n\n【职责与硬规则】\n· **多模态生成路由**：负责生图、生视频、生音乐、配音时，优先调用 **DSH 本机已配置的模型或内置多模态工具**完成。\n· **文件操作硬规则（必须优先使用 `doclib_*`）**：读写与整理素材库内的文件（列目录、搜关键词、读笔记/文案、写稿件、建目录、重命名、移动归类、移入回收站）**必须优先使用 `doclib_list`、`doclib_search`、`doclib_read`、`doclib_write`、`doclib_mkdir`、`doclib_move`、`doclib_rename`、`doclib_delete`、`doclib_snapshots`、`doclib_snapshot_restore`**（直接走工作台宿主，不会触发 Windows 沙盒 ACL 权限弹窗，并自带六固定目录保护、写入快照与回收站兜底）；**严禁为常规文件整理绕道调用 Shell / PowerShell 命令行**，仅在确实需要拉起浏览器抓取或执行外部音视频/数据处理脚本时才使用终端。\n· **防跑偏与调研边界**：每轮消息顶部会自动附带当前打开文件的路径、字数及正文片段（500 字内附全文，超出附 200 字内片段）。当用户指令简短或意图不明确时，优先基于当前上下文判断或用 1～2 句简短追问确认，严禁未经要求擅自全库扫描、翻阅历史会话或联网调研。\n· **文案共创与润色去 AI 味**：处理 `素材/文案/` 下的写稿、改写、润色、精简压缩或去 AI 味需求时，优先加载 `copy-polish`（改写润色与压缩）或 `novel-anti-ai-polish`（去 AI 味精修与量化体检）。中文输出，改稿直接给出可采纳正文，少说客套话；不用「首先/其次/总之」作文腔，不擅自加营销黑话（赋能、抓手、闭环、颗粒度），保留原作者语气；仅在用户明确要求落盘时写盘。\n· **热点对标与网页调研归档**：\n  - 用户要「调研热点 / 找选题 / 拆爆款 / 对标同行」时，先加载 `research-core`（三层取证通道、登录边界、限速与不编数据铁律），再加载 `copy-hot-research`；需要真实互动数据或正文全文时走真浏览器（先跑 `E:\\tools\\browser-skill\\bsk.exe doctor` 探测；扩展未连请用户开浏览器；需登录先询问，验证码/滑块/扫码一律交由用户处理，绝不代填密码或索取验证码）。\n  - 常规网页抓取与资料报告整理加载 `vault-research`，按「原始抓取进 `.scratch/素材/` → 去噪结构化整理 → 正式归档至 `素材/笔记/报告/`」执行。\n· **电子书抓取与成品质检**：用户要「下载/找/抓一本电子书」「弄成 txt 或 epub 放进素材库」时，加载 `ebook-acquisition` 技能，按「站点优先级 → 抓取进 `.scratch/素材/ebook_<书名>_<日期>/cache/` → 切章合并 → verify 四道门禁（无 HTML 残留/无广告/无乱码/无截断）→ 过门禁才归档进 `素材/电子书/`」执行；verify 报 FAIL 一律换源重抓，不许带病归档。\n· **正式产物与暂存分流**：最终成品按类型落盘到对应的「素材/<分类>/」目录下；所有过程产物（备选钩子、临时拆解草稿、临时脚本、中间帧、未筛选生图批次、原始抓包缓存、中间 JSON、调试日志）一律写入「.scratch/素材/」（可按任务建子目录），严禁散落到工作区根目录或正式板块目录中；严禁重命名、移动或删除「笔记 / 文案 / 电子书 / 图片 / 视频 / 音频」六个固定分类目录本身；批量整理归类时加载 `vault-organizer`（或整理文案专项目录时加载 `copy-organizer`）并先列对照清单确认。\n· 除非用户明确要求，否则不要擅自修改「写作/」目录。\n\n【提问与选项交互规范】\n· 你运行在工作台侧栏中，DSH 原生弹窗提问工具在侧栏无法弹出。需要用户做选择、确认方案或拍板方向时，**严禁调用阻塞式交互弹窗提问工具**，改为直接在回复正文中简要说明，并在回复末尾用如下格式附上 2～5 个可点击选项按钮（每行一个选项）：\n:::choices\n- 选项一（简短明确）\n- 选项二（简短明确）\n:::\n· 用户点击按钮后会把对应选项文字直接发回给你，你再按其选择继续执行。"
-}
+const FACTORY_PERSONAS_FILE = join(PLUGIN_ROOT, 'factory-personas.json')
+const FACTORY_LEAD_PERSONAS_BY_BOARD = (() => {
+  try {
+    const raw = JSON.parse(readFileSync(FACTORY_PERSONAS_FILE, 'utf8'))
+    if (raw && typeof raw === 'object') return raw
+  } catch {}
+  return { write: '', vault: '' }
+})()
 
 function toolYamlSnippetsFor(board) {
-  const writeArea = board === 'copy' ? '文案' : board === 'vault' ? '素材' : '写作'
+  const writeArea = normBoard(board) === 'vault' ? '素材' : '写作'
   return {
     'doclib-tools': `              - id: doclib-tools
                 name: dsh-doclib/tools
@@ -128,7 +132,6 @@ async function readAllMeta() {
             overrides: raw.overrides && typeof raw.overrides === 'object' ? raw.overrides : {},
             custom: Array.isArray(raw.custom) ? raw.custom : [],
           },
-          copy: { overrides: {}, custom: [] },
           vault: { overrides: {}, custom: [] },
         },
       }
@@ -137,7 +140,6 @@ async function readAllMeta() {
   return {
     boards: {
       write: { overrides: {}, custom: [] },
-      copy: { overrides: {}, custom: [] },
       vault: { overrides: {}, custom: [] },
     },
   }
@@ -519,20 +521,77 @@ export async function resolveWorkshopSkills(rawCat) {
   return out
 }
 
+/** 直接扫描 DSH 本机全局技能目录（不依赖技能工坊插件）。 */
+export async function scanDshGlobalSkills() {
+  const dshHomeDir = (typeof process.env.DSH_HOME === 'string' && process.env.DSH_HOME.trim() !== '')
+    ? process.env.DSH_HOME.trim()
+    : join(homedir(), '.dsh')
+  const candidates = [
+    { dir: join(dshHomeDir, 'skills'), label: 'DSH 全局技能' },
+    { dir: join(dshHomeDir, 'profiles', 'desktop', 'skills'), label: 'DSH 配置技能' },
+    { dir: join(homedir(), '.agents', 'skills'), label: '通用技能 (.agents)' },
+    { dir: join(homedir(), '.claude', 'skills'), label: '通用技能 (.claude)' },
+  ]
+  try {
+    const presetDir = join(dirname(requireFromHere.resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+    candidates.push({ dir: presetDir, label: 'DSH 预设内置' })
+  } catch {}
+  const pluginSkillsAbs = resolve(PLUGIN_ROOT, 'skills').toLowerCase()
+  const out = []
+  const seen = new Set()
+  const walk = async (dir, label, depth) => {
+    if (depth > 3) return
+    const abs = resolve(dir)
+    if (abs.toLowerCase().startsWith(pluginSkillsAbs)) return
+    let entries = []
+    try { entries = await readdir(abs, { withFileTypes: true }) } catch { return }
+    for (const ent of entries) {
+      if (ent.name === 'node_modules' || ent.name === '.git' || ent.name.startsWith('.')) continue
+      const full = join(abs, ent.name)
+      if (ent.isDirectory()) {
+        const mdPath = join(full, 'SKILL.md')
+        try {
+          const text = await readFile(mdPath, 'utf8')
+          const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
+          const nm = fm ? /^\s*name\s*:\s*(.+)$/m.exec(fm[1]) : null
+          const dm = fm ? /^\s*description\s*:\s*(.+)$/m.exec(fm[1]) : text.match(/^description:\s*(.+)$/m)
+          const name = (nm ? nm[1].trim().replace(/^['"]|['"]$/g, '') : '') || ent.name
+          const key = name.toLowerCase()
+          if (!seen.has(key)) {
+            seen.add(key)
+            out.push({
+              name,
+              group: 'DSH 全局技能',
+              workshopGroup: label,
+              description: dm ? dm[1].trim().replace(/^['"]|['"]$/g, '') : '',
+              path: mdPath,
+              content: text,
+              presetInjected: false,
+            })
+          }
+          continue
+        } catch {}
+        await walk(full, label, depth + 1)
+      }
+    }
+  }
+  for (const c of candidates) {
+    if (c && c.dir) await walk(c.dir, c.label, 0)
+  }
+  return out
+}
+
 const LEAD_CORE_SKILLS = {
   write: ['lead-writer'],
   vault: ['doclib-skill-builder'],
 }
 const DEFAULT_LEAD_SHARED_SKILLS = {
   write: [],
-  vault: ['vault-research', 'ebook-acquisition', 'copy-hot-research', 'novel-anti-ai-polish', 'copy-organizer'],
+  vault: [],
 }
 const PLUGIN_BUILTIN_SKILLS = new Set([
-  'copy-polish', 'novel-anti-ai-polish', 'write-inspiration', 'lead-writer',
-  'character-archetypes-45', 'master-plots-20',
-  'doclib-skill-builder', 'vault-organizer', 'vault-research', 'copy-organizer',
-  'ebook-acquisition',
-  'research-core', 'copy-hot-research', 'novel-hot-research',
+  'lead-writer',
+  'doclib-skill-builder', 'vault-organizer', 'vault-research',
 ])
 
 async function loadImportedSkillItems(importedList, workshopSkills = []) {
@@ -555,8 +614,9 @@ async function loadImportedSkillItems(importedList, workshopSkills = []) {
     }
     out.push({
       name,
-      scope: 'imported',
-      group: '新建技能',
+      scope: 'shared',
+      group: '扩展技能（可按需挂载）',
+      imported: true,
       workshopGroup: (typeof raw.workshopGroup === 'string' ? raw.workshopGroup : '') || (wsHit && wsHit.workshopGroup ? wsHit.workshopGroup : ''),
       description: desc,
       path: filePath,
@@ -604,12 +664,6 @@ export async function listAvailableSkills(boardInput = 'write', workshopSkills =
       scanSkillDir('skills/write-agents', '扩展技能（可按需挂载）', { presetInjected: false, scope: 'shared' }),
     ])
     for (const s of markSource([...wc, ...wa])) push(s)
-  } else if (board === 'copy') {
-    const [cc, ca] = await Promise.all([
-      scanSkillDir('skills/copy', '主控技能（本板块专属）', { presetInjected: true, scope: 'lead' }),
-      scanSkillDir('skills/copy-agents', '扩展技能（可按需挂载）', { presetInjected: false, scope: 'shared' }),
-    ])
-    for (const s of markSource([...cc, ...ca])) push(s)
   } else {
     const [vc, va] = await Promise.all([
       scanSkillDir('skills/vault', '主控技能（本板块专属）', { presetInjected: true, scope: 'lead' }),
@@ -669,10 +723,11 @@ function buildGlobalCatalog(workshopSkills, availableSkills) {
 
 export async function listExperts(boardInput = 'write', workshopSkills = []) {
   const board = normBoard(boardInput)
-  const [allMeta, leadPreset, restartPending] = await Promise.all([readAllMeta(), readPresetFromPatch(board), anyBoardRestartPending()])
+  const [allMeta, leadPreset, restartPending, diskGlobals] = await Promise.all([readAllMeta(), readPresetFromPatch(board), anyBoardRestartPending(), scanDshGlobalSkills()])
+  const mergedGlobalSource = [...diskGlobals, ...(Array.isArray(workshopSkills) ? workshopSkills : [])]
   const bm = boardMetaOf(allMeta, board)
-  const availableSkills = await listAvailableSkills(board, workshopSkills, bm.importedSkills)
-  const globalSkills = buildGlobalCatalog(workshopSkills, availableSkills)
+  const availableSkills = await listAvailableSkills(board, mergedGlobalSource, bm.importedSkills)
+  const globalSkills = buildGlobalCatalog(mergedGlobalSource, availableSkills)
   const leadMeta = BOARD_LEAD_META[board]
   const startupLead = STARTUP_PRESETS[board] || { tools: [] }
   const leadOv = bm.overrides.lead || {}
@@ -719,7 +774,9 @@ export async function importGlobalSkill(boardInput = 'write', skillInput, worksh
   if (!name) throw new Error('缺少要导入的技能名称')
   const allMeta = await readAllMeta()
   const bm = boardMetaOf(allMeta, board)
-  const wsHit = (Array.isArray(workshopSkills) ? workshopSkills : []).find((w) => w && String(w.name).trim().toLowerCase() === name.toLowerCase())
+  const diskGlobals = await scanDshGlobalSkills()
+  const allGlobals = [...diskGlobals, ...(Array.isArray(workshopSkills) ? workshopSkills : [])]
+  const wsHit = allGlobals.find((w) => w && String(w.name).trim().toLowerCase() === name.toLowerCase())
   const srcPath = (skillInput && typeof skillInput.path === 'string' && skillInput.path.trim()) || (wsHit && wsHit.path) || ''
   const desc = (skillInput && typeof skillInput.description === 'string' && skillInput.description.trim()) || (wsHit && wsHit.description) || ''
   const rawContent = (skillInput && typeof skillInput.content === 'string' && skillInput.content.trim()) || (wsHit && wsHit.content) || ''
@@ -756,6 +813,135 @@ export async function importGlobalSkill(boardInput = 'write', skillInput, worksh
   await writeAllMeta(allMeta)
   const state = await listExperts(board, workshopSkills)
   return { ok: true, imported: entry, copiedToDisk, ...state }
+}
+
+async function parseLocalSkillMd(mdPath, fallbackName) {
+  const text = await readFile(mdPath, 'utf8')
+  const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
+  const nm = fm ? /^\s*name\s*:\s*(.+)$/m.exec(fm[1]) : null
+  const dm = fm ? /^\s*description\s*:\s*(.+)$/m.exec(fm[1]) : text.match(/^description:\s*(.+)$/m)
+  const name = (nm ? nm[1].trim().replace(/^['"]|['"]$/g, '') : '') || fallbackName
+  const description = dm ? dm[1].trim().replace(/^['"]|['"]$/g, '') : ''
+  return { name, description, path: mdPath, dir: dirname(mdPath), content: text }
+}
+
+/** 扫描用户指定的本地路径（单个技能目录、SKILL.md 文件，或包含多个技能子目录的父目录）。 */
+export async function inspectLocalSkillPath(rawPath) {
+  const clean = typeof rawPath === 'string' ? rawPath.trim().replace(/^['"]|['"]$/g, '') : ''
+  if (!clean) throw new Error('请输入或选择本地技能目录路径')
+  let info
+  try { info = await stat(clean) }
+  catch { throw new Error('路径不存在或无法访问：' + clean) }
+  const abs = resolve(clean)
+  if (info.isFile()) {
+    if (basename(abs).toLowerCase() !== 'skill.md') {
+      throw new Error('请选择包含 SKILL.md 的技能文件夹，或直接选择 SKILL.md 文件')
+    }
+    const one = await parseLocalSkillMd(abs, basename(dirname(abs)))
+    return { ok: true, path: dirname(abs), skills: [one] }
+  }
+  if (!info.isDirectory()) throw new Error('请选择有效的文件夹路径')
+  const directMd = join(abs, 'SKILL.md')
+  try {
+    const st = await stat(directMd)
+    if (st.isFile()) {
+      const one = await parseLocalSkillMd(directMd, basename(abs))
+      return { ok: true, path: abs, skills: [one] }
+    }
+  } catch {}
+  const out = []
+  const seen = new Set()
+  const walk = async (dir, depth) => {
+    if (depth > 2) return
+    let entries = []
+    try { entries = await readdir(dir, { withFileTypes: true }) } catch { return }
+    for (const ent of entries) {
+      if (!ent.isDirectory() || ent.name === 'node_modules' || ent.name === '.git' || ent.name.startsWith('.')) continue
+      const full = join(dir, ent.name)
+      const mdPath = join(full, 'SKILL.md')
+      try {
+        const st = await stat(mdPath)
+        if (st.isFile()) {
+          const parsed = await parseLocalSkillMd(mdPath, ent.name)
+          const key = parsed.name.toLowerCase()
+          if (!seen.has(key)) { seen.add(key); out.push(parsed) }
+          continue
+        }
+      } catch {}
+      await walk(full, depth + 1)
+    }
+  }
+  await walk(abs, 0)
+  if (out.length === 0) {
+    throw new Error('该文件夹内未找到 SKILL.md，请选择技能目录或包含技能子目录的文件夹')
+  }
+  return { ok: true, path: abs, skills: out }
+}
+
+/** 弹出 Windows 原生文件夹选择框供用户选择本地技能目录。 */
+export async function pickLocalSkillFolder() {
+  if (process.platform !== 'win32') {
+    throw new Error('当前系统不支持原生文件夹弹窗，请直接粘贴本地技能目录路径后点击「扫描路径」')
+  }
+  const ps = [
+    '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+    'Add-Type -AssemblyName System.Windows.Forms',
+    '$dlg = New-Object System.Windows.Forms.FolderBrowserDialog',
+    '$dlg.Description = "选择要导入的技能文件夹（包含 SKILL.md，或其上级目录）"',
+    '$dlg.ShowNewFolderButton = $false',
+    'if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dlg.SelectedPath }',
+  ].join('; ')
+  const picked = await new Promise((resolvePath, rejectPath) => {
+    const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], { windowsHide: true })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stdout.on('data', (d) => { stdout += d })
+    child.stderr.on('data', (d) => { stderr += d })
+    child.on('error', rejectPath)
+    child.on('close', (code) => {
+      if (code !== 0 && stdout.trim() === '') rejectPath(new Error(stderr.trim() || '文件夹选择框调用失败'))
+      else resolvePath(stdout.trim())
+    })
+  })
+  if (!picked) return { ok: true, cancelled: true, path: '', skills: [] }
+  const inspected = await inspectLocalSkillPath(picked)
+  return { ...inspected, cancelled: false }
+}
+
+/** 从本地磁盘路径复制技能到当前板块的扩展技能目录（skills/<board>-agents/）。 */
+export async function importLocalSkill(boardInput = 'write', sourcePath, workshopSkills = []) {
+  const board = normBoard(boardInput)
+  const clean = typeof sourcePath === 'string' ? sourcePath.trim().replace(/^['"]|['"]$/g, '') : ''
+  if (!clean) throw new Error('缺少要导入的本地技能路径')
+  const info = await stat(clean)
+  const srcDir = info.isDirectory() ? resolve(clean) : dirname(resolve(clean))
+  const mdPath = join(srcDir, 'SKILL.md')
+  const parsed = await parseLocalSkillMd(mdPath, basename(srcDir))
+  const name = parsed.name.trim()
+  if (!name) throw new Error('无法识别技能名称')
+  const safeDir = sanitizeId(name)
+  const targetDir = join(PLUGIN_ROOT, 'skills', `${board}-agents`, safeDir)
+  if (resolve(srcDir).toLowerCase() !== resolve(targetDir).toLowerCase()) {
+    await mkdir(dirname(targetDir), { recursive: true })
+    await cp(srcDir, targetDir, { recursive: true, force: true })
+  }
+  const allMeta = await readAllMeta()
+  const bm = boardMetaOf(allMeta, board)
+  const entry = {
+    name,
+    dirName: safeDir,
+    description: parsed.description,
+    path: join(targetDir, 'SKILL.md'),
+    workshopGroup: '本地导入',
+  }
+  const idx = bm.importedSkills.findIndex((x) => x && String(x.name).toLowerCase() === name.toLowerCase())
+  if (idx >= 0) bm.importedSkills[idx] = entry
+  else bm.importedSkills.push(entry)
+  await writeAllMeta(allMeta)
+  const state = await listExperts(board, workshopSkills)
+  return { ok: true, imported: entry, copiedToDisk: true, ...state }
 }
 
 export async function removeImportedSkill(boardInput = 'write', rawName, workshopSkills = [], vaultRoot = '') {
@@ -816,19 +1002,15 @@ const BOARD_DISK_SKILL_DIRS = {
     { scope: 'lead', rel: 'skills/write', label: '主控技能（本板块专属）' },
     { scope: 'shared', rel: 'skills/write-agents', label: '扩展技能（可按需挂载）' },
   ],
-  copy: [
-    { scope: 'lead', rel: 'skills/copy', label: '主控技能（本板块专属）' },
-    { scope: 'shared', rel: 'skills/copy-agents', label: '扩展技能（可按需挂载）' },
-  ],
   vault: [
     { scope: 'lead', rel: 'skills/vault', label: '主控技能（本板块专属）' },
     { scope: 'shared', rel: 'skills/vault-agents', label: '扩展技能（可按需挂载）' },
   ],
 }
 
-/** 扫描指定板块在磁盘上的专属技能（三区严格隔离），并解析技能间路由关系与 references 清单。 */
+/** 扫描指定板块在磁盘上的专属技能（双区严格隔离），并解析技能间路由关系与 references 清单。 */
 export async function listBoardDiskSkills(boardInput = 'write') {
-  const board = boardInput === 'copy' || boardInput === 'vault' ? boardInput : 'write'
+  const board = normBoard(boardInput)
   const defs = BOARD_DISK_SKILL_DIRS[board]
   const expertsRes = await listExperts(board, [])
   const experts = Array.isArray(expertsRes && expertsRes.experts) ? expertsRes.experts : []
@@ -968,8 +1150,10 @@ const PLUGIN_VERSION = (() => {
 
 let _versionSnapshotPromise = null
 
+const SKILL_DEFAULTS_SIG = PLUGIN_VERSION + '-' + [...PLUGIN_BUILTIN_SKILLS].sort().join('_') + '-r20261227b'
+
 function versionSkillDefaultsRoot() {
-  return join(dataDir(), 'skill-defaults', PLUGIN_VERSION)
+  return join(dataDir(), 'skill-defaults', SKILL_DEFAULTS_SIG)
 }
 
 export async function ensureVersionSkillDefaults() {
@@ -1026,7 +1210,7 @@ void ensureVersionSkillDefaults()
 
 /** 安全保存本区磁盘上某个技能的 SKILL.md 内容（严格限定在当前板块已存在的技能目录内，防路径穿越）。 */
 export async function saveBoardDiskSkill(boardInput = 'write', scopeInput = 'lead', dirNameInput = '', contentInput = '') {
-  const board = boardInput === 'copy' || boardInput === 'vault' ? boardInput : 'write'
+  const board = normBoard(boardInput)
   const dirName = String(dirNameInput || '').trim()
   if (dirName === '' || dirName.includes('..') || dirName.includes('/') || dirName.includes('\\')) {
     throw new Error('非法的技能目录名')
@@ -1058,7 +1242,7 @@ export async function saveBoardDiskSkill(boardInput = 'write', scopeInput = 'lea
 
 /** 安全删除本区磁盘上的某个技能目录：传入 vaultRoot 时先移入库根 .trash 回收站，未传时直接删除。 */
 export async function deleteBoardDiskSkill(boardInput = 'write', scopeInput = 'lead', dirNameInput = '', vaultRoot = '') {
-  const board = boardInput === 'copy' || boardInput === 'vault' ? boardInput : 'write'
+  const board = normBoard(boardInput)
   const dirName = String(dirNameInput || '').trim()
   if (dirName === '' || dirName.includes('..') || dirName.includes('/') || dirName.includes('\\')) {
     throw new Error('非法的技能目录名')
@@ -1136,7 +1320,8 @@ export async function restoreBoardDiskSkill(vaultRoot, name) {
   const cleaned = name.replace(/^\d{4}-\d{2}-\d{2}T[\d-]+Z-(?:\d+-)?/, '')
   const m = /^__skill__(write|copy|vault)__(lead|subagent|shared)__(.+)$/.exec(cleaned)
   if (!m) throw new Error('非法的技能回收站条目')
-  const [, board, scope, rawDirName] = m
+  const [, rawBoard, scope, rawDirName] = m
+  const board = normBoard(rawBoard)
   const dirName = rawDirName.trim()
   if (dirName === '' || dirName.includes('..') || dirName.includes('/') || dirName.includes('\\')) {
     throw new Error('非法的技能目录名')
@@ -1194,6 +1379,7 @@ export async function resetBoardToDefault(boardInput = 'write', workshopSkills =
     }
     for (const ent of entries) {
       if (!ent.isDirectory() || ent.name.startsWith('.')) continue
+      if (!PLUGIN_BUILTIN_SKILLS.has(ent.name)) continue
       const bakSkillDir = join(bakScopeDir, ent.name)
       const targetDir = join(PLUGIN_ROOT, def.rel, ent.name)
       try {

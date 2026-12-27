@@ -40,8 +40,8 @@ import {
 } from './write-desk.js'
 import { readTail, waitReply } from './ai-edit.js'
 import { readHistory } from './history.js'
-import { deleteExpert, importGlobalSkill, isTrashSkillEntry, deleteBoardDiskSkill, listBoardDiskSkills, listExperts, listPatchBackups, removeImportedSkill, resetBoardToDefault, resolveWorkshopSkills, restoreBoardDiskSkill, restorePatchBackup, saveBoardDiskSkill, saveExpert } from './write-experts.js'
-import { abortSession, awaitReply, closeSession, currentModel, modelCatalog, openSession, selectModel, sendToSession, sessionState, isSessionArchived, startArchiveWatcher, warmSession } from './studio-session.js'
+import { deleteExpert, importGlobalSkill, importLocalSkill, inspectLocalSkillPath, isTrashSkillEntry, deleteBoardDiskSkill, listBoardDiskSkills, listExperts, listPatchBackups, pickLocalSkillFolder, removeImportedSkill, resetBoardToDefault, resolveWorkshopSkills, restoreBoardDiskSkill, restorePatchBackup, saveBoardDiskSkill, saveExpert } from './write-experts.js'
+import { abortSession, awaitReply, closeSession, currentModel, getWorkbenchFocusSnapshot, modelCatalog, openSession, resolvePetChatContext, selectModel, sendToSession, sessionState, isSessionArchived, startArchiveWatcher, updateWorkbenchFocus, warmSession } from './studio-session.js'
 import { LIBRARY_NAMES, SCRATCH_DIR, ensureLibraries, ensureScratchDirs, insideLibraries, insideScratch, listLibraries, requireInside, requireInsideScratch, treeOf } from './libraries.js'
 import { MATERIAL_GROUPS, MATERIAL_NOTE_GROUP, ensureMaterialGroups, groupOfName, isMaterialGroupName, migrateMaterialGroups } from './material-groups.js'
 import { shapeCatalog } from './skills-list.js'
@@ -91,9 +91,11 @@ import {
   readPetAsset,
   readStickyNotes,
   renderModelThumbnail,
+  restorePetIfEnabled,
   saveCustomPetModel,
   saveStickyNote,
   selectPetModel,
+  setPetAutoOpen,
   setPetRole,
 } from './pet-host.js'
 import {
@@ -102,6 +104,7 @@ import {
   readPublicSpeechSettings,
   readSpeechAudioAsset,
   registerDshAsrProviders,
+  setSpeechHostContext,
   splitTextSegments,
   synthesizeSpeech,
   transcribeSpeechUnified,
@@ -317,11 +320,22 @@ function prefixTreePaths(nodes, prefix) {
 export function apply(ctx) {
   void cleanTempFiles()
   startArchiveWatcher(ctx, (sid) => unbindSessionEverywhere(sid))
+  setSpeechHostContext(ctx)
   registerDshAsrProviders(ctx)
   if (typeof ctx.on === 'function') {
     ctx.on('dispose', () => { try { closePet() } catch {} })
   }
   ctx.inject(['webServer'], (webCtx) => {
+    webCtx.effect(() => {
+      let disposed = false
+      const timer = setTimeout(() => {
+        if (!disposed) void restorePetIfEnabled(webCtx)
+      }, 800)
+      return () => {
+        disposed = true
+        clearTimeout(timer)
+      }
+    })
 
     // ── 笔记库路由（前缀匹配，路径含 /dsh-notes/vault/…）──────────────────
     webCtx.effect(
@@ -511,18 +525,31 @@ export function apply(ctx) {
                 sendJson(res, 200, await setPetRole({ role: body && body.role, writeProject: body && body.writeProject, root }))
                 return
               }
+              if (route === '/workbench-focus') {
+                if (req.method === 'GET') {
+                  sendJson(res, 200, getWorkbenchFocusSnapshot(root || ''))
+                  return
+                }
+                if (req.method === 'POST') {
+                  const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                  sendJson(res, 200, updateWorkbenchFocus({ ...(body || {}), root: root || '' }))
+                  return
+                }
+              }
+
               if (route === '/pet-launch' && req.method === 'POST') {
                 const launched = await launchPet(webCtx)
-                sendJson(res, 200, { ...launched, ...(await getPetStatus()) })
+                sendJson(res, 200, { ...launched, ...(await getPetStatus(root || undefined)) })
                 return
               }
               if (route === '/pet-close' && req.method === 'POST') {
+                await setPetAutoOpen(false).catch(() => {})
                 closePet()
-                sendJson(res, 200, await getPetStatus())
+                sendJson(res, 200, await getPetStatus(root || undefined))
                 return
               }
               if (route === '/pet-model' && req.method === 'GET') {
-                const model = await readActivePetModel()
+                const model = await readActivePetModel(query.get('role') || '', root || undefined)
                 res.writeHead(200, {
                   'content-type': model.contentType,
                   'content-length': model.buffer.length,
@@ -563,12 +590,12 @@ export function apply(ctx) {
               }
               if (route === '/speech/settings') {
                 if (req.method === 'GET') {
-                  sendJson(res, 200, { ok: true, settings: await readPublicSpeechSettings() })
+                  sendJson(res, 200, { ok: true, settings: await readPublicSpeechSettings(webCtx) })
                   return
                 }
                 if (req.method === 'POST') {
                   const body = JSON.parse(await readBody(req, BODY_LIMIT))
-                  sendJson(res, 200, { ok: true, settings: await writeSpeechSettings(body) })
+                  sendJson(res, 200, { ok: true, settings: await writeSpeechSettings(body, webCtx) })
                   return
                 }
               }
@@ -584,9 +611,12 @@ export function apply(ctx) {
                 const result = await synthesizeSpeech({
                   text: body && body.text,
                   provider: body && body.provider,
+                  voice: body && body.voice,
+                  voiceKey: body && body.voiceKey,
                   format: body && body.format === 'wav' ? 'wav' : 'mp3',
                   scope: body && body.scope,
                   override: body && body.override,
+                  webCtx,
                 })
                 res.writeHead(200, {
                   'content-type': result.contentType,
@@ -637,7 +667,10 @@ export function apply(ctx) {
                   text: body && body.text,
                   title: body && body.title,
                   provider: body && body.provider,
+                  voice: body && body.voice,
+                  voiceKey: body && body.voiceKey,
                   format: body && body.format === 'wav' ? 'wav' : 'mp3',
+                  webCtx,
                 }))
                 return
               }
@@ -1096,11 +1129,19 @@ export function apply(ctx) {
 
               if (route === '/studio-session-send' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                const resolvedContext = (body && body.fromPet === true && !body.context)
+                  ? resolvePetChatContext({
+                      root,
+                      board: body.board,
+                      writeProject: body.writeProject,
+                      detachDoc: Boolean(body.detachDoc),
+                    })
+                  : (body && body.context)
                 sendJson(res, 200, await sendToSession(webCtx, {
                   sessionId: body && body.sessionId,
                   text: body && body.text,
                   board: body && body.board,
-                  context: body && body.context,
+                  context: resolvedContext,
                   images: Array.isArray(body && body.images) ? body.images : [],
                 }))
                 return
@@ -1314,7 +1355,7 @@ export function apply(ctx) {
                 return
               }
 
-              if (route === '/studio-experts' || route === '/studio-experts-delete' || route === '/studio-experts-import' || route === '/studio-experts-unimport' || route === '/studio-board-reset') {
+              if (route === '/studio-experts' || route === '/studio-experts-delete' || route === '/studio-experts-import' || route === '/studio-experts-pick-local' || route === '/studio-experts-scan-local' || route === '/studio-experts-import-local' || route === '/studio-experts-unimport' || route === '/studio-board-reset') {
                 const body = req.method === 'POST' ? JSON.parse(await readBody(req, BODY_LIMIT)) : null
                 const board = (body && typeof body.board === 'string' && body.board) || query.get('board') || 'write'
                 let workshopSkills = []
@@ -1344,6 +1385,18 @@ export function apply(ctx) {
                 }
                 if (route === '/studio-experts-import' && req.method === 'POST') {
                   sendJson(res, 200, await importGlobalSkill(board, body && body.skill, workshopSkills))
+                  return
+                }
+                if (route === '/studio-experts-pick-local' && req.method === 'POST') {
+                  sendJson(res, 200, await pickLocalSkillFolder())
+                  return
+                }
+                if (route === '/studio-experts-scan-local' && req.method === 'POST') {
+                  sendJson(res, 200, await inspectLocalSkillPath(body && body.path))
+                  return
+                }
+                if (route === '/studio-experts-import-local' && req.method === 'POST') {
+                  sendJson(res, 200, await importLocalSkill(board, body && body.path, workshopSkills))
                   return
                 }
                 if (route === '/studio-experts-unimport' && req.method === 'POST') {

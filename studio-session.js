@@ -153,8 +153,111 @@ export async function openSession(ctx, options) {
 
 const BOARD_ROLE_GUIDE = {
   write: '[写作区共创助手] 你是专业小说共创助手。磁盘结构：写作/<项目>/正文/<卷>/<章>.md、设定/<分类>.md、人物/<人名>.md。请结合当前书目、章节、设定与人物保持人设口吻和伏笔连贯；如需直接修改文件，请读写对应路径。',
-  copy: '[素材区资料与文案助手] 你正在协助用户管理 素材/ 下的笔记、文案、电子书与多媒体资料，并协助撰写、润色与打磨 素材/文案/ 下的文案稿件。',
-  vault: '[素材区资料与文案助手] 你正在协助用户管理 素材/ 下的笔记、文案、电子书与多媒体资料，并协助撰写、润色与打磨 素材/文案/ 下的文案稿件。',
+  copy: '[素材区资料与文案助手] 你正在协助用户管理 素材/ 下的笔记、文案、电子书与多媒体资料，并协助撰写、润色与打磨 素材/文案/ 下的文案稿件。工作台已内置「配音台」，需要给文档/文案配音时请优先调用 doclib_tts_dub（及 doclib_tts_voices）直接合成音频到 素材/音频/。',
+  vault: '[素材区资料与文案助手] 你正在协助用户管理 素材/ 下的笔记、文案、电子书与多媒体资料，并协助撰写、润色与打磨 素材/文案/ 下的文案稿件。工作台已内置「配音台」，需要给文档/文案配音时请优先调用 doclib_tts_dub（及 doclib_tts_voices）直接合成音频到 素材/音频/。',
+}
+
+/**
+ * 工作台前端实时焦点快照（供桌面悬浮宠物判断当前工作台是否正打开着某篇文档）。
+ * 规则：
+ *   1. 只有工作台页面处于可见态（pageVisible === true）、心跳未过期（45s 内）、
+ *      且当前停留在对应内容板块（vault / write，而非悬浮宠物主页 / 配音台 / 控制台 / 回收站），
+ *      才视为用户「当前正在看某篇文档」；
+ *   2. 否则悬浮宠物对话不注入陈旧文档，并显式写入「当前打开: 无」，避免与同会话早期轮次串台；
+ *   3. 写作助手即使未打开具体章节，也始终保留宠物端当前选中的写作项目作用域约束，防止跨书串项目。
+ */
+const workbenchFocusState = {
+  root: '',
+  activeTab: 'away',
+  pageVisible: false,
+  updatedAt: 0,
+  vaultDoc: null,
+  writeDoc: null,
+}
+
+export function updateWorkbenchFocus(patch = {}) {
+  if (!patch || typeof patch !== 'object') return { ok: true }
+  if (typeof patch.root === 'string') workbenchFocusState.root = patch.root.trim()
+  if (typeof patch.activeTab === 'string' && patch.activeTab.trim() !== '') {
+    workbenchFocusState.activeTab = patch.activeTab.trim()
+  }
+  if (typeof patch.pageVisible === 'boolean') {
+    workbenchFocusState.pageVisible = patch.pageVisible
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'vaultDoc')) {
+    const vd = patch.vaultDoc
+    workbenchFocusState.vaultDoc = (vd && typeof vd === 'object' && typeof vd.filePath === 'string' && vd.filePath.trim() !== '')
+      ? { ...vd }
+      : null
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'writeDoc')) {
+    const wd = patch.writeDoc
+    workbenchFocusState.writeDoc = (wd && typeof wd === 'object' && typeof wd.filePath === 'string' && wd.filePath.trim() !== '')
+      ? { ...wd }
+      : null
+  }
+  workbenchFocusState.updatedAt = Date.now()
+  return { ok: true, updatedAt: workbenchFocusState.updatedAt }
+}
+
+export function getWorkbenchFocusSnapshot(expectedRoot) {
+  const now = Date.now()
+  const rootMatch = !expectedRoot || !workbenchFocusState.root || workbenchFocusState.root === expectedRoot
+  const isFresh = Boolean(
+    workbenchFocusState.pageVisible === true
+    && rootMatch
+    && workbenchFocusState.updatedAt > 0
+    && (now - workbenchFocusState.updatedAt) < 45000,
+  )
+  const activeTab = isFresh ? workbenchFocusState.activeTab : 'away'
+  return {
+    ok: true,
+    isFresh,
+    root: workbenchFocusState.root,
+    activeTab,
+    pageVisible: isFresh,
+    updatedAt: workbenchFocusState.updatedAt,
+    vaultDoc: isFresh && activeTab === 'vault' ? workbenchFocusState.vaultDoc : null,
+    writeDoc: isFresh && activeTab === 'write' ? workbenchFocusState.writeDoc : null,
+    anyOpenDoc: isFresh
+      ? (activeTab === 'vault'
+        ? workbenchFocusState.vaultDoc
+        : (activeTab === 'write' ? workbenchFocusState.writeDoc : (workbenchFocusState.vaultDoc || workbenchFocusState.writeDoc)))
+      : (workbenchFocusState.vaultDoc || workbenchFocusState.writeDoc || null),
+  }
+}
+
+export function resolvePetChatContext({ root, board, writeProject, detachDoc } = {}) {
+  const b = board === 'write' ? 'write' : 'vault'
+  const snap = getWorkbenchFocusSnapshot(root)
+  if (b === 'vault') {
+    if (!detachDoc && snap.isFresh && snap.activeTab === 'vault' && snap.vaultDoc && snap.vaultDoc.filePath) {
+      return { ...snap.vaultDoc, fromPetLiveWorkbench: true }
+    }
+    return { noActiveDoc: true }
+  }
+  const projPath = typeof writeProject === 'string' ? writeProject.trim().replaceAll('\\', '/') : ''
+  const projTitle = projPath ? (projPath.split('/').pop() || '') : ''
+  if (
+    !detachDoc
+    && snap.isFresh
+    && snap.activeTab === 'write'
+    && snap.writeDoc
+    && snap.writeDoc.filePath
+    && (!projPath || snap.writeDoc.projectPath === projPath)
+  ) {
+    return {
+      ...snap.writeDoc,
+      projectTitle: snap.writeDoc.projectTitle || projTitle,
+      projectPath: snap.writeDoc.projectPath || projPath,
+      fromPetLiveWorkbench: true,
+    }
+  }
+  return {
+    ...(projTitle ? { projectTitle: projTitle } : {}),
+    ...(projPath ? { projectPath: projPath } : {}),
+    noActiveDoc: true,
+  }
 }
 
 /**
@@ -188,6 +291,8 @@ export function buildContextHeader(board, context) {
       const dirty = ctx.dirty === true ? ' | 有未保存改动' : ''
       const status = typeof ctx.status === 'string' && ctx.status !== '' ? ' | 状态:' + ctx.status : ''
       lines.push('当前打开: ' + kind + title + ' (' + ctx.filePath + ')' + words + status + dirty)
+    } else if (ctx.noActiveDoc === true) {
+      lines.push('当前打开: 无（用户当前通过悬浮宠物独立对话，未在工作台打开具体文档；除非用户明确指明文件名或要求继续处理上一轮文件，否则请勿默认关联或改动历史消息中曾打开过的文件）')
     }
     if (Array.isArray(ctx.mentions) && ctx.mentions.length > 0) {
       const refs = ctx.mentions

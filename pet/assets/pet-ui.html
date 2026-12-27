@@ -45,9 +45,13 @@
       height: 100%;
       display: flex;
       align-items: flex-end;
-      justify-content: flex-end;
+      justify-content: center;
       gap: 8px;
-      padding: 6px;
+      padding: 2px 4px 4px;
+    }
+    body.expanded .shell {
+      justify-content: flex-end;
+      padding: 0 4px 4px 0;
     }
 
     /* ── 独立弹出卡片（便签与助手完全分开，不互相切换） ── */
@@ -62,7 +66,7 @@
       backdrop-filter: blur(18px);
       border: 1px solid var(--border);
       border-radius: 14px;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+      box-shadow: none;
       overflow: hidden;
     }
     body.expanded .panel { display: flex; }
@@ -254,6 +258,43 @@
     .cap-preview img { width: 42px; height: 26px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); }
     .cap-meta { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+    .ctx-hint {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 11px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .ctx-hint.show { display: flex; }
+    .ctx-hint.is-live {
+      background: rgba(106, 167, 255, 0.13);
+      border-color: rgba(106, 167, 255, 0.32);
+      color: #dcecff;
+    }
+    .ctx-hint-text {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ctx-hint-toggle {
+      border: 0;
+      background: rgba(255, 255, 255, 0.12);
+      color: inherit;
+      border-radius: 999px;
+      padding: 1px 7px;
+      font-size: 10.5px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .ctx-hint-toggle:hover { background: rgba(255, 255, 255, 0.22); }
+
     .composer {
       display: flex;
       flex-direction: column;
@@ -290,41 +331,73 @@
     }
     .mini-status .ok { color: var(--ok); }
     .mini-status .err { color: var(--danger); }
+    .mini-status .live { color: var(--accent); }
+    .voice-meter {
+      display: none;
+      align-items: flex-end;
+      gap: 2px;
+      height: 14px;
+      padding: 0 2px;
+      flex-shrink: 0;
+    }
+    .voice-meter.active { display: inline-flex; }
+    .voice-meter i {
+      display: block;
+      width: 2.5px;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--accent);
+      transition: height 60ms linear;
+    }
 
-    /* ── 右侧大尺寸高清 2D / 3D 宠物舞台（272×292） ── */
+    /* ── 右侧紧凑贴合 2D / 3D 宠物舞台（按较大宠物尺寸定框，去除顶部大块留白） ── */
     .pet-stage {
       position: relative;
-      width: 272px;
-      height: 292px;
+      width: min(236px, 100%);
+      height: 100%;
+      max-height: 258px;
       flex-shrink: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: flex-end;
+      padding-bottom: 2px;
+    }
+    body.expanded .pet-stage {
+      width: 236px;
     }
     #petCanvas {
-      width: 262px;
-      height: 254px;
+      width: 232px;
+      height: 214px;
+      max-width: 100%;
+      max-height: calc(100% - 36px);
+      flex: 0 1 auto;
+      margin-bottom: 6px;
       display: block;
       cursor: grab;
     }
     #petCanvas:active { cursor: grabbing; }
     .pet-2d-stage {
       display: none;
-      width: 262px;
-      height: 254px;
+      width: 232px;
+      height: 214px;
+      max-width: 100%;
+      max-height: calc(100% - 36px);
+      flex: 0 1 auto;
       align-items: flex-end;
       justify-content: center;
       cursor: grab;
-      overflow: hidden;
-      margin-bottom: -14px;
+      overflow: visible;
+      margin-bottom: 6px;
     }
     .pet-2d-stage:active { cursor: grabbing; }
     .pet-2d-stage video,
     .pet-2d-stage img,
     .pet-2d-stage canvas {
-      width: 260px;
-      height: 252px;
+      width: 232px;
+      height: 214px;
+      max-width: 100%;
+      max-height: 100%;
       object-fit: contain;
       object-position: center bottom;
       pointer-events: none;
@@ -332,16 +405,16 @@
       display: none;
     }
     .pet-2d-stage video {
-      transform: translateY(22px) scale(1.12);
+      transform: translateY(-2px) scale(1.04);
       transform-origin: center bottom;
     }
 
     .pet-bubble {
       position: absolute;
-      top: 0;
+      top: 6px;
       left: 50%;
       transform: translateX(-50%);
-      max-width: 260px;
+      max-width: 232px;
       padding: 3px 10px;
       border-radius: 999px;
       background: rgba(18, 20, 26, 0.92);
@@ -379,14 +452,15 @@
     .exit-confirm.show { display: flex; }
     .exit-confirm .btn { height: 22px; padding: 0 8px; font-size: 11px; }
 
-    /* 2D 动作 / 表情选择浮层（右键宠物或点底栏「动作」按钮打开） */
+    /* 2D 动作 / 表情选择浮层（右键宠物或点底栏「动作」按钮打开，视口边界自适应防裁切） */
     .action-menu {
       position: absolute;
-      bottom: 38px;
+      bottom: 42px;
       left: 50%;
       transform: translateX(-50%);
-      width: 244px;
-      max-height: 224px;
+      width: min(236px, calc(100vw - 12px));
+      max-width: calc(100% - 4px);
+      max-height: min(224px, calc(100vh - 54px));
       display: none;
       flex-direction: column;
       background: rgba(18, 20, 27, 0.97);
@@ -394,7 +468,7 @@
       border-radius: 11px;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58);
       overflow: hidden;
-      z-index: 15;
+      z-index: 20;
     }
     .action-menu.show { display: flex; }
     .action-menu-hd {
@@ -469,6 +543,37 @@
       white-space: nowrap;
     }
     .dock-btn:hover { background: rgba(106, 167, 255, 0.28); color: #fff; }
+    .pet-stage-close {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(18, 21, 28, 0.86);
+      color: rgba(238, 242, 249, 0.88);
+      font-size: 13px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease, background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+      z-index: 10;
+    }
+    .pet-stage:hover .pet-stage-close,
+    .pet-stage-close:focus-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .pet-stage-close:hover {
+      background: rgba(249, 112, 102, 0.92);
+      border-color: rgba(249, 112, 102, 0.95);
+      color: #fff;
+    }
   </style>
 </head>
 <body>
@@ -511,6 +616,10 @@
             <button class="ic-btn" id="btnNoteVoice" title="语音输入">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
             </button>
+            <button class="ic-btn" id="btnNoteCopy" title="复制输入内容">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+            </button>
+            <span class="voice-meter" id="noteVoiceMeter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
             <div class="mini-status" id="noteStatus"><span></span></div>
             <button class="btn primary" id="btnNoteSave">保存</button>
           </div>
@@ -528,6 +637,11 @@
             </button>
           </div>
 
+          <div class="ctx-hint" id="ctxHint">
+            <span class="ctx-hint-text" id="ctxHintText">独立对话</span>
+            <button type="button" class="ctx-hint-toggle" id="btnCtxToggle" style="display:none">本次不关联</button>
+          </div>
+
           <div class="composer">
             <textarea id="chatInput" placeholder="给助手发消息（Enter 发送，Shift+Enter 换行）..."></textarea>
             <div class="composer-bar">
@@ -537,6 +651,7 @@
               <button class="ic-btn" id="btnChatVoice" title="语音输入（识别后确认再发送）">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
               </button>
+              <span class="voice-meter" id="chatVoiceMeter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
               <div class="mini-status" id="chatStatus"><span></span></div>
               <button class="btn primary" id="btnChatSend">发送</button>
             </div>
@@ -545,8 +660,9 @@
       </div>
     </div>
 
-    <!-- 右侧大尺寸高清 2D / 3D 宠物本体 -->
+    <!-- 右侧紧凑贴合 2D / 3D 宠物本体 -->
     <div class="pet-stage" id="petStage">
+      <button type="button" class="pet-stage-close" id="dockClose" title="退出悬浮宠物" aria-label="退出悬浮宠物">×</button>
       <div class="pet-bubble" id="petBubble">点我记便签或打开助手</div>
       <canvas id="petCanvas"></canvas>
       <div class="pet-2d-stage" id="pet2dStage">
@@ -568,9 +684,8 @@
       </div>
       <div class="pet-dock" id="petDock">
         <button class="dock-btn" id="dockNote" title="打开便签">便签</button>
-        <button class="dock-btn" id="dockAction" title="选择动作 / 表情（也可右键宠物）" style="display:none">动作</button>
+        <button class="dock-btn" id="dockAction" title="选择动作 / 表情" style="display:none">动作</button>
         <button class="dock-btn" id="dockChat" title="打开助手">助手</button>
-        <button class="dock-btn" id="dockClose" title="退出悬浮宠物">×</button>
       </div>
     </div>
   </div>
@@ -622,17 +737,36 @@
     const btnToggleSessions = document.getElementById('btnToggleSessions')
     const exitConfirmEl = document.getElementById('exitConfirm')
 
+    // WPF Window.Width / Height 已是设备无关像素（DIP，与 CSS px 1:1 对应），
+    // 不再额外乘 devicePixelRatio，避免高分屏下窗体被二次放大产生大块顶部留白。
     function syncHostSize() {
       if (!openMode) {
-        postHost({ type: 'resize', expanded: false, width: 286, height: 304 })
+        postHost({
+          type: 'resize',
+          expanded: false,
+          width: 248,
+          height: 268,
+        })
         return
       }
       if (openMode === 'notes') {
-        postHost({ type: 'resize', expanded: true, width: 642, height: 320 })
+        postHost({
+          type: 'resize',
+          expanded: true,
+          width: 640,
+          height: 340,
+        })
       } else {
-        postHost({ type: 'resize', expanded: true, width: 736, height: 580 })
+        postHost({
+          type: 'resize',
+          expanded: true,
+          width: 736,
+          height: 560,
+        })
       }
     }
+
+    setTimeout(syncHostSize, 40)
 
     function setOpenMode(nextMode) {
       exitConfirmEl.classList.remove('show')
@@ -704,18 +838,18 @@
 
     attachWindowDrag(document.getElementById('panelHeader'))
 
-    // ── Three.js 3D 场景（262×254，HiDPI） ──
+    // ── Three.js 3D 场景（248×236，HiDPI，底部上提与工具栏拉开距离） ──
     const canvas = document.getElementById('petCanvas')
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-    renderer.setSize(262, 254, false)
+    renderer.setSize(248, 236, false)
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.setClearColor(0x000000, 0)
 
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(32, 262 / 254, 0.1, 30)
-    camera.position.set(0, 0.04, 2.95)
-    camera.lookAt(0, 0.0, 0)
+    const camera = new THREE.PerspectiveCamera(32, 248 / 236, 0.1, 30)
+    camera.position.set(0, 0.02, 3.06)
+    camera.lookAt(0, -0.04, 0)
 
     const hemi = new THREE.HemisphereLight(0xffffff, 0x5c7399, 1.45)
     hemi.position.set(0, 3, 2)
@@ -750,8 +884,8 @@
     const pet2dImg = document.getElementById('pet2dImg')
     const pet2dSprite = document.getElementById('pet2dSprite')
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    pet2dSprite.width = Math.round(260 * dpr)
-    pet2dSprite.height = Math.round(252 * dpr)
+    pet2dSprite.width = Math.round(232 * dpr)
+    pet2dSprite.height = Math.round(214 * dpr)
     const spriteCtx = pet2dSprite.getContext('2d')
     if (spriteCtx) {
       spriteCtx.imageSmoothingEnabled = true
@@ -790,11 +924,11 @@
       const col = spriteFrame % cols
       const row = Math.floor(spriteFrame / cols)
       spriteCtx.clearRect(0, 0, cw, ch)
-      const scale = Math.min(cw / cellW, ch / cellH) * 1.24
+      const scale = Math.min(cw / cellW, ch / cellH) * 1.12
       const dw = cellW * scale
       const dh = cellH * scale
       const dx = (cw - dw) / 2
-      const dy = ch - dh + Math.round(12 * dpr)
+      const dy = ch - dh - Math.round(6 * dpr)
       spriteCtx.drawImage(spriteImgObj, col * cellW, row * cellH, cellW, cellH, dx, dy, dw, dh)
       spriteFrame = (spriteFrame + 1) % frames
     }
@@ -1001,7 +1135,7 @@
         const scaledCenter = new THREE.Vector3()
         scaledBox.getCenter(scaledCenter)
         rootObj.position.x -= scaledCenter.x
-        rootObj.position.y -= scaledCenter.y
+        rootObj.position.y = rootObj.position.y - scaledCenter.y + 0.06
         rootObj.position.z -= scaledCenter.z
 
         if (vrm && vrm.meta && vrm.meta.metaVersion === '0') rootObj.rotation.y = Math.PI
@@ -1093,110 +1227,244 @@
       } catch {}
     }, 3000)
 
-    // ── 16kHz Mono WAV 录音 + DSH 语音识别 ──
-    function encodeWav16kBase64(chunks, srcRate) {
-      let total = 0
-      for (const c of chunks) total += c.length
-      if (total === 0) return { base64: '', seconds: 0 }
-      const merged = new Float32Array(total)
-      let off = 0
-      for (const c of chunks) { merged.set(c, off); off += c.length }
-
-      const targetRate = 16000
-      const ratio = srcRate / targetRate
-      const outLen = Math.max(1, Math.floor(merged.length / ratio))
-      const pcm = new Int16Array(outLen)
-      for (let i = 0; i < outLen; i++) {
-        const idx = Math.min(merged.length - 1, Math.floor(i * ratio))
-        const s = Math.max(-1, Math.min(1, merged[idx]))
-        pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff
-      }
-
-      const buf = new ArrayBuffer(44 + pcm.length * 2)
+    // ── 16kHz Mono WAV 录音 + 自动分段 + DSH 语音识别 ──
+    function pcmSliceToWavBase64(samples, sampleRate) {
+      const dataBytes = samples.length * 2
+      const buf = new ArrayBuffer(44 + dataBytes)
       const view = new DataView(buf)
       const writeStr = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)) }
       writeStr(0, 'RIFF')
-      view.setUint32(4, 36 + pcm.length * 2, true)
+      view.setUint32(4, 36 + dataBytes, true)
       writeStr(8, 'WAVE')
       writeStr(12, 'fmt ')
       view.setUint32(16, 16, true)
       view.setUint16(20, 1, true)
       view.setUint16(22, 1, true)
-      view.setUint32(24, targetRate, true)
-      view.setUint32(28, targetRate * 2, true)
+      view.setUint32(24, sampleRate, true)
+      view.setUint32(28, sampleRate * 2, true)
       view.setUint16(32, 2, true)
       view.setUint16(34, 16, true)
       writeStr(36, 'data')
-      view.setUint32(40, pcm.length * 2, true)
-      for (let i = 0; i < pcm.length; i++) view.setInt16(44 + i * 2, pcm[i], true)
-
+      view.setUint32(40, dataBytes, true)
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]))
+        view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true)
+      }
       const bytes = new Uint8Array(buf)
       let bin = ''
       const step = 0x8000
       for (let i = 0; i < bytes.length; i += step) {
         bin += String.fromCharCode(...bytes.subarray(i, i + step))
       }
-      return { base64: btoa(bin), seconds: outLen / targetRate }
+      return btoa(bin)
+    }
+
+    function encodeWav16kSegments(chunks, srcRate, maxSegSec = 45) {
+      let total = 0
+      for (const c of chunks) total += c.length
+      if (total === 0) return { segments: [], seconds: 0, peak: 0 }
+      const merged = new Float32Array(total)
+      let off = 0
+      for (const c of chunks) { merged.set(c, off); off += c.length }
+
+      const targetRate = 16000
+      const inRate = typeof srcRate === 'number' && srcRate > 0 ? srcRate : targetRate
+      let samples
+      if (Math.abs(inRate - targetRate) < 1) {
+        samples = merged
+      } else {
+        const ratio = inRate / targetRate
+        const outLen = Math.max(1, Math.floor(merged.length / ratio))
+        samples = new Float32Array(outLen)
+        for (let i = 0; i < outLen; i++) {
+          const pos = i * ratio
+          const idx = Math.floor(pos)
+          const frac = pos - idx
+          const s0 = merged[idx] || 0
+          const s1 = merged[idx + 1 < merged.length ? idx + 1 : idx] || 0
+          samples[i] = s0 + (s1 - s0) * frac
+        }
+      }
+      let peak = 0
+      for (let i = 0; i < samples.length; i++) {
+        const a = Math.abs(samples[i])
+        if (a > peak) peak = a
+      }
+      const seconds = samples.length / targetRate
+      const maxSamples = Math.floor(maxSegSec * targetRate)
+      const segments = []
+      let start = 0
+      while (start < samples.length) {
+        let end = Math.min(samples.length, start + maxSamples)
+        if (end < samples.length) {
+          const searchWin = Math.floor(5 * targetRate)
+          const winStep = Math.floor(0.2 * targetRate)
+          const lo = Math.max(start + Math.floor(15 * targetRate), end - searchWin)
+          const hi = Math.min(samples.length - Math.floor(2 * targetRate), end + searchWin)
+          let bestPos = end
+          let bestEnergy = Infinity
+          for (let pos = lo; pos + winStep <= hi; pos += winStep) {
+            let e = 0
+            for (let k = 0; k < winStep; k += 8) e += Math.abs(samples[pos + k])
+            if (e < bestEnergy) { bestEnergy = e; bestPos = pos + Math.floor(winStep / 2) }
+          }
+          end = bestPos
+        }
+        segments.push(pcmSliceToWavBase64(samples.subarray(start, end), targetRate))
+        start = end
+      }
+      return { segments, seconds, peak }
+    }
+
+    function formatRecTime(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0))
+      const mm = Math.floor(s / 60)
+      const ss = s % 60
+      return mm + ':' + (ss < 10 ? '0' + ss : String(ss))
     }
 
     let activeRec = null
-    async function toggleVoiceRecord(onText, btnEl) {
+    let voiceBusy = false
+    function updateMeterBars(meterEl, level) {
+      if (!meterEl) return
+      const bars = meterEl.querySelectorAll('i')
+      const weights = [0.55, 1.0, 0.85, 0.65]
+      const clamped = Math.max(0, Math.min(1, Number(level) || 0))
+      for (let i = 0; i < bars.length; i++) {
+        const hPx = Math.round(3 + clamped * weights[i % weights.length] * 11)
+        bars[i].style.height = hPx + 'px'
+      }
+    }
+    async function toggleVoiceRecord(onText, btnEl, setStatus, meterEl) {
+      const notify = (msg, cls = '') => {
+        if (typeof setStatus === 'function') setStatus(msg, cls)
+      }
+      if (voiceBusy) {
+        notify('正在识别上一段语音，请稍候…', 'live')
+        return
+      }
       if (activeRec) {
         const rec = activeRec
         activeRec = null
         petSpeaking = false
         rec.cleanup()
         if (rec.btnEl) rec.btnEl.classList.remove('recording')
-        const encoded = encodeWav16kBase64(rec.chunks, rec.sampleRate)
-        if (encoded.seconds < 0.25) {
-          showBubble('说话时间太短啦')
+        const encoded = encodeWav16kSegments(rec.chunks, rec.sampleRate, 45)
+        if (encoded.seconds < 0.25 || encoded.segments.length === 0) {
+          rec.notify('说话时间太短，请按久一点重试', 'err')
           return
         }
-        showBubble('正在语音识别...')
+        if (encoded.peak < 0.003) {
+          rec.notify('未检测到声音，请检查麦克风是否静音', 'err')
+          return
+        }
+        voiceBusy = true
+        const segs = encoded.segments
+        const parts = []
+        let failCount = 0
+        let lastErr = ''
         try {
-          const res = await apiPost('/studio-speech-transcribe', { audioBase64: encoded.base64 })
-          const text = res && typeof res.text === 'string' ? res.text.trim() : ''
-          if (text) {
-            onText(text)
-            showBubble('识别完成，请确认')
-          } else {
-            showBubble('没有听清，请再试一次')
+          for (let i = 0; i < segs.length; i++) {
+            rec.notify(segs.length > 1 ? `正在分段识别（${i + 1}/${segs.length}）…` : '正在识别语音…', 'live')
+            try {
+              const res = await apiPost('/studio-speech-transcribe', { audioBase64: segs[i] })
+              const text = res && typeof res.text === 'string' ? res.text.trim() : ''
+              if (text) parts.push(text)
+            } catch (err) {
+              failCount += 1
+              lastErr = (err && err.message) ? err.message : String(err)
+            }
           }
-        } catch (err) {
-          showBubble('识别失败：' + err.message, 3200)
+          const mergedText = parts.join(' ').trim()
+          if (mergedText) {
+            rec.onText(mergedText)
+            if (failCount > 0) {
+              rec.notify(`部分分段识别失败（${failCount}/${segs.length}），已填入其余内容`, 'err')
+            }
+          } else if (failCount > 0) {
+            rec.notify('识别失败：' + lastErr, 'err')
+          } else {
+            rec.notify('未识别到有效内容，请靠近麦克风重试', 'err')
+          }
+        } finally {
+          voiceBusy = false
         }
         return
       }
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+          notify('无法打开麦克风：当前环境不支持录音', 'err')
+          return
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        })
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)()
+        if (audioCtx.state === 'suspended') await audioCtx.resume()
         const src = audioCtx.createMediaStreamSource(stream)
         const proc = audioCtx.createScriptProcessor(4096, 1, 1)
+        const gain = audioCtx.createGain()
+        gain.gain.value = 0
         const chunks = []
+        let lastMeterAt = 0
         proc.onaudioprocess = (ev) => {
-          chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)))
+          const input = ev.inputBuffer.getChannelData(0)
+          chunks.push(new Float32Array(input))
+          const now = Date.now()
+          if (meterEl && now - lastMeterAt >= 70) {
+            lastMeterAt = now
+            let sum = 0
+            for (let i = 0; i < input.length; i += 4) sum += input[i] * input[i]
+            const rms = Math.sqrt(sum / Math.max(1, input.length / 4))
+            updateMeterBars(meterEl, Math.min(1, rms * 10))
+          }
         }
         src.connect(proc)
-        proc.connect(audioCtx.destination)
+        proc.connect(gain)
+        gain.connect(audioCtx.destination)
 
         if (btnEl) btnEl.classList.add('recording')
+        if (meterEl) {
+          meterEl.classList.add('active')
+          updateMeterBars(meterEl, 0.08)
+        }
         petSpeaking = true
-        showBubble('正在听，再点一次结束...', 12000)
+        const startedAt = Date.now()
+        notify('正在录音 0:00（再点结束）', 'live')
+        const timer = setInterval(() => {
+          const elapsed = Math.floor((Date.now() - startedAt) / 1000)
+          notify(`正在录音 ${formatRecTime(elapsed)}（再点结束）`, 'live')
+        }, 500)
 
         activeRec = {
           chunks,
           sampleRate: audioCtx.sampleRate,
           btnEl,
+          meterEl,
+          onText,
+          notify,
+          src,
+          proc,
+          gain,
+          stream,
+          audioCtx,
+          timer,
           cleanup: () => {
-            try { proc.disconnect() } catch {}
+            clearInterval(timer)
+            if (meterEl) {
+              meterEl.classList.remove('active')
+              updateMeterBars(meterEl, 0)
+            }
+            try { proc.onaudioprocess = null; proc.disconnect() } catch {}
             try { src.disconnect() } catch {}
+            try { gain.disconnect() } catch {}
             try { stream.getTracks().forEach((t) => t.stop()) } catch {}
-            try { audioCtx.close() } catch {}
+            try { if (audioCtx.state !== 'closed') audioCtx.close() } catch {}
           },
         }
       } catch (err) {
-        showBubble('无法打开麦克风：' + err.message, 3200)
+        notify('无法打开麦克风：' + ((err && err.message) ? err.message : String(err)), 'err')
       }
     }
 
@@ -1205,7 +1473,12 @@
     const noteStatus = document.getElementById('noteStatus')
 
     function setNoteMsg(msg, cls = '') {
-      noteStatus.innerHTML = `<span class="${cls}">${msg}</span>`
+      const span = document.createElement('span')
+      if (cls) span.className = cls
+      span.textContent = msg
+      noteStatus.innerHTML = ''
+      noteStatus.appendChild(span)
+      noteStatus.title = msg
     }
 
     function autoResizeNoteInput() {
@@ -1232,13 +1505,34 @@
       }
     })
 
+    const noteVoiceMeter = document.getElementById('noteVoiceMeter')
+    const chatVoiceMeter = document.getElementById('chatVoiceMeter')
     document.getElementById('btnNoteVoice').addEventListener('click', (e) => {
       void toggleVoiceRecord((txt) => {
         noteQuick.value = (noteQuick.value ? noteQuick.value + ' ' : '') + txt
         autoResizeNoteInput()
         noteQuick.focus()
         setNoteMsg('已识别，确认后保存', 'ok')
-      }, e.currentTarget)
+      }, e.currentTarget, setNoteMsg, noteVoiceMeter)
+    })
+
+    document.getElementById('btnNoteCopy').addEventListener('click', async () => {
+      const text = noteQuick.value
+      if (!text.trim()) {
+        setNoteMsg('没有可复制的内容', 'err')
+        return
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text)
+        } else {
+          noteQuick.select()
+          document.execCommand('copy')
+        }
+        setNoteMsg('已复制到剪贴板', 'ok')
+      } catch (err) {
+        setNoteMsg('复制失败：' + (err && err.message ? err.message : '无剪贴板权限'), 'err')
+      }
     })
 
     // ── 纯截屏 ──
@@ -1283,17 +1577,46 @@
     let chatBusy = false
 
     function setChatMsg(msg, cls = '') {
-      chatStatus.innerHTML = `<span class="${cls}">${msg}</span>`
+      const span = document.createElement('span')
+      if (cls) span.className = cls
+      span.textContent = msg
+      chatStatus.innerHTML = ''
+      chatStatus.appendChild(span)
+      chatStatus.title = msg
+    }
+
+    function currentWriteProjectName() {
+      if (!activeWriteProject) return ''
+      const matched = Array.isArray(writeProjects)
+        ? writeProjects.find((p) => p && p.path === activeWriteProject)
+        : null
+      if (matched && typeof matched.name === 'string' && matched.name.trim()) {
+        return matched.name.trim()
+      }
+      return activeWriteProject.split('/').pop() || ''
+    }
+
+    function shortProjectTitle(raw, maxChars = 4, withEllipsis = false) {
+      const s = String(raw || '').trim()
+      if (!s) return ''
+      const chars = Array.from(s)
+      if (chars.length <= maxChars) return s
+      return chars.slice(0, maxChars).join('') + (withEllipsis ? '…' : '')
     }
 
     function updateRoleHeader() {
       if (activeRole === 'write') {
-        const projName = activeWriteProject ? activeWriteProject.split('/').pop() : ''
-        btnSwitchRole.textContent = projName ? `写作·${projName} ⇄` : '写作助手 ⇄'
+        const fullProjName = currentWriteProjectName()
+        const shortName = shortProjectTitle(fullProjName, 4, false)
+        btnSwitchRole.textContent = shortName ? `写作·${shortName} ⇄` : '写作助手 ⇄'
+        btnSwitchRole.title = fullProjName
+          ? `当前写作项目：${fullProjName}（点击切换素材助手 / 写作助手）`
+          : '点击切换素材助手 / 写作助手'
         btnSwitchRole.classList.add('write')
         writeProjSelect.style.display = ''
       } else {
         btnSwitchRole.textContent = '素材助手 ⇄'
+        btnSwitchRole.title = '点击切换素材助手 / 写作助手'
         btnSwitchRole.classList.remove('write')
         writeProjSelect.style.display = 'none'
       }
@@ -1354,7 +1677,8 @@
         writeProjects.forEach((p) => {
           const opt = document.createElement('option')
           opt.value = p.path
-          opt.textContent = p.name
+          opt.textContent = shortProjectTitle(p.name, 4, false)
+          opt.title = p.name
           if (p.path === activeWriteProject) opt.selected = true
           writeProjSelect.appendChild(opt)
         })
@@ -1389,8 +1713,9 @@
       const isWrite = activeRole === 'write'
       const sessionRoot = isWrite ? `${vaultRoot}\\写作` : `${vaultRoot}\\素材`
       const preset = isWrite ? 'write-assistant' : 'material-assistant'
+      const writeProjLabel = isWrite ? currentWriteProjectName() : ''
       const title = isWrite
-        ? (activeWriteProject ? `写作助手 · ${activeWriteProject.split('/').pop()}` : '写作助手')
+        ? (writeProjLabel ? `写作助手 · ${writeProjLabel}` : '写作助手')
         : '素材助手'
 
       const opened = await apiPost('/studio-session-open', { root: sessionRoot, preset, title })
@@ -1495,9 +1820,78 @@
       }
     }
 
+    const ctxHintEl = document.getElementById('ctxHint')
+    const ctxHintTextEl = document.getElementById('ctxHintText')
+    const btnCtxToggle = document.getElementById('btnCtxToggle')
+    let detachLiveDoc = false
+    let liveWorkbenchDoc = null
+
+    async function refreshLiveContextHint() {
+      if (openMode !== 'chat') return
+      try {
+        const snap = await apiGet('/workbench-focus')
+        let hit = null
+        if (snap && snap.isFresh) {
+          if (activeRole === 'vault' && snap.activeTab === 'vault' && snap.vaultDoc && snap.vaultDoc.filePath) {
+            hit = snap.vaultDoc
+          } else if (
+            activeRole === 'write'
+            && snap.activeTab === 'write'
+            && snap.writeDoc
+            && snap.writeDoc.filePath
+            && (!activeWriteProject || snap.writeDoc.projectPath === activeWriteProject)
+          ) {
+            hit = snap.writeDoc
+          }
+        }
+        liveWorkbenchDoc = hit
+        ctxHintEl.classList.add('show')
+        if (hit) {
+          const docLabel = hit.fileTitle || hit.filePath
+          if (detachLiveDoc) {
+            ctxHintEl.classList.remove('is-live')
+            ctxHintTextEl.textContent = '已暂停关联工作台文档：' + docLabel
+            ctxHintTextEl.title = hit.filePath
+            btnCtxToggle.textContent = '恢复关联'
+          } else {
+            ctxHintEl.classList.add('is-live')
+            ctxHintTextEl.textContent = '已同步工作台打开文档：' + docLabel
+            ctxHintTextEl.title = hit.filePath
+            btnCtxToggle.textContent = '本次不关联'
+          }
+          btnCtxToggle.style.display = ''
+        } else {
+          ctxHintEl.classList.remove('is-live')
+          btnCtxToggle.style.display = 'none'
+          if (activeRole === 'write') {
+            const pName = currentWriteProjectName()
+            ctxHintTextEl.textContent = pName
+              ? `独立对话 · 限定项目《${pName}》（未打开具体章节）`
+              : '独立对话（未打开具体章节）'
+          } else {
+            ctxHintTextEl.textContent = '独立对话（工作台当前未打开具体文档）'
+          }
+          ctxHintTextEl.title = ctxHintTextEl.textContent
+        }
+      } catch {
+        ctxHintEl.classList.remove('show')
+      }
+    }
+
+    btnCtxToggle.addEventListener('click', () => {
+      detachLiveDoc = !detachLiveDoc
+      void refreshLiveContextHint()
+    })
+
+    setInterval(() => {
+      if (openMode === 'chat') void refreshLiveContextHint()
+    }, 4000)
+
     async function refreshAssistantView() {
       updateRoleHeader()
       if (activeRole === 'write') await loadWriteProjects()
+      detachLiveDoc = false
+      void refreshLiveContextHint()
       chatSessionId = ''
       await ensureChatSession(false)
       await loadChatHistory()
@@ -1505,12 +1899,14 @@
 
     btnSwitchRole.addEventListener('click', async () => {
       activeRole = activeRole === 'vault' ? 'write' : 'vault'
+      detachLiveDoc = false
       updateRoleHeader()
       try {
-        if (activeRole === 'write' && writeProjects.length === 0) await loadWriteProjects()
+        if (activeRole === 'write') await loadWriteProjects()
         const st = await apiPost('/pet-role', { role: activeRole, writeProject: activeWriteProject })
         await applyPetSkinStatus(st)
       } catch {}
+      void refreshLiveContextHint()
       chatSessionId = ''
       await ensureChatSession(false)
       await loadChatHistory()
@@ -1518,10 +1914,12 @@
 
     writeProjSelect.addEventListener('change', async () => {
       activeWriteProject = writeProjSelect.value
+      detachLiveDoc = false
       updateRoleHeader()
       try {
         await apiPost('/pet-role', { role: 'write', writeProject: activeWriteProject })
       } catch {}
+      void refreshLiveContextHint()
       chatSessionId = ''
       await ensureChatSession(false)
       await loadChatHistory()
@@ -1558,7 +1956,7 @@
         chatInput.value = (chatInput.value ? chatInput.value + ' ' : '') + txt
         chatInput.focus()
         setChatMsg('已识别，确认后发送', 'ok')
-      }, e.currentTarget)
+      }, e.currentTarget, setChatMsg, chatVoiceMeter)
     })
     document.getElementById('btnChatCapture').addEventListener('click', async () => {
       try {
@@ -1583,7 +1981,9 @@
 
         const cap = pendingCapture
         const textToSend = raw || '请帮我看看这张当前屏幕截图。'
-        const images = cap && cap.absPath ? [cap.absPath] : []
+        const images = cap && cap.dataUrl
+          ? [{ path: cap.path || '', absPath: cap.absPath || '', mimeType: 'image/png', dataBase64: cap.dataUrl }]
+          : []
 
         chatInput.value = ''
         pendingCapture = null
@@ -1595,6 +1995,9 @@
           sessionId: sid,
           text: textToSend,
           board: activeRole === 'write' ? 'write' : 'vault',
+          writeProject: activeWriteProject,
+          detachDoc: detachLiveDoc,
+          fromPet: true,
           images,
         })
         await loadChatHistory()
@@ -1623,12 +2026,49 @@
       }
     })
 
-    // ── 宠物底部快捷栏：便签 / 动作 / 助手 独立开关，退出带二次确认 ──
+    // ── 宠物底部快捷栏：便签 / 动作 / 助手 独立开关，动作菜单自适应视口不遮挡 ──
+    const petStageEl = document.getElementById('petStage')
+
+    function clampActionMenuInViewport() {
+      if (!actionMenuEl.classList.contains('show')) return
+      actionMenuEl.style.transform = 'translateX(-50%)'
+      requestAnimationFrame(() => {
+        if (!actionMenuEl.classList.contains('show')) return
+        const r = actionMenuEl.getBoundingClientRect()
+        const margin = 6
+        let shiftX = 0
+        if (r.left < margin) {
+          shiftX = margin - r.left
+        } else if (r.right > window.innerWidth - margin) {
+          shiftX = (window.innerWidth - margin) - r.right
+        }
+        if (Math.abs(shiftX) >= 1) {
+          actionMenuEl.style.transform = `translateX(calc(-50% + ${Math.round(shiftX)}px))`
+        }
+      })
+    }
+
+    function toggleActionMenu() {
+      if (activeSkinKind !== '2d' || !active2dMeta || !Array.isArray(active2dMeta.actions) || active2dMeta.actions.length <= 1) return
+      exitConfirmEl.classList.remove('show')
+      const willShow = !actionMenuEl.classList.contains('show')
+      if (willShow) {
+        syncHostSize()
+        renderActionMenu()
+        actionMenuEl.classList.add('show')
+        clampActionMenuInViewport()
+      } else {
+        actionMenuEl.classList.remove('show')
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (actionMenuEl.classList.contains('show')) clampActionMenuInViewport()
+    })
+
     dockActionBtn.addEventListener('click', (e) => {
       e.stopPropagation()
-      exitConfirmEl.classList.remove('show')
-      renderActionMenu()
-      actionMenuEl.classList.toggle('show')
+      toggleActionMenu()
     })
     chkAutoRotate.addEventListener('change', () => {
       autoRotateEnabled = chkAutoRotate.checked
@@ -1638,13 +2078,8 @@
       e.stopPropagation()
       playRandom2dAction(true)
     })
-    pet2dStage.addEventListener('contextmenu', (e) => {
+    petStageEl.addEventListener('contextmenu', (e) => {
       e.preventDefault()
-      e.stopPropagation()
-      if (activeSkinKind !== '2d' || !active2dMeta || !Array.isArray(active2dMeta.actions) || active2dMeta.actions.length <= 1) return
-      exitConfirmEl.classList.remove('show')
-      renderActionMenu()
-      actionMenuEl.classList.toggle('show')
     })
     document.addEventListener('click', (e) => {
       if (actionMenuEl.classList.contains('show') && !actionMenuEl.contains(e.target) && e.target !== dockActionBtn) {
@@ -1682,6 +2117,7 @@
       activeWriteProject = st.activeWriteProject || ''
       loadedModelVersion = st.version || 1
       updateRoleHeader()
+      if (activeRole === 'write') void loadWriteProjects()
       void applyPetSkinStatus(st)
     }).catch(() => void loadCustomExternalModel(1, 'vault', ''))
   </script>

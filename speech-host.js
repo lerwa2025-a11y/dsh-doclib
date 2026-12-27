@@ -1,13 +1,14 @@
-// speech-host.js —— 工作台「配音台」后端（小米 MiMo + 豆包语音 TTS / ASR + 音效资源 + 配置持久化）
+// speech-host.js —— 工作台「配音台」后端（DSH 原生 + 小米 MiMo + 豆包语音 TTS / ASR + 自动抓取 DSH 密钥 + 配置持久化）
 //
 // 职责：
-//   1. 配置持久化（$DSH_HOME/dsh-notes/speech-settings.json），仅保留小米 MiMo 与豆包两组模型；
-//   2. TTS 语音合成：小米 MiMo HTTP（mimo-v2.5-tts / mimo-v2.5-tts-voicedesign）+ 豆包 WebSocket 双向流式（seed-tts-2.0 / seed-icl-2.0）；
-//   3. ASR 语音识别：DSH 原生 / 小米 MiMo (mimo-v2.5-asr) / 豆包语音 (volc.bigasr.auc_turbo / volc.seedasr.auc)，并向 DSH speechToText 注册；
-//   4. 文本清理与按句切段、导出音频落盘到 素材/音频/、以及主界面音效静态资源服务。
+//   1. 配置持久化（$DSH_HOME/dsh-notes/speech-settings.json），统一渠道配置与默认「阅读音色」；
+//   2. 自动识别并复用 DSH 已配置的模型密钥（$DSH_HOME/.credentials.yaml、profiles/desktop/cordis.patch.yml、环境变量与 DSH 官方账号登录态）；
+//   3. TTS 三方合成与对比：DSH 原生 (/v1/tools/tts 24kHz PCM->WAV) + 小米 MiMo HTTP + 豆包语音 WebSocket 双向流式；
+//   4. ASR 语音识别：DSH 原生 / 小米 MiMo / 豆包语音（与 TTS 共用同一条渠道密钥，无需重复配置），并向 DSH speechToText 注册；
+//   5. 文本清理与按句切段、长文自动分段拼接导出音频落盘到 素材/音频/（供配音台与素材助手 doclib_tts_dub 工具直接调用）。
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { dataDir } from './store.js'
@@ -16,10 +17,24 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const AUDIO_DIR = join(HERE, 'speech', 'audio')
 
 const XIAOMI_DEFAULT_BASE_URL = 'https://api.xiaomimimo.com/v1'
-const XIAOMI_TOKEN_PLAN_BASE_URL = 'https://token-plan-cn.xiaomimimo.com/v1'
+const XIAOMI_TOKEN_PLAN_CN_BASE_URL = 'https://token-plan-cn.xiaomimimo.com/v1'
+const XIAOMI_TOKEN_PLAN_AMS_BASE_URL = 'https://token-plan-ams.xiaomimimo.com/v1'
+const XIAOMI_TOKEN_PLAN_SGP_BASE_URL = 'https://token-plan-sgp.xiaomimimo.com/v1'
 const DOUBAO_TTS_ENDPOINT = 'wss://openspeech.bytedance.com/api/v3/tts/bidirection'
 const DOUBAO_AGENT_PLAN_TTS_ENDPOINT = 'wss://openspeech.bytedance.com/api/v3/plan/tts/bidirection'
 const DOUBAO_ASR_FLASH_ENDPOINT = 'https://openspeech.bytedance.com/api/v3/auc/bigmodel/recognize/flash'
+const DSH_TTS_PATH = '/v1/tools/tts'
+
+let speechHostCtx = null
+
+export function setSpeechHostContext(ctx) {
+  if (ctx) speechHostCtx = ctx
+}
+
+export const DSH_NATIVE_VOICES = [
+  { id: 'stella', value: 'stella', name: 'Stella', summary: 'DSH 原生自然女声' },
+  { id: 'tide', value: 'tide', name: 'Tide', summary: 'DSH 原生沉稳男声' },
+]
 
 export const XIAOMI_VOICES = [
   { id: 'bingtang', value: '冰糖', summary: '活泼少女' },
@@ -78,34 +93,43 @@ export const DOUBAO_VOICES = [
 
 export const DEFAULT_SPEECH_SETTINGS = {
   enabled: true,
-  provider: 'xiaomi', // 'xiaomi' | 'doubao'
+  // 渠道开关（单一配置弹窗复选）
+  enableDsh: true,
+  enableXiaomi: true,
+  enableDoubao: true,
+  // 默认阅读音色（形如 'xiaomi:冰糖' / 'doubao:zh_female_vv_uranus_bigtts' / 'dsh:stella'）
+  readingVoice: '',
+  provider: 'xiaomi', // 兼容旧字段：'dsh' | 'xiaomi' | 'doubao'
+  dshVoice: 'stella',
   // 小米 MiMo
   xiaomiApiKey: '',
   xiaomiBaseURL: XIAOMI_DEFAULT_BASE_URL,
-  xiaomiModel: 'mimo-v2.5-tts', // 'mimo-v2.5-tts' | 'mimo-v2.5-tts-voicedesign'
+  xiaomiModel: 'mimo-v2.5-tts',
   xiaomiVoice: '冰糖',
   xiaomiVoiceDesignPrompt: '青年女性，声线清亮、亲切自然，吐字清楚，语速适中，情绪温柔克制。',
   xiaomiInstruction: '请忠实朗读原文，根据文本语气自然表达，不添加或改写内容。',
-  // 豆包语音
+  // 豆包语音（TTS 与 ASR 共用同一条 Key）
   doubaoApiKey: '',
-  doubaoModel: 'seed-tts-2.0', // 'seed-tts-2.0' | 'seed-icl-2.0'
+  doubaoModel: 'seed-tts-2.0',
   doubaoVoice: 'zh_female_vv_uranus_bigtts',
   doubaoClonedVoice: '',
   doubaoInstruction: '',
-  // 播放与播报
+  // 播放与播报（DSH 主界面与工作台通用）
   voiceVolume: 0.9,
   voiceRate: 1.0,
+  autoPlayReply: false,
   autoPlayMain: false,
   autoPlayWorkbench: false,
   broadcastEvents: true,
   readScope: 'smart', // 'smart' | 'full' | 'concise'
-  // 主界面音效
+  // 交互与任务音效（DSH 主界面与工作台通用，点击音效为纯 WebAudio 电子按键音）
   soundEnabled: true,
+  soundPreset: 'elec-crisp', // 'elec-crisp' | 'elec-soft' | 'elec-pulse' | 'elec-bubble' | 'elec-wood'
   soundVolume: 0.7,
   taskSounds: true,
   clickSounds: true,
-  // 语音识别 (ASR)
-  asrProvider: 'dsh', // 'dsh' | 'xiaomi' | 'doubao'
+  // 语音识别 (ASR，仅保留 DSH 原生与小米 MiMo)
+  asrProvider: 'dsh', // 'dsh' | 'xiaomi'
   asrLanguage: 'auto', // 'auto' | 'zh' | 'en'
   xiaomiAsrModel: 'mimo-v2.5-asr',
   doubaoAsrResourceId: 'volc.bigasr.auc_turbo',
@@ -116,47 +140,344 @@ function settingsFilePath() {
   return join(dataDir(), 'speech-settings.json')
 }
 
+function resolveDshHomeDir() {
+  if (typeof process.env.DSH_HOME === 'string' && process.env.DSH_HOME.trim() !== '') {
+    return resolve(process.env.DSH_HOME.trim())
+  }
+  return dirname(dataDir())
+}
+
 function clamp(n, min, max, fallback) {
   const v = Number(n)
   if (!Number.isFinite(v)) return fallback
   return Math.max(min, Math.min(max, v))
 }
 
+export function parseVoiceKey(rawKey) {
+  const str = typeof rawKey === 'string' ? rawKey.trim() : ''
+  const idx = str.indexOf(':')
+  if (idx <= 0) return { provider: '', voice: '' }
+  const provider = str.slice(0, idx).trim()
+  const voice = str.slice(idx + 1).trim()
+  if (!['dsh', 'xiaomi', 'doubao'].includes(provider) || !voice) {
+    return { provider: '', voice: '' }
+  }
+  return { provider, voice }
+}
+
+function unquoteYamlScalar(raw) {
+  const s = String(raw || '').trim()
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    return s.slice(1, -1).trim()
+  }
+  return s
+}
+
+function parseCredentialsYaml(text) {
+  const refs = {}
+  let hasDeepSeekAccountToken = false
+  const lines = String(text || '').split(/\r?\n/)
+  let topSection = ''
+  let inDsAccountDefault = false
+  for (const line of lines) {
+    if (!line || /^\s*#/.test(line)) continue
+    const topMatch = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line)
+    if (topMatch) {
+      topSection = topMatch[1]
+      inDsAccountDefault = false
+      continue
+    }
+    if (topSection === 'refs') {
+      const refMatch = /^\s{2}([A-Za-z0-9_]+):\s*(.+)$/.exec(line)
+      if (refMatch) {
+        const val = unquoteYamlScalar(refMatch[2])
+        if (val) refs[refMatch[1]] = val
+      }
+    } else if (topSection === 'records') {
+      const recMatch = /^\s{2}([^:\s]+):\s*$/.exec(line)
+      if (recMatch) {
+        inDsAccountDefault = recMatch[1] === 'deepseek-account-platform/default'
+        continue
+      }
+      if (inDsAccountDefault) {
+        const tokMatch = /^\s{4,}token:\s*(.+)$/.exec(line)
+        if (tokMatch && unquoteYamlScalar(tokMatch[1]).length > 0) {
+          hasDeepSeekAccountToken = true
+        }
+      }
+    }
+  }
+  return { refs, hasDeepSeekAccountToken }
+}
+
+function parseProfileProvidersPatch(text) {
+  const providers = []
+  const lines = String(text || '').split(/\r?\n/)
+  let inProviders = false
+  let providersIndent = -1
+  let cur = null
+  for (const line of lines) {
+    if (!line || /^\s*#/.test(line)) continue
+    const indent = line.match(/^\s*/)[0].length
+    if (!inProviders) {
+      if (/^\s+providers:\s*$/.test(line)) {
+        inProviders = true
+        providersIndent = indent
+      }
+      continue
+    }
+    if (indent <= providersIndent) {
+      inProviders = false
+      cur = null
+      continue
+    }
+    if (indent === providersIndent + 2) {
+      const m = /^\s+([A-Za-z0-9_.-]+):\s*$/.exec(line)
+      if (m) {
+        cur = { id: m[1], apiKeyEnv: '', baseUrl: '' }
+        providers.push(cur)
+      } else {
+        cur = null
+      }
+      continue
+    }
+    if (cur && indent >= providersIndent + 4) {
+      const envM = /^\s+apiKeyEnv:\s*(.+)$/.exec(line)
+      if (envM) cur.apiKeyEnv = unquoteYamlScalar(envM[1])
+      const urlM = /^\s+(?:baseUrl|baseURL):\s*(.+)$/.exec(line)
+      if (urlM) cur.baseUrl = unquoteYamlScalar(urlM[1])
+    }
+  }
+  return providers
+}
+
+let discoveredCache = { at: 0, value: null }
+
+export async function discoverDshSpeechCredentials(webCtx) {
+  const now = Date.now()
+  const ctx = webCtx || speechHostCtx
+  if (discoveredCache.value && now - discoveredCache.at < 3000 && (!ctx || discoveredCache.hasCtx)) {
+    return discoveredCache.value
+  }
+  const dshHome = resolveDshHomeDir()
+  let refs = {}
+  let hasDeepSeekAccountToken = false
+  try {
+    const credRaw = await readFile(join(dshHome, '.credentials.yaml'), 'utf8')
+    const parsed = parseCredentialsYaml(credRaw)
+    refs = parsed.refs
+    hasDeepSeekAccountToken = parsed.hasDeepSeekAccountToken
+  } catch {}
+
+  let patchProviders = []
+  try {
+    const patchRaw = await readFile(join(dshHome, 'profiles', 'desktop', 'cordis.patch.yml'), 'utf8')
+    patchProviders = parseProfileProvidersPatch(patchRaw)
+  } catch {}
+
+  const lookupEnvOrRef = (name) => {
+    if (!name) return ''
+    const fromRef = typeof refs[name] === 'string' ? refs[name].trim() : ''
+    if (fromRef) return fromRef
+    const fromEnv = typeof process.env[name] === 'string' ? process.env[name].trim() : ''
+    return fromEnv
+  }
+
+  // 1. 小米 MiMo 自动抓取
+  let xiaomi = { apiKey: '', envName: '', baseURL: '' }
+  const xiaomiEnvCandidates = [
+    { env: 'XIAOMI_API_KEY', baseURL: XIAOMI_DEFAULT_BASE_URL },
+    { env: 'XIAOMI_TOKEN_PLAN_CN_API_KEY', baseURL: XIAOMI_TOKEN_PLAN_CN_BASE_URL },
+    { env: 'XIAOMI_TOKEN_PLAN_AMS_API_KEY', baseURL: XIAOMI_TOKEN_PLAN_AMS_BASE_URL },
+    { env: 'XIAOMI_TOKEN_PLAN_SGP_API_KEY', baseURL: XIAOMI_TOKEN_PLAN_SGP_BASE_URL },
+  ]
+  for (const p of patchProviders) {
+    if (/xiaomi|mimo/i.test(p.id) || /xiaomimimo/i.test(p.baseUrl)) {
+      if (p.apiKeyEnv && !xiaomiEnvCandidates.some((c) => c.env === p.apiKeyEnv)) {
+        xiaomiEnvCandidates.unshift({ env: p.apiKeyEnv, baseURL: p.baseUrl || XIAOMI_DEFAULT_BASE_URL })
+      }
+    }
+  }
+  for (const cand of xiaomiEnvCandidates) {
+    const key = lookupEnvOrRef(cand.env)
+    if (key) {
+      const autoBase = key.startsWith('tp-') && cand.baseURL === XIAOMI_DEFAULT_BASE_URL
+        ? XIAOMI_TOKEN_PLAN_CN_BASE_URL
+        : cand.baseURL
+      xiaomi = { apiKey: key, envName: cand.env, baseURL: autoBase }
+      break
+    }
+  }
+
+  // 2. 豆包语音 / 火山方舟 自动抓取
+  let doubao = { apiKey: '', envName: '' }
+  const doubaoEnvCandidates = [
+    'DOUBAO_API_KEY',
+    'VOLCENGINE_API_KEY',
+    'VOLC_API_KEY',
+    'ARK_API_KEY',
+    'BYTEDANCE_API_KEY',
+  ]
+  for (const p of patchProviders) {
+    if (/volc|ark|doubao|bytedance/i.test(p.id) || /volces|bytedance/i.test(p.baseUrl)) {
+      if (p.apiKeyEnv && !doubaoEnvCandidates.includes(p.apiKeyEnv)) {
+        doubaoEnvCandidates.unshift(p.apiKeyEnv)
+      }
+    }
+  }
+  for (const envName of doubaoEnvCandidates) {
+    const key = lookupEnvOrRef(envName)
+    if (key) {
+      doubao = { apiKey: key, envName }
+      break
+    }
+  }
+
+  // 3. DSH 原生语音就绪探测
+  let dshReady = Boolean(hasDeepSeekAccountToken || lookupEnvOrRef('DEEPSEEK_API_KEY'))
+  if (ctx && typeof ctx.get === 'function') {
+    const tts = ctx.get('textToSpeech')
+    if (tts) dshReady = true
+    const auth = ctx.get('deepseekAuth')
+    if (auth && typeof auth.candidates === 'function') {
+      try {
+        const list = ['account', 'api-key'].flatMap((billing) =>
+          auth.candidates({
+            consumer: 'text-to-speech-deepseek',
+            accepts: ['account', 'api-key'],
+            billing,
+            destination: { path: DSH_TTS_PATH },
+          }),
+        )
+        for (const c of list) {
+          if (c && !('unresolved' in c) && typeof c.configured === 'function') {
+            if (await c.configured()) {
+              dshReady = true
+              break
+            }
+          }
+        }
+      } catch {}
+    }
+  }
+
+  const result = { xiaomi, doubao, dsh: { ready: dshReady } }
+  discoveredCache = { at: now, value: result, hasCtx: Boolean(ctx) }
+  return result
+}
+
+function resolveEffectiveXiaomi(settings, discovered) {
+  const manual = (settings.xiaomiApiKey || '').trim()
+  if (manual) {
+    return { apiKey: manual, baseURL: settings.xiaomiBaseURL || XIAOMI_DEFAULT_BASE_URL, source: 'manual', envName: '' }
+  }
+  const auto = discovered && discovered.xiaomi && discovered.xiaomi.apiKey ? discovered.xiaomi : null
+  if (auto) {
+    const useAutoBase = !settings.xiaomiBaseURL || settings.xiaomiBaseURL === XIAOMI_DEFAULT_BASE_URL
+    return {
+      apiKey: auto.apiKey,
+      baseURL: useAutoBase ? (auto.baseURL || XIAOMI_DEFAULT_BASE_URL) : settings.xiaomiBaseURL,
+      source: 'dsh-auto',
+      envName: auto.envName || 'XIAOMI_API_KEY',
+    }
+  }
+  return { apiKey: '', baseURL: settings.xiaomiBaseURL || XIAOMI_DEFAULT_BASE_URL, source: '', envName: '' }
+}
+
+function resolveEffectiveDoubao(settings, discovered) {
+  const manual = (settings.doubaoApiKey || settings.doubaoAsrApiKey || '').trim()
+  if (manual) {
+    return { apiKey: manual, source: 'manual', envName: '' }
+  }
+  const auto = discovered && discovered.doubao && discovered.doubao.apiKey ? discovered.doubao : null
+  if (auto) {
+    return { apiKey: auto.apiKey, source: 'dsh-auto', envName: auto.envName || 'ARK_API_KEY' }
+  }
+  return { apiKey: '', source: '', envName: '' }
+}
+
 export function normalizeSpeechSettings(raw) {
   const src = raw && typeof raw === 'object' ? raw : {}
+  const enableDsh = src.enableDsh !== false
+  const enableXiaomi = src.enableXiaomi !== false
+  const enableDoubao = src.enableDoubao !== false
+  const dshVoice = src.dshVoice === 'tide' ? 'tide' : 'stella'
+  const xiaomiVoice = typeof src.xiaomiVoice === 'string' && src.xiaomiVoice.trim() ? src.xiaomiVoice.trim() : '冰糖'
+  const doubaoVoice = typeof src.doubaoVoice === 'string' && src.doubaoVoice.trim() ? src.doubaoVoice.trim() : 'zh_female_vv_uranus_bigtts'
+  const migratedDoubaoKey = typeof src.doubaoApiKey === 'string' && src.doubaoApiKey.trim()
+    ? src.doubaoApiKey.trim()
+    : (typeof src.doubaoAsrApiKey === 'string' ? src.doubaoAsrApiKey.trim() : '')
+
+  // 统一主界面与工作台自动朗读开关
+  const autoPlayReply = typeof src.autoPlayReply === 'boolean'
+    ? src.autoPlayReply
+    : Boolean(src.autoPlayMain || src.autoPlayWorkbench)
+
+  // 合并交互音效与按钮开关点击音效
+  const soundEnabled = typeof src.soundEnabled === 'boolean'
+    ? src.soundEnabled
+    : (src.clickSounds !== false)
+
+  let provider = ['dsh', 'xiaomi', 'doubao'].includes(src.provider) ? src.provider : 'xiaomi'
+  let readingVoice = typeof src.readingVoice === 'string' ? src.readingVoice.trim() : ''
+  const parsedReading = parseVoiceKey(readingVoice)
+  if (!parsedReading.provider) {
+    if (provider === 'doubao') {
+      readingVoice = `doubao:${src.doubaoModel === 'seed-icl-2.0' && src.doubaoClonedVoice ? src.doubaoClonedVoice.trim() : doubaoVoice}`
+    } else if (provider === 'dsh') {
+      readingVoice = `dsh:${dshVoice}`
+    } else {
+      if (src.xiaomiModel === 'mimo-v2.5-tts-voicedesign') {
+        const hit = XIAOMI_VOICE_DESIGN_PRESETS.find((p) => p.prompt === (src.xiaomiVoiceDesignPrompt || '').trim())
+        readingVoice = hit ? `xiaomi:preset:${hit.id}` : `xiaomi:${xiaomiVoice}`
+      } else {
+        readingVoice = `xiaomi:${xiaomiVoice}`
+      }
+    }
+  } else {
+    provider = parsedReading.provider
+  }
+
   return {
     enabled: src.enabled !== false,
-    provider: src.provider === 'doubao' ? 'doubao' : 'xiaomi',
+    enableDsh,
+    enableXiaomi,
+    enableDoubao: false,
+    readingVoice: readingVoice.startsWith('doubao:') ? '' : readingVoice,
+    provider: provider === 'doubao' ? 'xiaomi' : provider,
+    dshVoice: parsedReading.provider === 'dsh' && (parsedReading.voice === 'tide' || parsedReading.voice === 'stella') ? parsedReading.voice : dshVoice,
     xiaomiApiKey: typeof src.xiaomiApiKey === 'string' ? src.xiaomiApiKey.trim() : '',
     xiaomiBaseURL: typeof src.xiaomiBaseURL === 'string' && /^https?:\/\//i.test(src.xiaomiBaseURL.trim())
       ? src.xiaomiBaseURL.trim().replace(/\/+$/, '')
       : XIAOMI_DEFAULT_BASE_URL,
     xiaomiModel: src.xiaomiModel === 'mimo-v2.5-tts-voicedesign' ? 'mimo-v2.5-tts-voicedesign' : 'mimo-v2.5-tts',
-    xiaomiVoice: typeof src.xiaomiVoice === 'string' && src.xiaomiVoice.trim() ? src.xiaomiVoice.trim() : '冰糖',
+    xiaomiVoice: parsedReading.provider === 'xiaomi' && !parsedReading.voice.startsWith('preset:') ? parsedReading.voice : xiaomiVoice,
     xiaomiVoiceDesignPrompt: typeof src.xiaomiVoiceDesignPrompt === 'string' && src.xiaomiVoiceDesignPrompt.trim()
       ? src.xiaomiVoiceDesignPrompt.trim()
       : DEFAULT_SPEECH_SETTINGS.xiaomiVoiceDesignPrompt,
     xiaomiInstruction: typeof src.xiaomiInstruction === 'string' ? src.xiaomiInstruction : DEFAULT_SPEECH_SETTINGS.xiaomiInstruction,
-    doubaoApiKey: typeof src.doubaoApiKey === 'string' ? src.doubaoApiKey.trim() : '',
-    doubaoModel: src.doubaoModel === 'seed-icl-2.0' ? 'seed-icl-2.0' : 'seed-tts-2.0',
-    doubaoVoice: typeof src.doubaoVoice === 'string' && src.doubaoVoice.trim() ? src.doubaoVoice.trim() : 'zh_female_vv_uranus_bigtts',
-    doubaoClonedVoice: typeof src.doubaoClonedVoice === 'string' ? src.doubaoClonedVoice.trim() : '',
-    doubaoInstruction: typeof src.doubaoInstruction === 'string' ? src.doubaoInstruction : '',
+    doubaoApiKey: '',
+    doubaoModel: 'seed-tts-2.0',
+    doubaoVoice,
+    doubaoClonedVoice: '',
+    doubaoInstruction: '',
     voiceVolume: clamp(src.voiceVolume, 0, 1, 0.9),
     voiceRate: clamp(src.voiceRate, 0.5, 2.0, 1.0),
-    autoPlayMain: Boolean(src.autoPlayMain),
-    autoPlayWorkbench: Boolean(src.autoPlayWorkbench),
+    autoPlayReply,
+    autoPlayMain: autoPlayReply,
+    autoPlayWorkbench: autoPlayReply,
     broadcastEvents: src.broadcastEvents !== false,
     readScope: ['smart', 'full', 'concise'].includes(src.readScope) ? src.readScope : 'smart',
-    soundEnabled: src.soundEnabled !== false,
+    soundEnabled,
+    soundPreset: ['elec-crisp', 'elec-soft', 'elec-pulse', 'elec-bubble', 'elec-wood'].includes(src.soundPreset) ? src.soundPreset : 'elec-crisp',
     soundVolume: clamp(src.soundVolume, 0, 1, 0.7),
     taskSounds: src.taskSounds !== false,
-    clickSounds: src.clickSounds !== false,
-    asrProvider: ['dsh', 'xiaomi', 'doubao'].includes(src.asrProvider) ? src.asrProvider : 'dsh',
+    clickSounds: soundEnabled,
+    asrProvider: ['dsh', 'xiaomi'].includes(src.asrProvider) ? src.asrProvider : 'dsh',
     asrLanguage: ['auto', 'zh', 'en'].includes(src.asrLanguage) ? src.asrLanguage : 'auto',
     xiaomiAsrModel: typeof src.xiaomiAsrModel === 'string' && src.xiaomiAsrModel.trim() ? src.xiaomiAsrModel.trim() : 'mimo-v2.5-asr',
-    doubaoAsrResourceId: typeof src.doubaoAsrResourceId === 'string' && src.doubaoAsrResourceId.trim() ? src.doubaoAsrResourceId.trim() : 'volc.bigasr.auc_turbo',
-    doubaoAsrApiKey: typeof src.doubaoAsrApiKey === 'string' ? src.doubaoAsrApiKey.trim() : '',
+    doubaoAsrResourceId: 'volc.bigasr.auc_turbo',
+    doubaoAsrApiKey: '',
   }
 }
 
@@ -165,7 +486,7 @@ export async function readSpeechSettings() {
     const txt = await readFile(settingsFilePath(), 'utf8')
     return normalizeSpeechSettings(JSON.parse(txt))
   } catch {
-    return { ...DEFAULT_SPEECH_SETTINGS }
+    return normalizeSpeechSettings(DEFAULT_SPEECH_SETTINGS)
   }
 }
 
@@ -176,63 +497,170 @@ function maskKey(k) {
   return s.slice(0, 4) + '••••' + s.slice(-4)
 }
 
-export async function readPublicSpeechSettings() {
+function buildUnifiedVoiceCatalog(settings, providersStatus) {
+  const out = []
+  const dshReady = Boolean(providersStatus.dsh && providersStatus.dsh.ready)
+  for (const v of DSH_NATIVE_VOICES) {
+    out.push({
+      key: `dsh:${v.value}`,
+      provider: 'dsh',
+      providerName: 'DSH 原生',
+      voice: v.value,
+      label: `${v.name} · ${v.summary}`,
+      ready: dshReady,
+    })
+  }
+  const xmReady = Boolean(providersStatus.xiaomi && providersStatus.xiaomi.ready)
+  for (const v of XIAOMI_VOICES) {
+    out.push({
+      key: `xiaomi:${v.value}`,
+      provider: 'xiaomi',
+      providerName: '小米 MiMo',
+      voice: v.value,
+      label: `${v.value} · ${v.summary}`,
+      ready: xmReady,
+    })
+  }
+  for (const p of XIAOMI_VOICE_DESIGN_PRESETS) {
+    out.push({
+      key: `xiaomi:preset:${p.id}`,
+      provider: 'xiaomi',
+      providerName: '小米 MiMo',
+      voice: `preset:${p.id}`,
+      label: `${p.label} · ${p.summary}（角色音色）`,
+      ready: xmReady,
+    })
+  }
+  return out
+}
+
+function pickEffectiveReadingVoice(settings, availableVoices) {
+  const readyVoices = availableVoices.filter((v) => v.ready)
+  if (settings.readingVoice) {
+    const exact = readyVoices.find((v) => v.key === settings.readingVoice)
+    if (exact) return exact.key
+  }
+  const xmFirst = readyVoices.find((v) => v.provider === 'xiaomi')
+  if (xmFirst) return xmFirst.key
+  const dshFirst = readyVoices.find((v) => v.provider === 'dsh')
+  if (dshFirst) return dshFirst.key
+  return (settings.readingVoice && !settings.readingVoice.startsWith('doubao:')) ? settings.readingVoice : 'dsh:stella'
+}
+
+export async function readPublicSpeechSettings(webCtx) {
   const s = await readSpeechSettings()
+  const discovered = await discoverDshSpeechCredentials(webCtx)
+  const effXiaomi = resolveEffectiveXiaomi(s, discovered)
+  const dshHasAuth = Boolean(discovered.dsh && discovered.dsh.ready)
+
+  const providersStatus = {
+    dsh: {
+      id: 'dsh',
+      name: 'DSH 原生',
+      enabled: s.enableDsh !== false,
+      hasKey: dshHasAuth,
+      hasManualKey: false,
+      keySource: dshHasAuth ? 'dsh-native' : '',
+      envName: '',
+      masked: '',
+      ready: s.enableDsh !== false && dshHasAuth,
+    },
+    xiaomi: {
+      id: 'xiaomi',
+      name: '小米 MiMo',
+      enabled: s.enableXiaomi !== false,
+      hasKey: Boolean(effXiaomi.apiKey),
+      hasManualKey: s.xiaomiApiKey.length > 0,
+      keySource: effXiaomi.source,
+      envName: effXiaomi.envName,
+      masked: maskKey(effXiaomi.apiKey),
+      ready: s.enableXiaomi !== false && Boolean(effXiaomi.apiKey),
+    },
+  }
+
+  const availableVoices = buildUnifiedVoiceCatalog(s, providersStatus)
+  const effectiveReadingVoice = pickEffectiveReadingVoice(s, availableVoices)
+
   return {
     ...s,
     xiaomiApiKey: '',
     doubaoApiKey: '',
     doubaoAsrApiKey: '',
-    hasXiaomiKey: s.xiaomiApiKey.length > 0,
-    hasDoubaoKey: s.doubaoApiKey.length > 0,
-    hasDoubaoAsrKey: s.doubaoAsrApiKey.length > 0,
-    xiaomiApiKeyMasked: maskKey(s.xiaomiApiKey),
-    doubaoApiKeyMasked: maskKey(s.doubaoApiKey),
-    doubaoAsrApiKeyMasked: maskKey(s.doubaoAsrApiKey),
+    effectiveReadingVoice,
+    anyTtsReady: Boolean(providersStatus.dsh.ready || providersStatus.xiaomi.ready),
+    providersStatus,
+    availableVoices,
+    hasXiaomiKey: providersStatus.xiaomi.hasKey,
+    hasDoubaoKey: false,
+    hasDoubaoAsrKey: false,
+    xiaomiKeySource: providersStatus.xiaomi.keySource,
+    doubaoKeySource: '',
+    xiaomiApiKeyMasked: providersStatus.xiaomi.masked,
+    doubaoApiKeyMasked: '',
+    doubaoAsrApiKeyMasked: '',
     catalog: {
+      dshVoices: DSH_NATIVE_VOICES,
       xiaomiVoices: XIAOMI_VOICES,
       xiaomiVoiceDesignPresets: XIAOMI_VOICE_DESIGN_PRESETS,
-      doubaoVoices: DOUBAO_VOICES,
+      doubaoVoices: [],
     },
   }
 }
 
-export async function writeSpeechSettings(patch) {
+export async function writeSpeechSettings(patch, webCtx) {
   const cur = await readSpeechSettings()
   const p = patch && typeof patch === 'object' ? patch : {}
   const merged = { ...cur, ...p }
-  // 留空字符串时不清空已有密钥，只有显式传 clear*Key: true 才清空
+
+  if (typeof p.autoPlayReply === 'boolean') {
+    merged.autoPlayReply = p.autoPlayReply
+    merged.autoPlayMain = p.autoPlayReply
+    merged.autoPlayWorkbench = p.autoPlayReply
+  } else if (typeof p.autoPlayMain === 'boolean') {
+    merged.autoPlayReply = p.autoPlayMain
+    merged.autoPlayMain = p.autoPlayMain
+    merged.autoPlayWorkbench = p.autoPlayMain
+  } else if (typeof p.autoPlayWorkbench === 'boolean') {
+    merged.autoPlayReply = p.autoPlayWorkbench
+    merged.autoPlayMain = p.autoPlayWorkbench
+    merged.autoPlayWorkbench = p.autoPlayWorkbench
+  }
+
+  if (typeof p.soundEnabled === 'boolean') {
+    merged.soundEnabled = p.soundEnabled
+    merged.clickSounds = p.soundEnabled
+  } else if (typeof p.clickSounds === 'boolean') {
+    merged.soundEnabled = p.clickSounds
+    merged.clickSounds = p.clickSounds
+  }
+
   if (p.clearXiaomiKey) merged.xiaomiApiKey = ''
   else if (typeof p.xiaomiApiKey === 'string' && p.xiaomiApiKey.trim() === '') merged.xiaomiApiKey = cur.xiaomiApiKey
-  if (p.clearDoubaoKey) merged.doubaoApiKey = ''
-  else if (typeof p.doubaoApiKey === 'string' && p.doubaoApiKey.trim() === '') merged.doubaoApiKey = cur.doubaoApiKey
-  if (p.clearDoubaoAsrKey) merged.doubaoAsrApiKey = ''
-  else if (typeof p.doubaoAsrApiKey === 'string' && p.doubaoAsrApiKey.trim() === '') merged.doubaoAsrApiKey = cur.doubaoAsrApiKey
+  if (p.clearDoubaoKey || p.clearDoubaoAsrKey) {
+    merged.doubaoApiKey = ''
+    merged.doubaoAsrApiKey = ''
+  } else if (typeof p.doubaoApiKey === 'string' && p.doubaoApiKey.trim() === '') {
+    merged.doubaoApiKey = cur.doubaoApiKey
+  }
 
   const next = normalizeSpeechSettings(merged)
   const file = settingsFilePath()
   await mkdir(dirname(file), { recursive: true })
   await writeFile(file, JSON.stringify(next, null, 2), 'utf8')
-  return await readPublicSpeechSettings()
+  discoveredCache.at = 0
+  return await readPublicSpeechSettings(webCtx)
 }
 
 // ── 文本清洗与切段 ─────────────────────────────────────────────────────────────
 
 export function prepareSpeakableText(raw, scope = 'full') {
   let text = String(raw || '')
-  // 去掉 YAML front-matter
   text = text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '')
-  // 去掉代码块
   text = text.replace(/```[\s\S]*?```/g, '（略过代码块）')
-  // 去掉行内代码反引号但保留文字
   text = text.replace(/`([^`]+)`/g, '$1')
-  // 去掉图片语法
   text = text.replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-  // Markdown 链接保留显示文字
   text = text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-  // 去掉裸 URL
   text = text.replace(/https?:\/\/\S+/gi, '')
-  // 去掉 Markdown 标题/引用/列表/粗斜体符号
   text = text.replace(/^[ \t]*#{1,6}[ \t]+/gm, '')
   text = text.replace(/^[ \t]*>[ \t]?/gm, '')
   text = text.replace(/^[ \t]*[-*+][ \t]+/gm, '')
@@ -282,46 +710,223 @@ export function splitTextSegments(text, maxChars = 220) {
   return out
 }
 
-// ── 小米 MiMo TTS ─────────────────────────────────────────────────────────────
+// ── WAV / PCM 封装与音频流拼接工具 ─────────────────────────────────────────────
+
+export function pcm16MonoToWavBuffer(pcmBuf, sampleRate = 24000) {
+  const raw = Buffer.isBuffer(pcmBuf) ? pcmBuf : Buffer.from(pcmBuf || [])
+  const evenLen = raw.length - (raw.length % 2)
+  const pcm = evenLen === raw.length ? raw : raw.subarray(0, evenLen)
+  const header = Buffer.alloc(44)
+  header.write('RIFF', 0, 'ascii')
+  header.writeUInt32LE(36 + pcm.length, 4)
+  header.write('WAVE', 8, 'ascii')
+  header.write('fmt ', 12, 'ascii')
+  header.writeUInt32LE(16, 16)
+  header.writeUInt16LE(1, 20)
+  header.writeUInt16LE(1, 22)
+  header.writeUInt32LE(sampleRate, 24)
+  header.writeUInt32LE(sampleRate * 2, 28)
+  header.writeUInt16LE(2, 32)
+  header.writeUInt16LE(16, 34)
+  header.write('data', 36, 'ascii')
+  header.writeUInt32LE(pcm.length, 40)
+  return Buffer.concat([header, pcm])
+}
+
+function extractWavPcm(wavBuf) {
+  if (!Buffer.isBuffer(wavBuf) || wavBuf.length < 44) return { pcm: Buffer.alloc(0), sampleRate: 24000 }
+  if (wavBuf.toString('ascii', 0, 4) !== 'RIFF' || wavBuf.toString('ascii', 8, 12) !== 'WAVE') {
+    return { pcm: wavBuf, sampleRate: 24000 }
+  }
+  let offset = 12
+  let sampleRate = 24000
+  while (offset + 8 <= wavBuf.length) {
+    const id = wavBuf.toString('ascii', offset, offset + 4)
+    const size = wavBuf.readUInt32LE(offset + 4)
+    if (id === 'fmt ' && offset + 16 <= wavBuf.length) {
+      sampleRate = wavBuf.readUInt32LE(offset + 12) || 24000
+    } else if (id === 'data') {
+      const start = offset + 8
+      const end = Math.min(wavBuf.length, start + size)
+      const slice = wavBuf.subarray(start, end)
+      const even = slice.length - (slice.length % 2)
+      return { pcm: slice.subarray(0, even), sampleRate }
+    }
+    offset += 8 + size + (size % 2)
+  }
+  return { pcm: wavBuf.subarray(44), sampleRate }
+}
+
+function stripLeadingId3v2(mp3Buf) {
+  if (!Buffer.isBuffer(mp3Buf) || mp3Buf.length <= 10) return mp3Buf
+  if (mp3Buf[0] === 0x49 && mp3Buf[1] === 0x44 && mp3Buf[2] === 0x33) {
+    const size = ((mp3Buf[6] & 0x7f) << 21)
+      | ((mp3Buf[7] & 0x7f) << 14)
+      | ((mp3Buf[8] & 0x7f) << 7)
+      | (mp3Buf[9] & 0x7f)
+    const skip = 10 + size
+    if (skip < mp3Buf.length) return mp3Buf.subarray(skip)
+  }
+  return mp3Buf
+}
+
+// ── 1. DSH 原生云端 TTS (/v1/tools/tts 24kHz PCM -> WAV) ──────────────────────
+
+async function fetchDshNativePcmChunk(ctx, textChunk, voiceId, signal) {
+  const ttsService = ctx && typeof ctx.get === 'function' ? ctx.get('textToSpeech') : undefined
+  if (ttsService && typeof ttsService.synthesize === 'function') {
+    try {
+      const parts = []
+      for await (const chunk of ttsService.synthesize({ text: textChunk, providerId: 'deepseek-tts', voice: voiceId }, signal)) {
+        if (chunk && chunk.byteLength > 0) parts.push(Buffer.from(chunk))
+      }
+      if (parts.length > 0) return Buffer.concat(parts)
+    } catch {
+      /* 若 textToSpeech 未注册 deepseek-tts，继续走 deepseekAuth 直连 */
+    }
+  }
+
+  const auth = ctx && typeof ctx.get === 'function' ? ctx.get('deepseekAuth') : undefined
+  if (!auth || typeof auth.candidates !== 'function') {
+    throw new Error('当前 DSH 原生认证服务未挂载，请确认已在 DSH 登录官方账号')
+  }
+
+  const candidates = ['account', 'api-key'].flatMap((billing) =>
+    auth.candidates({
+      consumer: 'text-to-speech-deepseek',
+      accepts: ['account', 'api-key'],
+      billing,
+      destination: { path: DSH_TTS_PATH },
+    }),
+  )
+
+  let authorization = null
+  for (const candidate of candidates) {
+    if (!candidate || 'unresolved' in candidate) continue
+    const resolved = await candidate.resolve(signal).catch(() => undefined)
+    if (resolved !== undefined) {
+      authorization = resolved
+      break
+    }
+  }
+  if (!authorization) {
+    throw new Error('使用 DSH 原生语音需要先在 DSH 登录 DeepSeek 账号或配置 DeepSeek API Key')
+  }
+
+  const liveSignal = authorization.revoked ? AbortSignal.any([signal, authorization.revoked]) : signal
+  const resp = await fetch(authorization.endpoint, {
+    method: 'POST',
+    redirect: 'error',
+    signal: liveSignal,
+    headers: {
+      ...authorization.headers,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      text: textChunk,
+      voice_id: voiceId,
+      format: 'pcm',
+      filter_markdown: false,
+    }),
+  })
+
+  if (resp.status === 401) {
+    if (authorization.kind !== 'api-key' && typeof authorization.reject === 'function') {
+      try { await authorization.reject() } catch {}
+    }
+    throw new Error('DSH 原生语音认证未通过（401），请检查 DSH 账号登录状态')
+  }
+  if (!resp.ok) {
+    const errJson = await resp.json().catch(() => null)
+    const msg = errJson?.error?.message || errJson?.message || `HTTP ${resp.status}`
+    throw new Error(`DSH 原生语音合成失败：${msg}`)
+  }
+
+  const arr = await resp.arrayBuffer()
+  const raw = Buffer.from(arr)
+  const evenLen = raw.length - (raw.length % 2)
+  if (evenLen <= 0) throw new Error('DSH 原生语音未返回有效音频数据')
+  return raw.subarray(0, evenLen)
+}
+
+async function synthesizeDshNative(settings, text, voiceOverride, signal, webCtx) {
+  const ctx = webCtx || speechHostCtx
+  const voiceId = voiceOverride === 'tide'
+    ? 'tide'
+    : (voiceOverride === 'stella' ? 'stella' : (settings.dshVoice === 'tide' ? 'tide' : 'stella'))
+  const chunks = text.length > 4200 ? splitTextSegments(text, 4200) : [text]
+  const pcmParts = []
+  for (const seg of chunks) {
+    const pcm = await fetchDshNativePcmChunk(ctx, seg, voiceId, signal)
+    pcmParts.push(pcm)
+  }
+  const wavBuf = pcm16MonoToWavBuffer(Buffer.concat(pcmParts), 24000)
+  return {
+    buffer: wavBuf,
+    contentType: 'audio/wav',
+    format: 'wav',
+    provider: 'dsh',
+    voice: voiceId,
+  }
+}
+
+// ── 2. 小米 MiMo TTS ──────────────────────────────────────────────────────────
 
 function resolveXiaomiEndpoint(apiKey, baseURL) {
   const base = (baseURL || XIAOMI_DEFAULT_BASE_URL).trim().replace(/\/+$/, '')
   if (apiKey.startsWith('tp-') && base === XIAOMI_DEFAULT_BASE_URL) {
-    return `${XIAOMI_TOKEN_PLAN_BASE_URL}/chat/completions`
+    return `${XIAOMI_TOKEN_PLAN_CN_BASE_URL}/chat/completions`
   }
   return `${base}/chat/completions`
 }
 
-async function synthesizeXiaomi(settings, text, format = 'mp3', signal) {
-  const apiKey = settings.xiaomiApiKey.trim()
-  if (!apiKey) throw new Error('尚未配置小米 MiMo API Key，请先在「配音台」填写')
-  const endpoint = resolveXiaomiEndpoint(apiKey, settings.xiaomiBaseURL)
-  const isDesign = settings.xiaomiModel === 'mimo-v2.5-tts-voicedesign'
-  const messages = []
-  if (isDesign) {
-    messages.push({ role: 'system', content: settings.xiaomiVoiceDesignPrompt || DEFAULT_SPEECH_SETTINGS.xiaomiVoiceDesignPrompt })
-    messages.push({ role: 'user', content: text })
-  } else {
-    const inst = (settings.xiaomiInstruction || '').trim()
-    if (inst) messages.push({ role: 'system', content: inst })
-    messages.push({ role: 'user', content: text })
+async function synthesizeXiaomi(settings, discovered, text, voiceOverride, format = 'mp3', signal) {
+  const eff = resolveEffectiveXiaomi(settings, discovered)
+  if (!eff.apiKey) {
+    throw new Error('尚未配置小米 MiMo API Key，请先在配音台「语音设置」中填写或在 DSH 配置小米模型')
   }
+  const endpoint = resolveXiaomiEndpoint(eff.apiKey, eff.baseURL)
+  const targetVoice = (voiceOverride || settings.xiaomiVoice || '冰糖').trim()
+  let isDesign = false
+  let designPrompt = ''
+  if (targetVoice.startsWith('preset:')) {
+    const pid = targetVoice.slice('preset:'.length)
+    const preset = XIAOMI_VOICE_DESIGN_PRESETS.find((p) => p.id === pid)
+    if (preset) {
+      isDesign = true
+      designPrompt = preset.prompt
+    }
+  } else if (!voiceOverride && settings.xiaomiModel === 'mimo-v2.5-tts-voicedesign') {
+    isDesign = true
+    designPrompt = settings.xiaomiVoiceDesignPrompt || DEFAULT_SPEECH_SETTINGS.xiaomiVoiceDesignPrompt
+  }
+
+  // 小米 MiMo TTS 协议要求：禁止 system 角色；待合成文本必须放在 assistant 角色，指令/音色描述放在 user 角色
+  const messages = [
+    {
+      role: 'user',
+      content: isDesign
+        ? (designPrompt || DEFAULT_SPEECH_SETTINGS.xiaomiVoiceDesignPrompt)
+        : DEFAULT_SPEECH_SETTINGS.xiaomiInstruction,
+    },
+    { role: 'assistant', content: text },
+  ]
 
   const audioCfg = isDesign
     ? { format }
-    : { format, voice: settings.xiaomiVoice || '冰糖' }
+    : { format, voice: targetVoice.startsWith('preset:') ? '冰糖' : targetVoice }
 
   const res = await fetch(endpoint, {
     method: 'POST',
     signal,
     headers: {
-      authorization: `Bearer ${apiKey}`,
+      authorization: `Bearer ${eff.apiKey}`,
       'content-type': 'application/json',
       accept: 'application/json',
       'user-agent': 'dsh-doclib-speech',
     },
     body: JSON.stringify({
-      model: isDesign ? 'mimo-v2.5-tts' : settings.xiaomiModel,
+      model: isDesign ? 'mimo-v2.5-tts-voicedesign' : 'mimo-v2.5-tts',
       messages,
       audio: audioCfg,
       stream: false,
@@ -340,10 +945,12 @@ async function synthesizeXiaomi(settings, text, format = 'mp3', signal) {
     buffer: Buffer.from(b64, 'base64'),
     contentType: format === 'wav' ? 'audio/wav' : 'audio/mpeg',
     format,
+    provider: 'xiaomi',
+    voice: targetVoice,
   }
 }
 
-// ── 豆包语音 WebSocket 双向流式 TTS ───────────────────────────────────────────
+// ── 3. 豆包语音 WebSocket 双向流式 TTS ─────────────────────────────────────────
 
 const DoubaoEvent = {
   StartConnection: 1,
@@ -422,19 +1029,19 @@ async function loadWsCtor() {
   return cachedWsCtor
 }
 
-async function synthesizeDoubao(settings, text, format = 'mp3', signal) {
-  const apiKey = settings.doubaoApiKey.trim()
-  if (!apiKey) throw new Error('尚未配置豆包语音 API Key，请先在「配音台」填写')
+async function synthesizeDoubao(settings, discovered, text, voiceOverride, format = 'mp3', signal) {
+  const eff = resolveEffectiveDoubao(settings, discovered)
+  if (!eff.apiKey) {
+    throw new Error('尚未配置豆包语音 API Key，请先在配音台「语音设置」中填写')
+  }
   const WS = await loadWsCtor()
-  const speaker = settings.doubaoModel === 'seed-icl-2.0'
-    ? (settings.doubaoClonedVoice || settings.doubaoVoice)
-    : settings.doubaoVoice
+  const speaker = (voiceOverride || settings.doubaoVoice || 'zh_female_vv_uranus_bigtts').trim()
+  const isCloned = speaker.startsWith('S_')
+  const resourceId = isCloned ? 'seed-icl-2.0' : 'seed-tts-2.0'
   const speechRate = Math.round((clamp(settings.voiceRate, 0.5, 2.0, 1.0) - 1) * 100)
-  const inst = (settings.doubaoInstruction || '').trim()
   const reqParams = {
     speaker,
-    ...(settings.doubaoModel === 'seed-icl-2.0' ? { model: 'seed-tts-2.0-standard' } : {}),
-    ...(settings.doubaoModel === 'seed-tts-2.0' && inst ? { additions: JSON.stringify({ context_texts: [inst] }) } : {}),
+    ...(isCloned ? { model: 'seed-tts-2.0-standard' } : {}),
     audio_params: { format: format === 'wav' ? 'pcm' : 'mp3', sample_rate: 24000, speech_rate: speechRate },
   }
 
@@ -442,8 +1049,8 @@ async function synthesizeDoubao(settings, text, format = 'mp3', signal) {
     const sessionId = randomUUID()
     const connectId = randomUUID()
     const headers = {
-      'X-Api-Key': apiKey,
-      'X-Api-Resource-Id': settings.doubaoModel || 'seed-tts-2.0',
+      'X-Api-Key': eff.apiKey,
+      'X-Api-Resource-Id': resourceId,
       'X-Api-Connect-Id': connectId,
     }
     const chunks = []
@@ -513,7 +1120,7 @@ async function synthesizeDoubao(settings, text, format = 'mp3', signal) {
     })
   })
 
-  const firstEndpoint = apiKey.startsWith('ark-') ? DOUBAO_AGENT_PLAN_TTS_ENDPOINT : DOUBAO_TTS_ENDPOINT
+  const firstEndpoint = eff.apiKey.startsWith('ark-') ? DOUBAO_AGENT_PLAN_TTS_ENDPOINT : DOUBAO_TTS_ENDPOINT
   let audioBuf
   try {
     audioBuf = await runOnce(firstEndpoint)
@@ -524,45 +1131,155 @@ async function synthesizeDoubao(settings, text, format = 'mp3', signal) {
       throw err
     }
   }
+  const finalBuffer = format === 'wav' ? pcm16MonoToWavBuffer(audioBuf, 24000) : audioBuf
   return {
-    buffer: audioBuf,
+    buffer: finalBuffer,
     contentType: format === 'wav' ? 'audio/wav' : 'audio/mpeg',
     format: format === 'wav' ? 'wav' : 'mp3',
+    provider: 'doubao',
+    voice: speaker,
   }
 }
 
-export async function synthesizeSpeech({ text, provider, format = 'mp3', scope, override } = {}) {
+function resolveTargetProviderAndVoice(settings, pubSettings, { provider, voice, voiceKey } = {}) {
+  if (typeof voiceKey === 'string' && voiceKey.trim() !== '') {
+    const parsed = parseVoiceKey(voiceKey)
+    if (parsed.provider) return { useProvider: parsed.provider, useVoice: parsed.voice }
+  }
+  if (['dsh', 'xiaomi', 'doubao'].includes(provider)) {
+    let defaultVoice = ''
+    if (provider === 'dsh') defaultVoice = settings.dshVoice || 'stella'
+    else if (provider === 'doubao') defaultVoice = settings.doubaoVoice || 'zh_female_vv_uranus_bigtts'
+    else defaultVoice = settings.xiaomiVoice || '冰糖'
+    return {
+      useProvider: provider,
+      useVoice: typeof voice === 'string' && voice.trim() !== '' ? voice.trim() : defaultVoice,
+    }
+  }
+  const effReading = parseVoiceKey(pubSettings && pubSettings.effectiveReadingVoice ? pubSettings.effectiveReadingVoice : settings.readingVoice)
+  if (effReading.provider) {
+    return {
+      useProvider: effReading.provider,
+      useVoice: typeof voice === 'string' && voice.trim() !== '' ? voice.trim() : effReading.voice,
+    }
+  }
+  return { useProvider: 'dsh', useVoice: 'stella' }
+}
+
+export async function synthesizeSpeech({ text, provider, voice, voiceKey, format = 'mp3', scope, override, webCtx } = {}) {
   const base = await readSpeechSettings()
   const settings = override && typeof override === 'object' ? normalizeSpeechSettings({ ...base, ...override }) : base
+  const pubSettings = await readPublicSpeechSettings(webCtx)
+  const discovered = await discoverDshSpeechCredentials(webCtx)
   const cleanText = prepareSpeakableText(text, scope || 'full')
   if (!cleanText) throw new Error('没有可朗读的文本内容')
-  const useProvider = provider === 'doubao' || provider === 'xiaomi' ? provider : settings.provider
+
+  const { useProvider, useVoice } = resolveTargetProviderAndVoice(settings, pubSettings, { provider, voice, voiceKey })
   const signal = AbortSignal.timeout(90000)
-  if (useProvider === 'doubao') {
-    return await synthesizeDoubao(settings, cleanText, format, signal)
+
+  if (useProvider === 'dsh') {
+    return await synthesizeDshNative(settings, cleanText, useVoice, signal, webCtx)
   }
-  return await synthesizeXiaomi(settings, cleanText, format, signal)
+  if (useProvider === 'doubao') {
+    return await synthesizeDoubao(settings, discovered, cleanText, useVoice, format, signal)
+  }
+  return await synthesizeXiaomi(settings, discovered, cleanText, useVoice, format, signal)
 }
 
-export async function exportSpeechToVault(root, { text, title = '配音音频', provider, format = 'mp3' } = {}) {
+export async function exportSpeechToVault(root, { text, title = '配音音频', provider, voice, voiceKey, outputPath, format = 'mp3', webCtx } = {}) {
   if (typeof root !== 'string' || !root.trim()) throw new Error('尚未设置工作台根目录')
-  const { buffer, format: fmt } = await synthesizeSpeech({ text, provider, format })
-  const safeTitle = String(title || '配音音频').replace(/[\\/:*?"<>|\r\n]+/g, '_').slice(0, 48) || '配音音频'
-  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
-  const fileName = `${safeTitle}_${stamp}.${fmt}`
-  const dir = join(resolve(root), '素材', '音频')
-  await mkdir(dir, { recursive: true })
-  const abs = join(dir, fileName)
-  await writeFile(abs, buffer)
-  return { ok: true, path: `素材/音频/${fileName}`, size: buffer.length, format: fmt }
+  const settings = await readSpeechSettings()
+  const pubSettings = await readPublicSpeechSettings(webCtx)
+  const cleanText = prepareSpeakableText(text, 'full')
+  if (!cleanText) throw new Error('没有可配音的文本内容')
+
+  const { useProvider, useVoice } = resolveTargetProviderAndVoice(settings, pubSettings, { provider, voice, voiceKey })
+  const maxSegChars = useProvider === 'dsh' ? 2400 : 300
+  const segments = splitTextSegments(cleanText, maxSegChars)
+  if (segments.length === 0) throw new Error('没有可配音的文本段落')
+
+  const isWavTarget = useProvider === 'dsh' || format === 'wav'
+  const fmt = isWavTarget ? 'wav' : 'mp3'
+
+  let finalBuf
+  if (segments.length === 1) {
+    const single = await synthesizeSpeech({
+      text: segments[0],
+      provider: useProvider,
+      voice: useVoice,
+      format: fmt,
+      scope: 'full',
+      webCtx,
+    })
+    finalBuf = single.buffer
+  } else if (isWavTarget) {
+    const pcmChunks = []
+    let sr = 24000
+    for (const seg of segments) {
+      const part = await synthesizeSpeech({
+        text: seg,
+        provider: useProvider,
+        voice: useVoice,
+        format: 'wav',
+        scope: 'full',
+        webCtx,
+      })
+      const extracted = extractWavPcm(part.buffer)
+      if (extracted.sampleRate) sr = extracted.sampleRate
+      if (extracted.pcm.length > 0) pcmChunks.push(extracted.pcm)
+    }
+    finalBuf = pcm16MonoToWavBuffer(Buffer.concat(pcmChunks), sr)
+  } else {
+    const mp3Chunks = []
+    for (let i = 0; i < segments.length; i += 1) {
+      const part = await synthesizeSpeech({
+        text: segments[i],
+        provider: useProvider,
+        voice: useVoice,
+        format: 'mp3',
+        scope: 'full',
+        webCtx,
+      })
+      mp3Chunks.push(i === 0 ? part.buffer : stripLeadingId3v2(part.buffer))
+    }
+    finalBuf = Buffer.concat(mp3Chunks)
+  }
+
+  let relOut = ''
+  if (typeof outputPath === 'string' && outputPath.trim() !== '') {
+    const cleanRel = outputPath.trim().replaceAll('\\', '/').replace(/^\/+/, '')
+    const curExt = extname(cleanRel).toLowerCase()
+    relOut = curExt === `.${fmt}`
+      ? cleanRel
+      : (curExt ? cleanRel.slice(0, -curExt.length) + `.${fmt}` : `${cleanRel}.${fmt}`)
+  } else {
+    const safeTitle = String(title || '配音音频').replace(/[\\/:*?"<>|\r\n]+/g, '_').slice(0, 48) || '配音音频'
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+    relOut = `素材/音频/${safeTitle}_${stamp}.${fmt}`
+  }
+
+  const abs = resolve(root, relOut)
+  await mkdir(dirname(abs), { recursive: true })
+  await writeFile(abs, finalBuf)
+
+  return {
+    ok: true,
+    path: relOut,
+    size: finalBuf.length,
+    format: fmt,
+    provider: useProvider,
+    voice: useVoice,
+    segments: segments.length,
+  }
 }
 
-// ── ASR 语音识别（小米 MiMo / 豆包语音 / DSH 原生） ────────────────────────────
+// ── ASR 语音识别（小米 MiMo / 豆包语音 / DSH 原生，复用同一渠道密钥） ──────────
 
 export async function transcribeWithXiaomi(audioBase64, settings, language, signal) {
-  const apiKey = settings.xiaomiApiKey.trim()
-  if (!apiKey) throw new Error('尚未配置小米 MiMo API Key，无法使用小米语音识别')
-  const endpoint = resolveXiaomiEndpoint(apiKey, settings.xiaomiBaseURL)
+  const discovered = await discoverDshSpeechCredentials()
+  const eff = resolveEffectiveXiaomi(settings, discovered)
+  if (!eff.apiKey) throw new Error('尚未配置小米 MiMo API Key，无法使用小米语音识别')
+  const endpoint = resolveXiaomiEndpoint(eff.apiKey, eff.baseURL)
   const lang = language && language !== 'auto' ? language : (settings.asrLanguage !== 'auto' ? settings.asrLanguage : 'auto')
   const dataUrl = audioBase64.startsWith('data:') ? audioBase64 : `data:audio/wav;base64,${audioBase64}`
   const body = {
@@ -581,7 +1298,7 @@ export async function transcribeWithXiaomi(audioBase64, settings, language, sign
     method: 'POST',
     signal,
     headers: {
-      authorization: `Bearer ${apiKey}`,
+      authorization: `Bearer ${eff.apiKey}`,
       'content-type': 'application/json',
       'user-agent': 'dsh-doclib-speech',
     },
@@ -602,14 +1319,15 @@ export async function transcribeWithXiaomi(audioBase64, settings, language, sign
 }
 
 export async function transcribeWithDoubao(audioBase64, settings, _language, signal) {
-  const apiKey = (settings.doubaoAsrApiKey || settings.doubaoApiKey || '').trim()
-  if (!apiKey) throw new Error('尚未配置豆包 API Key，无法使用豆包语音识别')
+  const discovered = await discoverDshSpeechCredentials()
+  const eff = resolveEffectiveDoubao(settings, discovered)
+  if (!eff.apiKey) throw new Error('尚未配置豆包语音 API Key，无法使用豆包语音识别')
   const cleanB64 = audioBase64.replace(/^data:[^;]+;base64,/i, '').trim()
   const res = await fetch(DOUBAO_ASR_FLASH_ENDPOINT, {
     method: 'POST',
     signal,
     headers: {
-      'X-Api-Key': apiKey,
+      'X-Api-Key': eff.apiKey,
       'X-Api-Resource-Id': settings.doubaoAsrResourceId || 'volc.bigasr.auc_turbo',
       'X-Api-Request-Id': randomUUID(),
       'X-Api-Sequence': '-1',
@@ -634,6 +1352,9 @@ export async function transcribeWithDoubao(audioBase64, settings, _language, sig
 }
 
 export async function transcribeSpeechUnified({ audioBase64, providerId, language, webCtx } = {}) {
+  if (webCtx) setSpeechHostContext(webCtx)
+  const cleanAudio = typeof audioBase64 === 'string' ? audioBase64.trim() : ''
+  if (!cleanAudio) throw new Error('没有收到录音数据，请重新录音')
   const settings = await readSpeechSettings()
   const chosen = providerId === 'xiaomi' || providerId === 'xiaomi-mimo-asr'
     ? 'xiaomi'
@@ -642,48 +1363,56 @@ export async function transcribeSpeechUnified({ audioBase64, providerId, languag
       : providerId === 'dsh'
         ? 'dsh'
         : settings.asrProvider
-  const signal = AbortSignal.timeout(60000)
+  const signal = AbortSignal.timeout(90000)
 
-  if (chosen === 'xiaomi') {
-    const r = await transcribeWithXiaomi(audioBase64, settings, language, signal)
-    return { ok: true, text: r.text, provider: r.provider, language: language || settings.asrLanguage }
-  }
-  if (chosen === 'doubao') {
-    const r = await transcribeWithDoubao(audioBase64, settings, language, signal)
-    return { ok: true, text: r.text, provider: r.provider, language: language || settings.asrLanguage }
-  }
+  try {
+    if (chosen === 'xiaomi') {
+      const r = await transcribeWithXiaomi(cleanAudio, settings, language, signal)
+      return { ok: true, text: r.text, provider: r.provider, language: language || settings.asrLanguage }
+    }
+    if (chosen === 'doubao') {
+      const r = await transcribeWithDoubao(cleanAudio, settings, language, signal)
+      return { ok: true, text: r.text, provider: r.provider, language: language || settings.asrLanguage }
+    }
 
-  // DSH 原生语音识别
-  const sc = webCtx && typeof webCtx.get === 'function' ? webCtx.get('speechController') : undefined
-  const stt = webCtx && typeof webCtx.get === 'function' ? webCtx.get('speechToText') : undefined
-  let result
-  if (sc && typeof sc.transcribe === 'function') {
-    result = await sc.transcribe({
-      audioBase64,
-      ...(typeof providerId === 'string' && providerId !== '' && providerId !== 'dsh' ? { providerId } : {}),
-      ...(typeof language === 'string' && language !== '' ? { language } : {}),
-    }, signal)
-  } else if (stt && typeof stt.resolve === 'function' && typeof stt.transcribe === 'function') {
-    const audio = Buffer.from(audioBase64, 'base64')
-    const spec = stt.resolve({
-      audio,
-      ...(typeof providerId === 'string' && providerId !== '' && providerId !== 'dsh' ? { providerId } : {}),
-      ...(typeof language === 'string' && language !== '' ? { language } : {}),
-    })
-    result = await stt.transcribe(spec, signal)
-  } else {
-    throw new Error('当前 DSH 环境未启用原生语音识别，可在「配音台」切换为小米或豆包语音识别')
-  }
-  return {
-    ok: true,
-    text: typeof result?.text === 'string' ? result.text.trim() : '',
-    provider: result?.provider || 'dsh-native',
-    language: result?.language || language || 'auto',
+    const ctx = webCtx || speechHostCtx
+    const sc = ctx && typeof ctx.get === 'function' ? ctx.get('speechController') : undefined
+    const stt = ctx && typeof ctx.get === 'function' ? ctx.get('speechToText') : undefined
+    let result
+    if (sc && typeof sc.transcribe === 'function') {
+      result = await sc.transcribe({
+        audioBase64: cleanAudio,
+        ...(typeof providerId === 'string' && providerId !== '' && providerId !== 'dsh' ? { providerId } : {}),
+        ...(typeof language === 'string' && language !== '' ? { language } : {}),
+      }, signal)
+    } else if (stt && typeof stt.resolve === 'function' && typeof stt.transcribe === 'function') {
+      const audio = Buffer.from(cleanAudio, 'base64')
+      const spec = stt.resolve({
+        audio,
+        ...(typeof providerId === 'string' && providerId !== '' && providerId !== 'dsh' ? { providerId } : {}),
+        ...(typeof language === 'string' && language !== '' ? { language } : {}),
+      })
+      result = await stt.transcribe(spec, signal)
+    } else {
+      throw new Error('当前 DSH 环境未启用原生语音识别，可在「配音台」切换为小米 MiMo 语音识别')
+    }
+    return {
+      ok: true,
+      text: typeof result?.text === 'string' ? result.text.trim() : '',
+      provider: result?.provider || 'dsh-native',
+      language: result?.language || language || 'auto',
+    }
+  } catch (err) {
+    if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      throw new Error('语音识别超时（超过 90 秒），请缩短单次录音或检查网络后重试')
+    }
+    throw err
   }
 }
 
-/** 向 DSH 原生 speechToText 服务注册小米和豆包识别器，让 DSH 主界面也能切换使用。 */
+/** 向 DSH 原生 speechToText 服务注册小米识别器，让 DSH 主界面也能切换使用。 */
 export function registerDshAsrProviders(ctx) {
+  if (ctx) setSpeechHostContext(ctx)
   if (!ctx || typeof ctx.inject !== 'function') return
   try {
     ctx.inject(['speechToText'], (child) => {
@@ -704,7 +1433,6 @@ export function registerDshAsrProviders(ctx) {
       })
       const disposers = []
       try { disposers.push(stt.register(makeProvider('xiaomi-mimo-asr', '小米 MiMo 语音识别', transcribeWithXiaomi))) } catch {}
-      try { disposers.push(stt.register(makeProvider('doubao-asr', '豆包语音识别', transcribeWithDoubao))) } catch {}
       child.effect(() => () => {
         for (const d of disposers) {
           try { void d() } catch {}

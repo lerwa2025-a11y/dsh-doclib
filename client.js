@@ -120,7 +120,7 @@ window.__ModuleLoader__.load({
         petBtnLabel: '悬浮宠物',
         petBtnTip: '桌面 2D/3D 悬浮宠物（便签速记 / 语音输入 / 网页抓取 / 素材助手同步）',
         speechBtnLabel: '配音台',
-        speechBtnTip: '配音台（小米/豆包双模型语音合成、文档/助手朗读、全局播报与音效、语音识别引擎）',
+        speechBtnTip: '配音台（DSH 原生 / 小米 MiMo 语音合成、纯电子交互音效、语音识别）',
         petMenuLaunch: '召唤桌面 3D 宠物',
         petMenuClose: '关闭桌面 3D 宠物',
         petMenuLaunchSub: '置顶悬浮于桌面与网页之上',
@@ -145,7 +145,7 @@ window.__ModuleLoader__.load({
         confirmUnbindCoreOk: '仍要取消挂载',
         confirmUnbindCoreKeep: '保留挂载',
         confirmUnimportGlobalPre: '确定将全局技能「',
-        confirmUnimportGlobalPost: '」移入工作区回收站并删除？\n（仅删除本区复制的副本，不影响全局技能工坊中的原技能）',
+        confirmUnimportGlobalPost: '」移入工作区回收站并删除？\n（仅删除本区复制的副本，不影响 DSH 全局技能目录中的原技能）',
         confirmUnimportGlobalOk: '移出本区',
         agentRolePlaceholder: '一句话描述这个 Agent 负责什么工作',
         agentPersonaPlaceholder: '在这里配置该 Agent 的角色人设、边界与汇报格式…',
@@ -1890,15 +1890,18 @@ window.__ModuleLoader__.load({
       }
       if (typeof ariaLabel === 'string' && ariaLabel !== '') attrs['aria-label'] = ariaLabel
       const [docSpeaking, setDocSpeaking] = useState(false)
+      const [speechEnabled, setSpeechEnabled] = useState(() => doclibSpeech.getSnapshot().enabled !== false)
       useEffect(() => doclibSpeech.subscribe((st) => {
         setDocSpeaking(st.playing && st.ownerId === (props.speechId || 'doc-editor'))
+        setSpeechEnabled(st.enabled !== false)
       }), [props.speechId])
-      const handleReadDoc = () => {
+      const handleReadDoc = async () => {
         const ownerId = props.speechId || 'doc-editor'
         if (docSpeaking) {
           doclibSpeech.stop()
           return
         }
+        if (!(await doclibSpeech.requireEnabled())) return
         let targetText = ''
         try {
           const sel = window.getSelection ? String(window.getSelection() || '').trim() : ''
@@ -1917,12 +1920,12 @@ window.__ModuleLoader__.load({
           'button',
           {
             type: 'button',
-            className: 'wb-doc-read-pill' + (docSpeaking ? ' is-playing' : ''),
-            title: docSpeaking ? '停止朗读' : '朗读文档（选中文字则只读选中部分）',
+            className: 'wb-doc-read-pill' + (docSpeaking ? ' is-playing' : '') + (!speechEnabled ? ' is-speech-off' : ''),
+            title: !speechEnabled ? '语音已关闭，请先在「配音台」开启语音' : (docSpeaking ? '停止朗读' : '朗读文档（选中文字则只读选中部分）'),
             onMouseDown: (e) => e.preventDefault(),
-            onClick: handleReadDoc,
+            onClick: () => { void handleReadDoc() },
           },
-          docSpeaking ? '⏹ 停止朗读' : '🔊 朗读',
+          docSpeaking ? '⏹ 停止朗读' : (!speechEnabled ? '🔇 语音已关' : '🔊 朗读'),
         ),
         h('div', attrs),
       )
@@ -1957,15 +1960,92 @@ window.__ModuleLoader__.load({
       return data
     }
 
+    // ── 工作台实时打开文档焦点桥（供悬浮宠物对话智能同步 & 配音台一键载入当前文档） ──
+    const workbenchFocusBridge = (() => {
+      let state = {
+        activeTab: 'vault',
+        pageVisible: true,
+        vaultDoc: null,
+        writeDoc: null,
+        vaultFullText: '',
+        writeFullText: '',
+      }
+      let pushTimer = null
+
+      const postNow = (override) => {
+        const payload = {
+          activeTab: state.activeTab,
+          pageVisible: state.pageVisible,
+          vaultDoc: state.vaultDoc,
+          writeDoc: state.writeDoc,
+          ...(override || {}),
+        }
+        void vaultApiPost('/workbench-focus', payload).catch(() => {})
+      }
+
+      const schedulePush = () => {
+        if (pushTimer) clearTimeout(pushTimer)
+        pushTimer = setTimeout(() => {
+          pushTimer = null
+          postNow()
+        }, 200)
+      }
+
+      return {
+        setView: (activeTab, pageVisible = true) => {
+          const changed = state.activeTab !== activeTab || state.pageVisible !== pageVisible
+          state.activeTab = activeTab
+          state.pageVisible = pageVisible
+          if (changed) schedulePush()
+        },
+        setVaultDoc: (docInfo, fullText = '') => {
+          state.vaultDoc = docInfo && docInfo.filePath ? docInfo : null
+          state.vaultFullText = typeof fullText === 'string' ? fullText : ''
+          schedulePush()
+        },
+        setWriteDoc: (docInfo, fullText = '') => {
+          state.writeDoc = docInfo && docInfo.filePath ? docInfo : null
+          state.writeFullText = typeof fullText === 'string' ? fullText : ''
+          schedulePush()
+        },
+        heartbeat: () => {
+          if (state.pageVisible) postNow()
+        },
+        leave: () => {
+          if (pushTimer) { clearTimeout(pushTimer); pushTimer = null }
+          state.pageVisible = false
+          postNow({ activeTab: 'away', pageVisible: false })
+        },
+        getCurrentOpenMaterial: () => {
+          if (state.vaultDoc && state.vaultDoc.filePath && state.vaultFullText.trim()) {
+            return {
+              title: state.vaultDoc.fileTitle || state.vaultDoc.filePath.split('/').pop(),
+              path: state.vaultDoc.filePath,
+              text: state.vaultFullText,
+            }
+          }
+          if (state.writeDoc && state.writeDoc.filePath && state.writeFullText.trim()) {
+            return {
+              title: state.writeDoc.fileTitle || state.writeDoc.filePath.split('/').pop(),
+              path: state.writeDoc.filePath,
+              text: state.writeFullText,
+            }
+          }
+          return null
+        },
+      }
+    })()
+
     // ── 工作台 + DSH 主界面全局语音播报与音效引擎 ──────────────────────────────
     const doclibSpeech = (() => {
       const listeners = new Set()
-      let state = { playing: false, loading: false, ownerId: '', error: '', segIndex: 0, segTotal: 0 }
+      let state = { playing: false, loading: false, ownerId: '', error: '', segIndex: 0, segTotal: 0, enabled: true }
+      let toastTimer = null
       let settingsCache = null
       let currentAudio = null
       let currentUrl = ''
       let runSeq = 0
-      const sfxCache = new Map()
+      const announcedTurns = new Set()
 
       const emit = () => {
         const snap = { ...state }
@@ -1989,16 +2069,53 @@ window.__ModuleLoader__.load({
         }
         setState({ playing: false, loading: false, ownerId: '', segIndex: 0, segTotal: 0 })
       }
+      const showToast = (msg) => {
+        if (typeof document === 'undefined' || !msg) return
+        let el = document.getElementById('wb-speech-toast')
+        if (!el) {
+          el = document.createElement('div')
+          el.id = 'wb-speech-toast'
+          el.className = 'wb-speech-toast'
+          el.setAttribute('role', 'status')
+          ;(document.querySelector('.wb-root') || document.body).appendChild(el)
+        }
+        el.textContent = String(msg)
+        el.classList.add('is-show')
+        if (toastTimer) clearTimeout(toastTimer)
+        toastTimer = setTimeout(() => {
+          toastTimer = null
+          try { el.classList.remove('is-show') } catch {}
+        }, 2600)
+      }
+      const syncEnabledFromSettings = (s) => {
+        if (!s || typeof s !== 'object') return
+        const nextEnabled = s.enabled !== false
+        if (state.enabled !== nextEnabled) setState({ enabled: nextEnabled })
+      }
       const loadSettings = async (force) => {
         if (settingsCache && !force) return settingsCache
         try {
           const res = await vaultApiGet('/speech/settings')
-          if (res && res.settings) settingsCache = res.settings
+          if (res && res.settings) {
+            settingsCache = res.settings
+            syncEnabledFromSettings(settingsCache)
+          }
         } catch {}
         return settingsCache
       }
       const updateSettingsCache = (s) => {
-        if (s && typeof s === 'object') settingsCache = s
+        if (s && typeof s === 'object') {
+          settingsCache = s
+          syncEnabledFromSettings(s)
+        }
+      }
+      const requireEnabled = async () => {
+        const s = (await loadSettings(false)) || {}
+        if (s.enabled === false) {
+          showToast('语音已关闭，请先在「配音台」右上角开启语音')
+          return false
+        }
+        return true
       }
       let sfxCtx = null
       const getSfxCtx = () => {
@@ -2026,27 +2143,62 @@ window.__ModuleLoader__.load({
         osc.start(now)
         osc.stop(now + durSec + 0.01)
       }
-      const playSfx = (kind) => {
+      // 纯 WebAudio 电子按键音效引擎（绝不触发人声 MP3）
+      const ELEC_SFX_PRESETS = {
+        'elec-crisp': {
+          click: [[920, 520, 0.024, 0.13, 'triangle', 0]],
+          toggleOn: [[660, 980, 0.042, 0.14, 'triangle', 0]],
+          toggleOff: [[740, 460, 0.042, 0.12, 'triangle', 0]],
+        },
+        'elec-soft': {
+          click: [[780, 620, 0.032, 0.11, 'sine', 0]],
+          toggleOn: [[560, 840, 0.052, 0.13, 'sine', 0]],
+          toggleOff: [[680, 440, 0.052, 0.11, 'sine', 0]],
+        },
+        'elec-pulse': {
+          click: [[1180, 680, 0.02, 0.09, 'square', 0], [880, 880, 0.018, 0.06, 'sine', 0.012]],
+          toggleOn: [[720, 1240, 0.038, 0.09, 'square', 0]],
+          toggleOff: [[960, 520, 0.038, 0.08, 'square', 0]],
+        },
+        'elec-bubble': {
+          click: [[480, 880, 0.044, 0.13, 'sine', 0]],
+          toggleOn: [[460, 920, 0.055, 0.14, 'sine', 0]],
+          toggleOff: [[760, 380, 0.055, 0.12, 'sine', 0]],
+        },
+        'elec-wood': {
+          click: [[360, 210, 0.032, 0.16, 'triangle', 0]],
+          toggleOn: [[340, 490, 0.046, 0.15, 'triangle', 0]],
+          toggleOff: [[420, 240, 0.046, 0.14, 'triangle', 0]],
+        },
+      }
+      const playSfx = (kind, presetOverride) => {
         const s = settingsCache
-        if (!s || s.soundEnabled === false) return
-        if (kind === 'click' && s.clickSounds === false) return
-        if (kind === 'task' && s.taskSounds === false) return
-        const vol = Math.max(0, Math.min(1, typeof s.soundVolume === 'number' ? s.soundVolume : 0.7))
+        if (kind !== 'preview' && kind !== 'previewTask' && kind !== 'previewToggle') {
+          if (!s) return
+          if (kind === 'task') {
+            if (s.taskSounds === false) return
+          } else if (s.soundEnabled === false) {
+            return
+          }
+        }
+        const vol = Math.max(0, Math.min(1, s && typeof s.soundVolume === 'number' ? s.soundVolume : 0.7))
         if (vol <= 0.001) return
+        const rawPreset = presetOverride || (s && typeof s.soundPreset === 'string' ? s.soundPreset : 'elec-crisp')
+        const presetKey = Object.prototype.hasOwnProperty.call(ELEC_SFX_PRESETS, rawPreset) ? rawPreset : 'elec-crisp'
+        const pack = ELEC_SFX_PRESETS[presetKey]
         try {
           const ac = getSfxCtx()
           if (!ac) return
-          if (kind === 'click') {
-            // 极简清脆按键轻响（28ms，不带任何语音）
-            playTone(ac, 680, 420, 0.028, vol * 0.12, 'triangle', 0)
-          } else if (kind === 'toggleOn') {
-            playTone(ac, 520, 760, 0.045, vol * 0.14, 'sine', 0)
-          } else if (kind === 'toggleOff') {
-            playTone(ac, 640, 420, 0.045, vol * 0.12, 'sine', 0)
-          } else if (kind === 'task' || kind === 'preview') {
-            // 柔和双音任务完成提示音
-            playTone(ac, 587.33, 587.33, 0.11, vol * 0.18, 'sine', 0)
-            playTone(ac, 880, 880, 0.18, vol * 0.18, 'sine', 0.09)
+          if (kind === 'task' || kind === 'previewTask') {
+            playTone(ac, 587.33, 587.33, 0.11, vol * 0.17, 'sine', 0)
+            playTone(ac, 880, 880, 0.18, vol * 0.17, 'sine', 0.09)
+            return
+          }
+          const seq = kind === 'toggleOn' || kind === 'previewToggle'
+            ? pack.toggleOn
+            : (kind === 'toggleOff' ? pack.toggleOff : pack.click)
+          for (const [f0, f1, dur, gain, wave, delay] of seq) {
+            playTone(ac, f0, f1, dur, vol * gain, wave, delay)
           }
         } catch {}
       }
@@ -2061,10 +2213,11 @@ window.__ModuleLoader__.load({
           const s = (await loadSettings(false)) || {}
           if (seq !== runSeq) return
           if (s.enabled === false) {
-            setState({ playing: false, loading: false, ownerId: '', error: '语音朗读总开关已关闭，请在「配音台」右上角开启' })
+            showToast('语音已关闭，请先在「配音台」右上角开启语音')
+            setState({ playing: false, loading: false, ownerId: '', error: '语音已关闭，请先在「配音台」右上角开启语音' })
             return
           }
-          const segRes = await vaultApiPost('/speech/segments', { text, scope: opts.scope || s.readScope || 'smart', maxChars: 220 })
+          const segRes = await vaultApiPost('/speech/segments', { text, scope: opts.scope || s.readScope || 'smart', maxChars: 240 })
           if (seq !== runSeq) return
           const segments = Array.isArray(segRes.segments) && segRes.segments.length > 0 ? segRes.segments : [text.slice(0, 300)]
           setState({ segTotal: segments.length })
@@ -2077,7 +2230,8 @@ window.__ModuleLoader__.load({
               body: JSON.stringify({
                 text: segText,
                 provider: opts.provider || undefined,
-                format: 'mp3',
+                voice: opts.voice || undefined,
+                voiceKey: opts.voiceKey || undefined,
                 scope: 'full',
               }),
             })
@@ -2119,8 +2273,41 @@ window.__ModuleLoader__.load({
           }
         } catch (err) {
           if (seq === runSeq) {
-            setState({ playing: false, loading: false, ownerId: '', error: err && err.message ? err.message : String(err) })
+            const errText = err && err.message ? err.message : String(err)
+            showToast('朗读失败：' + errText)
+            setState({ playing: false, loading: false, ownerId: '', error: errText })
           }
+        }
+      }
+      const notifyAssistantTurnDone = async ({ sessionId, seq, text, source = 'main' } = {}) => {
+        const clean = typeof text === 'string' ? text.trim() : ''
+        const dedupKey = `${sessionId || source}:${seq !== undefined && seq !== null ? seq : clean.slice(0, 40)}`
+        if (announcedTurns.has(dedupKey)) return
+        announcedTurns.add(dedupKey)
+        if (announcedTurns.size > 120) {
+          const first = announcedTurns.values().next().value
+          if (first !== undefined) announcedTurns.delete(first)
+        }
+        const s = (await loadSettings(false)) || {}
+        playSfx('task')
+        if (s.enabled === false) return
+        const autoPlay = typeof s.autoPlayReply === 'boolean'
+          ? s.autoPlayReply
+          : Boolean(s.autoPlayMain || s.autoPlayWorkbench)
+        const ttsReady = Boolean(
+          s.anyTtsReady
+          || s.hasXiaomiKey
+          || s.hasDoubaoKey
+          || (s.providersStatus && s.providersStatus.dsh && s.providersStatus.dsh.ready),
+        )
+        if (!ttsReady) return
+        if (autoPlay && clean !== '') {
+          void speak(clean, { ownerId: `${source}-auto`, scope: s.readScope || 'smart' })
+        } else if (s.broadcastEvents !== false) {
+          void speak(source === 'workbench' ? '工作台助手已完成回复' : '任务已完成', {
+            ownerId: `${source}-event`,
+            scope: 'concise',
+          })
         }
       }
       return {
@@ -2132,11 +2319,139 @@ window.__ModuleLoader__.load({
         loadSettings,
         updateSettingsCache,
         getSettingsCache: () => settingsCache,
+        requireEnabled,
+        showToast,
         speak,
         stop,
         playSfx,
+        notifyAssistantTurnDone,
       }
     })()
+
+    function SpeechToggleRow(props) {
+      const checked = Boolean(props.checked)
+      return h(
+        'button',
+        {
+          type: 'button',
+          role: 'switch',
+          'aria-checked': checked ? 'true' : 'false',
+          disabled: props.disabled,
+          className: 'wb-sp-toggle-row' + (checked ? ' is-on' : ''),
+          onClick: () => {
+            if (props.disabled) return
+            doclibSpeech.playSfx(checked ? 'toggleOff' : 'toggleOn')
+            if (typeof props.onChange === 'function') props.onChange(!checked)
+          },
+        },
+        h(
+          'span',
+          { className: 'wb-sp-toggle-copy' },
+          h('span', { className: 'wb-sp-toggle-title' }, props.label),
+          props.desc ? h('span', { className: 'wb-sp-toggle-desc' }, props.desc) : null,
+        ),
+        h(
+          'span',
+          { className: 'wbg-switch' + (checked ? ' is-on' : ''), 'aria-hidden': 'true' },
+          h('span', { className: 'wbg-switch-thumb' }),
+        ),
+      )
+    }
+
+    /** 共享工具：将 16kHz 单声道 Float32 片段封装为标准 PCM16 WAV base64。 */
+    function pcmSliceToWavBase64Shared(samples, targetRate) {
+      const dataBytes = samples.length * 2
+      const buf = new ArrayBuffer(44 + dataBytes)
+      const view = new DataView(buf)
+      const writeStr = (off, str) => {
+        for (let i = 0; i < str.length; i += 1) view.setUint8(off + i, str.charCodeAt(i))
+      }
+      writeStr(0, 'RIFF')
+      view.setUint32(4, 36 + dataBytes, true)
+      writeStr(8, 'WAVE')
+      writeStr(12, 'fmt ')
+      view.setUint32(16, 16, true)
+      view.setUint16(20, 1, true)
+      view.setUint16(22, 1, true)
+      view.setUint32(24, targetRate, true)
+      view.setUint32(28, targetRate * 2, true)
+      view.setUint16(32, 2, true)
+      view.setUint16(34, 16, true)
+      writeStr(36, 'data')
+      view.setUint32(40, dataBytes, true)
+      let p = 44
+      for (let i = 0; i < samples.length; i += 1) {
+        const v = Math.max(-1, Math.min(1, samples[i]))
+        view.setInt16(p, v < 0 ? v * 0x8000 : v * 0x7fff, true)
+        p += 2
+      }
+      const bytes = new Uint8Array(buf)
+      let bin = ''
+      const CHUNK = 0x8000
+      for (let i = 0; i < bytes.length; i += CHUNK) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK))
+      }
+      return btoa(bin)
+    }
+
+    /** 共享工具：重采样为 16kHz 单声道并按低能量停顿点切分为 ≤maxSegSec 秒 WAV 分段，同时返回峰值音量用于静音检测。 */
+    function encodeWav16kSegmentsShared(chunks, srcRate, maxSegSec = 45) {
+      let totalLen = 0
+      for (const c of chunks) totalLen += c.length
+      if (totalLen === 0) return { segments: [], seconds: 0, peak: 0 }
+      const merged = new Float32Array(totalLen)
+      let offset = 0
+      for (const c of chunks) {
+        merged.set(c, offset)
+        offset += c.length
+      }
+      const targetRate = 16000
+      const inRate = typeof srcRate === 'number' && srcRate > 0 ? srcRate : targetRate
+      let samples
+      if (Math.abs(inRate - targetRate) < 1) {
+        samples = merged
+      } else {
+        const ratio = inRate / targetRate
+        const outLen = Math.max(1, Math.floor(merged.length / ratio))
+        samples = new Float32Array(outLen)
+        for (let i = 0; i < outLen; i += 1) {
+          const pos = i * ratio
+          const idx = Math.floor(pos)
+          const frac = pos - idx
+          const s0 = merged[idx] || 0
+          const s1 = merged[idx + 1 < merged.length ? idx + 1 : idx] || 0
+          samples[i] = s0 + (s1 - s0) * frac
+        }
+      }
+      let peak = 0
+      for (let i = 0; i < samples.length; i += 1) {
+        const a = Math.abs(samples[i])
+        if (a > peak) peak = a
+      }
+      const maxSamples = Math.floor(maxSegSec * targetRate)
+      const segments = []
+      let start = 0
+      while (start < samples.length) {
+        let end = Math.min(samples.length, start + maxSamples)
+        if (end < samples.length) {
+          const searchWin = Math.floor(5 * targetRate)
+          const winStep = Math.floor(0.2 * targetRate)
+          const lo = Math.max(start + Math.floor(15 * targetRate), end - searchWin)
+          const hi = Math.min(samples.length - Math.floor(2 * targetRate), end + searchWin)
+          let bestPos = end
+          let bestEnergy = Infinity
+          for (let pos = lo; pos + winStep <= hi; pos += winStep) {
+            let e = 0
+            for (let k = 0; k < winStep; k += 8) e += Math.abs(samples[pos + k])
+            if (e < bestEnergy) { bestEnergy = e; bestPos = pos + Math.floor(winStep / 2) }
+          }
+          end = bestPos
+        }
+        segments.push(pcmSliceToWavBase64Shared(samples.subarray(start, end), targetRate))
+        start = end
+      }
+      return { segments, seconds: samples.length / targetRate, peak }
+    }
 
     function SpeechStudioBoard(props) {
       const { onBack, root } = props
@@ -2144,27 +2459,58 @@ window.__ModuleLoader__.load({
       const [saving, setSaving] = useState(false)
       const [notice, setNotice] = useState('')
       const [errMsg, setErrMsg] = useState('')
+      const [spTab, setSpTab] = useState('dub') // 'dub' | 'sfx' | 'asr' | 'channels'
+      const [selectedModel, setSelectedModel] = useState('dsh') // 'dsh' | 'xiaomi'
       const [xiaomiKeyDraft, setXiaomiKeyDraft] = useState('')
-      const [doubaoKeyDraft, setDoubaoKeyDraft] = useState('')
-      const [doubaoAsrKeyDraft, setDoubaoAsrKeyDraft] = useState('')
-      const [sampleText, setSampleText] = useState('你好，这里是工作台配音台。现在可以在文档预览、工作台助手以及 DSH 主界面中随时使用小米或豆包语音朗读，并自由切换语音识别引擎。')
+      const [mimoInstrDraft, setMimoInstrDraft] = useState('')
+      const [sampleText, setSampleText] = useState('你好，这里是工作台配音台。先选择配音模型，即可展开对应音色与参数进行试听或导出。')
       const [exportTitle, setExportTitle] = useState('配音试听')
-      const [exporting, setExporting] = useState(false)
+      const [exportingKey, setExportingKey] = useState('')
+      const [compareVoices, setCompareVoices] = useState({ dsh: 'stella', xiaomi: '冰糖' })
+      const [compareSlots, setCompareSlots] = useState({
+        dsh: { loading: false, url: '', elapsed: '', format: '', error: '' },
+        xiaomi: { loading: false, url: '', elapsed: '', format: '', error: '' },
+      })
+      const slotUrlsRef = useRef({ dsh: '', xiaomi: '' })
+      const audioRefs = useRef({ dsh: null, xiaomi: null })
       const [speechState, setSpeechState] = useState(() => doclibSpeech.getSnapshot())
       const [asrTesting, setAsrTesting] = useState(false)
       const [asrResult, setAsrResult] = useState('')
       const recRef = useRef(null)
 
       useEffect(() => doclibSpeech.subscribe(setSpeechState), [])
+      useEffect(() => () => {
+        for (const k of ['dsh', 'xiaomi']) {
+          if (slotUrlsRef.current[k]) {
+            try { URL.revokeObjectURL(slotUrlsRef.current[k]) } catch {}
+            slotUrlsRef.current[k] = ''
+          }
+        }
+      }, [])
+
       useEffect(() => {
         let alive = true
         vaultApiGet('/speech/settings').then((res) => {
           if (!alive || !res || !res.settings) return
-          setCfg(res.settings)
-          doclibSpeech.updateSettingsCache(res.settings)
+          const s = res.settings
+          setCfg(s)
+          doclibSpeech.updateSettingsCache(s)
+          const rv = String(s.effectiveReadingVoice || s.readingVoice || '')
+          setSelectedModel(rv.startsWith('xiaomi:') ? 'xiaomi' : 'dsh')
+          setMimoInstrDraft(s.xiaomiInstruction || '')
+          setCompareVoices((prev) => ({
+            dsh: s.dshVoice || prev.dsh || 'stella',
+            xiaomi: s.xiaomiVoice || prev.xiaomi || '冰糖',
+          }))
         }).catch((e) => { if (alive) setErrMsg(messageOf(e)) })
         return () => { alive = false }
       }, [])
+
+      const flashTip = (tip) => {
+        if (!tip) return
+        setNotice(tip)
+        setTimeout(() => setNotice((cur) => (cur === tip ? '' : cur)), 2800)
+      }
 
       const savePatch = async (patch, tip) => {
         setSaving(true)
@@ -2175,10 +2521,7 @@ window.__ModuleLoader__.load({
             setCfg(res.settings)
             doclibSpeech.updateSettingsCache(res.settings)
           }
-          if (tip) {
-            setNotice(tip)
-            setTimeout(() => setNotice(''), 2600)
-          }
+          if (tip) flashTip(tip)
         } catch (err) {
           setErrMsg(messageOf(err))
         } finally {
@@ -2186,74 +2529,176 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const handleExport = async () => {
-        if (!sampleText.trim() || exporting) return
-        setExporting(true)
+      const handleExport = async (opts = {}) => {
+        if (cfg && cfg.enabled === false) {
+          doclibSpeech.showToast('语音已关闭，请先在右上角开启语音')
+          setErrMsg('语音已关闭，请先在右上角开启语音')
+          return
+        }
+        const txt = sampleText.trim()
+        const lockId = opts.lockId || 'main'
+        if (!txt || exportingKey) return
+        setExportingKey(lockId)
         setErrMsg('')
         try {
-          const res = await vaultApiPost('/speech/export', { text: sampleText, title: exportTitle || '配音音频' })
-          setNotice('已导出到：' + (res.path || '素材/音频/'))
-          setTimeout(() => setNotice(''), 3600)
+          const res = await vaultApiPost('/speech/export', {
+            text: txt,
+            title: opts.title || exportTitle || '配音音频',
+            provider: opts.provider || undefined,
+            voice: opts.voice || undefined,
+            voiceKey: opts.voiceKey || undefined,
+          })
+          flashTip('已导出音频至：' + (res.path || '素材/音频/'))
         } catch (err) {
           setErrMsg(messageOf(err))
         } finally {
-          setExporting(false)
+          setExportingKey('')
         }
       }
+
+      const synthesizeOneProvider = async (prov, autoPlaySingle) => {
+        if (cfg && cfg.enabled === false) {
+          doclibSpeech.showToast('语音已关闭，请先在右上角开启语音')
+          setErrMsg('语音已关闭，请先在右上角开启语音')
+          return
+        }
+        const txt = sampleText.trim()
+        if (!txt) {
+          setErrMsg('请先输入要合成的文本')
+          return
+        }
+        const chosenVoice = compareVoices[prov] || ''
+        setCompareSlots((prev) => ({
+          ...prev,
+          [prov]: { ...prev[prov], loading: true, error: '' },
+        }))
+        const t0 = performance.now()
+        try {
+          const resp = await fetch(`${VAULT_API}/speech/synthesize`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              text: txt,
+              provider: prov,
+              voice: chosenVoice,
+              scope: 'full',
+            }),
+          })
+          if (!resp.ok) {
+            const errJson = await resp.json().catch(() => ({}))
+            throw new Error((errJson && errJson.error) || `HTTP ${resp.status}`)
+          }
+          const blob = await resp.blob()
+          const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + 's'
+          const fmt = (resp.headers.get('content-type') || '').includes('wav') ? 'WAV 24kHz' : 'MP3'
+          if (slotUrlsRef.current[prov]) {
+            try { URL.revokeObjectURL(slotUrlsRef.current[prov]) } catch {}
+          }
+          const nextUrl = URL.createObjectURL(blob)
+          slotUrlsRef.current[prov] = nextUrl
+          setCompareSlots((prev) => ({
+            ...prev,
+            [prov]: { loading: false, url: nextUrl, elapsed, format: fmt, error: '' },
+          }))
+          if (autoPlaySingle) {
+            setTimeout(() => {
+              const el = audioRefs.current[prov]
+              if (el) {
+                el.volume = Math.max(0, Math.min(1, Number(cfg && cfg.voiceVolume) || 0.9))
+                el.playbackRate = Math.max(0.5, Math.min(2, Number(cfg && cfg.voiceRate) || 1.0))
+                el.currentTime = 0
+                void el.play().catch(() => {})
+              }
+            }, 40)
+          }
+        } catch (err) {
+          setCompareSlots((prev) => ({
+            ...prev,
+            [prov]: { ...prev[prov], loading: false, error: messageOf(err) },
+          }))
+        }
+      }
+
 
       const toggleAsrTest = async () => {
         if (asrTesting && recRef.current) {
           recRef.current.stop()
           return
         }
+        if (cfg && cfg.enabled === false) {
+          doclibSpeech.showToast('语音已关闭，请先在右上角开启语音')
+          setErrMsg('语音已关闭，请先在右上角开启语音')
+          return
+        }
         setErrMsg('')
         setAsrResult('正在录音，再次点击结束识别...')
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          })
           const AudioCtx = window.AudioContext || window.webkitAudioContext
-          const actx = new AudioCtx({ sampleRate: 16000 })
+          const actx = new AudioCtx()
+          if (actx.state === 'suspended') await actx.resume()
           const src = actx.createMediaStreamSource(stream)
           const proc = actx.createScriptProcessor(4096, 1, 1)
+          const gain = actx.createGain()
+          gain.gain.value = 0
           const chunks = []
           proc.onaudioprocess = (ev) => {
             chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)))
           }
           src.connect(proc)
-          proc.connect(actx.destination)
+          proc.connect(gain)
+          gain.connect(actx.destination)
+          const srcSampleRate = actx.sampleRate
           setAsrTesting(true)
           recRef.current = {
             stop: async () => {
               setAsrTesting(false)
               recRef.current = null
-              try { proc.disconnect(); src.disconnect(); await actx.close() } catch {}
+              try { proc.onaudioprocess = null; proc.disconnect() } catch {}
+              try { src.disconnect() } catch {}
+              try { gain.disconnect() } catch {}
+              try { if (actx.state !== 'closed') await actx.close() } catch {}
               stream.getTracks().forEach((tr) => tr.stop())
-              const total = chunks.reduce((a, b) => a + b.length, 0)
-              const merged = new Float32Array(total)
-              let off = 0
-              for (const c of chunks) { merged.set(c, off); off += c.length }
-              const wavBuf = new ArrayBuffer(44 + merged.length * 2)
-              const view = new DataView(wavBuf)
-              const wStr = (p, s) => { for (let i = 0; i < s.length; i++) view.setUint8(p + i, s.charCodeAt(i)) }
-              wStr(0, 'RIFF'); view.setUint32(4, 36 + merged.length * 2, true); wStr(8, 'WAVE'); wStr(12, 'fmt ')
-              view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true)
-              view.setUint32(24, 16000, true); view.setUint32(28, 32000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true)
-              wStr(36, 'data'); view.setUint32(40, merged.length * 2, true)
-              for (let i = 0; i < merged.length; i++) {
-                const v = Math.max(-1, Math.min(1, merged[i]))
-                view.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true)
-              }
-              const bytes = new Uint8Array(wavBuf)
-              let bin = ''
-              for (let i = 0; i < bytes.length; i += 0x8000) {
-                bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000))
-              }
-              setAsrResult('识别中...')
-              try {
-                const res = await vaultApiPost('/studio-speech-transcribe', { audioBase64: btoa(bin) })
-                setAsrResult('[' + (res.provider || 'asr') + '] ' + (res.text || '（未识别到文字）'))
-              } catch (e) {
+              const encoded = encodeWav16kSegmentsShared(chunks, srcSampleRate, 45)
+              if (encoded.seconds < 0.25 || encoded.segments.length === 0) {
                 setAsrResult('')
-                setErrMsg(messageOf(e))
+                setErrMsg('说话时间太短，请按久一点重试')
+                return
+              }
+              if (encoded.peak < 0.003) {
+                setAsrResult('')
+                setErrMsg('未检测到声音，请检查麦克风是否静音或切换输入设备')
+                return
+              }
+              const segs = encoded.segments
+              const parts = []
+              let providerName = 'asr'
+              let failCount = 0
+              let lastErr = ''
+              for (let i = 0; i < segs.length; i += 1) {
+                setAsrResult(segs.length > 1 ? ('正在分段识别（' + (i + 1) + '/' + segs.length + '）…') : '正在识别语音…')
+                try {
+                  const res = await vaultApiPost('/studio-speech-transcribe', { audioBase64: segs[i] })
+                  if (res && res.provider) providerName = res.provider
+                  const txt = res && typeof res.text === 'string' ? res.text.trim() : ''
+                  if (txt) parts.push(txt)
+                } catch (e) {
+                  failCount += 1
+                  lastErr = messageOf(e)
+                }
+              }
+              const mergedText = parts.join(' ').trim()
+              if (mergedText) {
+                setAsrResult('[' + providerName + '] ' + mergedText)
+                if (failCount > 0) setErrMsg('部分分段识别失败（' + failCount + '/' + segs.length + '）：' + lastErr)
+              } else if (failCount > 0) {
+                setAsrResult('')
+                setErrMsg(lastErr)
+              } else {
+                setAsrResult('[' + providerName + '] （未识别到有效文字）')
               }
             },
           }
@@ -2265,243 +2710,716 @@ window.__ModuleLoader__.load({
       }
 
       if (!cfg) {
-        return h('div', { className: 'wb-speech-page' }, h('div', { className: 'wb-speech-loading' }, '正在加载配音台配置...'))
+        return h(
+          'div',
+          { className: 'wb-speech-page' },
+          h(
+            'div',
+            { className: 'wb-speech-loading' },
+            errMsg
+              ? h(
+                  'div',
+                  { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' } },
+                  h('span', null, '加载配音台配置失败：' + errMsg),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'wb-sp-btn',
+                      onClick: () => {
+                        setErrMsg('')
+                        vaultApiGet('/speech/settings').then((res) => {
+                          if (res && res.settings) {
+                            setCfg(res.settings)
+                            doclibSpeech.updateSettingsCache(res.settings)
+                            setCompareVoices((prev) => ({
+                              dsh: res.settings.dshVoice || prev.dsh || 'stella',
+                              xiaomi: res.settings.xiaomiVoice || prev.xiaomi || '冰糖',
+                            }))
+                          }
+                        }).catch((e) => setErrMsg(messageOf(e)))
+                      },
+                    },
+                    '重试加载',
+                  ),
+                )
+              : '正在加载配音台配置...',
+          ),
+        )
       }
-      const catalog = cfg.catalog || { xiaomiVoices: [], xiaomiVoiceDesignPresets: [], doubaoVoices: [] }
-      const isPlayingStudio = speechState.playing && speechState.ownerId === 'speech-studio'
+
+      const ps = cfg.providersStatus || {}
+      const allVoices = (Array.isArray(cfg.availableVoices) ? cfg.availableVoices : []).filter((v) => v.provider === 'dsh' || v.provider === 'xiaomi')
+      const readyVoices = allVoices.filter((v) => v.ready)
+      const voicesByProvider = {
+        dsh: allVoices.filter((v) => v.provider === 'dsh'),
+        xiaomi: allVoices.filter((v) => v.provider === 'xiaomi'),
+      }
+      const effReadingKey = cfg.effectiveReadingVoice || cfg.readingVoice || 'dsh:stella'
+      const curReadingObj = allVoices.find((v) => v.key === effReadingKey)
+      const readingBadgeText = curReadingObj
+        ? `${curReadingObj.providerName} · ${curReadingObj.label}`
+        : effReadingKey
+
+      const openMaterial = workbenchFocusBridge.getCurrentOpenMaterial()
+      const unifiedAutoPlay = typeof cfg.autoPlayReply === 'boolean'
+        ? cfg.autoPlayReply
+        : Boolean(cfg.autoPlayMain || cfg.autoPlayWorkbench)
+
+      const providerBadgeOf = (id) => {
+        const info = ps[id] || {}
+        if (!info.enabled) return { text: '已停用', cls: 'is-muted' }
+        if (id === 'dsh') return info.ready ? { text: 'DSH 原生已就绪', cls: 'is-ok' } : { text: '未登录 DSH', cls: 'is-muted' }
+        if (info.keySource === 'dsh-auto') return { text: '已自动抓取 DSH 配置', cls: 'is-ok' }
+        if (info.hasKey) return { text: '密钥已就绪', cls: 'is-ok' }
+        return { text: '未配置密钥', cls: 'is-warn' }
+      }
+
+      const providerDefs = [
+        { id: 'dsh', title: 'DSH 原生语音', sub: '复用 DSH 官方账号认证 · 24kHz 原生合成' },
+        { id: 'xiaomi', title: '小米 MiMo 语音', sub: '预设发音人与角色音色库' },
+      ]
+
+      const sfxPresetDefs = [
+        { id: 'elec-crisp', title: '清脆机械', desc: '干脆利落的电子按键微响' },
+        { id: 'elec-soft', title: '柔和玻璃', desc: '温润轻盈的高频清触音' },
+        { id: 'elec-pulse', title: '赛博脉冲', desc: '短促清晰的科技脉冲电子音' },
+        { id: 'elec-bubble', title: '轻快水滴', desc: '微微上扬的清透波纹轻音' },
+        { id: 'elec-wood', title: '温润木叩', desc: '低沉克制、久听不刺耳' },
+      ]
+      const activeSfxPreset = sfxPresetDefs.some((x) => x.id === cfg.soundPreset) ? cfg.soundPreset : 'elec-crisp'
+
+      const spTabs = [
+        { id: 'dub', label: '配音合成' },
+        { id: 'asr', label: '语音识别' },
+        { id: 'sfx', label: '交互音效' },
+        { id: 'channels', label: '渠道配置' },
+      ]
 
       return h(
         'div',
-        { className: 'wb-speech-page' },
+        { className: 'wb-pane wb-speech-page' },
         h(
           'div',
-          { className: 'wb-speech-hd' },
-          h('div', { className: 'wb-speech-hd-left' },
-            h('button', { type: 'button', className: 'wb-sc-btn', onClick: onBack }, '← 返回工作台'),
-            h('div', { className: 'wb-speech-title' }, '配音台 · 语音合成与播报中心'),
-            h('span', { className: 'wb-speech-badge' }, cfg.provider === 'doubao' ? '当前引擎：豆包语音' : '当前引擎：小米 MiMo'),
-          ),
-          h('div', { className: 'wb-speech-hd-right' },
-            speechState.playing
-              ? h('button', { type: 'button', className: 'wb-sc-btn', onClick: () => doclibSpeech.stop() }, '⏹ 停止朗读')
-              : null,
-            h('label', { className: 'wb-speech-switch' },
-              h('input', { type: 'checkbox', checked: cfg.enabled !== false, onChange: (e) => void savePatch({ enabled: e.target.checked }, '已更新语音总开关') }),
-              h('span', null, '启用语音朗读'),
-            ),
-          ),
-        ),
-        notice ? h('div', { className: 'wb-speech-notice ok' }, notice) : null,
-        (errMsg || speechState.error) ? h('div', { className: 'wb-speech-notice err' }, errMsg || speechState.error) : null,
-        h(
-          'div',
-          { className: 'wb-speech-grid' },
-          // 1. 配音合成与试听
-          h('section', { className: 'wb-speech-card wb-speech-card-wide' },
-            h('div', { className: 'wb-speech-card-hd' },
-              h('h3', null, '文本配音与试听'),
-              h('div', { className: 'wb-speech-seg' },
-                h('button', { type: 'button', className: cfg.provider === 'xiaomi' ? 'is-on' : '', onClick: () => void savePatch({ provider: 'xiaomi' }, '已切换为小米 MiMo') }, '小米 MiMo'),
-                h('button', { type: 'button', className: cfg.provider === 'doubao' ? 'is-on' : '', onClick: () => void savePatch({ provider: 'doubao' }, '已切换为豆包语音') }, '豆包语音'),
+          { className: 'wb-speech-inner' },
+          // ── 顶部主题卡片（集成横向页面切换，单页呈现不翻长页） ──
+          h(
+            'div',
+            { className: 'wb-pet-hero wb-speech-hero' },
+            h(
+              'div',
+              { className: 'wb-pet-hero-left' },
+              h(
+                'div',
+                { className: 'wb-pet-hero-title-row' },
+                h('span', { className: 'wb-pet-hero-ic' }, h(BoardIcon, { name: 'music', className: 'wb-ic' })),
+                h('h2', { className: 'wb-pet-hero-title' }, '配音台'),
+                h(
+                  'div',
+                  { className: 'wb-sp-tabs', role: 'tablist', 'aria-label': '配音台页面切换' },
+                  spTabs.map((tb) => h(
+                    'button',
+                    {
+                      key: tb.id,
+                      type: 'button',
+                      role: 'tab',
+                      'aria-selected': spTab === tb.id ? 'true' : 'false',
+                      className: 'wb-sp-tab' + (spTab === tb.id ? ' is-active' : ''),
+                      onClick: () => setSpTab(tb.id),
+                    },
+                    tb.label,
+                  )),
+                ),
+                h('span', { className: 'wb-speech-badge' }, '阅读音色：' + readingBadgeText),
               ),
             ),
-            h('textarea', {
-              className: 'wb-speech-ta',
-              rows: 4,
-              value: sampleText,
-              onChange: (e) => setSampleText(e.target.value),
-              placeholder: '输入或粘贴要配音的文案，可实时试听或导出 MP3 到 素材/音频/ ...',
-            }),
-            h('div', { className: 'wb-speech-row' },
-              h('button', {
-                type: 'button',
-                className: 'wb-sc-btn wb-sc-btn-primary',
-                onClick: () => {
-                  if (isPlayingStudio) doclibSpeech.stop()
-                  else void doclibSpeech.speak(sampleText, { ownerId: 'speech-studio', scope: 'full' })
+            h(
+              'div',
+              { className: 'wb-pet-hero-acts' },
+              speechState.playing
+                ? h(
+                  'button',
+                  { type: 'button', className: 'wb-pet-btn', onClick: () => doclibSpeech.stop() },
+                  h(BoardIcon, { name: 'square', className: 'wb-ic-xs' }),
+                  h('span', { style: { marginLeft: '5px' } }, '停止朗读'),
+                )
+                : null,
+              h(
+                'button',
+                {
+                  type: 'button',
+                  role: 'switch',
+                  'aria-checked': cfg.enabled !== false ? 'true' : 'false',
+                  className: 'wb-pet-power-btn' + (cfg.enabled !== false ? ' is-on' : ''),
+                  disabled: saving,
+                  onClick: () => {
+                    const next = cfg.enabled === false
+                    doclibSpeech.playSfx(next ? 'toggleOn' : 'toggleOff')
+                    if (!next) {
+                      doclibSpeech.stop()
+                      for (const k of ['dsh', 'xiaomi']) {
+                        const el = audioRefs.current[k]
+                        if (el) { try { el.pause() } catch {} }
+                      }
+                      if (asrTesting && recRef.current) { try { recRef.current.stop() } catch {} }
+                    }
+                    void savePatch({ enabled: next }, next ? '已开启全局语音' : '已关闭全局语音')
+                  },
                 },
-              }, isPlayingStudio ? (speechState.loading ? '合成中...' : '⏹ 停止试听') : '🔊 试听朗读'),
-              h('input', {
-                type: 'text',
-                className: 'wb-speech-inp',
-                style: { maxWidth: '180px' },
-                value: exportTitle,
-                onChange: (e) => setExportTitle(e.target.value),
-                placeholder: '导出文件名',
-              }),
-              h('button', {
-                type: 'button',
-                className: 'wb-sc-btn',
-                disabled: exporting || !root,
-                onClick: () => void handleExport(),
-              }, exporting ? '导出中...' : '导出到 素材/音频/'),
-              h('div', { className: 'wb-speech-slider-grp' },
-                h('span', null, '语速 ' + Number(cfg.voiceRate || 1).toFixed(1) + 'x'),
-                h('input', { type: 'range', min: 0.5, max: 2.0, step: 0.1, value: cfg.voiceRate || 1.0, onChange: (e) => void savePatch({ voiceRate: Number(e.target.value) }) }),
+                h('span', { className: 'wb-pet-power-label' }, cfg.enabled !== false ? '语音已开启' : '语音已关闭'),
+                h('span', { className: 'wbg-switch' + (cfg.enabled !== false ? ' is-on' : ''), 'aria-hidden': 'true' },
+                  h('span', { className: 'wbg-switch-thumb' }),
+                ),
               ),
-              h('div', { className: 'wb-speech-slider-grp' },
-                h('span', null, '音量 ' + Math.round((cfg.voiceVolume ?? 0.9) * 100) + '%'),
-                h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: cfg.voiceVolume ?? 0.9, onChange: (e) => void savePatch({ voiceVolume: Number(e.target.value) }) }),
+              h(
+                'button',
+                { type: 'button', className: 'wb-pet-btn wb-pet-back-btn', onClick: onBack },
+                '← 返回工作台',
               ),
             ),
           ),
 
-          // 2. 小米 MiMo 模型配置
-          h('section', { className: 'wb-speech-card' },
-            h('div', { className: 'wb-speech-card-hd' },
-              h('h3', null, '小米 MiMo 模型配置'),
-              h('span', { className: 'wb-speech-key-tag' + (cfg.hasXiaomiKey ? ' is-ok' : '') }, cfg.hasXiaomiKey ? ('已配置 ' + cfg.xiaomiApiKeyMasked) : '未配置 Key'),
-            ),
-            h('div', { className: 'wb-speech-field' },
-              h('label', null, 'API Key'),
-              h('div', { className: 'wb-speech-row' },
-                h('input', { type: 'password', className: 'wb-speech-inp', value: xiaomiKeyDraft, onChange: (e) => setXiaomiKeyDraft(e.target.value), placeholder: cfg.hasXiaomiKey ? '留空保持当前 Key，输入新 Key 覆盖' : '粘贴小米 MiMo API Key' }),
-                h('button', { type: 'button', className: 'wb-sc-btn wb-sc-btn-primary', disabled: saving || !xiaomiKeyDraft.trim(), onClick: () => { const k = xiaomiKeyDraft.trim(); setXiaomiKeyDraft(''); void savePatch({ xiaomiApiKey: k }, '已保存小米 API Key') } }, '保存 Key'),
-                cfg.hasXiaomiKey ? h('button', { type: 'button', className: 'wb-sc-btn', disabled: saving, onClick: () => void savePatch({ clearXiaomiKey: true }, '已清除小米 Key') }, '清除') : null,
-              ),
-            ),
-            h('div', { className: 'wb-speech-field' },
-              h('label', null, '接口地址 (Base URL)'),
-              h('input', { type: 'text', className: 'wb-speech-inp', value: cfg.xiaomiBaseURL || '', onChange: (e) => setCfg({ ...cfg, xiaomiBaseURL: e.target.value }), onBlur: () => void savePatch({ xiaomiBaseURL: cfg.xiaomiBaseURL }, '已保存接口地址') }),
-            ),
-            h('div', { className: 'wb-speech-field' },
-              h('label', null, '合成模式'),
-              h('select', { className: 'wb-speech-sel', value: cfg.xiaomiModel, onChange: (e) => void savePatch({ xiaomiModel: e.target.value }, '已切换小米合成模式') },
-                h('option', { value: 'mimo-v2.5-tts' }, 'mimo-v2.5-tts（预设音色）'),
-                h('option', { value: 'mimo-v2.5-tts-voicedesign' }, 'mimo-v2.5-tts-voicedesign（音色设计）'),
-              ),
-            ),
-            cfg.xiaomiModel === 'mimo-v2.5-tts'
-              ? h('div', { className: 'wb-speech-field' },
-                h('label', null, '预设音色'),
-                h('select', { className: 'wb-speech-sel', value: cfg.xiaomiVoice, onChange: (e) => void savePatch({ xiaomiVoice: e.target.value }, '已切换小米音色') },
-                  catalog.xiaomiVoices.map((v) => h('option', { key: v.value, value: v.value }, `${v.value} · ${v.summary}`)),
+          cfg.enabled === false
+            ? h('div', { className: 'wb-speech-notice err' }, '语音总开关已关闭：工作台朗读、语音识别、配音合成、任务语音播报与悬浮宠物语音均已暂停，点击右上角「语音已关闭」可恢复。')
+            : null,
+          notice ? h('div', { className: 'wb-speech-notice ok' }, notice) : null,
+          (errMsg || speechState.error) ? h('div', { className: 'wb-speech-notice err' }, errMsg || speechState.error) : null,
+
+          // ── Tab 1：配音合成（先选配音模型，再展开该模型对应的可用音色与参数菜单） ──
+          spTab === 'dub'
+            ? (() => {
+              const activeModel = selectedModel === 'xiaomi' ? 'xiaomi' : 'dsh'
+              const activeDef = providerDefs.find((p) => p.id === activeModel) || providerDefs[0]
+              const activeInfo = ps[activeModel] || {}
+              const activeVoices = voicesByProvider[activeModel] || []
+              const curV = compareVoices[activeModel] || (activeVoices[0] ? activeVoices[0].voice : '')
+              const curKey = `${activeModel}:${curV}`
+              const isReadingCur = effReadingKey === curKey
+              const activeSlot = compareSlots[activeModel] || {}
+              return h(
+                'section',
+                { className: 'wb-speech-card wb-speech-studio-main' },
+                h(
+                  'div',
+                  { className: 'wb-speech-card-hd' },
+                  h(
+                    'div',
+                    { className: 'wb-sp-hd-title-grp' },
+                    h('h3', null, '选择助手配音模型'),
+                    h('span', { className: 'wb-sp-hd-sub' }, '先选择助手配音模型，下方仅展示该模型可用的音色与参数菜单'),
+                  ),
+                  openMaterial
+                    ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'wb-pet-btn wb-sp-mini-btn',
+                        title: '载入工作台已打开文档：' + openMaterial.path,
+                        onClick: () => {
+                          setSampleText(openMaterial.text.slice(0, 3000))
+                          setExportTitle(String(openMaterial.title || '文档配音').replace(/\.[^.]+$/, ''))
+                          flashTip('已载入文档：' + openMaterial.title)
+                        },
+                      },
+                      h(BoardIcon, { name: 'fileText', className: 'wb-ic-xs' }),
+                      h('span', null, '载入当前文档'),
+                    )
+                    : null,
+                ),
+
+                h(
+                  'div',
+                  { className: 'wb-sp-model-picker', role: 'radiogroup', 'aria-label': '选择助手配音模型' },
+                  providerDefs.map((pDef) => {
+                    const badge = providerBadgeOf(pDef.id)
+                    const selected = activeModel === pDef.id
+                    return h(
+                      'button',
+                      {
+                        key: pDef.id,
+                        type: 'button',
+                        role: 'radio',
+                        'aria-checked': selected ? 'true' : 'false',
+                        className: 'wb-sp-model-opt' + (selected ? ' is-active' : ''),
+                        onClick: () => setSelectedModel(pDef.id),
+                      },
+                      h(
+                        'div',
+                        { className: 'wb-sp-model-opt-top' },
+                        h('strong', { className: 'wb-sp-cmp-name' }, pDef.title),
+                        h('span', { className: 'wb-speech-key-tag ' + badge.cls }, badge.text),
+                      ),
+                      h('span', { className: 'wb-sp-cmp-sub' }, pDef.sub),
+                    )
+                  }),
+                ),
+
+                h(
+                  'div',
+                  { className: 'wb-sp-model-panel' },
+                  !activeInfo.ready
+                    ? h(
+                      'div',
+                      { className: 'wb-sp-asr-tip wb-sp-unready-bar' },
+                      h('span', null, `「${activeDef.title}」当前未就绪，请先前往渠道配置开启或填入密钥。`),
+                      h(
+                        'button',
+                        { type: 'button', className: 'wb-pet-btn wb-sp-mini-btn', onClick: () => setSpTab('channels') },
+                        '前往渠道配置',
+                      ),
+                    )
+                    : null,
+
+                  h(
+                    'div',
+                    { className: 'wb-sp-model-controls' },
+                    h(
+                      'div',
+                      { className: 'wb-speech-field', style: { flex: 1, minWidth: '220px' } },
+                      h('label', null, `${activeDef.title} · 可用音色`),
+                      h(
+                        'select',
+                        {
+                          className: 'wb-speech-sel',
+                          value: curV,
+                          onChange: (e) => setCompareVoices((prev) => ({ ...prev, [activeModel]: e.target.value })),
+                        },
+                        activeVoices.map((v) => h('option', { key: v.key, value: v.voice }, v.label)),
+                      ),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'wb-sp-cmp-btn' + (isReadingCur ? ' is-reading' : ''),
+                        style: { alignSelf: 'flex-end', height: '34px' },
+                        disabled: !activeInfo.ready || saving || isReadingCur,
+                        onClick: () => void savePatch({ readingVoice: curKey }, `已将「${activeDef.title}」当前音色设为默认阅读音色`),
+                      },
+                      isReadingCur ? '当前默认阅读音色' : '设为默认阅读音色',
+                    ),
+                  ),
+
+                  activeModel === 'xiaomi'
+                    ? h(
+                      'div',
+                      { className: 'wb-speech-field' },
+                      h('label', null, '小米 MiMo 演绎风格指令（可选）'),
+                      h(
+                        'div',
+                        { className: 'wb-sp-prov-keyrow' },
+                        h('input', {
+                          type: 'text',
+                          className: 'wb-speech-inp',
+                          value: mimoInstrDraft,
+                          onChange: (e) => setMimoInstrDraft(e.target.value),
+                          placeholder: '例如：请忠实朗读原文，语气温柔自然，节奏克制',
+                        }),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'wb-pet-btn wb-sp-mini-btn',
+                            disabled: saving,
+                            onClick: () => void savePatch({ xiaomiInstruction: mimoInstrDraft.trim() }, '已更新 MiMo 演绎指令'),
+                          },
+                          '应用指令',
+                        ),
+                      ),
+                    )
+                    : null,
+
+                  h('textarea', {
+                    className: 'wb-speech-ta',
+                    rows: 3,
+                    value: sampleText,
+                    onChange: (e) => setSampleText(e.target.value),
+                    placeholder: '输入或粘贴要配音的文案、旁白或小说片段...',
+                  }),
+
+                  h(
+                    'div',
+                    { className: 'wb-sp-toolbar' },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'wb-pet-import-btn wb-sp-action-btn',
+                        disabled: !activeInfo.ready || activeSlot.loading || !sampleText.trim(),
+                        onClick: () => void synthesizeOneProvider(activeModel, true),
+                      },
+                      h(BoardIcon, { name: 'play', className: 'wb-ic-xs' }),
+                      h('span', null, activeSlot.loading ? '合成中...' : '合成试听'),
+                    ),
+                    h('input', {
+                      type: 'text',
+                      className: 'wb-speech-inp wb-sp-title-inp',
+                      value: exportTitle,
+                      onChange: (e) => setExportTitle(e.target.value),
+                      placeholder: '导出音频标题',
+                    }),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'wb-pet-btn wb-sp-mini-btn',
+                        disabled: !activeInfo.ready || Boolean(exportingKey) || !root || !sampleText.trim(),
+                        onClick: () => void handleExport({
+                          lockId: activeModel,
+                          provider: activeModel,
+                          voice: curV,
+                          title: exportTitle || `配音_${activeModel}`,
+                        }),
+                      },
+                      h(BoardIcon, { name: 'save', className: 'wb-ic-xs' }),
+                      h('span', null, exportingKey === activeModel ? '导出中...' : '导出到 素材/音频/'),
+                    ),
+                    h(
+                      'div',
+                      { className: 'wb-sp-sliders' },
+                      h(
+                        'div',
+                        { className: 'wb-speech-slider-grp' },
+                        h('span', null, '语速 ' + Number(cfg.voiceRate || 1).toFixed(1) + 'x'),
+                        h('input', {
+                          type: 'range',
+                          min: 0.5,
+                          max: 2.0,
+                          step: 0.1,
+                          value: cfg.voiceRate || 1.0,
+                          onChange: (e) => void savePatch({ voiceRate: Number(e.target.value) }),
+                        }),
+                      ),
+                      h(
+                        'div',
+                        { className: 'wb-speech-slider-grp' },
+                        h('span', null, '音量 ' + Math.round((cfg.voiceVolume ?? 0.9) * 100) + '%'),
+                        h('input', {
+                          type: 'range',
+                          min: 0,
+                          max: 1,
+                          step: 0.05,
+                          value: cfg.voiceVolume ?? 0.9,
+                          onChange: (e) => void savePatch({ voiceVolume: Number(e.target.value) }),
+                        }),
+                      ),
+                    ),
+                  ),
+
+                  activeSlot.url
+                    ? h(
+                      'div',
+                      { className: 'wb-sp-cmp-player' },
+                      h('audio', {
+                        controls: true,
+                        src: activeSlot.url,
+                        ref: (el) => { audioRefs.current[activeModel] = el },
+                      }),
+                      h('div', { className: 'wb-sp-cmp-meta' }, `${activeDef.title} · 合成耗时 ${activeSlot.elapsed} · ${activeSlot.format}`),
+                    )
+                    : (activeSlot.error
+                      ? h('div', { className: 'wb-sp-cmp-err' }, activeSlot.error)
+                      : null),
                 ),
               )
-              : h('div', { className: 'wb-speech-field' },
-                h('label', null, '音色设计提示词（点下方预设快速填入）'),
-                h('div', { className: 'wb-speech-chips' },
-                  catalog.xiaomiVoiceDesignPresets.map((p) => h('button', {
-                    key: p.id,
+            })()
+            : null,
+
+          // ── Tab 2：交互音效（独立板块：纯电子点击按键音 与 任务语音播报彻底分离） ──
+          spTab === 'sfx'
+            ? h(
+              'div',
+              { className: 'wb-speech-grid' },
+              h(
+                'section',
+                { className: 'wb-speech-card' },
+                h(
+                  'div',
+                  { className: 'wb-speech-card-hd' },
+                  h(
+                    'div',
+                    { className: 'wb-sp-hd-title-grp' },
+                    h('h3', null, '工作台交互点击音效（纯电子按键音）'),
+                  ),
+                ),
+                h(SpeechToggleRow, {
+                  checked: cfg.soundEnabled !== false,
+                  disabled: saving,
+                  label: '启用工作台交互点击音效',
+                  onChange: (next) => void savePatch({ soundEnabled: next }, next ? '已开启交互点击音效' : '已关闭交互点击音效'),
+                }),
+                h(
+                  'div',
+                  { className: 'wb-speech-field' },
+                  h('label', null, '选择纯电子按键音风格（点击即试听并应用）'),
+                  h(
+                    'div',
+                    { className: 'wb-sp-sfx-grid' },
+                    sfxPresetDefs.map((item) => {
+                      const active = activeSfxPreset === item.id
+                      return h(
+                        'button',
+                        {
+                          key: item.id,
+                          type: 'button',
+                          className: 'wb-sp-sfx-chip' + (active ? ' is-active' : ''),
+                          onClick: () => {
+                            doclibSpeech.playSfx('preview', item.id)
+                            void savePatch({ soundPreset: item.id }, '已切换电子按键音：' + item.title)
+                          },
+                        },
+                        h('strong', { className: 'wb-sp-sfx-chip-t' }, item.title),
+                        h('span', { className: 'wb-sp-sfx-chip-d' }, item.desc),
+                      )
+                    }),
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'wb-speech-row wb-sp-card-foot' },
+                  h(
+                    'div',
+                    { className: 'wb-speech-slider-grp', style: { flex: 1 } },
+                    h('span', null, '电子音效音量 ' + Math.round((cfg.soundVolume ?? 0.7) * 100) + '%'),
+                    h('input', {
+                      type: 'range',
+                      min: 0,
+                      max: 1,
+                      step: 0.05,
+                      style: { flex: 1, maxWidth: '220px' },
+                      value: cfg.soundVolume ?? 0.7,
+                      onChange: (e) => void savePatch({ soundVolume: Number(e.target.value) }),
+                    }),
+                  ),
+                ),
+              ),
+              h(
+                'section',
+                { className: 'wb-speech-card' },
+                h(
+                  'div',
+                  { className: 'wb-speech-card-hd' },
+                  h(
+                    'div',
+                    { className: 'wb-sp-hd-title-grp' },
+                    h('h3', null, '任务完成提醒与自动朗读'),
+                    h('span', { className: 'wb-sp-hd-sub' }, '仅在助手完成回复/任务时触发语音播报或提示音，与点击音效完全独立'),
+                  ),
+                  h(
+                    'button',
+                    { type: 'button', className: 'wb-pet-btn wb-sp-mini-btn', onClick: () => doclibSpeech.playSfx('previewTask') },
+                    h(BoardIcon, { name: 'volume', className: 'wb-ic-xs' }),
+                    h('span', null, '试听完成音'),
+                  ),
+                ),
+                cfg.enabled === false
+                  ? h('div', { className: 'wb-sp-asr-tip' }, '提示：当前语音总开关已关闭，「任务完成语音播报」与「工作台助手回复自动朗读」暂不生效（电子提示音不受影响）。')
+                  : null,
+                h(
+                  'div',
+                  { className: 'wb-sp-toggles-list' },
+                  h(SpeechToggleRow, {
+                    checked: cfg.taskSounds !== false,
+                    disabled: saving,
+                    label: '任务完成电子提示音',
+                    desc: '助手完成回复时播放柔和双音电子和弦',
+                    onChange: (next) => void savePatch({ taskSounds: next }, '已更新任务完成提示音'),
+                  }),
+                  h(SpeechToggleRow, {
+                    checked: cfg.broadcastEvents !== false,
+                    disabled: saving,
+                    label: '任务完成语音播报',
+                    desc: '未开启自动朗读时，助手完成任务后以阅读音色语音播报提示',
+                    onChange: (next) => void savePatch({ broadcastEvents: next }, '已更新任务完成语音播报'),
+                  }),
+                  h(SpeechToggleRow, {
+                    checked: unifiedAutoPlay,
+                    disabled: saving,
+                    label: '工作台助手回复自动朗读',
+                    desc: '开启后，仅工作台助手回复完成时自动朗读正文（不接管 DSH 主界面原生朗读）',
+                    onChange: (next) => void savePatch({ autoPlayReply: next }, '已更新助手回复自动朗读'),
+                  }),
+                ),
+                h(
+                  'div',
+                  { className: 'wb-speech-field wb-sp-card-foot' },
+                  h('label', null, '自动朗读篇幅策略'),
+                  h(
+                    'select',
+                    {
+                      className: 'wb-speech-sel',
+                      value: cfg.readScope || 'smart',
+                      onChange: (e) => void savePatch({ readScope: e.target.value }, '已更新自动朗读范围'),
+                    },
+                    h('option', { value: 'smart' }, '智能朗读（900 字内自然收尾）'),
+                    h('option', { value: 'full' }, '全文完整朗读'),
+                    h('option', { value: 'concise' }, '精简摘要（前 260 字）'),
+                  ),
+                ),
+              ),
+            )
+            : null,
+
+          // ── Tab 3：语音识别 (ASR)（仅 DSH 原生 & 小米 MiMo） ──
+          spTab === 'asr'
+            ? h(
+              'section',
+              { className: 'wb-speech-card' },
+              h(
+                'div',
+                { className: 'wb-speech-card-hd' },
+                h(
+                  'div',
+                  { className: 'wb-sp-hd-title-grp' },
+                  h('h3', null, '语音识别 (ASR) 引擎'),
+                  h('span', { className: 'wb-sp-hd-sub' }, '用于工作台与悬浮宠物语音识别（DSH 主界面识别请在 DSH 原生设置中切换）'),
+                ),
+                h(
+                  'button',
+                  {
                     type: 'button',
-                    className: 'wb-speech-chip',
-                    onClick: () => void savePatch({ xiaomiVoiceDesignPrompt: p.prompt }, '已套用音色预设：' + p.label),
-                  }, p.label)),
+                    className: (asrTesting ? 'wb-pet-import-btn' : 'wb-pet-btn') + ' wb-sp-mini-btn' + (cfg.enabled === false ? ' is-speech-off' : ''),
+                    title: cfg.enabled === false ? '语音已关闭，请先在右上角开启语音' : (asrTesting ? '结束并识别' : '录音测试'),
+                    onClick: () => void toggleAsrTest(),
+                  },
+                  h(BoardIcon, { name: asrTesting ? 'square' : 'mic', className: 'wb-ic-xs' }),
+                  h('span', null, asrTesting ? '结束并识别' : '录音测试'),
                 ),
-                h('textarea', { className: 'wb-speech-ta', rows: 2, value: cfg.xiaomiVoiceDesignPrompt || '', onChange: (e) => setCfg({ ...cfg, xiaomiVoiceDesignPrompt: e.target.value }), onBlur: () => void savePatch({ xiaomiVoiceDesignPrompt: cfg.xiaomiVoiceDesignPrompt }, '已保存音色设计') }),
               ),
-            h('div', { className: 'wb-speech-field' },
-              h('label', null, '朗读指令'),
-              h('input', { type: 'text', className: 'wb-speech-inp', value: cfg.xiaomiInstruction || '', onChange: (e) => setCfg({ ...cfg, xiaomiInstruction: e.target.value }), onBlur: () => void savePatch({ xiaomiInstruction: cfg.xiaomiInstruction }, '已保存朗读指令') }),
-            ),
-          ),
+              h(
+                'div',
+                { className: 'wb-speech-grid' },
+                h(
+                  'div',
+                  { className: 'wb-speech-field' },
+                  h('label', null, '默认识别引擎'),
+                  h(
+                    'select',
+                    {
+                      className: 'wb-speech-sel',
+                      value: cfg.asrProvider === 'xiaomi' ? 'xiaomi' : 'dsh',
+                      onChange: (e) => void savePatch({ asrProvider: e.target.value }, '已切换默认语音识别引擎'),
+                    },
+                    h('option', { value: 'dsh' }, 'DSH 原生云端语音识别'),
+                    h('option', { value: 'xiaomi' }, '小米 MiMo 语音识别 (mimo-v2.5-asr)'),
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'wb-speech-field' },
+                  h('label', null, '识别语言偏好'),
+                  h(
+                    'select',
+                    {
+                      className: 'wb-speech-sel',
+                      value: cfg.asrLanguage || 'auto',
+                      onChange: (e) => void savePatch({ asrLanguage: e.target.value }, '已更新语音识别语言'),
+                    },
+                    h('option', { value: 'auto' }, '自动检测（中英混合推荐）'),
+                    h('option', { value: 'zh' }, '中文普通话'),
+                    h('option', { value: 'en' }, 'English'),
+                  ),
+                ),
+              ),
+              h(
+                'div',
+                { className: 'wb-sp-asr-tip' },
+                '提示：语音识别自动复用「渠道配置」中的 DSH 登录态或小米 MiMo 密钥，无需单独配置 ASR Key。',
+              ),
+              asrResult ? h('div', { className: 'wb-speech-asr-out' }, asrResult) : null,
+            )
+            : null,
 
-          // 3. 豆包语音模型配置
-          h('section', { className: 'wb-speech-card' },
-            h('div', { className: 'wb-speech-card-hd' },
-              h('h3', null, '豆包语音模型配置'),
-              h('span', { className: 'wb-speech-key-tag' + (cfg.hasDoubaoKey ? ' is-ok' : '') }, cfg.hasDoubaoKey ? ('已配置 ' + cfg.doubaoApiKeyMasked) : '未配置 Key'),
-            ),
-            h('div', { className: 'wb-speech-field' },
-              h('label', null, 'X-Api-Key / Agent Plan Key'),
-              h('div', { className: 'wb-speech-row' },
-                h('input', { type: 'password', className: 'wb-speech-inp', value: doubaoKeyDraft, onChange: (e) => setDoubaoKeyDraft(e.target.value), placeholder: cfg.hasDoubaoKey ? '留空保持当前 Key，输入新 Key 覆盖' : '粘贴火山引擎 / 豆包 X-Api-Key' }),
-                h('button', { type: 'button', className: 'wb-sc-btn wb-sc-btn-primary', disabled: saving || !doubaoKeyDraft.trim(), onClick: () => { const k = doubaoKeyDraft.trim(); setDoubaoKeyDraft(''); void savePatch({ doubaoApiKey: k }, '已保存豆包 API Key') } }, '保存 Key'),
-                cfg.hasDoubaoKey ? h('button', { type: 'button', className: 'wb-sc-btn', disabled: saving, onClick: () => void savePatch({ clearDoubaoKey: true }, '已清除豆包 Key') }, '清除') : null,
-              ),
-            ),
-            h('div', { className: 'wb-speech-field' },
-              h('label', null, '合成资源模型'),
-              h('select', { className: 'wb-speech-sel', value: cfg.doubaoModel, onChange: (e) => void savePatch({ doubaoModel: e.target.value }, '已切换豆包模型') },
-                h('option', { value: 'seed-tts-2.0' }, 'seed-tts-2.0（豆包语音合成 2.0）'),
-                h('option', { value: 'seed-icl-2.0' }, 'seed-icl-2.0（豆包声音复刻 2.0）'),
-              ),
-            ),
-            cfg.doubaoModel === 'seed-tts-2.0'
-              ? h('div', { className: 'wb-speech-field' },
-                h('label', null, '发音人音色'),
-                h('select', { className: 'wb-speech-sel', value: cfg.doubaoVoice, onChange: (e) => void savePatch({ doubaoVoice: e.target.value }, '已切换豆包音色') },
-                  catalog.doubaoVoices.map((v) => h('option', { key: v.value, value: v.value }, `${v.name}（${v.scene}）`)),
-                ),
-              )
-              : h('div', { className: 'wb-speech-field' },
-                h('label', null, '复刻音色 ID (Speaker ID)'),
-                h('input', { type: 'text', className: 'wb-speech-inp', value: cfg.doubaoClonedVoice || '', onChange: (e) => setCfg({ ...cfg, doubaoClonedVoice: e.target.value }), onBlur: () => void savePatch({ doubaoClonedVoice: cfg.doubaoClonedVoice }, '已保存复刻音色 ID'), placeholder: '例如 S_xxxxxxxx' }),
-              ),
-            h('div', { className: 'wb-speech-field' },
-              h('label', null, '情绪 / 语气指令（可选）'),
-              h('input', { type: 'text', className: 'wb-speech-inp', value: cfg.doubaoInstruction || '', onChange: (e) => setCfg({ ...cfg, doubaoInstruction: e.target.value }), onBlur: () => void savePatch({ doubaoInstruction: cfg.doubaoInstruction }, '已保存情绪指令'), placeholder: '例如：用轻松自然的口吻娓娓道来' }),
-            ),
-          ),
-
-          // 4. 全局播报与 DSH 主界面音效
-          h('section', { className: 'wb-speech-card' },
-            h('div', { className: 'wb-speech-card-hd' },
-              h('h3', null, 'DSH 主界面播报与音效'),
-              h('button', { type: 'button', className: 'wb-sc-btn', onClick: () => doclibSpeech.playSfx('preview') }, '试听音效'),
-            ),
-            h('div', { className: 'wb-speech-checks' },
-              h('label', null, h('input', { type: 'checkbox', checked: Boolean(cfg.autoPlayMain), onChange: (e) => void savePatch({ autoPlayMain: e.target.checked }, '已更新主界面自动朗读') }), h('span', null, 'DSH 主界面助手回复自动朗读')),
-              h('label', null, h('input', { type: 'checkbox', checked: Boolean(cfg.autoPlayWorkbench), onChange: (e) => void savePatch({ autoPlayWorkbench: e.target.checked }, '已更新工作台自动朗读') }), h('span', null, '工作台助手回复自动朗读')),
-              h('label', null, h('input', { type: 'checkbox', checked: cfg.broadcastEvents !== false, onChange: (e) => void savePatch({ broadcastEvents: e.target.checked }, '已更新事件播报') }), h('span', null, '启用主界面任务完成播报')),
-              h('label', null, h('input', { type: 'checkbox', checked: cfg.soundEnabled !== false, onChange: (e) => void savePatch({ soundEnabled: e.target.checked }, '已更新主界面音效开关') }), h('span', null, '启用主界面交互音效总开关')),
-              h('label', null, h('input', { type: 'checkbox', checked: cfg.clickSounds !== false, onChange: (e) => void savePatch({ clickSounds: e.target.checked }, '已更新按键音效') }), h('span', null, '按钮/开关点击音效')),
-              h('label', null, h('input', { type: 'checkbox', checked: cfg.taskSounds !== false, onChange: (e) => void savePatch({ taskSounds: e.target.checked }, '已更新任务提示音') }), h('span', null, '任务完成提示音')),
-            ),
-            h('div', { className: 'wb-speech-row', style: { marginTop: '8px' } },
-              h('div', { className: 'wb-speech-field', style: { flex: 1 } },
-                h('label', null, '自动朗读范围'),
-                h('select', { className: 'wb-speech-sel', value: cfg.readScope || 'smart', onChange: (e) => void savePatch({ readScope: e.target.value }, '已更新朗读范围') },
-                  h('option', { value: 'smart' }, '智能（900字内自然截断）'),
-                  h('option', { value: 'full' }, '全文朗读'),
-                  h('option', { value: 'concise' }, '精简摘要（前 260 字）'),
+          // ── Tab 4：渠道配置（仅展示渠道开关与密钥状态，不含默认阅读音色） ──
+          spTab === 'channels'
+            ? h(
+              'section',
+              { className: 'wb-speech-card' },
+              h(
+                'div',
+                { className: 'wb-speech-card-hd' },
+                h(
+                  'div',
+                  { className: 'wb-sp-hd-title-grp' },
+                  h('h3', null, '渠道配置'),
+                  h('span', { className: 'wb-sp-hd-sub' }, '查看并管理当前可用的语音渠道开关与密钥（TTS 合成与 ASR 识别共用）'),
                 ),
               ),
-              h('div', { className: 'wb-speech-slider-grp' },
-                h('span', null, '音效音量 ' + Math.round((cfg.soundVolume ?? 0.7) * 100) + '%'),
-                h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: cfg.soundVolume ?? 0.7, onChange: (e) => void savePatch({ soundVolume: Number(e.target.value) }) }),
-              ),
-            ),
-          ),
-
-          // 5. 语音识别 (ASR) 三引擎切换
-          h('section', { className: 'wb-speech-card' },
-            h('div', { className: 'wb-speech-card-hd' },
-              h('h3', null, '语音识别 (ASR) 引擎'),
-              h('button', { type: 'button', className: 'wb-sc-btn' + (asrTesting ? ' wb-sc-btn-primary' : ''), onClick: () => void toggleAsrTest() }, asrTesting ? '⏹ 结束录音并识别' : '🎤 测试语音识别'),
-            ),
-            h('div', { className: 'wb-speech-field' },
-              h('label', null, '默认语音识别引擎（工作台、悬浮宠物、DSH 主界面同步生效）'),
-              h('select', { className: 'wb-speech-sel', value: cfg.asrProvider || 'dsh', onChange: (e) => void savePatch({ asrProvider: e.target.value }, '已切换语音识别引擎') },
-                h('option', { value: 'dsh' }, 'DSH 原生云端语音识别'),
-                h('option', { value: 'xiaomi' }, '小米 MiMo 语音识别 (mimo-v2.5-asr)'),
-                h('option', { value: 'doubao' }, '豆包语音识别 (openspeech v3)'),
-              ),
-            ),
-            h('div', { className: 'wb-speech-row' },
-              h('div', { className: 'wb-speech-field', style: { flex: 1 } },
-                h('label', null, '识别语言'),
-                h('select', { className: 'wb-speech-sel', value: cfg.asrLanguage || 'auto', onChange: (e) => void savePatch({ asrLanguage: e.target.value }, '已更新识别语言') },
-                  h('option', { value: 'auto' }, '自动检测'),
-                  h('option', { value: 'zh' }, '中文'),
-                  h('option', { value: 'en' }, 'English'),
+                h(
+                  'div',
+                  { className: 'wb-sp-prov-list' },
+                  h(
+                    'div',
+                    { className: 'wb-sp-prov-box' + (cfg.enableDsh !== false ? ' is-enabled' : '') },
+                    h(SpeechToggleRow, {
+                      checked: cfg.enableDsh !== false,
+                      disabled: saving,
+                      label: 'DSH 原生语音',
+                      desc: ps.dsh && ps.dsh.hasKey
+                        ? '已自动复用 DSH 官方账号登录态，免填 API Key（内置 Stella / Tide 音色）'
+                        : '需在 DSH 登录官方账号后自动可用',
+                      onChange: (next) => void savePatch({ enableDsh: next }, next ? '已启用 DSH 原生语音' : '已停用 DSH 原生语音'),
+                    }),
+                  ),
+                  h(
+                    'div',
+                    { className: 'wb-sp-prov-box' + (cfg.enableXiaomi !== false ? ' is-enabled' : '') },
+                    h(SpeechToggleRow, {
+                      checked: cfg.enableXiaomi !== false,
+                      disabled: saving,
+                      label: '小米 MiMo 语音',
+                      desc: ps.xiaomi && ps.xiaomi.keySource === 'dsh-auto'
+                        ? `已自动抓取 DSH 模型密钥（${ps.xiaomi.envName || 'XIAOMI_API_KEY'}: ${ps.xiaomi.masked}）`
+                        : (ps.xiaomi && ps.xiaomi.hasKey
+                          ? `已手动配置密钥（${ps.xiaomi.masked}）`
+                          : '启用后填入一条小米 MiMo API Key，TTS 合成与 ASR 识别自动共用'),
+                      onChange: (next) => void savePatch({ enableXiaomi: next }, next ? '已启用小米 MiMo' : '已停用小米 MiMo'),
+                    }),
+                    cfg.enableXiaomi !== false
+                      ? h(
+                        'div',
+                        { className: 'wb-sp-prov-keyrow' },
+                        h('input', {
+                          type: 'password',
+                          className: 'wb-speech-inp',
+                          value: xiaomiKeyDraft,
+                          onChange: (e) => setXiaomiKeyDraft(e.target.value),
+                          placeholder: ps.xiaomi && ps.xiaomi.keySource === 'dsh-auto'
+                            ? '当前已自动复用 DSH 配置，如需单独覆盖可在此输入新 Key'
+                            : (ps.xiaomi && ps.xiaomi.hasKey ? '留空保持当前 Key，输入新 Key 覆盖' : '粘贴小米 MiMo API Key'),
+                        }),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'wb-pet-import-btn wb-sp-action-btn',
+                            disabled: saving || !xiaomiKeyDraft.trim(),
+                            onClick: () => {
+                              const k = xiaomiKeyDraft.trim()
+                              setXiaomiKeyDraft('')
+                              void savePatch({ xiaomiApiKey: k }, '已保存小米 MiMo API Key')
+                            },
+                          },
+                          '保存',
+                        ),
+                        ps.xiaomi && ps.xiaomi.hasManualKey
+                          ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'wb-pet-btn wb-sp-mini-btn',
+                              disabled: saving,
+                              onClick: () => void savePatch({ clearXiaomiKey: true }, '已清除手动 Key（恢复自动识别 DSH 配置）'),
+                            },
+                            '清除',
+                          )
+                          : null,
+                      )
+                      : null,
+                  ),
                 ),
-              ),
-              h('div', { className: 'wb-speech-field', style: { flex: 1 } },
-                h('label', null, '豆包 ASR Resource ID'),
-                h('input', { type: 'text', className: 'wb-speech-inp', value: cfg.doubaoAsrResourceId || 'volc.bigasr.auc_turbo', onChange: (e) => setCfg({ ...cfg, doubaoAsrResourceId: e.target.value }), onBlur: () => void savePatch({ doubaoAsrResourceId: cfg.doubaoAsrResourceId }, '已保存豆包 ASR Resource ID') }),
-              ),
-            ),
-            h('div', { className: 'wb-speech-field' },
-              h('label', null, '豆包 ASR 独立 Key（可选，留空默认复用上方豆包 TTS Key）'),
-              h('div', { className: 'wb-speech-row' },
-                h('input', { type: 'password', className: 'wb-speech-inp', value: doubaoAsrKeyDraft, onChange: (e) => setDoubaoAsrKeyDraft(e.target.value), placeholder: cfg.hasDoubaoAsrKey ? ('已单独配置 ' + cfg.doubaoAsrApiKeyMasked) : '留空即复用豆包 TTS Key' }),
-                h('button', { type: 'button', className: 'wb-sc-btn', disabled: saving || !doubaoAsrKeyDraft.trim(), onClick: () => { const k = doubaoAsrKeyDraft.trim(); setDoubaoAsrKeyDraft(''); void savePatch({ doubaoAsrApiKey: k }, '已保存豆包 ASR Key') } }, '保存'),
-                cfg.hasDoubaoAsrKey ? h('button', { type: 'button', className: 'wb-sc-btn', disabled: saving, onClick: () => void savePatch({ clearDoubaoAsrKey: true }, '已恢复复用 TTS Key') }, '清除') : null,
-              ),
-            ),
-            asrResult ? h('div', { className: 'wb-speech-asr-out' }, asrResult) : null,
-          ),
+            )
+            : null,
         ),
       )
     }
@@ -5331,6 +6249,22 @@ function useScrollMemo(bucket, selector, ready) {
       const [openedFile, setOpenedFile] = useState(null)
       const [doc, setDoc] = useState(null) // { path, title, text, mtime, dirty }
       const [draft, setDraft] = useState('')
+      useEffect(() => {
+        if (doc && openedFile && typeof openedFile.path === 'string' && openedFile.path !== '') {
+          const text = typeof draft === 'string' && draft !== '' ? draft : (doc.text || '')
+          const ex = buildContextExcerpt(text, '', 0)
+          workbenchFocusBridge.setVaultDoc({
+            docKind: '素材资料',
+            fileTitle: doc.title || vaultTitleOf(openedFile.path),
+            filePath: openedFile.path,
+            words: text.length,
+            dirty: Boolean(doc.dirty),
+            ...ex,
+          }, text)
+        } else {
+          workbenchFocusBridge.setVaultDoc(null, '')
+        }
+      }, [openedFile && openedFile.path, doc && doc.path, doc && doc.title, doc && doc.dirty, draft])
       /* 单模式（2026-11-23 大王定案「只保留电子书的阅读态」）：
          普通文档恒为编辑态，只有电子书这类只读文档才走阅读态。 */
       const mode = doc !== null && doc.readOnly === true ? 'read' : 'edit'
@@ -5462,7 +6396,7 @@ function useScrollMemo(bucket, selector, ready) {
       const [activeGroup, setActiveGroup] = useState(() => {
         try {
           const saved = window.localStorage.getItem('dsh-notes:materialGroup')
-          return ['笔记', '文案', '电子书', '图片', '视频', '音频', '3D模型', '2D模型'].includes(saved) ? saved : '笔记'
+          return ['笔记', '文案', '电子书', '图片', '视频', '音频', '3D模型'].includes(saved) ? saved : '笔记'
         } catch { return '笔记' }
       })
       const [mediaSubDir, setMediaSubDir] = useState('')
@@ -5472,7 +6406,24 @@ function useScrollMemo(bucket, selector, ready) {
       const [mediaAddMenuOpen, setMediaAddMenuOpen] = useState(false)
       const [searchAddMenuOpen, setSearchAddMenuOpen] = useState(false)
       const [inlineAudioFile, setInlineAudioFile] = useState(null)
+      const [inlineVideoPath, setInlineVideoPath] = useState('')
       const [audioPlayErr, setAudioPlayErr] = useState('')
+      const [recentEbooks, setRecentEbooks] = useState(() => {
+        try {
+          const raw = JSON.parse(window.localStorage.getItem('dsh-notes:recentEbooks') || '[]')
+          return Array.isArray(raw) ? raw.filter((x) => x && typeof x.path === 'string' && x.path).slice(0, 5) : []
+        } catch { return [] }
+      })
+      const rememberRecentEbook = (entry) => {
+        if (!entry || typeof entry.path !== 'string' || !entry.path.startsWith('素材/电子书/')) return
+        setRecentEbooks((prev) => {
+          const next = [{ path: entry.path, name: entry.name || entry.path.split('/').pop(), at: Date.now() }]
+            .concat((Array.isArray(prev) ? prev : []).filter((r) => r && r.path !== entry.path))
+            .slice(0, 5)
+          try { window.localStorage.setItem('dsh-notes:recentEbooks', JSON.stringify(next)) } catch {}
+          return next
+        })
+      }
       useEffect(() => {
         try { window.localStorage.setItem('dsh-notes:materialGroup', activeGroup) } catch {}
         setMediaFolderPickerOpen(false)
@@ -5480,6 +6431,7 @@ function useScrollMemo(bucket, selector, ready) {
         setSearchAddMenuOpen(false)
         setMediaPickerExpanded({})
         setInlineAudioFile(null)
+        setInlineVideoPath('')
         setAudioPlayErr('')
         setCreatePending(null)
       }, [activeGroup])
@@ -6076,7 +7028,7 @@ function useScrollMemo(bucket, selector, ready) {
        *
        * 保持服务端返回结构不变：以后要做三库聚合视图，数据还是那样。
        */
-      const MATERIAL_GROUP_ORDER = ['笔记', '文案', '电子书', '图片', '视频', '音频', '3D模型', '2D模型']
+      const MATERIAL_GROUP_ORDER = ['笔记', '文案', '电子书', '图片', '视频', '音频', '3D模型']
       const flatTree = useMemo(() => {
         const raw = (tree.length === 1 && tree[0].type === 'dir' && tree[0].library === tree[0].name)
           ? (Array.isArray(tree[0].children) ? tree[0].children : [])
@@ -6199,6 +7151,7 @@ function useScrollMemo(bucket, selector, ready) {
           setDraft(text)
           setSaveState('idle')
           rememberRecent(entry.path, entry.name)
+          rememberRecentEbook(entry)
         } catch (err) {
           if (seq !== openSeqRef.current) return
           setDoc(null)
@@ -6289,23 +7242,8 @@ function useScrollMemo(bucket, selector, ready) {
       const buildImage = (path) => `${VAULT_API}/raw?path=${encodeURIComponent(path)}&tick=${imageTick}`
       const [modelThumbTick, setModelThumbTick] = useState(0)
       const [modelThumbForce, setModelThumbForce] = useState(false)
-      const [modelPetBusy, setModelPetBusy] = useState(false)
-      const [modelPetMsg, setModelPetMsg] = useState('')
       const buildModelThumb = (path, force = false) =>
         `${VAULT_API}/model-thumb?path=${encodeURIComponent(path)}&tick=${modelThumbTick}${force ? '&refresh=1' : ''}`
-      const applyModelToPet = async (entry) => {
-        if (!entry || !entry.path || modelPetBusy) return
-        setModelPetBusy(true)
-        setModelPetMsg('正在设为桌面悬浮宠物...')
-        try {
-          await vaultApiPost('/pet-model-use-vault', { path: entry.path, launch: true })
-          setModelPetMsg('已设为桌面悬浮宠物')
-        } catch (err) {
-          setModelPetMsg('设置失败：' + messageOf(err))
-        } finally {
-          setModelPetBusy(false)
-        }
-      }
 
       /*
        * 把视频 / 音频交给系统播放器（2026-11-24 大王要求）。
@@ -6475,7 +7413,7 @@ function useScrollMemo(bucket, selector, ready) {
        * 真被删了服务端下一轮 ensureMaterialGroups 也会补回来。
        * 顺序就是界面顺序，和 Host 侧 MATERIAL_GROUPS 必须一致。
        */
-      const MATERIAL_GROUPS = ['笔记', '文案', '电子书', '图片', '视频', '音频', '3D模型', '2D模型']
+      const MATERIAL_GROUPS = ['笔记', '文案', '电子书', '图片', '视频', '音频', '3D模型']
       /** 判断某个路径是不是素材库的固定分类（只认 素材\分类 这一层）。 */
       const isMaterialGroupPath = (path) => {
         if (typeof path !== 'string') return false
@@ -7906,6 +8844,8 @@ function useScrollMemo(bucket, selector, ready) {
       const activeGroupNode = groupNodeMap[activeGroup] || null
       const activeGroupPath = activeGroupNode ? activeGroupNode.path : (MATERIAL_ROOT + '/' + activeGroup)
       const isTreeGroup = activeGroup === MATERIAL_NOTE_GROUP || activeGroup === '文案'
+      const isEbookSplit = activeGroup === '电子书'
+      const showLeftTree = isTreeGroup || isEbookSplit
       const isMediaBoard = !isTreeGroup
       const openedBelongsToGroup = openedFile !== null && String(openedFile.path || '').startsWith(activeGroupPath + '/')
 
@@ -7984,7 +8924,7 @@ function useScrollMemo(bucket, selector, ready) {
           return true
         })
       })()
-      const visibleBoardFiles = mediaKeyword !== '' ? filteredBoardFiles : currentDirectFiles
+      const visibleBoardFiles = (mediaKeyword !== '' || isEbookSplit) ? filteredBoardFiles : currentDirectFiles
       const extLabelOf = (name) => {
         const s = String(name || '')
         const idx = s.lastIndexOf('.')
@@ -7999,10 +8939,10 @@ function useScrollMemo(bucket, selector, ready) {
 
       const renderMediaBoardView = () => {
         const allCount = activeBoardData.files.length
-        const showDirs = mediaKeyword === '' ? currentDirectDirs : []
-        const showFiles = visibleBoardFiles
         const isImgBoard = activeGroup === '图片'
         const isBookBoard = activeGroup === '电子书'
+        const showDirs = (mediaKeyword === '' && !isBookBoard) ? currentDirectDirs : []
+        const showFiles = visibleBoardFiles
         const isAudioBoard = activeGroup === '音频'
         const isModelBoard = activeGroup === '3D模型'
         const crumbParts = effectiveMediaSubDir === '' ? [] : effectiveMediaSubDir.split('/')
@@ -8023,7 +8963,7 @@ function useScrollMemo(bucket, selector, ready) {
             h(
               'div',
               { className: 'vp-board-tools' },
-              activeBoardData.dirs.length > 0
+              !isBookBoard && activeBoardData.dirs.length > 0
                 ? h(
                     'div',
                     {
@@ -8260,6 +9200,115 @@ function useScrollMemo(bucket, selector, ready) {
                 }),
               )
             : null,
+          isBookBoard
+            ? (() => {
+                const extMap = {}
+                for (const f of showFiles) {
+                  const rawExt = String(f && f.name || '').split('.').pop()
+                  const ext = rawExt && rawExt !== f.name ? rawExt.toUpperCase() : '其他'
+                  extMap[ext] = (extMap[ext] || 0) + 1
+                }
+                const topExts = Object.entries(extMap)
+                  .sort((a, b) => b[1] - a[1])
+                  .slice(0, 4)
+                const dirCount = activeBoardData.dirs.length
+                const allBookMap = new Map((activeBoardData.files || []).map((bf) => [bf.path, bf]))
+                const validRecentBooks = recentEbooks
+                  .map((r) => allBookMap.get(r.path) || null)
+                  .filter(Boolean)
+                  .slice(0, 5)
+                return h(
+                  'div',
+                  { className: 'vp-ebook-stats' },
+                  h(
+                    'div',
+                    { className: 'vp-ebook-stats-top' },
+                    h(
+                      'div',
+                      { className: 'vp-ebook-stats-metrics' },
+                      h(
+                        'div',
+                        { className: 'vp-ebook-stat is-primary' },
+                        h('span', { className: 'vp-ebook-stat-num' }, String(allCount)),
+                        h('span', { className: 'vp-ebook-stat-label' }, '藏书总数'),
+                      ),
+                      effectiveMediaSubDir !== ''
+                        ? h(
+                            Fragment,
+                            null,
+                            h('span', { className: 'vp-ebook-stat-div', 'aria-hidden': 'true' }),
+                            h(
+                              'div',
+                              { className: 'vp-ebook-stat' },
+                              h('span', { className: 'vp-ebook-stat-num' }, String(scopeTotal)),
+                              h('span', { className: 'vp-ebook-stat-label' }, activeLeafName || '当前分类'),
+                            ),
+                          )
+                        : null,
+                      h('span', { className: 'vp-ebook-stat-div', 'aria-hidden': 'true' }),
+                      h(
+                        'div',
+                        { className: 'vp-ebook-stat' },
+                        h('span', { className: 'vp-ebook-stat-num' }, String(dirCount)),
+                        h('span', { className: 'vp-ebook-stat-label' }, '分类目录'),
+                      ),
+                      mediaKeyword !== ''
+                        ? h(
+                            Fragment,
+                            null,
+                            h('span', { className: 'vp-ebook-stat-div', 'aria-hidden': 'true' }),
+                            h(
+                              'div',
+                              { className: 'vp-ebook-stat' },
+                              h('span', { className: 'vp-ebook-stat-num' }, String(showFiles.length)),
+                              h('span', { className: 'vp-ebook-stat-label' }, '筛选结果'),
+                            ),
+                          )
+                        : null,
+                    ),
+                    topExts.length > 0
+                      ? h(
+                          'div',
+                          { className: 'vp-ebook-stats-tags' },
+                          topExts.map(([ext, n]) =>
+                            h(
+                              'span',
+                              { key: ext, className: 'vp-ebook-fmt-tag' },
+                              h('span', { className: 'vp-ebook-fmt-k' }, ext),
+                              h('span', { className: 'vp-ebook-fmt-v' }, String(n)),
+                            ),
+                          ),
+                        )
+                      : null,
+                  ),
+                  h(
+                    'div',
+                    { className: 'vp-ebook-recent' },
+                    h('span', { className: 'vp-ebook-recent-label' }, '最近打开'),
+                    validRecentBooks.length > 0
+                      ? h(
+                          'div',
+                          { className: 'vp-ebook-recent-list' },
+                          validRecentBooks.map((bk) =>
+                            h(
+                              'button',
+                              {
+                                key: bk.path,
+                                type: 'button',
+                                className: 'vp-ebook-recent-chip',
+                                title: bk.path,
+                                onClick: () => void openFile(bk),
+                              },
+                              h('span', { className: 'vp-ebook-recent-ext' }, extLabelOf(bk.name)),
+                              h('span', { className: 'vp-ebook-recent-name' }, stripExtOf(bk.name)),
+                            ),
+                          ),
+                        )
+                      : h('span', { className: 'vp-ebook-recent-empty' }, '打开任意电子书后，这里会显示最近阅读的 5 本快捷入口'),
+                  ),
+                )
+              })()
+            : null,
           showDirs.length > 0 && showFiles.length > 0
             ? h(
                 'div',
@@ -8456,51 +9505,202 @@ function useScrollMemo(bucket, selector, ready) {
                     )
                   : h(
                       'div',
-                      { className: 'vp-medialist' },
+                      { className: isAudioBoard ? 'vp-media-grid is-audio' : 'vp-media-grid is-video' },
                       showFiles.map((file) => {
-                        const isPreviewing = isAudioBoard && inlineAudioFile && inlineAudioFile.path === file.path
+                        const isAudioPlaying = isAudioBoard && inlineAudioFile && inlineAudioFile.path === file.path
+                        const isVideoPlaying = !isAudioBoard && inlineVideoPath === file.path
+                        if (isAudioBoard) {
+                          return h(
+                            'div',
+                            {
+                              key: file.path,
+                              className: 'vp-media-card is-audio' + (isAudioPlaying ? ' is-playing' : ''),
+                              title: file.path,
+                              onContextMenu: (event) => openCtxMenu(event, file),
+                            },
+                            h(
+                              'div',
+                              { className: 'vp-acard-top' },
+                              h('span', { className: 'vp-acard-ic' }, h(BoardIcon, { name: 'music', className: 'wb-ic' })),
+                              h('span', { className: 'vp-mcard-ext' }, extLabelOf(file.name)),
+                              h('span', { className: 'dn-spacer' }),
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'vp-mcard-play' + (isAudioPlaying ? ' is-active' : ''),
+                                  title: isAudioPlaying ? '收起播放' : '卡片内快捷播放',
+                                  onClick: (event) => {
+                                    event.stopPropagation()
+                                    setAudioPlayErr('')
+                                    setInlineAudioFile((prev) => (prev && prev.path === file.path ? null : file))
+                                  },
+                                },
+                                isAudioPlaying ? '■ 停止' : '▶ 播放',
+                              ),
+                            ),
+                            h(
+                              'div',
+                              {
+                                className: 'vp-mcard-body',
+                                role: 'button',
+                                tabIndex: 0,
+                                onClick: () => void openFile(file),
+                                onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void openFile(file) } },
+                              },
+                              h('div', { className: 'vp-mcard-name' }, stripExtOf(file.name)),
+                              h('div', { className: 'vp-mcard-meta' }, [mediaKeyword !== '' ? file.relDir : '', vaultSizeLabel(file.size)].filter(Boolean).join(' · ') || '音频文件'),
+                            ),
+                            isAudioPlaying
+                              ? h(
+                                  'div',
+                                  { className: 'vp-acard-player-wrap', onClick: (e) => e.stopPropagation() },
+                                  h('audio', {
+                                    key: file.path,
+                                    className: 'vp-acard-player',
+                                    controls: true,
+                                    autoPlay: true,
+                                    preload: 'metadata',
+                                    src: buildImage(file.path),
+                                    onError: () => setAudioPlayErr('当前浏览器不支持解码该音频格式，可点「系统播放」。'),
+                                  }),
+                                  audioPlayErr ? h('div', { className: 'vp-audio-err' }, audioPlayErr) : null,
+                                )
+                              : null,
+                            h(
+                              'div',
+                              { className: 'vp-mcard-foot' },
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'vp-mcard-btn',
+                                  onClick: (event) => {
+                                    event.stopPropagation()
+                                    void openFile(file)
+                                  },
+                                },
+                                '详情',
+                              ),
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'vp-mcard-btn',
+                                  onClick: (event) => {
+                                    event.stopPropagation()
+                                    void openMediaExternally(file)
+                                  },
+                                },
+                                t('vaultMediaOpen'),
+                              ),
+                            ),
+                          )
+                        }
                         return h(
                           'div',
                           {
                             key: file.path,
-                            className: isPreviewing ? 'vp-ml-row is-playing' : 'vp-ml-row',
-                            role: 'button',
-                            tabIndex: 0,
+                            className: 'vp-media-card is-video' + (isVideoPlaying ? ' is-playing' : ''),
                             title: file.path,
-                            onClick: () => void openFile(file),
                             onContextMenu: (event) => openCtxMenu(event, file),
-                            onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void openFile(file) } },
                           },
-                          h('span', { className: 'vp-ml-ic', 'data-group': activeGroup }, h(BoardIcon, { name: isAudioBoard ? 'music' : 'video', className: 'wb-ic' })),
                           h(
                             'div',
-                            { className: 'vp-ml-main' },
-                            h('div', { className: 'vp-ml-name' }, file.name),
-                            h('div', { className: 'vp-ml-meta' }, [extLabelOf(file.name), mediaKeyword !== '' ? file.relDir : '', vaultSizeLabel(file.size)].filter(Boolean).join(' · ')),
+                            {
+                              className: 'vp-vcard-stage',
+                              onClick: (event) => {
+                                event.stopPropagation()
+                                if (!isVideoPlaying) setInlineVideoPath(file.path)
+                              },
+                            },
+                            isVideoPlaying
+                              ? h(
+                                  Fragment,
+                                  null,
+                                  h('video', {
+                                    key: file.path,
+                                    className: 'vp-vcard-player',
+                                    controls: true,
+                                    autoPlay: true,
+                                    playsInline: true,
+                                    preload: 'metadata',
+                                    src: buildImage(file.path),
+                                    onClick: (e) => e.stopPropagation(),
+                                  }),
+                                  h(
+                                    'button',
+                                    {
+                                      type: 'button',
+                                      className: 'vp-vcard-stop',
+                                      title: '关闭小窗播放',
+                                      onClick: (e) => {
+                                        e.stopPropagation()
+                                        setInlineVideoPath('')
+                                      },
+                                    },
+                                    '×',
+                                  ),
+                                )
+                              : h(
+                                  Fragment,
+                                  null,
+                                  h('video', {
+                                    className: 'vp-vcard-thumb',
+                                    src: buildImage(file.path) + '#t=0.1',
+                                    preload: 'metadata',
+                                    muted: true,
+                                    playsInline: true,
+                                  }),
+                                  h('span', { className: 'vp-vcard-ext' }, extLabelOf(file.name)),
+                                  h(
+                                    'button',
+                                    {
+                                      type: 'button',
+                                      className: 'vp-vcard-playbtn',
+                                      title: '小窗快捷播放',
+                                      onClick: (e) => {
+                                        e.stopPropagation()
+                                        setInlineVideoPath(file.path)
+                                      },
+                                    },
+                                    '▶',
+                                  ),
+                                ),
                           ),
                           h(
                             'div',
-                            { className: 'vp-ml-acts' },
-                            isAudioBoard
-                              ? h(
-                                  'button',
-                                  {
-                                    type: 'button',
-                                    className: isPreviewing ? 'vp-ml-play is-active' : 'vp-ml-play',
-                                    onClick: (event) => {
-                                      event.stopPropagation()
-                                      setAudioPlayErr('')
-                                      setInlineAudioFile((prev) => (prev && prev.path === file.path ? null : file))
-                                    },
-                                  },
-                                  isPreviewing ? '收起试听' : '▶ 试听',
-                                )
-                              : null,
+                            {
+                              className: 'vp-mcard-body',
+                              role: 'button',
+                              tabIndex: 0,
+                              onClick: () => void openFile(file),
+                              onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void openFile(file) } },
+                            },
+                            h('div', { className: 'vp-mcard-name' }, stripExtOf(file.name)),
+                            h('div', { className: 'vp-mcard-meta' }, [extLabelOf(file.name), mediaKeyword !== '' ? file.relDir : '', vaultSizeLabel(file.size)].filter(Boolean).join(' · ')),
+                          ),
+                          h(
+                            'div',
+                            { className: 'vp-mcard-foot' },
                             h(
                               'button',
                               {
                                 type: 'button',
-                                className: 'vp-ml-open',
+                                className: 'vp-mcard-btn',
+                                onClick: (event) => {
+                                  event.stopPropagation()
+                                  setInlineVideoPath('')
+                                  void openFile(file)
+                                },
+                              },
+                              '大窗播放',
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'vp-mcard-btn',
                                 onClick: (event) => {
                                   event.stopPropagation()
                                   void openMediaExternally(file)
@@ -8512,47 +9712,6 @@ function useScrollMemo(bucket, selector, ready) {
                         )
                       }),
                     ),
-          isAudioBoard && inlineAudioFile
-            ? h(
-                'div',
-                { className: 'vp-audio-dock' },
-                h(
-                  'div',
-                  { className: 'vp-audio-dock-head' },
-                  h('span', { className: 'vp-audio-dock-ic' }, h(BoardIcon, { name: 'music', className: 'wb-ic-xs' })),
-                  h('span', { className: 'vp-audio-dock-name', title: inlineAudioFile.path }, inlineAudioFile.name),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'vp-board-act',
-                      onClick: () => void openMediaExternally(inlineAudioFile),
-                    },
-                    '外部播放',
-                  ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'vp-folder-clear',
-                      title: '关闭播放器',
-                      onClick: () => { setInlineAudioFile(null); setAudioPlayErr('') },
-                    },
-                    h(BoardIcon, { name: 'x', className: 'wb-ic-xs' }),
-                  ),
-                ),
-                h('audio', {
-                  key: inlineAudioFile.path,
-                  className: 'vp-audio-player',
-                  controls: true,
-                  autoPlay: true,
-                  preload: 'metadata',
-                  src: buildImage(inlineAudioFile.path),
-                  onError: () => setAudioPlayErr('当前浏览器不支持直接解码该音频格式，可点击「外部播放」使用系统播放器。'),
-                }),
-                audioPlayErr ? h('div', { className: 'vp-audio-err' }, audioPlayErr) : null,
-              )
-            : null,
         )
       }
 
@@ -8821,25 +9980,9 @@ function useScrollMemo(bucket, selector, ready) {
               { className: 'vp-media-meta' },
               [extLabelOf(openedFile.name), sizeText, '静态正面预览（不加载 3D 引擎）'].filter(Boolean).join(' · '),
             ),
-            modelPetMsg !== ''
-              ? h('div', { className: 'vp-media-meta', style: { marginTop: '4px' } }, modelPetMsg)
-              : null,
             h(
               'div',
               { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '10px' } },
-              canPet
-                ? h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'vp-media-go',
-                      disabled: modelPetBusy,
-                      onClick: () => void applyModelToPet(openedFile),
-                    },
-                    h(BoardIcon, { name: 'cube', className: 'wb-ic-xs' }),
-                    h('span', null, modelPetBusy ? '正在应用...' : '设为桌面悬浮宠物'),
-                  )
-                : null,
               canPet
                 ? h(
                     'button',
@@ -9279,53 +10422,59 @@ function useScrollMemo(bucket, selector, ready) {
               ),
             )
           : null,
-        vaultConsoleOpen
-          ? null
-          : h(
-              'div',
-              { className: 'vp-subbar', role: 'tablist', 'aria-label': '素材板块' },
-              h(
-                'div',
-                { className: 'vp-subtabs' },
-                MATERIAL_GROUPS.map((name) => {
-                  const on = activeGroup === name
-                  return h(
-                    'button',
-                    {
-                      key: name,
-                      type: 'button',
-                      role: 'tab',
-                      className: 'vp-subtab',
-                      'data-group': name,
-                      'data-active': on ? 'true' : 'false',
-                      'aria-selected': on ? 'true' : 'false',
-                      onClick: () => {
-                        if (on && isMediaBoard && openedBelongsToGroup) {
-                          clearVaultPick()
-                          return
-                        }
-                        setActiveGroup(name)
-                        setMediaSubDir('')
-                        setMediaQuery('')
-                        setMediaFolderPickerOpen(false)
-                        setMediaAddMenuOpen(false)
-                        setSearchAddMenuOpen(false)
-                      },
-                    },
-                    h('span', { className: 'vp-subtab-ic' }, h(BoardIcon, { name: MATERIAL_ICON_OF(name), className: 'wb-ic-xs' })),
-                    h('span', { className: 'vp-subtab-t' }, name),
-                  )
-                }),
-              ),
-            ),
         h(
           'div',
-          { className: 'vp-body' },
+          { className: 'vp-shell' },
+          h(
+            'div',
+            { className: 'vp-stage' },
+            vaultConsoleOpen
+              ? null
+              : h(
+                  'div',
+                  { className: 'vp-subbar', role: 'tablist', 'aria-label': '素材板块' },
+                  h(
+                    'div',
+                    { className: 'vp-subtabs' },
+                    MATERIAL_GROUPS.map((name) => {
+                      const on = activeGroup === name
+                      return h(
+                        'button',
+                        {
+                          key: name,
+                          type: 'button',
+                          role: 'tab',
+                          className: 'vp-subtab',
+                          'data-group': name,
+                          'data-active': on ? 'true' : 'false',
+                          'aria-selected': on ? 'true' : 'false',
+                          onClick: () => {
+                            if (on && isMediaBoard && openedBelongsToGroup) {
+                              clearVaultPick()
+                              return
+                            }
+                            setActiveGroup(name)
+                            setMediaSubDir('')
+                            setMediaQuery('')
+                            setMediaFolderPickerOpen(false)
+                            setMediaAddMenuOpen(false)
+                            setSearchAddMenuOpen(false)
+                          },
+                        },
+                        h('span', { className: 'vp-subtab-ic' }, h(BoardIcon, { name: MATERIAL_ICON_OF(name), className: 'wb-ic-xs' })),
+                        h('span', { className: 'vp-subtab-t' }, name),
+                      )
+                    }),
+                  ),
+                ),
+            h(
+              'div',
+              { className: 'vp-body' },
           h(
             'div',
             {
               className: treeHidden ? 'vp-tree vp-tree-fold' : 'vp-tree',
-              style: (vaultConsoleOpen || isMediaBoard) ? { display: 'none' } : { width: `${treeHidden ? 30 : treeWidth}px` },
+              style: (vaultConsoleOpen || !showLeftTree) ? { display: 'none' } : { width: `${treeHidden ? 30 : treeWidth}px` },
             },
             /* 收起态（2026-11-24 大王要求）：整条缩成 30px 窄栏，只留一个展开按钮。
                照抄文案区 .cb-list-fold 的做法，左右两侧观感一致。 */
@@ -9372,20 +10521,27 @@ function useScrollMemo(bucket, selector, ready) {
                 h('input', {
                   className: 'vp-search-field',
                   type: 'text',
-                  value: query,
-                  placeholder: t('vaultSearch'),
+                  value: isEbookSplit ? mediaQuery : query,
+                  placeholder: isEbookSplit ? '筛选电子书...' : t('vaultSearch'),
                   onChange: (event) => {
-                    setQuery(event.target.value)
-                    scheduleSearch(event.target.value)
+                    if (isEbookSplit) {
+                      setMediaQuery(event.target.value)
+                    } else {
+                      setQuery(event.target.value)
+                      scheduleSearch(event.target.value)
+                    }
                   },
                 }),
-                query !== ''
+                (isEbookSplit ? mediaQuery !== '' : query !== '')
                   ? h('button', {
                     type: 'button',
                     className: 'wb-search-clear',
                     title: t('searchClear'),
                     'aria-label': t('searchClear'),
-                    onClick: () => { setQuery(''); scheduleSearch('') },
+                    onClick: () => {
+                      if (isEbookSplit) setMediaQuery('')
+                      else { setQuery(''); scheduleSearch('') }
+                    },
                   }, h(BoardIcon, { name: 'x', className: 'wb-ic-xs' }))
                   : null,
               ),
@@ -9401,11 +10557,18 @@ function useScrollMemo(bucket, selector, ready) {
                     type: 'button',
                     className: 'vp-search-add',
                     'data-open': searchAddMenuOpen ? 'true' : 'false',
-                    title: t('vaultNew'),
-                    'aria-label': t('vaultNew'),
-                    'aria-haspopup': 'menu',
-                    'aria-expanded': searchAddMenuOpen ? 'true' : 'false',
-                    onClick: () => setSearchAddMenuOpen((open) => !open),
+                    title: isEbookSplit ? '新建电子书文件夹' : t('vaultNew'),
+                    'aria-label': isEbookSplit ? '新建电子书文件夹' : t('vaultNew'),
+                    'aria-haspopup': isEbookSplit ? undefined : 'menu',
+                    'aria-expanded': isEbookSplit ? undefined : (searchAddMenuOpen ? 'true' : 'false'),
+                    onClick: () => {
+                      if (isEbookSplit) {
+                        const target = effectiveMediaSubDir ? `${activeGroupPath}/${effectiveMediaSubDir}` : activeGroupPath
+                        askCreate('dir', target)
+                      } else {
+                        setSearchAddMenuOpen((open) => !open)
+                      }
+                    },
                   },
                   h(BoardIcon, { name: 'plus', className: 'wb-ic' }),
                 ),
@@ -9451,8 +10614,8 @@ function useScrollMemo(bucket, selector, ready) {
                 : h('button', {
                   type: 'button',
                   className: 'cb-fold',
-                  title: t('panelHide'),
-                  'aria-label': t('panelHide'),
+                  title: t('panelLeftCollapse'),
+                  'aria-label': t('panelLeftCollapse'),
                   onClick: () => setTreeHidden((hidden) => !hidden),
                 }, h(BoardIcon, { name: 'panelLeft', className: 'wb-ic' })),
             ),
@@ -9551,63 +10714,141 @@ function useScrollMemo(bucket, selector, ready) {
             h(
               'div',
               { className: 'vp-treelist', onDoubleClick: (event) => { if (event.target === event.currentTarget && (selected !== null || openedFile !== null)) clearVaultPick() } },
-              searching
-                ? h(
-                    'div',
-                    { className: 'vp-resultlist' },
-                    searchError !== '' ? h('div', { className: 'vp-error vp-pad' }, searchError) : null,
-                    results.length === 0
-                      ? h('div', { className: 'vp-tree-empty vp-pad' }, t('vaultSearchEmpty'))
-                      : results.map((item) =>
+              isEbookSplit
+                ? (() => {
+                    const renderEbookDirNodes = (nodes, parentRel, depth) => {
+                      if (!Array.isArray(nodes)) return []
+                      const rows = []
+                      for (const nd of nodes) {
+                        if (!nd || nd.type !== 'dir') continue
+                        const rel = parentRel === '' ? nd.name : `${parentRel}/${nd.name}`
+                        const subDirs = Array.isArray(nd.children) ? nd.children.filter((c) => c && c.type === 'dir') : []
+                        const hasSub = subDirs.length > 0
+                        const isExp = expanded[nd.path] === true
+                        const isAct = effectiveMediaSubDir === rel
+                        rows.push(
                           h(
-                            'button',
+                            'div',
                             {
-                              type: 'button',
-                              className: 'vp-resultrow',
-                              key: item.path,
+                              key: nd.path,
+                              className: 'vp-ebook-dir-row' + (isAct ? ' is-active' : ''),
+                              style: { paddingLeft: `${8 + depth * 14}px` },
                               onClick: () => {
-                                const parts = String(item.path || '').split('/')
-                                if (parts.length > 1) {
-                                  setExpanded((prev) => {
-                                    const next = { ...(prev || {}) }
-                                    for (let k = 1; k < parts.length; k += 1) next[parts.slice(0, k).join('/')] = true
-                                    return next
-                                  })
-                                }
-                                const kw = String(query || '').trim()
-                                setQuery('')
-                                scheduleSearch('')
-                                if (kw !== '') {
-                                  keepFindOnOpenRef.current = true
-                                  setFindSeed({ q: kw, seq: Date.now() })
-                                  setFindOpen(true)
-                                }
-                                void openFile({ path: item.path, name: item.name, type: 'file', image: false })
+                                setMediaSubDir(rel)
+                                if (openedBelongsToGroup) clearVaultPick()
                               },
-                              title: item.path,
+                              onContextMenu: (event) => openCtxMenu(event, nd),
+                              title: nd.path,
                             },
-                            h('span', { className: 'vp-resultname' }, item.name),
-                            item.excerpt !== ''
-                              ? h('span', { className: 'vp-resultexcerpt' }, item.excerpt)
-                              : null,
+                            hasSub
+                              ? h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'vp-ebook-dir-exp',
+                                    onClick: (event) => {
+                                      event.stopPropagation()
+                                      setExpanded((prev) => ({ ...(prev || {}), [nd.path]: !prev[nd.path] }))
+                                    },
+                                  },
+                                  isExp ? '▾' : '▸',
+                                )
+                              : h('span', { className: 'vp-ebook-dir-pad', 'aria-hidden': 'true' }),
+                            h('span', { className: 'vp-ebook-dir-ic' }, h(BoardIcon, { name: 'folder', className: 'wb-ic-xs' })),
+                            h('span', { className: 'vp-ebook-dir-name' }, nd.name),
                           ),
-                        ),
-                  )
-                : (() => {
-                    const noteChildren = activeGroupNode && Array.isArray(activeGroupNode.children) ? activeGroupNode.children : []
-                    const rest = activeGroup === MATERIAL_NOTE_GROUP
-                      ? flatTree.filter((node) => !(node && node.type === 'dir' && MATERIAL_GROUP_ORDER.indexOf(node.name) >= 0))
-                      : []
-                    const hasPendingHere = createPending !== null && (createPending.dir === activeGroupPath || (activeGroup === MATERIAL_NOTE_GROUP && createPending.dir === MATERIAL_ROOT))
-                    if (noteChildren.length === 0 && rest.length === 0 && !hasPendingHere) {
-                      return h('div', { className: 'vp-tree-empty vp-pad' }, t('vaultEmptyDir'))
+                        )
+                        if (hasSub && isExp) {
+                          rows.push(...renderEbookDirNodes(subDirs, rel, depth + 1))
+                        }
+                      }
+                      return rows
                     }
-                    const out = []
-                    if (hasPendingHere) out.push(createRow(0))
-                    for (const child of noteChildren) out.push(treeNode(child, 0))
-                    for (const node of rest) out.push(treeNode(node, 0))
-                    return out
-                  })(),
+                    const rootDirs = activeGroupNode && Array.isArray(activeGroupNode.children)
+                      ? activeGroupNode.children.filter((c) => c && c.type === 'dir')
+                      : []
+                    return h(
+                      'div',
+                      { className: 'vp-ebook-dirtree' },
+                      h(
+                        'div',
+                        {
+                          className: 'vp-ebook-dir-row is-all' + (effectiveMediaSubDir === '' ? ' is-active' : ''),
+                          onClick: () => {
+                            setMediaSubDir('')
+                            if (openedBelongsToGroup) clearVaultPick()
+                          },
+                        },
+                        h('span', { className: 'vp-ebook-dir-ic' }, h(BoardIcon, { name: 'ebook', className: 'wb-ic-xs' })),
+                        h('span', { className: 'vp-ebook-dir-name' }, '全部电子书'),
+                      ),
+                      ...renderEbookDirNodes(rootDirs, '', 0),
+                      rootDirs.length === 0
+                        ? h('div', { className: 'vp-tree-empty vp-pad', style: { fontSize: '11.5px', opacity: 0.7 } }, '暂无子文件夹，可点右上角 + 新建分类')
+                        : null,
+                    )
+                  })()
+                : searching
+                  ? h(
+                      'div',
+                      { className: 'vp-resultlist' },
+                      searchError !== '' ? h('div', { className: 'vp-error vp-pad' }, searchError) : null,
+                      results.length === 0
+                        ? h('div', { className: 'vp-tree-empty vp-pad' }, t('vaultSearchEmpty'))
+                        : results.map((item) =>
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'vp-resultrow',
+                                key: item.path,
+                                onClick: () => {
+                                  const parts = String(item.path || '').split('/')
+                                  if (parts.length > 1) {
+                                    setExpanded((prev) => {
+                                      const next = { ...(prev || {}) }
+                                      for (let k = 1; k < parts.length; k += 1) next[parts.slice(0, k).join('/')] = true
+                                      return next
+                                    })
+                                  }
+                                  const kw = String(query || '').trim()
+                                  setQuery('')
+                                  scheduleSearch('')
+                                  if (kw !== '') {
+                                    keepFindOnOpenRef.current = true
+                                    setFindSeed({ q: kw, seq: Date.now() })
+                                    setFindOpen(true)
+                                  }
+                                  void openFile({ path: item.path, name: item.name, type: 'file', image: false })
+                                },
+                                title: item.path,
+                              },
+                              h('span', { className: 'vp-resultname' }, item.name),
+                              item.excerpt !== ''
+                                ? h('span', { className: 'vp-resultexcerpt' }, item.excerpt)
+                                : null,
+                            ),
+                          ),
+                    )
+                  : (() => {
+                      const noteChildren = activeGroupNode && Array.isArray(activeGroupNode.children) ? activeGroupNode.children : []
+                      const rest = activeGroup === MATERIAL_NOTE_GROUP
+                        ? flatTree.filter((node) => !(node && node.type === 'dir' && MATERIAL_GROUP_ORDER.indexOf(node.name) >= 0))
+                        : []
+                      const hasPendingHere = createPending !== null && (createPending.dir === activeGroupPath || (activeGroup === MATERIAL_NOTE_GROUP && createPending.dir === MATERIAL_ROOT))
+                      if (noteChildren.length === 0 && rest.length === 0 && !hasPendingHere) {
+                        return h('div', { className: 'vp-tree-empty vp-pad' }, t('vaultEmptyDir'))
+                      }
+                      const out = []
+                      if (hasPendingHere) out.push(createRow(0))
+                      /* 文件夹/分组永远排在单文件上方，绝不让单文件排在分组之上 */
+                      const combined = [...noteChildren, ...rest]
+                      const dirNodes = combined.filter((n) => n && n.type === 'dir')
+                      const fileNodes = combined.filter((n) => n && n.type !== 'dir')
+                      for (const child of dirNodes) out.push(treeNode(child, 0))
+                      for (const child of fileNodes) out.push(treeNode(child, 0))
+                      return out
+                    })(),
             ),
             /*
              * 分组 ＋ 的下拉（2026-11-26 大王要求）：fixed 浮层，坐标按 ＋ 的 rect 算。
@@ -9655,8 +10896,8 @@ function useScrollMemo(bucket, selector, ready) {
               ),
           ),
 
-          /* 左栏收起或处于媒体板块时不渲染分隔线 */
-          (vaultConsoleOpen || treeHidden || isMediaBoard) ? null : h('div', {
+          /* 左栏收起或无左栏板块时不渲染分隔线 */
+          (vaultConsoleOpen || treeHidden || !showLeftTree) ? null : h('div', {
             className: 'vp-splitter',
             title: t('splitterResizeWidthTip'),
             onMouseDown: (event) => {
@@ -9728,15 +10969,33 @@ function useScrollMemo(bucket, selector, ready) {
               ? h(
                   'div',
                   { className: 'vp-docfoot' },
-                  /* 分章书：正文不在 doc.text 里，字数用服务端给的 totalChars，
-                     否则这里会显示 0 字（整本就一个空串）。 */
-                  h('span', null, h('b', null, String(doc.paged === true && typeof doc.totalChars === 'number' ? doc.totalChars : (doc.text ? doc.text.length : 0))), ' ' + t('vaultFootWords')),
                   doc.paged === true
-                    ? h('span', null, t('vaultFootChap') + ' ', h('b', null, String(Array.isArray(book && book.chapters) ? book.chapters.length : 0)))
-                    : h('span', null, t('vaultFootPara') + ' ', h('b', null, String(doc.text ? doc.text.split(/\n\s*\n/).filter((part) => part.trim() !== '').length : 0))),
-                  doc.paged === true
-                    ? h('span', null, t('vaultFootReading'), h('b', null, String(chapterIndex + 1)), t('vaultFootReadingOf'), ' / ', h('b', null, String(Array.isArray(book && book.chapters) ? book.chapters.length : 0)))
-                    : h('span', null, t('copyMinutesPrefix'), h('b', null, String(Math.max(1, Math.round((doc.text ? doc.text.length : 0) / 320)))), t('copyMinutesUnit')),
+                    ? (() => {
+                        let chapWords = 0
+                        if (chapterBody && Array.isArray(chapterBody.chapters)) {
+                          for (const ch of chapterBody.chapters) {
+                            if (ch && Array.isArray(ch.blocks)) {
+                              for (const blk of ch.blocks) {
+                                chapWords += String(blk || '').replace(/\s+/g, '').length
+                              }
+                            }
+                          }
+                        }
+                        const totalChaps = Array.isArray(book && book.chapters) ? book.chapters.length : 0
+                        return h(
+                          Fragment,
+                          null,
+                          h('span', null, '本章 ', h('b', null, String(chapWords)), ' 字'),
+                          h('span', null, '第', h('b', null, String(chapterIndex + 1)), '章 / ', h('b', null, String(totalChaps)), '章'),
+                        )
+                      })()
+                    : h(
+                        Fragment,
+                        null,
+                        h('span', null, h('b', null, String(doc.text ? doc.text.length : 0)), ' ' + t('vaultFootWords')),
+                        h('span', null, t('vaultFootPara') + ' ', h('b', null, String(doc.text ? doc.text.split(/\n\s*\n/).filter((part) => part.trim() !== '').length : 0))),
+                        h('span', null, t('copyMinutesPrefix'), h('b', null, String(Math.max(1, Math.round((doc.text ? doc.text.length : 0) / 320)))), t('copyMinutesUnit')),
+                      ),
                   h('span', { className: 'dn-spacer' }),
                   h(
                     'div',
@@ -9864,6 +11123,8 @@ function useScrollMemo(bucket, selector, ready) {
                   : null,
               ))
             : null,
+            ),
+          ),
           (embedded && !vaultConsoleOpen && !props.rightHidden)
             ? h(Splitter, {
               className: 'cb-split',
@@ -11303,10 +12564,41 @@ function useScrollMemo(bucket, selector, ready) {
           'M5 11h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z',
           'M7 11V7a5 5 0 0 1 10 0v4',
         ],
-        // Lucide panel-left（照抄 DSH 侧边栏收起图标 panel-left-outline，16 网格按 1.5 缩放到 24）
+        // Lucide settings —— 语音设置
+        settings: [
+          'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z',
+          'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+        ],
+        // Lucide play —— 播放试听
+        play: [
+          'm6 3 14 9-14 9V3z',
+        ],
+        // Lucide square —— 停止播放
+        square: [
+          'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
+        ],
+        // Lucide mic —— 语音识别麦克风
+        mic: [
+          'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z',
+          'M19 10v2a7 7 0 0 1-14 0v-2',
+          'M12 19v3',
+        ],
+        // Lucide volume-2 —— 音量与音效
+        volume: [
+          'M11 5 6 9H2v6h4l5 4V5Z',
+          'M15.54 8.46a5 5 0 0 1 0 7.07',
+          'M19.07 4.93a10 10 0 0 1 0 14.14',
+        ],
+        // 精致宽屏圆角侧栏图标（收起左栏 / 展开左栏）
         panelLeft: [
-          'M20.25 2.25H3.75C2.92158 2.25 2.25 2.92158 2.25 3.75V20.25C2.25 21.0784 2.92158 21.75 3.75 21.75H20.25C21.0784 21.75 21.75 21.0784 21.75 20.25V3.75C21.75 2.92158 21.0784 2.25 20.25 2.25Z',
-          'M8.25 2.25V21.75',
+          'M5.5 4.5h13A2.5 2.5 0 0 1 21 7v10a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17V7a2.5 2.5 0 0 1 2.5-2.5Z',
+          'M9 4.5v15',
+          'M15.5 9.5 13 12l2.5 2.5',
+        ],
+        panelLeftOpen: [
+          'M5.5 4.5h13A2.5 2.5 0 0 1 21 7v10a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17V7a2.5 2.5 0 0 1 2.5-2.5Z',
+          'M9 4.5v15',
+          'M13.5 9.5 16 12l-2.5 2.5',
         ],
         // Lucide chevron-up / chevron-down —— 单段「往上收 / 往下收」（2026-11-25 大王要求）
         chevronUp: [
@@ -11335,9 +12627,16 @@ function useScrollMemo(bucket, selector, ready) {
           'M12 5v14',
           'M5 12h14',
         ],
+        // 精致宽屏圆角侧栏图标（收起右栏 / 展开右栏）
         panelRight: [
-          'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
-          'M15 3v18',
+          'M5.5 4.5h13A2.5 2.5 0 0 1 21 7v10a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17V7a2.5 2.5 0 0 1 2.5-2.5Z',
+          'M15 4.5v15',
+          'M8.5 9.5 11 12l-2.5 2.5',
+        ],
+        panelRightOpen: [
+          'M5.5 4.5h13A2.5 2.5 0 0 1 21 7v10a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17V7a2.5 2.5 0 0 1 2.5-2.5Z',
+          'M15 4.5v15',
+          'M10.5 9.5 8 12l2.5 2.5',
         ],
         copy: [
           'M9 9h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z',
@@ -12413,7 +13712,9 @@ function useScrollMemo(bucket, selector, ready) {
                 h(BoardIcon, { name: depth === 0 ? 'house' : 'folder', className: 'wb-ic-xs' }),
               ),
               h('span', { className: 'wb-move-name', title: node.path }, node.name),
-              isCurrent ? h('span', { className: 'wb-move-tag' }, t('vaultMoveHere')) : null,
+              isCurrent
+                ? h('span', { className: 'wb-move-tag' }, t('vaultMoveHere'))
+                : (isSelected ? h('span', { className: 'wb-move-check', 'aria-hidden': 'true' }, '✓') : null),
             ),
             hasChildren && isOpen ? node.children.map((ch) => renderBranch(ch, depth + 1)) : null,
           )
@@ -12441,8 +13742,29 @@ function useScrollMemo(bucket, selector, ready) {
                   h(
                     'div',
                     { className: 'wb-move-hd' },
-                    h('div', { className: 'wb-move-title' }, t('moveModalConfirmTitle')),
-                    h('div', { className: 'wb-move-sub' }, t('moveModalItem') + (item.name || item.path)),
+                    h(
+                      'div',
+                      { className: 'wb-move-hd-row' },
+                      h('span', { className: 'wb-move-hd-ic' }, h(BoardIcon, { name: 'folder', className: 'wb-ic-xs' })),
+                      h('div', { className: 'wb-move-title' }, t('moveModalConfirmTitle')),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'wb-move-close',
+                          title: t('cancel'),
+                          'aria-label': t('cancel'),
+                          onClick: () => { if (typeof props.onClose === 'function') props.onClose() },
+                        },
+                        h(BoardIcon, { name: 'x', className: 'wb-ic-xs' }),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'wb-move-item-pill', title: item.path },
+                      h('span', { className: 'wb-move-item-k' }, t('moveModalItem')),
+                      h('span', { className: 'wb-move-item-v' }, item.name || item.path),
+                    ),
                   ),
                   h(
                     'div',
@@ -12453,6 +13775,7 @@ function useScrollMemo(bucket, selector, ready) {
                       h('span', { className: 'wb-move-confirm-k' }, t('moveModalFrom')),
                       h('span', { className: 'wb-move-confirm-v' }, displayDir(currentDir)),
                     ),
+                    h('div', { className: 'wb-move-confirm-arrow', 'aria-hidden': 'true' }, '↓'),
                     h(
                       'div',
                       { className: 'wb-move-confirm-row' },
@@ -12493,8 +13816,29 @@ function useScrollMemo(bucket, selector, ready) {
                   h(
                     'div',
                     { className: 'wb-move-hd' },
-                    h('div', { className: 'wb-move-title' }, t('moveModalTitle')),
-                    h('div', { className: 'wb-move-sub' }, t('moveModalItem') + (item.name || item.path)),
+                    h(
+                      'div',
+                      { className: 'wb-move-hd-row' },
+                      h('span', { className: 'wb-move-hd-ic' }, h(BoardIcon, { name: 'folder', className: 'wb-ic-xs' })),
+                      h('div', { className: 'wb-move-title' }, t('moveModalTitle')),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'wb-move-close',
+                          title: t('cancel'),
+                          'aria-label': t('cancel'),
+                          onClick: () => { if (typeof props.onClose === 'function') props.onClose() },
+                        },
+                        h(BoardIcon, { name: 'x', className: 'wb-ic-xs' }),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'wb-move-item-pill', title: item.path },
+                      h('span', { className: 'wb-move-item-k' }, t('moveModalItem')),
+                      h('span', { className: 'wb-move-item-v' }, item.name || item.path),
+                    ),
                     h('div', { className: 'wb-move-hint' }, t('moveModalHint')),
                   ),
                   h(
@@ -13645,9 +14989,14 @@ function useScrollMemo(bucket, selector, ready) {
         const skinBoxRef = useRef(null)
         const [petReturnTab, setPetReturnTab] = useState('vault')
         const [speechReturnTab, setSpeechReturnTab] = useState('vault')
-        const [petStatus, setPetStatus] = useState({ running: false, activeName: '', activeModel: '', activeRole: 'vault', custom: false, models: [], models2d: [], modelsByRole: { vault: '', write: '' }, modelNamesByRole: { vault: '内置桌宠预设', write: '内置桌宠预设' } })
+        const [lastContentTab, setLastContentTab] = useState(() => (tab === 'write' || tab === 'copy' ? tab : 'vault'))
+        useEffect(() => {
+          if (tab === 'vault' || tab === 'write' || tab === 'copy') {
+            setLastContentTab(tab)
+          }
+        }, [tab])
+        const [petStatus, setPetStatus] = useState({ running: false, activeName: '', activeModel: '', activeRole: 'vault', custom: false, models: [], models2d: [], defaultModelsByRole: { vault: 'preset/2d/大肥鱼', write: 'preset/2d/哈Gemi' }, modelsByRole: { vault: 'preset/2d/大肥鱼', write: 'preset/2d/哈Gemi' }, modelNamesByRole: { vault: '大肥鱼 (2D)', write: '哈Gemi (2D)' } })
         const [petRoleTarget, setPetRoleTarget] = useState('vault')
-        const [petModelTab, setPetModelTab] = useState('3d')
         const [petBusy, setPetBusy] = useState(false)
         const [petNotice, setPetNotice] = useState('')
         const refreshPetStatus = async () => {
@@ -13842,14 +15191,44 @@ function useScrollMemo(bucket, selector, ready) {
         }, [])
 
         const needsWorkspaceSetup = rootLoaded && (typeof root !== 'string' || root.trim() === '')
-        const activeBoardConsole = !needsWorkspaceSetup && tab !== 'trash' && tab !== 'scratch' && boardConsoleOpen[tab] === true
-        const hideTopHeader = activeBoardConsole || tab === 'scratch' || tab === 'trash'
+        const activeBoardConsole = !needsWorkspaceSetup && (tab === 'vault' || tab === 'copy' || tab === 'write') && boardConsoleOpen[tab] === true
+        const isOverlayView = tab === 'pet' || tab === 'speech' || activeBoardConsole
+        const hideTopHeader = tab === 'scratch' || tab === 'trash'
         const curLeftHidden = tab !== 'trash' && tab !== 'scratch' && leftHidden === true
         const curRightHidden = tab !== 'trash' && tab !== 'scratch' && rightHidden === true
         const curSkinOpt = SKIN_OPTIONS.find((item) => item.id === skin) || SKIN_OPTIONS[0]
         const rootBaseName = typeof root === 'string' && root.trim() !== ''
           ? root.trim().replace(/[\\/]+$/, '').split(/[\\/]/).pop() || root.trim()
           : ''
+
+        useEffect(() => {
+          const effView = needsWorkspaceSetup ? 'away' : (activeBoardConsole ? 'console' : tab)
+          const visible = typeof document === 'undefined' ? true : document.visibilityState !== 'hidden'
+          workbenchFocusBridge.setView(effView, visible)
+        }, [tab, activeBoardConsole, needsWorkspaceSetup])
+
+        useEffect(() => {
+          const onVis = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+              workbenchFocusBridge.leave()
+            } else {
+              const effView = needsWorkspaceSetup ? 'away' : (activeBoardConsole ? 'console' : tab)
+              workbenchFocusBridge.setView(effView, true)
+            }
+          }
+          const onHide = () => workbenchFocusBridge.leave()
+          const hb = setInterval(() => workbenchFocusBridge.heartbeat(), 15000)
+          if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis)
+          if (typeof window !== 'undefined') window.addEventListener('pagehide', onHide)
+          return () => {
+            clearInterval(hb)
+            if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis)
+            if (typeof window !== 'undefined') window.removeEventListener('pagehide', onHide)
+            workbenchFocusBridge.leave()
+          }
+          // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [tab, activeBoardConsole, needsWorkspaceSetup])
+
         return h(
           'div',
           { className: 'dn-root wb-root', 'data-skin': skin, 'data-tone': skin !== 'native' ? 'studio' : 'native', 'data-console': hideTopHeader ? 'true' : 'false' },
@@ -13858,7 +15237,7 @@ function useScrollMemo(bucket, selector, ready) {
             : h(
             'header',
             { className: 'dn-header wb-header' },
-            tab !== 'trash' && tab !== 'pet' && !activeBoardConsole
+            !needsWorkspaceSetup && tab !== 'trash' && !isOverlayView
               ? h(
                 'button',
                 {
@@ -13869,29 +15248,28 @@ function useScrollMemo(bucket, selector, ready) {
                   'aria-label': curLeftHidden ? t('panelLeftExpand') : t('panelLeftCollapse'),
                   onClick: () => toggleLeftHidden(),
                 },
-                h(BoardIcon, { name: 'panelLeft', className: 'wb-ic' }),
+                h(BoardIcon, { name: curLeftHidden ? 'panelLeftOpen' : 'panelLeft', className: 'wb-ic' }),
               )
               : null,
             h(
               'nav',
               { className: 'wb-switch', role: 'tablist', 'aria-label': t('panel') },
               WORKBENCH_TABS.map((item) => {
-                const isThisTab = tab === item.id
-                const isConOpen = boardConsoleOpen[item.id] === true
+                const isThisTab = tab === item.id && !isOverlayView
                 return h(
                   'button',
                   {
                     key: item.id,
                     type: 'button',
                     role: 'tab',
-                    'aria-selected': isThisTab && !isConOpen ? 'true' : 'false',
+                    'aria-selected': isThisTab ? 'true' : 'false',
                     'data-active': isThisTab ? 'true' : 'false',
                     'data-board': item.id,
                     className: 'wb-sw',
                     title: t(item.descKey),
                     onClick: () => {
                       setTab(item.id)
-                      setBoardConsoleOpen((prev) => ({ ...prev, [item.id]: false }))
+                      setBoardConsoleOpen({ vault: false, copy: false, write: false })
                       setMounted((prev) => (prev[item.id] === true ? prev : { ...prev, [item.id]: true }))
                     },
                   },
@@ -13905,14 +15283,6 @@ function useScrollMemo(bucket, selector, ready) {
              *
              *   〔素材库 文案台 写作台〕 │ [⟳]  [工作区选择器] │ [🗑]
              *       板块切换（主）        次要动作 + 上下文        去处
-             *
-             * 为什么这么分：
-             *   · 板块切换是「主操作」，用 40px 圆形 + 下方文字，视觉最重
-             *   · 刷新是「次要动作」，用 32px 紧凑图标（与选择器同高），
-             *     不再带文字占一整行高；提示走 title
-             *   · 打开文件夹挪进了左栏右键菜单（2026-11-24 大王要求）
-             *   · 工作区选择器是「当前上下文」，和次要动作同组
-             *   · 回收站是「去处」不是板块，单独靠右，和前面用竖线隔开
              */
             h('span', { className: 'dn-spacer' }),
             h(
@@ -13925,9 +15295,10 @@ function useScrollMemo(bucket, selector, ready) {
                 title: tab === 'pet' ? '返回工作台' : t('petBtnTip'),
                 onClick: () => {
                   if (tab === 'pet') {
-                    setTab(petReturnTab || 'vault')
+                    setTab(petReturnTab || lastContentTab || 'vault')
                   } else {
-                    const backTo = tab === 'copy' || tab === 'write' ? tab : 'vault'
+                    const backTo = (tab === 'copy' || tab === 'write' || tab === 'vault') ? tab : (lastContentTab || 'vault')
+                    setBoardConsoleOpen({ vault: false, copy: false, write: false })
                     setPetReturnTab(backTo)
                     setTab('pet')
                   }
@@ -13946,9 +15317,10 @@ function useScrollMemo(bucket, selector, ready) {
                 title: tab === 'speech' ? '返回工作台' : t('speechBtnTip'),
                 onClick: () => {
                   if (tab === 'speech') {
-                    setTab(speechReturnTab || 'vault')
+                    setTab(speechReturnTab || lastContentTab || 'vault')
                   } else {
-                    const backTo = tab === 'copy' || tab === 'write' ? tab : 'vault'
+                    const backTo = (tab === 'copy' || tab === 'write' || tab === 'vault') ? tab : (lastContentTab || 'vault')
+                    setBoardConsoleOpen({ vault: false, copy: false, write: false })
                     setSpeechReturnTab(backTo)
                     setTab('speech')
                   }
@@ -13957,7 +15329,7 @@ function useScrollMemo(bucket, selector, ready) {
               h(BoardIcon, { name: 'music', className: 'wb-ic-sm' }),
               h('span', null, t('speechBtnLabel')),
             ),
-            tab !== 'trash' && tab !== 'pet' && tab !== 'speech'
+            !needsWorkspaceSetup && tab !== 'trash' && tab !== 'scratch'
               ? h(
                 'button',
                 {
@@ -13966,7 +15338,16 @@ function useScrollMemo(bucket, selector, ready) {
                   'data-active': activeBoardConsole ? 'true' : 'false',
                   title: activeBoardConsole ? t('consoleBtnTipBack') : t('consoleBtnTipOpen'),
                   onClick: () => {
-                    setBoardConsoleOpen((prev) => ({ ...prev, [tab]: !prev[tab] }))
+                    if (activeBoardConsole) {
+                      setBoardConsoleOpen({ vault: false, copy: false, write: false })
+                    } else {
+                      const targetBoard = (tab === 'write' || tab === 'copy' || tab === 'vault')
+                        ? tab
+                        : (lastContentTab || 'vault')
+                      setTab(targetBoard)
+                      setMounted((prev) => (prev[targetBoard] === true ? prev : { ...prev, [targetBoard]: true }))
+                      setBoardConsoleOpen({ vault: false, copy: false, write: false, [targetBoard]: true })
+                    }
                   },
                 },
                 h(BoardIcon, { name: 'console', className: 'wb-ic-sm' }),
@@ -14157,8 +15538,7 @@ function useScrollMemo(bucket, selector, ready) {
               },
               h(BoardIcon, { name: 'refresh', className: 'wb-ic' }),
             ),
-
-            tab !== 'trash' && tab !== 'pet' && !activeBoardConsole
+            !needsWorkspaceSetup && tab !== 'trash' && !isOverlayView
               ? h(
                 'button',
                 {
@@ -14169,7 +15549,7 @@ function useScrollMemo(bucket, selector, ready) {
                   'aria-label': curRightHidden ? t('panelRightExpand') : t('panelRightCollapse'),
                   onClick: () => toggleRightHidden(),
                 },
-                h(BoardIcon, { name: 'panelRight', className: 'wb-ic' }),
+                h(BoardIcon, { name: curRightHidden ? 'panelRightOpen' : 'panelRight', className: 'wb-ic' }),
               )
               : null,
           ),
@@ -14251,13 +15631,16 @@ function useScrollMemo(bucket, selector, ready) {
             ),
             !needsWorkspaceSetup && tab === 'pet'
               ? (() => {
-                const models3d = Array.isArray(petStatus.models) ? petStatus.models : []
                 const models2d = Array.isArray(petStatus.models2d) ? petStatus.models2d : []
                 const byRole = (petStatus.modelsByRole && typeof petStatus.modelsByRole === 'object') ? petStatus.modelsByRole : {}
                 const namesByRole = (petStatus.modelNamesByRole && typeof petStatus.modelNamesByRole === 'object') ? petStatus.modelNamesByRole : {}
-                const currentRoleModelId = byRole[petRoleTarget] || petStatus.activeModel || 'default'
-                const currentRoleModelName = namesByRole[petRoleTarget] || petStatus.activeName || '默认 3D 助手 (VRM)'
-                const isCustomSkin = currentRoleModelId !== 'default'
+                const defaultsByRole = (petStatus.defaultModelsByRole && typeof petStatus.defaultModelsByRole === 'object')
+                  ? petStatus.defaultModelsByRole
+                  : { vault: 'preset/2d/大肥鱼', write: 'preset/2d/哈Gemi' }
+                const roleDefaultId = defaultsByRole[petRoleTarget] || (petRoleTarget === 'write' ? 'preset/2d/哈Gemi' : 'preset/2d/大肥鱼')
+                const currentRoleModelId = byRole[petRoleTarget] || roleDefaultId
+                const currentRoleModelName = namesByRole[petRoleTarget] || (petRoleTarget === 'write' ? '哈Gemi (2D)' : '大肥鱼 (2D)')
+                const isCustomSkin = currentRoleModelId !== roleDefaultId
                 return h(
                   'div',
                   { className: 'wb-pane wb-pet-home' },
@@ -14277,7 +15660,7 @@ function useScrollMemo(bucket, selector, ready) {
                           h('h2', { className: 'wb-pet-hero-title' }, '悬浮宠物主页'),
                           h('span', { className: 'wb-pet-state-pill', 'data-running': petStatus.running ? 'true' : 'false' }, petStatus.running ? '运行中' : '已关闭'),
                         ),
-                        h('p', { className: 'wb-pet-hero-sub' }, '集中管理桌面悬浮宠物开关、双助手皮肤切换，以及 3D / 2D 模型导入（自动归档至素材库固定分组）。'),
+                        h('p', { className: 'wb-pet-hero-sub' }, '内置 2D 桌面悬浮宠物（随插件一体打包，不写入工作台素材库）：素材助手默认大肥鱼，写作助手默认哈Gemi。'),
                       ),
                       h(
                         'div',
@@ -14326,8 +15709,8 @@ function useScrollMemo(bucket, selector, ready) {
                       { className: 'wb-pet-role-bar' },
                       h('span', { className: 'wb-pet-role-k' }, '配置对象：'),
                       [
-                        { id: 'vault', label: '素材助手' },
-                        { id: 'write', label: '写作助手' },
+                        { id: 'vault', label: '素材助手', fallback: '大肥鱼 (2D)' },
+                        { id: 'write', label: '写作助手', fallback: '哈Gemi (2D)' },
                       ].map((item) => {
                         const active = petRoleTarget === item.id
                         return h(
@@ -14339,7 +15722,7 @@ function useScrollMemo(bucket, selector, ready) {
                             onClick: () => setPetRoleTarget(item.id),
                           },
                           h('span', { className: 'wb-pet-role-name' }, item.label),
-                          h('span', { className: 'wb-pet-role-skin' }, namesByRole[item.id] || '默认 3D 助手 (VRM)'),
+                          h('span', { className: 'wb-pet-role-skin' }, namesByRole[item.id] || item.fallback),
                         )
                       }),
                       h('span', { className: 'wb-pet-role-cur' }, '当前皮肤：' + currentRoleModelName),
@@ -14351,23 +15734,8 @@ function useScrollMemo(bucket, selector, ready) {
                         'div',
                         { className: 'wb-pet-tabs' },
                         h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'wb-pet-tab' + (petModelTab === '3d' ? ' is-active' : ''),
-                            onClick: () => setPetModelTab('3d'),
-                          },
-                          h(BoardIcon, { name: 'cube', className: 'wb-ic-xs' }),
-                          h('span', null, '3D 模型库'),
-                          h('span', { className: 'wb-pet-tab-n' }, String(models3d.length + 1)),
-                        ),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'wb-pet-tab' + (petModelTab === '2d' ? ' is-active' : ''),
-                            onClick: () => setPetModelTab('2d'),
-                          },
+                          'span',
+                          { className: 'wb-pet-tab is-active' },
                           h(BoardIcon, { name: 'layers', className: 'wb-ic-xs' }),
                           h('span', null, '2D 模型库'),
                           h('span', { className: 'wb-pet-tab-n' }, String(models2d.length)),
@@ -14375,123 +15743,58 @@ function useScrollMemo(bucket, selector, ready) {
                       ),
                       h(
                         'div',
-                        { className: 'wb-pet-import-acts' },
-                        petModelTab === '3d'
-                          ? h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'wb-pet-import-btn',
-                              disabled: petBusy,
-                              onClick: () => void importPetModel('3d'),
-                            },
-                            '+ 导入 3D 模型（录入 素材/3D模型）',
-                          )
-                          : h(
-                            Fragment,
-                            null,
-                            h(
-                              'button',
-                              {
-                                type: 'button',
-                                className: 'wb-pet-import-btn',
-                                disabled: petBusy,
-                                onClick: () => void importPetModel('2d-folder'),
-                              },
-                              '+ 导入 2D 模型文件夹',
-                            ),
-                            h(
-                              'button',
-                              {
-                                type: 'button',
-                                className: 'wb-pet-btn',
-                                disabled: petBusy,
-                                onClick: () => void importPetModel('2d-file'),
-                              },
-                              '+ 导入 2D 文件/压缩包',
-                            ),
-                          ),
+                        { className: 'wb-pet-credits' },
+                        h('span', null, '素材致谢：大肥鱼源自 '),
+                        h('a', { className: 'wb-pet-credit-link', href: 'https://github.com/PC2005-cloud/dsh-pet', target: '_blank', rel: 'noreferrer' }, 'PC2005-cloud/dsh-pet'),
+                        h('span', null, '（作者 PC2005-cloud） · 哈Gemi 源自 '),
+                        h('a', { className: 'wb-pet-credit-link', href: 'https://github.com/LYW199911/DesktopGeminiGirl', target: '_blank', rel: 'noreferrer' }, 'LYW199911/DesktopGeminiGirl'),
+                        h('span', null, '（作者 LYW199911）'),
                       ),
                     ),
-                    petModelTab === '3d'
-                      ? h(
-                        'div',
-                        { className: 'wb-pet-grid' },
-                        models3d.map((m) => {
-                          const mid = m.id || m.path || m.name
-                          const isUsing = currentRoleModelId === mid
-                          const thumbUrl = m.path ? (VAULT_API + '/model-thumb?path=' + encodeURIComponent(m.path)) : ''
-                          return h(
-                            'div',
-                            { key: mid, className: 'wb-pet-card' + (isUsing ? ' is-active' : '') },
-                            h('div', { className: 'wb-pet-card-thumb' },
-                              thumbUrl
-                                ? h('img', {
-                                  src: thumbUrl,
-                                  alt: m.name,
-                                  loading: 'lazy',
-                                  onError: (e) => { e.currentTarget.style.display = 'none' },
-                                })
-                                : h(BoardIcon, { name: 'cube', className: 'wb-ic-lg' }),
-                              h('span', { className: 'wb-pet-card-ext' }, (m.source === 'preset' ? '内置预设 · ' : '') + String(m.ext || '.glb').replace(/^\./, '').toUpperCase()),
-                            ),
-                            h('div', { className: 'wb-pet-card-body' },
-                              h('div', { className: 'wb-pet-card-name', title: m.name }, m.name),
-                              h('div', { className: 'wb-pet-card-path', title: m.path || 'pet-models' }, m.source === 'preset' ? '工作台自带 3D 桌宠预设' : (m.path || '自定义模型缓存')),
-                            ),
-                            h('div', { className: 'wb-pet-card-foot' },
-                              isUsing
-                                ? h('span', { className: 'wb-pet-using-tag' }, '当前使用中')
-                                : h('button', { type: 'button', className: 'wb-pet-use-btn', disabled: petBusy, onClick: () => void selectPetSkinById(mid) }, '设为皮肤'),
-                            ),
-                          )
-                        }),
-                      )
-                      : (models2d.length === 0
-                        ? h(
+                    h(
+                      'div',
+                      { className: 'wb-pet-grid' },
+                      models2d.map((m) => {
+                        const mid = m.id || m.path || m.name
+                        const isUsing = currentRoleModelId === mid
+                        const prevUrl = m.previewPath
+                          ? (VAULT_API + '/pet-2d-file?path=' + encodeURIComponent(m.previewPath))
+                          : ''
+                        const roleBadge = m.defaultRole === 'vault'
+                          ? '素材助手默认'
+                          : (m.defaultRole === 'write' ? '写作助手默认' : '内置 2D 预设')
+                        return h(
                           'div',
-                          { className: 'wb-pet-empty' },
-                          h(BoardIcon, { name: 'layers', className: 'wb-ic-lg' }),
-                          h('div', { className: 'wb-pet-empty-t' }, '暂无 2D 桌宠模型'),
-                          h('div', { className: 'wb-pet-empty-d' }, '点击右上角「+ 导入 2D 模型文件夹」即可归档到 素材/2D模型。'),
-                        )
-                        : h(
-                          'div',
-                          { className: 'wb-pet-grid' },
-                          models2d.map((m) => {
-                            const mid = m.id || m.path || m.name
-                            const isUsing = currentRoleModelId === mid
-                            const prevUrl = m.previewPath
-                              ? (m.previewPath.startsWith('preset/')
-                                ? (VAULT_API + '/pet-2d-file?path=' + encodeURIComponent(m.previewPath))
-                                : (VAULT_API + '/raw?path=' + encodeURIComponent(m.previewPath)))
-                              : ''
-                            return h(
+                          { key: mid, className: 'wb-pet-card' + (isUsing ? ' is-active' : '') },
+                          h('div', { className: 'wb-pet-card-thumb is-2d' },
+                            prevUrl
+                              ? h('img', {
+                                src: prevUrl,
+                                alt: m.name,
+                                loading: 'lazy',
+                                onError: (e) => { e.currentTarget.style.display = 'none' },
+                              })
+                              : h(BoardIcon, { name: 'layers', className: 'wb-ic-lg' }),
+                            h('span', { className: 'wb-pet-card-ext' }, roleBadge),
+                          ),
+                          h('div', { className: 'wb-pet-card-body' },
+                            h('div', { className: 'wb-pet-card-name', title: m.name }, m.name),
+                            h(
                               'div',
-                              { key: mid, className: 'wb-pet-card' + (isUsing ? ' is-active' : '') },
-                              h('div', { className: 'wb-pet-card-thumb is-2d' },
-                                prevUrl
-                                  ? h('img', {
-                                    src: prevUrl,
-                                    alt: m.name,
-                                    loading: 'lazy',
-                                    onError: (e) => { e.currentTarget.style.display = 'none' },
-                                  })
-                                  : h(BoardIcon, { name: m.isDir ? 'folder' : 'layers', className: 'wb-ic-lg' }),
-                                h('span', { className: 'wb-pet-card-ext' }, m.source === 'preset' ? '内置 2D 预设' : (m.isDir ? ('2D · ' + (m.fileCount || 0) + ' 项') : String(m.ext || '2D').replace(/^\./, '').toUpperCase())),
-                              ),
-                              h('div', { className: 'wb-pet-card-body' },
-                                h('div', { className: 'wb-pet-card-name', title: m.name }, m.name),
-                                h('div', { className: 'wb-pet-card-path', title: m.path }, m.source === 'preset' ? '工作台自带 2D 预设（见 pet/presets/CREDITS.md）' : m.path),
-                              ),
-                              h('div', { className: 'wb-pet-card-foot' },
-                                isUsing
-                                  ? h('span', { className: 'wb-pet-using-tag' }, '当前使用中')
-                                  : h('button', { type: 'button', className: 'wb-pet-use-btn', disabled: petBusy, onClick: () => void selectPetSkinById(mid) }, '设为皮肤'),
-                              ),
-                            )
-                          }),
-                        )),
+                              { className: 'wb-pet-card-path', title: m.creditRepo || m.path },
+                              m.creditRepo
+                                ? ('上游项目：' + m.creditRepo + ' · 作者 ' + m.creditAuthor)
+                                : '插件内置 2D 预设',
+                            ),
+                          ),
+                          h('div', { className: 'wb-pet-card-foot' },
+                            isUsing
+                              ? h('span', { className: 'wb-pet-using-tag' }, '当前使用中')
+                              : h('button', { type: 'button', className: 'wb-pet-use-btn', disabled: petBusy, onClick: () => void selectPetSkinById(mid) }, '设为皮肤'),
+                          ),
+                        )
+                      }),
+                    ),
                   ),
                 )
               })()
@@ -15520,6 +16823,10 @@ function useScrollMemo(bucket, selector, ready) {
       const [globalQuery, setGlobalQuery] = useState('')
       const [globalPreview, setGlobalPreview] = useState(null)
       const [globalBusy, setGlobalBusy] = useState(false)
+      const [localSkillPath, setLocalSkillPath] = useState('')
+      const [localFoundSkills, setLocalFoundSkills] = useState([])
+      const [localScanError, setLocalScanError] = useState('')
+      const [localPicking, setLocalPicking] = useState(false)
       const [resetBusy, setResetBusy] = useState(false)
 
       const loadExperts = async (preferId) => {
@@ -15720,6 +17027,66 @@ function useScrollMemo(bucket, selector, ready) {
             }
             void loadDiskSkills()
             if (typeof props.flash === 'function') props.flash('已复制到本区「扩展技能」并勾选「' + gs.name + '」，点击「保存配置」生效')
+          } catch (err) {
+            if (typeof props.flash === 'function') props.flash('导入失败：' + messageOf(err))
+          } finally {
+            setGlobalBusy(false)
+          }
+        }
+        const doPickLocalSkill = async () => {
+          if (localPicking) return
+          setLocalPicking(true)
+          setLocalScanError('')
+          try {
+            const res = await vaultApiPost('/studio-experts-pick-local', { board: boardKey })
+            if (!res || res.cancelled) return
+            setLocalSkillPath(res.path || '')
+            setLocalFoundSkills(Array.isArray(res.skills) ? res.skills : [])
+            setGlobalPreview(null)
+          } catch (err) {
+            setLocalFoundSkills([])
+            setLocalScanError(messageOf(err))
+          } finally {
+            setLocalPicking(false)
+          }
+        }
+        const doScanLocalSkill = async (overridePath) => {
+          const target = typeof overridePath === 'string' ? overridePath : localSkillPath
+          if (!target.trim() || localPicking) return
+          setLocalPicking(true)
+          setLocalScanError('')
+          try {
+            const res = await vaultApiPost('/studio-experts-scan-local', { board: boardKey, path: target.trim() })
+            setLocalSkillPath((res && res.path) || target.trim())
+            setLocalFoundSkills(res && Array.isArray(res.skills) ? res.skills : [])
+            setGlobalPreview(null)
+          } catch (err) {
+            setLocalFoundSkills([])
+            setLocalScanError(messageOf(err))
+          } finally {
+            setLocalPicking(false)
+          }
+        }
+        const doImportLocalSkill = async (sk) => {
+          if (!sk || !sk.dir || globalBusy) return
+          setGlobalBusy(true)
+          try {
+            const res = await vaultApiPost('/studio-experts-import-local', { board: boardKey, path: sk.dir })
+            if (res && Array.isArray(res.experts)) {
+              setExpertsData({
+                experts: res.experts,
+                availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
+                globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
+                availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
+                defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
+                restartPending: res.restartPending === true,
+              })
+            }
+            if (cur && !(cur.skills || []).includes(sk.name)) {
+              setExpertDraft({ ...cur, skills: [...(cur.skills || []), sk.name] })
+            }
+            void loadDiskSkills()
+            if (typeof props.flash === 'function') props.flash('已从本地复制到本区「扩展技能」并勾选「' + sk.name + '」，点击「保存配置」生效')
           } catch (err) {
             if (typeof props.flash === 'function') props.flash('导入失败：' + messageOf(err))
           } finally {
@@ -15942,17 +17309,17 @@ function useScrollMemo(bucket, selector, ready) {
                       h('button', {
                         type: 'button',
                         className: 'wbg-import-btn',
-                        onClick: () => { setGlobalQuery(''); setGlobalPreview(null); setGlobalOpen(true) },
-                      }, '+ 从全局导入'),
+                        onClick: () => { setLocalScanError(''); setGlobalPreview(null); setGlobalOpen(true) },
+                      }, '+ 导入技能'),
                     ),
                   ),
                   h('div', { className: 'wbg-exp-sec-body' },
-                    h('div', { className: 'wbg-exp-muted' }, '所有技能仅对本区助手生效，不影响其他板块。可按需勾选「主控技能」与「扩展技能」；点右上角可从全局导入到本区「扩展技能」。'),
+                    h('div', { className: 'wbg-exp-muted' }, '所有技能仅对本区助手生效，不影响其他板块。DSH 全局技能已自动挂载，可在助手左下角直接展开选用；点右上角可从本地磁盘导入技能到本区「扩展技能」。'),
                     h('div', { className: 'wbg-exp-groups' },
                       skillGroups.map(([gName, items, gScope]) => h('div', { key: gName, className: 'wbg-exp-group' },
                         h('div', { className: 'wbg-exp-group-t' }, gName),
                         items.length === 0
-                          ? h('div', { className: 'wbg-skill-empty-slot' }, gScope === 'lead' ? '当前板块暂未内置主控技能。' : '当前板块暂无扩展技能，可点击右上角「+ 从全局导入」或用素材助手新建技能。')
+                          ? h('div', { className: 'wbg-skill-empty-slot' }, gScope === 'lead' ? '当前板块暂未内置主控技能。' : '当前板块暂无扩展技能，可点击右上角「+ 导入技能」从本地磁盘复制，或用素材助手新建技能。')
                           : h('div', { className: 'wbg-skill-grid' },
                             items.map((sk) => {
                               const on = (cur.skills || []).includes(sk.name)
@@ -16018,10 +17385,7 @@ function useScrollMemo(bucket, selector, ready) {
                 ),
                 globalOpen
                   ? (() => {
-                    const q = globalQuery.trim().toLowerCase()
-                    const filteredGlobal = q === ''
-                      ? globalList
-                      : globalList.filter((g) => (g.name + ' ' + g.description + ' ' + g.workshopGroup).toLowerCase().includes(q))
+                    const existingNames = new Set((avail || []).map((s) => String(s && s.name || '').toLowerCase()))
                     return h('div', {
                       className: 'wb-confirm-backdrop',
                       role: 'dialog',
@@ -16030,52 +17394,61 @@ function useScrollMemo(bucket, selector, ready) {
                     },
                       h('div', { className: 'wbg-gskill-modal' },
                         h('div', { className: 'wbg-gskill-head' },
-                          h('strong', null, '从全局技能工坊复制到本区「扩展技能」'),
+                          h('strong', null, '从本地磁盘导入技能到本区「扩展技能」'),
                           h('button', { type: 'button', className: 'wbg-crefresh', onClick: () => setGlobalOpen(false) }, '关闭'),
                         ),
-                        h('div', { className: 'wbg-mcp-modal-desc' }, '说明：导入会将技能目录真实复制一份到当前板块的「扩展技能」目录（skills/<板块>-agents/），当前助手可按需勾选，且仅在本板块生效，不影响全局原件。'),
-                        h('input', {
-                          type: 'search',
-                          className: 'wbg-exp-input',
-                          autoFocus: true,
-                          value: globalQuery,
-                          placeholder: t('globalSkillSearchPlaceholder'),
-                          onChange: (e) => setGlobalQuery(e.target.value),
-                        }),
+                        h('div', { className: 'wbg-mcp-modal-desc' }, '说明：选择磁盘上的技能文件夹（含 SKILL.md，或含多个技能子目录的父目录），导入后会完整复制一份到当前板块的「扩展技能」目录（skills/<板块>-agents/），仅在本板块生效，不影响原文件。'),
+                        h('div', { className: 'wbg-lskill-bar' },
+                          h('button', {
+                            type: 'button',
+                            className: 'dn-btn dn-btn-primary',
+                            disabled: localPicking,
+                            onClick: () => void doPickLocalSkill(),
+                          }, localPicking ? '正在读取…' : '选择文件夹…'),
+                          h('input', {
+                            type: 'text',
+                            className: 'wbg-exp-input',
+                            value: localSkillPath,
+                            placeholder: '或粘贴本地技能目录路径…',
+                            onChange: (e) => setLocalSkillPath(e.target.value),
+                            onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); void doScanLocalSkill() } },
+                          }),
+                          h('button', {
+                            type: 'button',
+                            className: 'wbg-crefresh',
+                            disabled: localPicking || !localSkillPath.trim(),
+                            onClick: () => void doScanLocalSkill(),
+                          }, '扫描'),
+                        ),
+                        localScanError ? h('div', { className: 'wbg-lskill-err' }, localScanError) : null,
                         h('div', { className: 'wbg-gskill-list' },
-                          filteredGlobal.length === 0
-                            ? h('div', { className: 'wbg-cevents-empty' }, globalList.length === 0 ? '未读到技能工坊全局技能（请确认技能工坊已启用）' : '没有匹配的全局技能')
-                            : filteredGlobal.map((gs) => h('div', { key: gs.name, className: 'wbg-gskill-row' },
-                              h('div', { className: 'wbg-gskill-info' },
-                                h('div', { className: 'wbg-gskill-top' },
-                                  h('strong', null, gs.name),
-                                  gs.workshopGroup ? h('span', { className: 'wbg-gskill-grp' }, gs.workshopGroup) : null,
+                          localFoundSkills.length === 0
+                            ? h('div', { className: 'wbg-cevents-empty' }, '点击上方「选择文件夹…」选中包含 SKILL.md 的技能目录，或粘贴路径后点「扫描」。')
+                            : localFoundSkills.map((sk) => {
+                              const alreadyIn = existingNames.has(String(sk.name || '').toLowerCase())
+                              return h('div', { key: sk.dir || sk.name, className: 'wbg-gskill-row' },
+                                h('div', { className: 'wbg-gskill-info' },
+                                  h('div', { className: 'wbg-gskill-top' },
+                                    h('strong', null, sk.name),
+                                    alreadyIn ? h('span', { className: 'wbg-gskill-grp' }, '本区已有') : null,
+                                  ),
+                                  h('div', { className: 'wbg-gskill-desc' }, sk.description || sk.path || '暂无简介'),
                                 ),
-                                h('div', { className: 'wbg-gskill-desc' }, gs.description || gs.path || '暂无简介'),
-                              ),
-                              h('div', { className: 'wbg-gskill-acts' },
-                                h('button', {
-                                  type: 'button',
-                                  className: 'wbg-crefresh',
-                                  onClick: () => setGlobalPreview(globalPreview && globalPreview.name === gs.name ? null : gs),
-                                }, globalPreview && globalPreview.name === gs.name ? '收起' : '预览'),
-                                gs.local
-                                  ? h('span', { className: 'wbg-gskill-done' }, '本区内置')
-                                  : gs.imported
-                                    ? h('button', {
-                                      type: 'button',
-                                      className: 'wbg-crefresh',
-                                      disabled: globalBusy,
-                                      onClick: () => void doImportGlobal(gs),
-                                    }, '已导入 · 勾选')
-                                    : h('button', {
-                                      type: 'button',
-                                      className: 'dn-btn dn-btn-primary',
-                                      disabled: globalBusy,
-                                      onClick: () => void doImportGlobal(gs),
-                                    }, '导入并挂载'),
-                              ),
-                            )),
+                                h('div', { className: 'wbg-gskill-acts' },
+                                  h('button', {
+                                    type: 'button',
+                                    className: 'wbg-crefresh',
+                                    onClick: () => setGlobalPreview(globalPreview && globalPreview.path === sk.path ? null : sk),
+                                  }, globalPreview && globalPreview.path === sk.path ? '收起' : '预览'),
+                                  h('button', {
+                                    type: 'button',
+                                    className: alreadyIn ? 'wbg-crefresh' : 'dn-btn dn-btn-primary',
+                                    disabled: globalBusy,
+                                    onClick: () => void doImportLocalSkill(sk),
+                                  }, alreadyIn ? '覆盖导入' : '导入并挂载'),
+                                ),
+                              )
+                            }),
                         ),
                         globalPreview
                           ? h('div', { className: 'wbg-skill-preview wbg-gskill-prev' },
@@ -16556,7 +17929,9 @@ function useScrollMemo(bucket, selector, ready) {
         const [imgDragOver, setImgDragOver] = useState(false)
         const imageInputRef = useRef(null)
         const [voiceState, setVoiceState] = useState('idle') // 'idle' | 'recording' | 'transcribing'
+        const [voiceBusyText, setVoiceBusyText] = useState('')
         const [voiceSec, setVoiceSec] = useState(0)
+        const [voiceLevel, setVoiceLevel] = useState(0)
         const voiceRecRef = useRef(null)
         const voiceLimitRef = useRef(120)
         const [busy, setBusy] = useState(false)
@@ -16602,14 +17977,28 @@ function useScrollMemo(bucket, selector, ready) {
         const skillBoxRef = useRef(null)
         const [toolOpen, setToolOpen] = useState(false)
         const [hoverTool, setHoverTool] = useState(null)
-        useEffect(() => { if (!toolOpen) setHoverTool(null) }, [toolOpen])
+        const [showDshSkills, setShowDshSkills] = useState(false)
+        useEffect(() => {
+          if (!toolOpen) {
+            setHoverTool(null)
+            setShowDshSkills(false)
+          }
+        }, [toolOpen])
         const toolBoxRef = useRef(null)
         const [leadSkills, setLeadSkills] = useState([])
+        const [dshGlobalSkills, setDshGlobalSkills] = useState([])
         const loadLeadSkills = async () => {
           const bk = typeof props.boardKey === 'string' && props.boardKey !== '' ? props.boardKey : 'write'
+          const parseSkillItem = (name, rawDesc, source) => {
+            const desc = typeof rawDesc === 'string' ? rawDesc.trim() : ''
+            const colonIdx = desc.search(/[：:]/)
+            const cnTitle = colonIdx > 0 && colonIdx <= 18 ? desc.slice(0, colonIdx).trim() : ''
+            const shortDesc = cnTitle !== '' ? desc.slice(colonIdx + 1).trim() : desc
+            return { name, cnTitle, desc: shortDesc || desc, source }
+          }
           try {
             const res = await vaultApiGet('/studio-experts?board=' + encodeURIComponent(bk))
-            if (!res || !Array.isArray(res.experts)) { setLeadSkills([]); return }
+            if (!res || !Array.isArray(res.experts)) { setLeadSkills([]); setDshGlobalSkills([]); return }
             const lead = res.experts.find((e) => e && e.id === 'lead')
             /* 路由/底座类技能不进「专属技能」菜单：它们是给别的技能打底用的，
              * 由调研技能自己在正文里写明「先加载 research-core」拉起来，
@@ -16620,13 +18009,30 @@ function useScrollMemo(bucket, selector, ready) {
             const byName = new Map(catalog.map((s) => [s && s.name, s]))
             const list = mounted.map((name) => {
               const info = byName.get(name) || {}
-              const desc = typeof info.description === 'string' ? info.description.trim() : ''
-              const colonIdx = desc.search(/[：:]/)
-              const cnTitle = colonIdx > 0 && colonIdx <= 18 ? desc.slice(0, colonIdx).trim() : ''
-              const shortDesc = cnTitle !== '' ? desc.slice(colonIdx + 1).trim() : desc
-              return { name, cnTitle, desc: shortDesc || desc }
+              return parseSkillItem(name, info.description, 'lead')
             })
             setLeadSkills(list)
+            const leadSet = new Set(mounted.map((n) => String(n || '').toLowerCase()))
+            const seenGlobal = new Set()
+            const globals = []
+            const rawGlobals = Array.isArray(res.globalSkills) ? res.globalSkills : []
+            for (const g of rawGlobals) {
+              const nm = g && typeof g.name === 'string' ? g.name.trim() : ''
+              const key = nm.toLowerCase()
+              if (!nm || ROUTER_SKILLS.has(nm) || leadSet.has(key) || seenGlobal.has(key)) continue
+              seenGlobal.add(key)
+              globals.push(parseSkillItem(nm, g.description, 'dsh'))
+            }
+            if (Array.isArray(skills)) {
+              for (const s of skills) {
+                const nm = s && typeof s.name === 'string' ? s.name.trim() : ''
+                const key = nm.toLowerCase()
+                if (!nm || ROUTER_SKILLS.has(nm) || leadSet.has(key) || seenGlobal.has(key)) continue
+                seenGlobal.add(key)
+                globals.push(parseSkillItem(nm, s.description, 'dsh'))
+              }
+            }
+            setDshGlobalSkills(globals)
           } catch {
             /* 忽略加载异常，保留上次列表 */
           }
@@ -16655,6 +18061,8 @@ function useScrollMemo(bucket, selector, ready) {
         const [aborting, setAborting] = useState(false)
         const [presetFallback, setPresetFallback] = useState(false)
         const [copiedIdx, setCopiedIdx] = useState(-1)
+        const [speechSnap, setSpeechSnap] = useState(() => doclibSpeech.getSnapshot())
+        useEffect(() => doclibSpeech.subscribe(setSpeechSnap), [])
         const abortReqRef = useRef(false)
         const pollTokenRef = useRef(0)
         /*
@@ -16697,7 +18105,103 @@ function useScrollMemo(bucket, selector, ready) {
           if (!mine.active || mine.answered) return
           setNotice(noticeOfManual(kind))
         }
+        const CHAT_PAGE_SIZE = 16
+        const CLEARED_CUTOFF_KEY = 'dsh-notes:chatClearedCutoff'
+        const readClearedMarker = (sid) => {
+          if (!sid) return null
+          try {
+            const raw = localStorage.getItem(CLEARED_CUTOFF_KEY)
+            const map = raw ? JSON.parse(raw) : null
+            const hit = map && typeof map === 'object' ? map[sid] : null
+            if (!hit || typeof hit !== 'object') return null
+            const count = Number(hit.count) || 0
+            const lastSeq = hit.lastSeq !== undefined && hit.lastSeq !== null ? Number(hit.lastSeq) : null
+            return count > 0 || (lastSeq !== null && !Number.isNaN(lastSeq)) ? { count, lastSeq } : null
+          } catch { return null }
+        }
+        const persistClearedMarker = (sid, marker) => {
+          setClearedMarker(marker)
+          if (!sid) return
+          try {
+            const raw = localStorage.getItem(CLEARED_CUTOFF_KEY)
+            const map = raw ? JSON.parse(raw) : {}
+            const next = map && typeof map === 'object' ? { ...map } : {}
+            if (marker) next[sid] = marker
+            else delete next[sid]
+            const keys = Object.keys(next)
+            if (keys.length > 200) {
+              for (const k of keys.slice(0, keys.length - 200)) delete next[k]
+            }
+            localStorage.setItem(CLEARED_CUTOFF_KEY, JSON.stringify(next))
+          } catch {}
+        }
         const msgListRef = useRef(null)
+        const stickToBottomRef = useRef(true)
+        const loadAnchorRef = useRef(null)
+        const [showScrollBottom, setShowScrollBottom] = useState(false)
+        const [visibleCount, setVisibleCount] = useState(CHAT_PAGE_SIZE)
+        const [clearedMarker, setClearedMarker] = useState(null)
+        useEffect(() => {
+          setVisibleCount(CHAT_PAGE_SIZE)
+          setClearedMarker(readClearedMarker(sessionId))
+          loadAnchorRef.current = null
+        }, [sessionId])
+        useEffect(() => {
+          const anchor = loadAnchorRef.current
+          const node = msgListRef.current
+          if (!anchor || !node) return
+          loadAnchorRef.current = null
+          const delta = node.scrollHeight - anchor.scrollHeight
+          if (delta > 0) node.scrollTop = anchor.scrollTop + delta
+        }, [visibleCount, clearedMarker])
+        const scrollChatToBottom = (smooth = false) => {
+          const node = msgListRef.current
+          if (!node) return
+          if (smooth && typeof node.scrollTo === 'function') {
+            node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' })
+          } else {
+            node.scrollTop = node.scrollHeight
+          }
+          stickToBottomRef.current = true
+          setShowScrollBottom(false)
+        }
+        const baseStart = (() => {
+          if (!clearedMarker || messages.length === 0) return 0
+          if (clearedMarker.lastSeq !== null && clearedMarker.lastSeq !== undefined) {
+            let hasSeq = false
+            let cut = 0
+            for (let i = 0; i < messages.length; i++) {
+              if (messages[i] && messages[i].seq !== undefined && messages[i].seq !== null) {
+                hasSeq = true
+                if (Number(messages[i].seq) <= clearedMarker.lastSeq) cut = i + 1
+              }
+            }
+            if (hasSeq) return cut
+          }
+          return Math.max(0, Math.min(clearedMarker.count || 0, messages.length))
+        })()
+        const windowStart = Math.max(baseStart, messages.length - visibleCount)
+        const hiddenByScroll = windowStart - baseStart
+        const hiddenByClear = baseStart
+        const displayedMessages = messages.slice(windowStart)
+        const loadOlderBatch = () => {
+          if (hiddenByScroll <= 0) return
+          const node = msgListRef.current
+          if (node) {
+            loadAnchorRef.current = { scrollHeight: node.scrollHeight, scrollTop: node.scrollTop }
+          }
+          setVisibleCount((c) => c + CHAT_PAGE_SIZE)
+        }
+        const onChatScroll = () => {
+          const node = msgListRef.current
+          if (!node) return
+          const dist = node.scrollHeight - node.scrollTop - node.clientHeight
+          stickToBottomRef.current = dist <= 60
+          setShowScrollBottom(dist > 80)
+          if (node.scrollTop <= 48 && hiddenByScroll > 0 && !loadAnchorRef.current) {
+            loadOlderBatch()
+          }
+        }
         useEffect(() => {
           let alive = true
           if (boardKey !== 'write' && boardKey !== 'copy' && boardKey !== 'vault') return () => { alive = false }
@@ -16848,6 +18352,8 @@ function useScrollMemo(bucket, selector, ready) {
           setActivated(false)
           setBusy(false)
           setMessages([])
+          setVisibleCount(CHAT_PAGE_SIZE)
+          setClearedMarker(null)
           setHistoryMore(false)
           setPendingInfo(null)
           setOptimisticUser(null)
@@ -17349,6 +18855,21 @@ function useScrollMemo(bucket, selector, ready) {
             if (!stillGoing) {
               setPendingInfo(null)
               setWaitingInput(false)
+              if (got.ok && Array.isArray(got.messages)) {
+                for (let mi = got.messages.length - 1; mi >= 0; mi -= 1) {
+                  const m = got.messages[mi]
+                  if (m && m.role === 'assistant' && typeof m.text === 'string' && m.text.trim() !== '') {
+                    const parsed = parseAssistantChoices(m.text)
+                    void doclibSpeech.notifyAssistantTurnDone({
+                      sessionId,
+                      seq: m.seq,
+                      text: parsed ? parsed.bodyText : m.text,
+                      source: 'workbench',
+                    })
+                    break
+                  }
+                }
+              }
               if (typeof props.onTurnEnd === 'function') props.onTurnEnd()
               return
             }
@@ -17393,10 +18914,35 @@ function useScrollMemo(bucket, selector, ready) {
           if (scopeRoot !== '' && sessionId !== '') warmScopeRef.current = scopeRoot
         }, [scopeRoot, sessionId])
 
-        /* 新消息或思考状态变化时滚到底 */
+        /* 切换会话、展开助手栏或加载完历史时，强制滚到最底部（等布局与渲染稳定后再校准一次） */
+        useEffect(() => {
+          if (chatFolded) return undefined
+          stickToBottomRef.current = true
+          scrollChatToBottom(false)
+          const raf = requestAnimationFrame(() => scrollChatToBottom(false))
+          const timer = setTimeout(() => scrollChatToBottom(false), 120)
+          return () => {
+            cancelAnimationFrame(raf)
+            clearTimeout(timer)
+          }
+        }, [sessionId, chatFolded, scopeRoot])
+
+        /* 新消息或思考状态变化时，若当前贴近底部则自动滚到底，否则显示回到底部浮标 */
         useEffect(() => {
           const node = msgListRef.current
-          if (node) node.scrollTop = node.scrollHeight
+          if (!node) return undefined
+          if (stickToBottomRef.current) {
+            node.scrollTop = node.scrollHeight
+            const raf = requestAnimationFrame(() => {
+              if (msgListRef.current && stickToBottomRef.current) {
+                msgListRef.current.scrollTop = msgListRef.current.scrollHeight
+                setShowScrollBottom(false)
+              }
+            })
+            return () => cancelAnimationFrame(raf)
+          }
+          onChatScroll()
+          return undefined
         }, [messages, optimisticUser, pendingInfo, busy])
 
         /**
@@ -17418,68 +18964,7 @@ function useScrollMemo(bucket, selector, ready) {
          * 大王反馈过：「每次都弹 sleepMs is not defined，但发送是成功的，也有回复」
          * —— 就是一段 try 把轮询里的代码 bug 误报成了发送失败。
          */
-        /** 将采集到的 Float32 PCM 重采样为 16kHz 单声道 PCM16 WAV 并输出标准 base64（匹配 DSH speechController.transcribe）。 */
-        const encodeWav16kBase64 = (chunks, srcRate) => {
-          let totalLen = 0
-          for (const c of chunks) totalLen += c.length
-          if (totalLen === 0) return { base64: '', seconds: 0 }
-          const merged = new Float32Array(totalLen)
-          let offset = 0
-          for (const c of chunks) {
-            merged.set(c, offset)
-            offset += c.length
-          }
-          const targetRate = 16000
-          const inRate = typeof srcRate === 'number' && srcRate > 0 ? srcRate : targetRate
-          let samples
-          if (Math.abs(inRate - targetRate) < 1) {
-            samples = merged
-          } else {
-            const ratio = inRate / targetRate
-            const outLen = Math.max(1, Math.floor(merged.length / ratio))
-            samples = new Float32Array(outLen)
-            for (let i = 0; i < outLen; i += 1) {
-              const pos = i * ratio
-              const idx = Math.floor(pos)
-              const frac = pos - idx
-              const s0 = merged[idx] || 0
-              const s1 = merged[idx + 1 < merged.length ? idx + 1 : idx] || 0
-              samples[i] = s0 + (s1 - s0) * frac
-            }
-          }
-          const dataBytes = samples.length * 2
-          const buf = new ArrayBuffer(44 + dataBytes)
-          const view = new DataView(buf)
-          const writeStr = (off, str) => {
-            for (let i = 0; i < str.length; i += 1) view.setUint8(off + i, str.charCodeAt(i))
-          }
-          writeStr(0, 'RIFF')
-          view.setUint32(4, 36 + dataBytes, true)
-          writeStr(8, 'WAVE')
-          writeStr(12, 'fmt ')
-          view.setUint32(16, 16, true)
-          view.setUint16(20, 1, true)
-          view.setUint16(22, 1, true)
-          view.setUint32(24, targetRate, true)
-          view.setUint32(28, targetRate * 2, true)
-          view.setUint16(32, 2, true)
-          view.setUint16(34, 16, true)
-          writeStr(36, 'data')
-          view.setUint32(40, dataBytes, true)
-          let p = 44
-          for (let i = 0; i < samples.length; i += 1) {
-            const v = Math.max(-1, Math.min(1, samples[i]))
-            view.setInt16(p, v < 0 ? v * 0x8000 : v * 0x7fff, true)
-            p += 2
-          }
-          const bytes = new Uint8Array(buf)
-          let bin = ''
-          const CHUNK = 0x8000
-          for (let i = 0; i < bytes.length; i += CHUNK) {
-            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK))
-          }
-          return { base64: btoa(bin), seconds: samples.length / targetRate }
-        }
+        const encodeWav16kSegments = encodeWav16kSegmentsShared
 
         const cleanupVoiceRecorder = () => {
           const rec = voiceRecRef.current
@@ -17537,35 +19022,61 @@ function useScrollMemo(bucket, selector, ready) {
         const stopVoice = async (cancelOnly) => {
           const rec = cleanupVoiceRecorder()
           setVoiceSec(0)
+          setVoiceLevel(0)
           if (!rec || cancelOnly === true) {
             setVoiceState('idle')
+            setVoiceBusyText('')
             return
           }
-          const encoded = encodeWav16kBase64(rec.chunks, rec.sampleRate)
-          if (encoded.seconds < 0.25 || encoded.base64 === '') {
+          const encoded = encodeWav16kSegments(rec.chunks, rec.sampleRate, 45)
+          if (encoded.seconds < 0.25 || encoded.segments.length === 0) {
             setVoiceState('idle')
             setError(t('assistVoiceTooShort'))
             return
           }
+          if (encoded.peak < 0.003) {
+            setVoiceState('idle')
+            setError('未检测到声音，请检查麦克风是否静音或切换输入设备')
+            return
+          }
+          const segs = encoded.segments
           setVoiceState('transcribing')
           setError('')
+          const parts = []
+          let failCount = 0
+          let lastErr = ''
           try {
-            const res = await vaultApiPost('/studio-speech-transcribe', { audioBase64: encoded.base64 })
-            const spoken = res && typeof res.text === 'string' ? res.text.trim() : ''
-            if (spoken === '') {
-              setError(t('assistVoiceEmpty'))
-            } else {
-              insertTranscriptIntoDraft(spoken)
+            for (let i = 0; i < segs.length; i += 1) {
+              setVoiceBusyText(segs.length > 1 ? ('正在分段识别（' + (i + 1) + '/' + segs.length + '）…') : t('assistVoiceTranscribing'))
+              try {
+                const res = await vaultApiPost('/studio-speech-transcribe', { audioBase64: segs[i] })
+                const spoken = res && typeof res.text === 'string' ? res.text.trim() : ''
+                if (spoken !== '') parts.push(spoken)
+              } catch (err) {
+                failCount += 1
+                lastErr = messageOf(err)
+              }
             }
-          } catch (err) {
-            setError(t('assistVoiceFailed') + messageOf(err))
+            const mergedText = parts.join(' ').trim()
+            if (mergedText !== '') {
+              insertTranscriptIntoDraft(mergedText)
+              if (failCount > 0) {
+                setError('部分分段识别失败（' + failCount + '/' + segs.length + '），已填入其余内容：' + lastErr)
+              }
+            } else if (failCount > 0) {
+              setError(t('assistVoiceFailed') + lastErr)
+            } else {
+              setError(t('assistVoiceEmpty'))
+            }
           } finally {
             setVoiceState('idle')
+            setVoiceBusyText('')
           }
         }
 
         const startVoice = async () => {
           if (busy || scopeBlocked || voiceState !== 'idle') return
+          if (!(await doclibSpeech.requireEnabled())) return
           setError('')
           try {
             const st = await vaultApiGet('/studio-speech-status').catch(() => null)
@@ -17574,7 +19085,7 @@ function useScrollMemo(bucket, selector, ready) {
               return
             }
             if (st && typeof st.maxDurationSeconds === 'number' && st.maxDurationSeconds > 5) {
-              voiceLimitRef.current = Math.min(120, Math.floor(st.maxDurationSeconds))
+              voiceLimitRef.current = Math.max(300, Math.floor(st.maxDurationSeconds))
             }
           } catch {}
           if (typeof navigator === 'undefined' || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
@@ -17595,9 +19106,18 @@ function useScrollMemo(bucket, selector, ready) {
             const gain = audioCtx.createGain()
             gain.gain.value = 0
             const chunks = []
+            let lastLevelAt = 0
             proc.onaudioprocess = (ev) => {
               const input = ev.inputBuffer.getChannelData(0)
               chunks.push(new Float32Array(input))
+              const now = Date.now()
+              if (now - lastLevelAt >= 70) {
+                lastLevelAt = now
+                let sum = 0
+                for (let i = 0; i < input.length; i += 4) sum += input[i] * input[i]
+                const rms = Math.sqrt(sum / Math.max(1, input.length / 4))
+                setVoiceLevel(Math.min(1, rms * 10))
+              }
             }
             src.connect(proc)
             proc.connect(gain)
@@ -17606,12 +19126,13 @@ function useScrollMemo(bucket, selector, ready) {
             const timer = setInterval(() => {
               setVoiceSec(Math.floor((Date.now() - startedAt) / 1000))
             }, 300)
-            const maxSec = voiceLimitRef.current || 120
+            const maxSec = Math.max(300, voiceLimitRef.current || 300)
             const maxTimer = setTimeout(() => {
               void stopVoice(false)
             }, Math.max(5, maxSec - 1) * 1000)
             voiceRecRef.current = { stream, audioCtx, src, proc, gain, chunks, sampleRate: audioCtx.sampleRate, timer, maxTimer }
             setVoiceSec(0)
+            setVoiceLevel(0.08)
             setVoiceState('recording')
           } catch (err) {
             if (stream) {
@@ -17781,6 +19302,7 @@ function useScrollMemo(bucket, selector, ready) {
           let lastFailure = null
           let timedOut = false
           let stillPendingOnExit = false
+          let latestReplyMsg = null
           try {
             const first = await loadRows(id)
             if (first.ok) {
@@ -17792,7 +19314,15 @@ function useScrollMemo(bucket, selector, ready) {
               }
             }
             const firstAsstSeq = first.ok ? maxAssistantSeq(first.messages) : -1
-            if (firstAsstSeq > beforeAsstSeq) turnRef.current.answered = true
+            if (firstAsstSeq > beforeAsstSeq) {
+              turnRef.current.answered = true
+              for (let mi = first.messages.length - 1; mi >= 0; mi -= 1) {
+                if (first.messages[mi] && first.messages[mi].role === 'assistant') {
+                  latestReplyMsg = first.messages[mi]
+                  break
+                }
+              }
+            }
             let waited = 0
             const STEP = 750
             const LIMIT = 300000
@@ -17817,7 +19347,15 @@ function useScrollMemo(bucket, selector, ready) {
               if (lastMsg && lastMsg.role === 'user' && lastMsg.text === raw) setOptimisticUser(null)
               const nowAsstSeq = maxAssistantSeq(got.messages)
               const hasNewAnswer = nowAsstSeq > beforeAsstSeq
-              if (hasNewAnswer) turnRef.current.answered = true
+              if (hasNewAnswer) {
+                turnRef.current.answered = true
+                for (let mi = got.messages.length - 1; mi >= 0; mi -= 1) {
+                  if (got.messages[mi] && got.messages[mi].role === 'assistant') {
+                    latestReplyMsg = got.messages[mi]
+                    break
+                  }
+                }
+              }
               if (got.pending && got.pending.awaitingInput) {
                 setWaitingInput(true)
               } else if (waited % 2250 === 0) {
@@ -17858,7 +19396,15 @@ function useScrollMemo(bucket, selector, ready) {
               setBusy(false)
               const mine = turnRef.current
               turnRef.current = { active: false, answered: false }
-              if (!mine.answered && !stillPendingOnExit) {
+              if (mine.answered && !stillPendingOnExit && latestReplyMsg && typeof latestReplyMsg.text === 'string') {
+                const parsed = parseAssistantChoices(latestReplyMsg.text)
+                void doclibSpeech.notifyAssistantTurnDone({
+                  sessionId: id,
+                  seq: latestReplyMsg.seq,
+                  text: parsed ? parsed.bodyText : latestReplyMsg.text,
+                  source: 'workbench',
+                })
+              } else if (!mine.answered && !stillPendingOnExit) {
                 const n = lastFailure ? noticeOfFailure(lastFailure) : timedOut ? noticeOfManual('assistInterruptedTimeout') : null
                 if (n) {
                   if (lastFailure && typeof lastFailure.seq === 'number') shownFailRef.current = lastFailure.seq
@@ -18009,12 +19555,12 @@ function useScrollMemo(bucket, selector, ready) {
             {
               type: 'button',
               className: 'cb-aside-rail',
-              title: t('assistExpand'),
-              'aria-label': t('assistExpand'),
+              style: props.style && props.style.display === 'none' ? { display: 'none' } : undefined,
+              title: t('panelRightExpand'),
+              'aria-label': t('panelRightExpand'),
               onClick: () => setCollapsed(false),
             },
-            /* 2026-11-24 大王要求：收起后的窄条也照素材区左栏那颗（panelLeft 图标） */
-            h(BoardIcon, { name: 'panelLeft', className: 'wb-ic' }),
+            h(BoardIcon, { name: 'panelRight', className: 'wb-ic' }),
             h('span', { className: 'cb-aside-rail-t' }, t(props.titleKey)),
           )
         }
@@ -18037,10 +19583,10 @@ function useScrollMemo(bucket, selector, ready) {
         const foldButton = (extra) => (typeof props.onToggleCollapse === 'function' ? null : h('button', {
           type: 'button',
           className: 'cb-fold ' + extra,
-          title: t('assistCollapse'),
-          'aria-label': t('assistCollapse'),
+          title: t('panelRightCollapse'),
+          'aria-label': t('panelRightCollapse'),
           onClick: () => setCollapsed(true),
-        }, h(BoardIcon, { name: 'panelLeft', className: 'wb-ic' })));
+        }, h(BoardIcon, { name: 'panelRight', className: 'wb-ic' })));
 
         /* 这条右栏是不是「上目录 + 下助手」两段形态（2026-11-25） */
         const split = props.outline !== undefined && props.outline !== null
@@ -18143,19 +19689,56 @@ function useScrollMemo(bucket, selector, ready) {
                           const liveTitle = liveRow && typeof liveRow.displayTitle === 'string' ? liveRow.displayTitle.trim() : ''
                           const savedTitle = typeof item.title === 'string' ? item.title.trim() : ''
                           const label = liveTitle || savedTitle || item.sessionId.slice(0, 8)
-                        const ts = fmtTime(item.lastUsedAt || item.createdAt)
-                        return h('button', {
-                          key: item.sessionId,
-                          type: 'button',
-                          role: 'menuitem',
-                          className: isCur ? 'cb-sess-mitem cb-sess-mitem-cur' : 'cb-sess-mitem',
-                          title: item.sessionId,
-                          onClick: () => void switchToHistorySession(item),
-                        },
-                          h('span', { className: 'cb-sess-htitle' }, label),
-                          h('span', { className: 'cb-sess-hmeta' }, isCur ? t('assistHistoryCurrent') : ts),
-                        )
-                      })
+                          const ts = fmtTime(item.lastUsedAt || item.createdAt)
+                          if (isCur) {
+                            return h('div', { key: item.sessionId, className: 'cb-sess-hrow is-cur' },
+                              h('button', {
+                                type: 'button',
+                                role: 'menuitem',
+                                className: 'cb-sess-mitem cb-sess-mitem-cur cb-sess-hmain',
+                                title: `${label}（${item.sessionId}）`,
+                                onClick: () => void switchToHistorySession(item),
+                              },
+                                h('span', { className: 'cb-sess-cur-badge' }, t('assistHistoryCurrent')),
+                                h('span', { className: 'cb-sess-htitle' }, label),
+                              ),
+                              h('button', {
+                                type: 'button',
+                                className: 'cb-sess-clear-btn',
+                                disabled: displayedMessages.length === 0,
+                                title: '清空助手里的消息（仅折叠当前显示，不清空 DSH 后台会话上下文）',
+                                'aria-label': '清空助手里的消息',
+                                onClick: (e) => {
+                                  e.stopPropagation()
+                                  const lastMsg = messages.length > 0 ? messages[messages.length - 1] : null
+                                  const lastSeq = lastMsg && lastMsg.seq !== undefined && lastMsg.seq !== null ? Number(lastMsg.seq) : null
+                                  persistClearedMarker(sessionId, { count: messages.length, lastSeq })
+                                  setVisibleCount(CHAT_PAGE_SIZE)
+                                  setShowScrollBottom(false)
+                                  setSessMenuOpen(false)
+                                },
+                              },
+                                h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', className: 'wb-ic-xs', 'aria-hidden': 'true' },
+                                  h('path', { d: 'M3 6h18' }),
+                                  h('path', { d: 'M8 6V4h8v2' }),
+                                  h('path', { d: 'M6 6l1 14h10l1-14' }),
+                                ),
+                                h('span', null, '清空'),
+                              ),
+                            )
+                          }
+                          return h('button', {
+                            key: item.sessionId,
+                            type: 'button',
+                            role: 'menuitem',
+                            className: 'cb-sess-mitem',
+                            title: `${label}（${item.sessionId}）`,
+                            onClick: () => void switchToHistorySession(item),
+                          },
+                            h('span', { className: 'cb-sess-htitle' }, label),
+                            h('span', { className: 'cb-sess-hmeta' }, ts),
+                          )
+                        })
                       })(),
                     ),
                   )
@@ -18178,20 +19761,18 @@ function useScrollMemo(bucket, selector, ready) {
               onClick: () => setChatFolded((folded) => !folded),
             }, h(BoardIcon, { name: chatFolded ? 'chevronUp' : 'chevronDown', className: 'wb-ic' }))
             : null,
-          /* 目录收起时把侧边栏折叠按钮放到助手标题行，确保随时可收起右栏。 */
-          (split && !outlineFolded) ? null : foldButton('cb-aside-fold'));
+          /* 收起右侧助手栏按钮统一固定在助手标题栏行尾 */
+          foldButton('cb-aside-fold'));
 
         /*
          * 章节目录节点（2026-11-24 大王定案方案 B：右栏上下分区，上目录、下助手）。
-         * props.outline 是函数 (fold) => 节点：板块拼目录时把「收起侧边栏」那颗按钮
-         * 顺手放进章节行行尾（大王 m17329 要求按钮做到章节那一行）。
-         * 兼容旧写法：直接给节点也行，那就没有收起按钮。
+         * 收起右侧栏按钮已统一放在助手标题栏内，目录行不再重复放置。
          */
         const outlineNode = props.outline === undefined || props.outline === null
           ? null
           : (typeof props.outline === 'function'
             ? props.outline({
-              fold: foldButton('cb-outline-fold'),
+              fold: null,
               folded: outlineFolded,
               onToggle: () => setOutlineFolded((folded) => !folded),
               height: chatFolded ? undefined : outlineH,
@@ -18238,7 +19819,7 @@ function useScrollMemo(bucket, selector, ready) {
            * 原来右栏只有「会话 / 输入框」两块，看不到聊了什么。
            * 现在把 user / assistant 消息按时间铺出来，可滚动。
            */
-          chatFolded ? null : h('div', { className: 'cb-chat', ref: msgListRef },
+          chatFolded ? null : h('div', { className: 'cb-chat', ref: msgListRef, onScroll: onChatScroll },
             historyLoading && messages.length === 0 && !optimisticUser
               ? h('div', { className: 'cb-chat-hint' }, t('assistHistoryLoading'))
               : null,
@@ -18247,8 +19828,40 @@ function useScrollMemo(bucket, selector, ready) {
                 h(CbIcon, { name: 'sparkle', small: true }),
                 h('span', null, scopeBlocked ? t('assistNeedProject') : t('assistHistoryEmpty')))
               : null,
-            historyMore ? h('div', { className: 'cb-chat-hint' }, t('assistHistoryMore')) : null,
-            messages.map((msg, index) => {
+            hiddenByScroll > 0
+              ? h('div', { className: 'cb-older-bar' },
+                  h('button', {
+                    type: 'button',
+                    className: 'cb-load-older-hint',
+                    onClick: () => loadOlderBatch(),
+                  }, `↑ 上滑加载更早消息（还有 ${hiddenByScroll} 条）`),
+                )
+              : (hiddenByClear > 0
+                ? h('div', { className: 'cb-older-bar' },
+                    h('button', {
+                      type: 'button',
+                      className: 'cb-expand-older',
+                      title: `展开此前隐藏的 ${hiddenByClear} 条消息`,
+                      onClick: () => {
+                        const node = msgListRef.current
+                        if (node) {
+                          loadAnchorRef.current = { scrollHeight: node.scrollHeight, scrollTop: node.scrollTop }
+                        }
+                        const afterClearCount = messages.length - baseStart
+                        persistClearedMarker(sessionId, null)
+                        setVisibleCount(Math.max(CHAT_PAGE_SIZE, afterClearCount + CHAT_PAGE_SIZE))
+                      },
+                    }, '展开之前的消息'),
+                  )
+                : null),
+            displayedMessages.length === 0 && hiddenByClear > 0 && !optimisticUser && !(busy || running)
+              ? h('div', { className: 'cb-chat-empty cb-chat-cleared' },
+                  h(CbIcon, { name: 'sparkle', small: true }),
+                  h('span', null, '已清空当前显示（后台上下文仍保留，可点上方按钮展开）'))
+              : null,
+            historyMore && hiddenByClear === 0 && hiddenByScroll === 0 ? h('div', { className: 'cb-chat-hint' }, t('assistHistoryMore')) : null,
+            displayedMessages.map((msg, localIdx) => {
+              const index = windowStart + localIdx
               const parsedMsg = msg.role === 'assistant' ? parseAssistantChoices(msg.text) : null
               const isLatestAssistant = msg.role === 'assistant' && index === messages.length - 1
               return h(
@@ -18327,26 +19940,30 @@ function useScrollMemo(bucket, selector, ready) {
                         '查看暂存文件',
                       )
                     })(),
-                    h('button', {
-                      key: 'tts',
-                      type: 'button',
-                      className: 'cb-msg-act',
-                      title: '朗读此条助手回复',
-                      onClick: () => {
-                        const oid = 'assist-msg-' + index
-                        const snap = doclibSpeech.getSnapshot()
-                        if (snap.playing && snap.ownerId === oid) doclibSpeech.stop()
-                        else void doclibSpeech.speak(msg.text, { ownerId: oid, scope: 'smart' })
+                    (() => {
+                      const oid = 'assist-msg-' + index
+                      const isReading = Boolean(speechSnap.playing && speechSnap.ownerId === oid)
+                      const speechOff = speechSnap.enabled === false
+                      return h('button', {
+                        key: 'tts',
+                        type: 'button',
+                        className: 'cb-msg-act cb-msg-act-icon' + (isReading ? ' is-active' : '') + (speechOff ? ' is-speech-off' : ''),
+                        title: speechOff ? '语音已关闭，请先在「配音台」开启语音' : (isReading ? '停止朗读' : '朗读此条助手回复'),
+                        'aria-label': speechOff ? '语音已关闭' : (isReading ? '停止朗读' : '朗读'),
+                        onClick: () => {
+                          if (isReading) doclibSpeech.stop()
+                          else void doclibSpeech.speak(msg.text, { ownerId: oid, scope: 'smart' })
+                        },
                       },
-                    },
-                      h(BoardIcon, { name: 'music', className: 'wb-ic-xs' }),
-                      h('span', null, '朗读'),
-                    ),
+                        h(BoardIcon, { name: isReading ? 'square' : 'volume', className: 'wb-ic-xs' }),
+                      )
+                    })(),
                     h('button', {
                       key: 'cp',
                       type: 'button',
-                      className: 'cb-msg-act',
-                      title: t('assistCopyTip'),
+                      className: 'cb-msg-act cb-msg-act-icon' + (copiedIdx === index ? ' is-active' : ''),
+                      title: copiedIdx === index ? t('assistApplyCopied') : t('assistCopyTip'),
+                      'aria-label': copiedIdx === index ? t('assistApplyCopied') : t('copy'),
                       onClick: () => {
                         void writeClipboard(msg.text).then((ok) => {
                           if (!ok) return
@@ -18356,8 +19973,7 @@ function useScrollMemo(bucket, selector, ready) {
                         }).catch(() => {})
                       },
                     },
-                      h(BoardIcon, { name: 'copy', className: 'wb-ic-xs' }),
-                      h('span', null, copiedIdx === index ? t('assistApplyCopied') : t('copy')),
+                      h(BoardIcon, { name: copiedIdx === index ? 'check' : 'copy', className: 'wb-ic-xs' }),
                     ),
                     typeof props.onApplyText === 'function'
                       ? h('button', {
@@ -18443,6 +20059,28 @@ function useScrollMemo(bucket, selector, ready) {
                   )
                   : null,
               )
+              : null,
+            showScrollBottom
+              ? h(
+                  'div',
+                  { className: 'cb-scroll-bottom-wrap' },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'cb-scroll-bottom',
+                      title: '跳到最新消息',
+                      'aria-label': '跳到最新消息',
+                      onClick: () => scrollChatToBottom(true),
+                    },
+                    h(
+                      'svg',
+                      { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2.2', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+                      h('path', { d: 'M12 5v14' }),
+                      h('path', { d: 'm19 12-7 7-7-7' }),
+                    ),
+                  ),
+                )
               : null,
           ),
           chatFolded || props.activeRef === undefined
@@ -18697,7 +20335,7 @@ function useScrollMemo(bucket, selector, ready) {
                 )
                   : null,
                 (() => {
-                  const hasTools = leadSkills.length > 0
+                  const hasTools = leadSkills.length > 0 || dshGlobalSkills.length > 0
                   return h(
                     'div',
                     { className: 'cb-ptool', ref: toolBoxRef },
@@ -18746,6 +20384,42 @@ function useScrollMemo(bucket, selector, ready) {
                         h(
                           'div',
                           { className: 'cb-ptool-menu', role: 'menu' },
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: showDshSkills ? 'cb-ptool-dsh-toggle is-open' : 'cb-ptool-dsh-toggle',
+                              'aria-expanded': showDshSkills ? 'true' : 'false',
+                              onMouseEnter: () => setHoverTool(null),
+                              onClick: () => setShowDshSkills((v) => !v),
+                            },
+                            h('span', { className: 'cb-ptool-dsh-arrow', 'aria-hidden': 'true' }, showDshSkills ? '▾' : '▸'),
+                            h('span', { className: 'cb-ptool-dsh-label' }, showDshSkills ? '收起 DSH 自身技能' : '展开 DSH 自身技能'),
+                            h('span', { className: 'cb-ptool-dsh-count' }, String(dshGlobalSkills.length)),
+                          ),
+                          showDshSkills
+                            ? (dshGlobalSkills.length > 0
+                              ? h(Fragment, null,
+                                dshGlobalSkills.map((sk) => h(
+                                  'button',
+                                  {
+                                    key: 'dsh:' + sk.name,
+                                    type: 'button',
+                                    role: 'menuitem',
+                                    className: 'cb-ptool-item is-dsh',
+                                    onMouseEnter: () => setHoverTool(sk),
+                                    onFocus: () => setHoverTool(sk),
+                                    onClick: () => { setHoverTool(null); insertLeadSkill(sk.name) },
+                                  },
+                                  h('div', { className: 'cb-ptool-head' },
+                                    h('strong', null, sk.cnTitle || sk.name),
+                                    h('code', { className: 'cb-ptool-skill' }, '/' + sk.name),
+                                  ),
+                                )),
+                                leadSkills.length > 0 ? h('div', { className: 'cb-ptool-sep' }) : null,
+                              )
+                              : h('div', { className: 'cb-ptool-empty' }, '暂未检测到 DSH 全局技能'))
+                            : (leadSkills.length > 0 ? h('div', { className: 'cb-ptool-sep' }) : null),
                           leadSkills.map((sk) => h(
                             'button',
                             {
@@ -18789,6 +20463,12 @@ function useScrollMemo(bucket, selector, ready) {
                       onClick: () => { void stopVoice(false) },
                     },
                       h('span', { className: 'cb-voice-dot', 'aria-hidden': 'true' }),
+                      h('span', { className: 'cb-voice-meter', 'aria-hidden': 'true' },
+                        [0.55, 1.0, 0.85, 0.65].map((w, idx) => h('i', {
+                          key: idx,
+                          style: { height: Math.round(3 + Math.max(0, Math.min(1, voiceLevel)) * w * 10) + 'px' },
+                        })),
+                      ),
                       h(BoardIcon, { name: 'square', className: 'wb-ic-xs' }),
                       h('span', { className: 'cb-voice-time' }, formatVoiceTime(voiceSec)),
                     ),
@@ -18802,12 +20482,12 @@ function useScrollMemo(bucket, selector, ready) {
                     }, h(BoardIcon, { name: 'x', className: 'wb-ic-xs' })),
                   )
                   : voiceState === 'transcribing'
-                    ? h('span', { className: 'cb-voice-busy' }, t('assistVoiceTranscribing'))
+                    ? h('span', { className: 'cb-voice-busy' }, voiceBusyText || t('assistVoiceTranscribing'))
                     : h('button', {
                       type: 'button',
-                      className: 'cb-img-btn cb-voice-btn',
-                      title: t('assistVoiceStartTip'),
-                      'aria-label': t('assistVoiceStart'),
+                      className: 'cb-img-btn cb-voice-btn' + (speechSnap.enabled === false ? ' is-speech-off' : ''),
+                      title: speechSnap.enabled === false ? '语音已关闭，请先在「配音台」开启语音' : t('assistVoiceStartTip'),
+                      'aria-label': speechSnap.enabled === false ? '语音已关闭' : t('assistVoiceStart'),
                       disabled: busy || scopeBlocked,
                       onMouseDown: (event) => event.preventDefault(),
                       onClick: () => { void startVoice() },
@@ -19038,8 +20718,8 @@ function useScrollMemo(bucket, selector, ready) {
               : h('button', {
                 type: 'button',
                 className: 'cb-fold',
-                title: t('panelHide'),
-                'aria-label': t('panelHide'),
+                title: t('panelLeftCollapse'),
+                'aria-label': t('panelLeftCollapse'),
                 onClick: () => { if (typeof props.onTogglePanel === 'function') props.onTogglePanel() },
               }, h(BoardIcon, { name: 'panelLeft', className: 'wb-ic' })),
           ),
@@ -21301,8 +22981,8 @@ function useScrollMemo(bucket, selector, ready) {
               : h('button', {
                 type: 'button',
                 className: 'cb-fold',
-                title: t('panelHide'),
-                'aria-label': t('panelHide'),
+                title: t('panelLeftCollapse'),
+                'aria-label': t('panelLeftCollapse'),
                 onClick: () => { if (typeof props.onTogglePanel === 'function') props.onTogglePanel() },
               }, h(BoardIcon, { name: 'panelLeft', className: 'wb-ic' })),
           ),
@@ -22937,6 +24617,36 @@ function useScrollMemo(bucket, selector, ready) {
         const [outlineActive, setOutlineActive] = useState('')
         const [outlineOpen, setOutlineOpen] = useState(false)
         const [draft, setDraft] = useState('')
+        useEffect(() => {
+          if (file && typeof file.path === 'string' && file.path !== '') {
+            const text = typeof draft === 'string' ? draft : (file.text || '')
+            const ex = buildContextExcerpt(text, null, 0)
+            let docKind = ''
+            let volumeTitle = ''
+            if (file.path.indexOf('/正文/') >= 0) {
+              docKind = '正文章节'
+              const parts = file.path.split('/正文/')[1] || ''
+              if (parts.includes('/')) volumeTitle = parts.split('/')[0]
+            } else if (file.path.indexOf('/设定/') >= 0) {
+              docKind = '设定'
+            } else if (file.path.indexOf('/人物/') >= 0) {
+              docKind = '人物'
+            }
+            workbenchFocusBridge.setWriteDoc({
+              projectTitle: project ? (project.title || project.name || '') : '',
+              projectPath: project ? (project.path || '') : '',
+              volumeTitle,
+              docKind,
+              fileTitle: file.title || file.name || '',
+              filePath: file.path,
+              words: writeWordCount(text),
+              dirty: file.text !== draft,
+              ...ex,
+            }, text)
+          } else {
+            workbenchFocusBridge.setWriteDoc(null, '')
+          }
+        }, [project && project.path, project && project.title, file && file.path, file && file.title, draft])
         /* 图片缓存戳（2026-11-24 粘贴图片）：重传同名图片时靠它刷掉浏览器缓存。 */
         const [imageTick, setImageTick] = useState(0)
         /* 图片行的地址解析：传当前正文路径，相对路径按它的目录算。 */
@@ -24793,6 +26503,7 @@ function useScrollMemo(bucket, selector, ready) {
             placeholderKey: 'writeInput',
             collapsed: typeof props.rightHidden === 'boolean' ? props.rightHidden : undefined,
             onToggleCollapse: typeof props.onToggleRight === 'function' ? props.onToggleRight : undefined,
+            style: consoleOpen ? { display: 'none' } : { width: asideW + 'px' },
             tasks: [],
             getContext: () => {
               if (!project && !file) return null
@@ -26478,8 +28189,8 @@ mark.df-hit[data-active="true"] {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 36px;
-  padding: 4px 12px;
+  min-height: 0;
+  padding: 2px 12px;
   border-bottom: 1px solid var(--dsw-alias-border-l1);
   background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1));
   overflow-x: auto;
@@ -26671,18 +28382,34 @@ mark.df-hit[data-active="true"] {
 .vp-book-title { margin: 10px 0 12px; font-size: 13.5px; font-weight: 650; line-height: 1.45; color: var(--dsw-alias-label-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .vp-book-foot { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 .vp-book-go { color: var(--dsw-alias-brand-primary); font-weight: 600; }
-/* 视频 / 音频列表 */
-.vp-medialist { display: flex; flex-direction: column; gap: 9px; }
-.vp-ml-row { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); cursor: pointer; transition: border-color .14s ease, background .14s ease, transform .14s ease, box-shadow .14s ease; }
-.vp-ml-row:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent); background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); box-shadow: 0 4px 14px rgba(0, 0, 0, .06); }
-.vp-ml-ic { flex: none; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, transparent); color: var(--dsw-alias-brand-primary); }
-.vp-ml-ic[data-group="视频"] { color: var(--dsw-alias-state-error-primary, var(--dsw-alias-brand-primary)); }
-.vp-ml-ic[data-group="音频"] { color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
-.vp-ml-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.vp-ml-name { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vp-ml-meta { font-size: 11.5px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vp-ml-open { flex: none; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; }
-.vp-ml-open:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
+/* 视频 / 音频卡片网格与卡片内快捷播放 */
+.vp-media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 13px; }
+.vp-media-grid.is-audio { grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); }
+.vp-media-card { display: flex; flex-direction: column; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, .06); transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
+.vp-media-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 50%, transparent); box-shadow: 0 10px 24px rgba(0, 0, 0, .14); }
+.vp-media-card.is-playing { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 35%, transparent), 0 10px 24px rgba(0, 0, 0, .16); }
+.vp-vcard-stage { position: relative; aspect-ratio: 16 / 9; background: #0e1014; overflow: hidden; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.vp-vcard-thumb, .vp-vcard-player { width: 100%; height: 100%; object-fit: cover; display: block; background: #0e1014; }
+.vp-vcard-player { object-fit: contain; }
+.vp-vcard-ext { position: absolute; top: 8px; left: 8px; padding: 2px 7px; border-radius: 6px; background: rgba(14, 16, 20, .72); backdrop-filter: blur(6px); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .04em; pointer-events: none; }
+.vp-vcard-playbtn { position: absolute; width: 42px; height: 42px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .28); background: rgba(18, 20, 26, .66); backdrop-filter: blur(8px); color: #fff; font-size: 16px; padding-left: 3px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .15s ease, background .15s ease, border-color .15s ease; }
+.vp-vcard-stage:hover .vp-vcard-playbtn { transform: scale(1.08); background: var(--dsw-alias-brand-primary); border-color: transparent; }
+.vp-vcard-stop { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(18, 20, 26, .75); color: #fff; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; z-index: 3; }
+.vp-vcard-stop:hover { background: var(--dsw-alias-state-error-primary, #e5484d); border-color: transparent; }
+.vp-acard-top { display: flex; align-items: center; gap: 8px; padding: 12px 12px 6px; }
+.vp-acard-ic { flex: none; width: 34px; height: 34px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)) 14%, transparent); color: var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary)); }
+.vp-mcard-ext { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 7px; border-radius: 6px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); color: var(--dsw-alias-brand-primary); }
+.vp-mcard-play { flex: none; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); color: var(--dsw-alias-brand-primary); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: background .14s ease, color .14s ease; }
+.vp-mcard-play:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent); }
+.vp-mcard-play.is-active { background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted, #fff); border-color: transparent; }
+.vp-mcard-body { padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 3px; cursor: pointer; flex: 1; }
+.vp-mcard-name { font-size: 13px; font-weight: 650; line-height: 1.4; color: var(--dsw-alias-label-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all; }
+.vp-mcard-meta { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-acard-player-wrap { padding: 0 10px 8px; display: flex; flex-direction: column; gap: 4px; }
+.vp-acard-player { width: 100%; height: 32px; outline: none; }
+.vp-mcard-foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px 10px; border-top: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 75%, transparent); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 45%, transparent); }
+.vp-mcard-btn { height: 24px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; cursor: pointer; transition: border-color .12s ease, color .12s ease; }
+.vp-mcard-btn:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
 /* 媒体板块内点开详情时的顶部返回条 */
 .vp-board-detail { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .vp-board-back { flex: none; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 16px; border-bottom: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); }
@@ -26696,6 +28423,21 @@ mark.df-hit[data-active="true"] {
 .vp-board-navbtn:disabled { opacity: .4; cursor: default; }
 .vp-board-detail-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 
+.vp-shell {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+}
+.vp-stage {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .vp-body {
   flex: 1;
   min-height: 0;
@@ -27544,7 +29286,8 @@ mark.df-hit[data-active="true"] {
 .vp-board-addwrap, .vp-search-addwrap { position: relative; flex: none; display: inline-flex; align-items: center; }
 .vp-board-add { width: 31px; padding: 0; justify-content: center; }
 .vp-board-add[data-open="true"] { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); }
-.vp-search-add { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); border-radius: var(--dsw-radius-sm, 8px); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); cursor: pointer; transition: border-color .14s ease, background .14s ease, color .14s ease; }
+.vp-search-add { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); border-radius: 7px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); cursor: pointer; transition: border-color .14s ease, background .14s ease, color .14s ease; }
+.vp-search-add .wb-ic { width: 13px; height: 13px; }
 .vp-search-add:hover, .vp-search-add[data-open="true"] { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); }
 .vp-board-adddrop, .vp-search-adddrop { position: absolute; right: 0; left: auto; top: calc(100% + 6px); width: 136px; z-index: 65; }
 .wb-move-confirm-box { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); background: var(--dsw-alias-bg-base); font-size: 13px; }
@@ -27732,7 +29475,7 @@ mark.df-hit[data-active="true"] {
 .cb-sess-trigger[data-open="true"] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-2); }
 .cb-sess-trigger:disabled { opacity: .45; cursor: default; }
 .cb-sess-caret { font-size: 9px; opacity: .65; margin-left: 1px; }
-.cb-sess-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 80; min-width: 152px; padding: 4px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)); box-shadow: 0 10px 28px rgba(0, 0, 0, .28); box-sizing: border-box; }
+.cb-sess-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 80; min-width: 216px; max-width: 268px; padding: 4px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)); box-shadow: 0 10px 28px rgba(0, 0, 0, .28); box-sizing: border-box; }
 .cb-sess-mitem { display: flex; align-items: center; gap: 7px; width: 100%; box-sizing: border-box; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; text-align: left; white-space: nowrap; cursor: pointer; transition: background .12s ease, color .12s ease; }
 .cb-sess-mitem:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
 .cb-sess-mitem:disabled { opacity: .38; cursor: default; }
@@ -27749,6 +29492,117 @@ mark.df-hit[data-active="true"] {
   flex: 1; min-height: 0; overflow-y: auto;
   display: flex; flex-direction: column; gap: 8px;
   padding: 2px 2px 4px;
+}
+.cb-sess-hrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.cb-sess-hmain {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+}
+.cb-sess-cur-badge {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+}
+.cb-sess-clear-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 10.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .12s ease, color .12s ease, border-color .12s ease;
+}
+.cb-sess-clear-btn:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2));
+  color: var(--dsw-alias-label-primary);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsw-alias-border-l2));
+}
+.cb-sess-clear-btn:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.cb-older-bar {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 8px;
+}
+.cb-expand-older {
+  height: 26px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, var(--dsw-alias-border-l2));
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-brand-primary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease;
+}
+.cb-expand-older:hover {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, var(--dsw-alias-bg-layer-1));
+  border-color: var(--dsw-alias-brand-primary);
+}
+.cb-load-older-hint {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--dsw-alias-border-l2);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: color .12s ease, border-color .12s ease;
+}
+.cb-load-older-hint:hover {
+  color: var(--dsw-alias-label-primary);
+  border-color: var(--dsw-alias-brand-primary);
+}
+.cb-scroll-bottom-wrap {
+  position: sticky; bottom: 8px; z-index: 6;
+  height: 0; overflow: visible; flex: none;
+  display: flex; justify-content: center; align-items: flex-end;
+  pointer-events: none;
+}
+.cb-scroll-bottom {
+  pointer-events: auto;
+  width: 32px; height: 32px; border-radius: 50%; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 75%, rgba(255, 255, 255, 0.14));
+  background: color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)) 92%, rgba(20, 20, 24, 0.92));
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: transform .14s ease, border-color .14s ease, background .14s ease, color .14s ease;
+}
+.cb-scroll-bottom svg { width: 16px; height: 16px; display: block; }
+.cb-scroll-bottom:hover {
+  transform: translateY(-1px);
+  border-color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
 }
 .cb-chat-hint, .cb-chat-empty {
   flex: none; padding: 10px 8px; border-radius: 6px;
@@ -28014,7 +29868,7 @@ mark.df-hit[data-active="true"] {
 .wbg-char-img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .wbg-char-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px; font-size: 11px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); border-top: 1px solid var(--dsw-alias-border-l1); }
 .wbg-char-card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.wbg-char-del { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(0, 0, 0, .6); color: #fff; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; transition: opacity .14s ease, background .14s ease; }
+.wbg-char-del { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(0, 0, 0, .6); color: var(--dsw-alias-label-primary-inverted, #fff); font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; transition: opacity .14s ease, background .14s ease; }
 .wbg-char-del:hover { background: var(--dsw-alias-state-error-primary, #e5484d); opacity: 1; }
 .wbg-char-slot-add { min-height: 130px; border-radius: 8px; border: 1.5px dashed var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font: inherit; font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; padding: 14px; transition: border-color .14s ease, color .14s ease, background .14s ease; }
 .wbg-char-slot-add:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent); }
@@ -28022,8 +29876,8 @@ mark.df-hit[data-active="true"] {
 .wbg-char-empty-bar:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent); }
 .wbg-char-lightbox { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(0, 0, 0, .82); padding: 24px; cursor: zoom-out; }
 .wbg-char-lightbox-img { max-width: 90vw; max-height: 82vh; border-radius: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, .65); object-fit: contain; cursor: default; }
-.wbg-char-lightbox-bar { display: flex; align-items: center; gap: 10px; color: #f0f4f1; font-size: 12.5px; cursor: default; }
-.wbg-char-lightbox-btn { border: 1px solid rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .12); color: #fff; padding: 4px 11px; border-radius: 6px; font: inherit; font-size: 12px; cursor: pointer; }
+.wbg-char-lightbox-bar { display: flex; align-items: center; gap: 10px; color: var(--dsw-alias-label-primary-inverted, #f0f4f1); font-size: 12.5px; cursor: default; }
+.wbg-char-lightbox-btn { border: 1px solid rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .12); color: var(--dsw-alias-label-primary-inverted, #fff); padding: 4px 11px; border-radius: 6px; font: inherit; font-size: 12px; cursor: pointer; }
 .wbg-char-lightbox-btn:hover { background: rgba(255, 255, 255, .22); }
 /* 控制台「技能管理」板块 */
 .wbg-dskills { display: flex; flex-direction: column; gap: 12px; }
@@ -28662,6 +30516,21 @@ body.dsh-resizing-y * {
   background: var(--dsw-alias-state-error-primary);
   animation: cb-voice-pulse 1.1s ease-in-out infinite;
 }
+.cb-voice-meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 13px;
+  padding: 0 1px;
+}
+.cb-voice-meter i {
+  display: block;
+  width: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: height 60ms linear;
+}
 @keyframes cb-voice-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: .35; transform: scale(.8); }
@@ -29008,6 +30877,38 @@ body.dsh-resizing-y * {
 }
 .cb-ptool-item:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
 .cb-ptool-item:disabled { opacity: .45; cursor: default; }
+.cb-ptool-item.is-dsh { padding-left: 14px; }
+.cb-ptool-dsh-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent);
+  color: var(--dsw-alias-brand-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background .12s ease;
+}
+.cb-ptool-dsh-toggle:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); }
+.cb-ptool-dsh-arrow { flex: none; font-size: 11px; line-height: 1; opacity: .85; }
+.cb-ptool-dsh-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-ptool-dsh-count {
+  flex: none;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent);
+  font-size: 10.5px;
+  text-align: center;
+}
+.cb-ptool-sep { height: 1px; margin: 3px 4px; background: var(--dsw-alias-border-l1); opacity: .7; }
+.cb-ptool-empty { padding: 6px 14px; font-size: 11.5px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 .cb-ptool-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 1; min-width: 0; }
 .cb-ptool-item strong { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-ptool-skill { flex: none; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; padding: 1px 5px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
@@ -29318,42 +31219,50 @@ body.dsh-resizing-y * {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 44px 16px 20px;
+  box-sizing: border-box;
   background: rgba(0, 0, 0, .42);
   backdrop-filter: blur(2px);
 }
 .wb-confirm-card {
-  width: min(380px, calc(100vw - 32px));
+  width: min(392px, calc(100vw - 32px));
   padding: 18px 20px 16px;
-  border-radius: var(--dsw-radius-sm, 8px);
-  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 85%, rgba(255, 255, 255, .12));
   background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1));
-  box-shadow: 0 14px 36px rgba(0, 0, 0, .36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 18px 46px rgba(0, 0, 0, .42);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 .wb-confirm-msg { display: flex; flex-direction: column; gap: 6px; }
-.wb-confirm-title { font-size: 13.5px; font-weight: 600; line-height: 1.5; color: var(--dsw-alias-label-primary); }
+.wb-confirm-title { font-size: 14px; font-weight: 650; line-height: 1.5; color: var(--dsw-alias-label-primary); }
 .wb-confirm-sub { font-size: 12px; line-height: 1.55; color: var(--dsw-alias-label-secondary); }
 .wb-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .wb-confirm-btn {
-  height: 30px;
+  height: 31px;
   padding: 0 14px;
-  border-radius: 6px;
+  border-radius: 8px;
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-secondary);
   font: inherit;
   font-size: 12.5px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background .12s ease, color .12s ease, border-color .12s ease, filter .12s ease;
 }
-.wb-confirm-btn:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-.wb-confirm-btn-primary {
+.wb-confirm-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.wb-confirm-btn:disabled { opacity: .42; cursor: not-allowed; }
+.wb-confirm-btn-primary,
+.wb-confirm-btn.is-primary {
   border-color: var(--dsw-alias-brand-primary);
   background: var(--dsw-alias-brand-primary);
   color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base));
+  font-weight: 600;
 }
-.wb-confirm-btn-primary:hover { filter: brightness(1.08); background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base)); }
+.wb-confirm-btn-primary:hover:not(:disabled),
+.wb-confirm-btn.is-primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base)); }
 .wb-confirm-btn-danger {
   border-color: var(--dsw-alias-state-error-primary, #e5484d);
   background: var(--dsw-alias-state-error-primary, #e5484d);
@@ -29427,12 +31336,15 @@ body.dsh-resizing-y * {
 .wbg-skill-card-rm { flex: none; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font: inherit; font-size: 10.5px; cursor: pointer; }
 .wbg-skill-card-rm:hover { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
 .wbg-skill-empty-slot { padding: 12px 14px; border-radius: 8px; border: 1px dashed var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); font-size: 12px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
-.wbg-gskill-modal { width: min(640px, calc(100vw - 32px)); max-height: min(78vh, 660px); padding: 16px 18px; border-radius: var(--dsw-radius-sm, 8px); border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)); display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
-.wbg-gskill-head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: var(--dsw-alias-label-primary); }
-.wbg-gskill-list { flex: 1; min-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+.wbg-gskill-modal { width: min(560px, calc(100vw - 36px)); max-height: min(68vh, 520px); padding: 13px 15px; border-radius: var(--dsw-radius-sm, 8px); border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)); display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; }
+.wbg-lskill-bar { display: flex; align-items: center; gap: 7px; }
+.wbg-lskill-bar .wbg-exp-input { flex: 1; min-width: 0; }
+.wbg-lskill-err { padding: 6px 9px; border-radius: 6px; font-size: 11.5px; color: var(--dsw-alias-state-error-primary, #e5484d); background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 10%, transparent); }
+.wbg-gskill-head { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; color: var(--dsw-alias-label-primary); }
+.wbg-gskill-list { flex: 1; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 4px; }
 .wbg-gskill-list::-webkit-scrollbar { width: 4px; }
 .wbg-gskill-list::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dsw-alias-border-l2) 60%, transparent); border-radius: 4px; }
-.wbg-gskill-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); }
+.wbg-gskill-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); }
 .wbg-gskill-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .wbg-gskill-top { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dsw-alias-label-primary); }
 .wbg-gskill-grp { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); border: 1px solid var(--dsw-alias-border-l1); }
@@ -29806,7 +31718,7 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="stud
 body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="studio"] .vp-board-search,
 body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="studio"] .cb-search,
 body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="studio"] .wbg-search {
-  background: #FFFFFF;
+  background: var(--ms-surf-lowest, #FFFFFF);
 }
 .wb-root {
   --wb-font-display: "LXGW WenKai", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
@@ -30575,8 +32487,45 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="stud
 .wb-root[data-tone="studio"] .wb-console-btn[data-active="true"] svg {
   color: var(--ms-on-primary-container);
 }
-.wb-panel-toggle {
+.wb-root .wb-panel-toggle {
   flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  opacity: 0.58;
+  transition: opacity .15s ease, background .15s ease, color .15s ease, border-color .15s ease;
+}
+.wb-root .wb-panel-toggle .wb-ic {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.65;
+}
+.wb-root .wb-panel-toggle:hover {
+  opacity: 1;
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.12));
+}
+.wb-root .wb-panel-toggle[data-active="true"] {
+  opacity: 0.92;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #d9825b) 14%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #d9825b) 28%, transparent);
+  color: var(--dsw-alias-brand-primary, currentColor);
+}
+.wb-root[data-tone="studio"] .wb-panel-toggle {
+  color: var(--ms-on-surface-variant);
+}
+.wb-root[data-tone="studio"] .wb-panel-toggle:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--ms-on-surface) 9%, transparent);
+  color: var(--ms-on-surface);
+}
+.wb-root[data-tone="studio"] .wb-panel-toggle[data-active="true"] {
+  opacity: 0.95;
+  background: color-mix(in srgb, var(--ms-primary) 16%, transparent);
+  border-color: color-mix(in srgb, var(--ms-primary) 30%, transparent);
+  color: var(--ms-primary);
 }
 /* 双皮肤统一：左右栏通过顶栏收起时完全隐藏，不再留 30px 窄条 */
 .wb-root .vp-tree-fold,
@@ -30852,20 +32801,23 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="stud
 .wb-root[data-tone="studio"] .vp-tree .vp-tree-row[data-kind="file"] .vp-tree-icon {
   color: var(--ms-outline);
 }
-/* 子文件夹层级视觉区分（2026-12-22 大王要求）：二级/三级子文件夹逐级缩字号、换图标色、去厚重卡片框，避免和一级文件夹看岔 */
+/* 子文件夹层级视觉区分：默认无边框、悬停浮现轻边框；大分组下第一层子分组尺寸适度放大 */
 .wb-root .cb-list .vp-tree-row[data-kind="dir"][data-sub-level="1"],
 .wb-root .vp-tree .vp-tree-row[data-kind="dir"][data-sub-level="1"] {
   background: transparent;
-  border-color: transparent;
-  padding: 4px 8px;
-  margin: 1px 0;
-  font-size: 12.5px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  min-height: 33px;
+  padding: 6px 9px;
+  margin: 2px 0;
+  font-size: 13.5px;
   font-weight: 500;
   color: var(--dsw-alias-label-secondary);
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
 }
 .wb-root .cb-list .vp-tree-row[data-kind="dir"][data-sub-level="1"] .vp-tree-name,
 .wb-root .vp-tree .vp-tree-row[data-kind="dir"][data-sub-level="1"] .vp-tree-name {
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 500;
 }
 .wb-root .cb-list .vp-tree-row[data-kind="dir"][data-sub-level="1"] .vp-tree-icon,
@@ -30874,22 +32826,25 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="stud
 }
 .wb-root .cb-list .vp-tree-row[data-kind="dir"][data-sub-level="1"] .vp-tree-icon svg,
 .wb-root .vp-tree .vp-tree-row[data-kind="dir"][data-sub-level="1"] .vp-tree-icon svg {
-  width: 14px;
-  height: 14px;
+  width: 15.5px;
+  height: 15.5px;
 }
 .wb-root .cb-list .vp-tree-row[data-kind="dir"][data-sub-level="2"],
 .wb-root .vp-tree .vp-tree-row[data-kind="dir"][data-sub-level="2"] {
   background: transparent;
-  border-color: transparent;
-  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  min-height: 28px;
+  padding: 4px 8px;
   margin: 1px 0;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 450;
   color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
 }
 .wb-root .cb-list .vp-tree-row[data-kind="dir"][data-sub-level="2"] .vp-tree-name,
 .wb-root .vp-tree .vp-tree-row[data-kind="dir"][data-sub-level="2"] .vp-tree-name {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 450;
 }
 .wb-root .cb-list .vp-tree-row[data-kind="dir"][data-sub-level="2"] .vp-tree-icon,
@@ -30898,8 +32853,15 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="stud
 }
 .wb-root .cb-list .vp-tree-row[data-kind="dir"][data-sub-level="2"] .vp-tree-icon svg,
 .wb-root .vp-tree .vp-tree-row[data-kind="dir"][data-sub-level="2"] .vp-tree-icon svg {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
+}
+.wb-root .cb-list .vp-tree-row[data-kind="dir"][data-sub-level="1"]:hover,
+.wb-root .vp-tree .vp-tree-row[data-kind="dir"][data-sub-level="1"]:hover,
+.wb-root .cb-list .vp-tree-row[data-kind="dir"][data-sub-level="2"]:hover,
+.wb-root .vp-tree .vp-tree-row[data-kind="dir"][data-sub-level="2"]:hover {
+  background: color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-2)) 78%, transparent);
+  border-color: color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 58%, transparent);
 }
 .wb-root[data-tone="studio"] .cb-list .vp-tree-row[data-kind="dir"][data-sub-level="1"],
 .wb-root[data-tone="studio"] .vp-tree .vp-tree-row[data-kind="dir"][data-sub-level="1"] {
@@ -30911,8 +32873,8 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="stud
 .wb-root[data-tone="studio"] .vp-tree .vp-tree-row[data-kind="dir"][data-sub-level="1"]:hover,
 .wb-root[data-tone="studio"] .cb-list .vp-tree-row[data-kind="dir"][data-sub-level="2"]:hover,
 .wb-root[data-tone="studio"] .vp-tree .vp-tree-row[data-kind="dir"][data-sub-level="2"]:hover {
-  background: var(--ms-surf-low);
-  border-color: transparent;
+  background: color-mix(in srgb, var(--ms-surf-high, var(--ms-surf-low)) 72%, transparent);
+  border-color: color-mix(in srgb, var(--ms-outline-warm, var(--ms-outline-variant)) 55%, transparent);
 }
 .wb-root[data-tone="studio"] .cb-list .vp-tree-row[data-kind="dir"][data-sub-level="1"] .vp-tree-icon,
 .wb-root[data-tone="studio"] .vp-tree .vp-tree-row[data-kind="dir"][data-sub-level="1"] .vp-tree-icon {
@@ -31086,6 +33048,22 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="stud
   background: var(--ms-primary);
   border-color: transparent;
   color: var(--ms-on-primary);
+}
+.wb-root .cb-msg-act.cb-msg-act-icon {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  gap: 0;
+  border-radius: 7px;
+  justify-content: center;
+}
+.wb-root .cb-msg-act.cb-msg-act-icon svg {
+  width: 12.5px;
+  height: 12.5px;
+}
+.wb-root .cb-msg-act.cb-msg-act-icon.is-active {
+  color: var(--dsw-alias-brand-primary, var(--ms-primary));
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, var(--ms-primary)) 48%, transparent);
 }
 
 /* 4. 稿件 / 项目 标题行字体放大 + 圆角方形加号按钮 + 写作区「全部展开」推至最右 */
@@ -31745,68 +33723,134 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="song
 ::highlight(dsh-doc-find-active) {
   background-color: rgba(210, 160, 50, 0.55);
 }
-/* 4. 移动到文件夹弹窗 */
+/* 4. 移动到文件夹弹窗（统一美化版） */
 .wb-root .wb-move-modal {
-  width: min(440px, 90vw);
-  max-height: min(520px, 80vh);
+  width: min(460px, calc(100vw - 36px));
+  max-height: min(500px, 72vh);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 12px;
 }
 .wb-root .wb-move-hd {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
+}
+.wb-root .wb-move-hd-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wb-root .wb-move-hd-ic {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 15%, transparent);
+  color: var(--dsw-alias-brand-primary);
 }
 .wb-root .wb-move-title {
-  font-size: 15px;
-  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 650;
   color: var(--dsw-alias-label-primary);
 }
-.wb-root .wb-move-sub {
-  font-size: 12px;
+.wb-root .wb-move-close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--dsw-alias-label-secondary);
-  word-break: break-all;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background .12s ease, color .12s ease;
+}
+.wb-root .wb-move-close:hover {
+  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2));
+  color: var(--dsw-alias-label-primary);
+}
+.wb-root .wb-move-item-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 70%, transparent);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.wb-root .wb-move-item-k {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+}
+.wb-root .wb-move-item-v {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .wb-root .wb-move-hint {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
 }
 .wb-root .wb-move-tree {
   flex: 1 1 auto;
-  min-height: 140px;
-  max-height: 300px;
+  min-height: 150px;
+  max-height: 290px;
   overflow-y: auto;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  padding: 6px 4px;
-  background: var(--dsw-alias-bg-base);
+  border-radius: 10px;
+  padding: 6px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-base) 75%, var(--dsw-alias-bg-layer-1));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
+.wb-root .wb-move-tree::-webkit-scrollbar { width: 5px; }
+.wb-root .wb-move-tree::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dsw-alias-border-l2) 70%, transparent); border-radius: 4px; }
 .wb-root .wb-move-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 30px;
+  gap: 7px;
+  min-height: 32px;
   padding: 4px 10px 4px 8px;
-  border-radius: 6px;
+  border-radius: 7px;
+  border: 1px solid transparent;
   cursor: pointer;
   color: var(--dsw-alias-label-primary);
-  font-size: 13px;
+  font-size: 12.5px;
   user-select: none;
+  transition: background .12s ease, border-color .12s ease, color .12s ease;
 }
-.wb-root .wb-move-row:hover {
+.wb-root .wb-move-row:hover:not([data-current="true"]) {
   background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2));
 }
 .wb-root .wb-move-row[data-selected="true"] {
-  background: var(--dsw-alias-brand-primary);
-  color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base));
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, var(--dsw-alias-bg-layer-1));
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  color: var(--dsw-alias-brand-primary);
+  font-weight: 600;
 }
-.wb-root .wb-move-row[data-selected="true"] .wb-move-caret {
-  color: inherit;
+.wb-root .wb-move-row[data-selected="true"] .wb-move-caret,
+.wb-root .wb-move-row[data-selected="true"] .wb-move-ic {
+  color: var(--dsw-alias-brand-primary);
 }
 .wb-root .wb-move-row[data-current="true"] {
-  opacity: 0.55;
+  opacity: 0.56;
   cursor: default;
 }
 .wb-root .wb-move-caret {
@@ -31833,6 +33877,7 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="song
   flex: none;
   display: inline-flex;
   align-items: center;
+  color: var(--dsw-alias-label-secondary);
 }
 .wb-root .wb-move-name {
   flex: 1 1 auto;
@@ -31843,11 +33888,30 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="song
 }
 .wb-root .wb-move-tag {
   flex: none;
-  font-size: 11px;
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+}
+.wb-root .wb-move-check {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dsw-alias-brand-primary);
+}
+.wb-root .wb-move-confirm-arrow {
+  text-align: center;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--dsw-alias-brand-primary);
+  opacity: .75;
 }
 .wb-root .wb-move-foot {
   margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
 }
 
 /* ── v4.7：顶栏「工作台 ▾」三合一菜单 + 助手暂存文件预览页（末尾追加） ── */
@@ -31912,7 +33976,7 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="song
   top: calc(100% + 6px);
   width: 196px;
   padding: 5px;
-  border-radius: 9px;
+  border-radius: 8px;
   border: 1px solid var(--ms-outline-variant, var(--dsw-alias-border-l2));
   background: var(--ms-surf-lowest, var(--dsw-alias-bg-base));
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
@@ -32914,7 +34978,7 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="song
 
 /* 3. 素材区二级板块栏 + 媒体画廊/书架/音视频列表 全皮肤融合 */
 .wb-root .vp-subtabs {
-  padding: 6px 14px;
+  padding: 0;
   gap: 8px;
 }
 .wb-root .vp-subtab {
@@ -33427,8 +35491,8 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="cela
 .wb-root .vp-folder-card[data-group="图片"] { --vp-fc-accent: var(--ms-warn, var(--dsw-alias-state-warn-primary, #e8c766)); }
 .wb-root .vp-folder-card[data-group="视频"] { --vp-fc-accent: var(--ms-error, var(--dsw-alias-state-error-primary, #e5484d)); }
 .wb-root .vp-folder-card[data-group="音频"] { --vp-fc-accent: var(--ms-tertiary, var(--dsw-alias-state-done-primary, #59d9d3)); }
-.wb-root .vp-folder-card[data-group="3D模型"] { --vp-fc-accent: #a78bfa; }
-.wb-root .vp-folder-card[data-group="2D模型"] { --vp-fc-accent: #f472b6; }
+.wb-root .vp-folder-card[data-group="3D模型"] { --vp-fc-accent: var(--wb-fc-3d, #a78bfa); }
+.wb-root .vp-folder-card[data-group="2D模型"] { --vp-fc-accent: var(--wb-fc-2d, #f472b6); }
 .wb-root .vp-folder-card:hover {
   background: linear-gradient(
     135deg,
@@ -33475,9 +35539,9 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="cela
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 18px rgba(0, 0, 0, 0.14);
 }
 .wb-root .vp-dir-children {
-  padding: 2px 4px 4px 8px;
-  margin-left: 8px;
-  border-left: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 42%, transparent);
+  padding: 2px 2px 3px 4px;
+  margin-left: 0;
+  border-left: none;
 }
 .wb-root .wbg-vol-group {
   --wbg-vg-accent: var(--ms-primary, var(--dsw-alias-brand-primary));
@@ -33634,6 +35698,9 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="cela
   background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, var(--dsw-alias-bg-layer-1));
 }
 .wb-pet-tab-n { font-size: 11px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 12%, transparent); }
+.wb-pet-credits { font-size: 12px; color: var(--dsw-alias-label-secondary); line-height: 1.5; }
+.wb-pet-credit-link { color: var(--dsw-alias-brand-primary); text-decoration: none; font-weight: 500; }
+.wb-pet-credit-link:hover { text-decoration: underline; }
 .wb-pet-import-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wb-pet-import-btn {
   height: 34px; padding: 0 15px; border-radius: 999px;
@@ -33645,7 +35712,7 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="cela
 .wb-pet-import-btn:disabled { opacity: .55; cursor: not-allowed; }
 .wb-pet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
 .wb-pet-card {
-  display: flex; flex-direction: column; overflow: hidden; border-radius: 14px;
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 45%, transparent);
   background: linear-gradient(135deg, color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-1)) 62%, rgba(255, 255, 255, 0.04)), color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-2)) 52%, transparent));
   backdrop-filter: blur(14px) saturate(140%);
@@ -33663,14 +35730,14 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="cela
   color: var(--dsw-alias-label-secondary); overflow: hidden;
 }
 .wb-pet-card-thumb.is-2d {
-  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, #f472b6 18%, transparent), color-mix(in srgb, var(--dsw-alias-bg-base) 55%, transparent));
-  color: #f472b6;
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--wb-fc-2d, #f472b6) 18%, transparent), color-mix(in srgb, var(--dsw-alias-bg-base) 55%, transparent));
+  color: var(--wb-fc-2d, #f472b6);
 }
 .wb-pet-card-thumb img { width: 100%; height: 100%; object-fit: contain; }
 .wb-pet-card-ext {
   position: absolute; top: 8px; right: 8px; padding: 2px 7px; border-radius: 999px;
   font-size: 10.5px; font-weight: 600;
-  background: rgba(0, 0, 0, 0.42); color: #fff; backdrop-filter: blur(8px);
+  background: rgba(0, 0, 0, 0.42); color: var(--dsw-alias-label-primary-inverted, #fff); backdrop-filter: blur(8px);
 }
 .wb-pet-card-body { padding: 11px 12px 6px; display: flex; flex-direction: column; gap: 4px; }
 .wb-pet-card-name { font-size: 13px; font-weight: 650; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -33683,7 +35750,7 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="cela
 }
 .wb-pet-2d-badge {
   padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 500;
-  background: color-mix(in srgb, #f472b6 15%, transparent); color: #f472b6;
+  background: color-mix(in srgb, var(--wb-fc-2d, #f472b6) 15%, transparent); color: var(--wb-fc-2d, #f472b6);
 }
 .wb-pet-use-btn {
   height: 26px; padding: 0 12px; border-radius: 999px;
@@ -33694,20 +35761,20 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="cela
 .wb-pet-use-btn:hover:not(:disabled) { background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted, #fff); }
 .wb-pet-empty {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  padding: 48px 24px; border-radius: 14px; text-align: center;
+  padding: 48px 24px; border-radius: 12px; text-align: center;
   border: 1px dashed var(--dsw-alias-border-l2);
   background: color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-1)) 45%, transparent);
   color: var(--dsw-alias-label-secondary);
 }
 .wb-pet-empty-t { font-size: 14px; font-weight: 650; color: var(--dsw-alias-label-primary); }
 .wb-pet-empty-d { max-width: 520px; font-size: 12.5px; line-height: 1.6; }
-body[data-ds-dark-theme] .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-level="1"],
-html.dark .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-level="1"],
-[data-theme="dark"] .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-level="1"],
-body[data-ds-dark-theme] .wb-root[data-skin="moshu"] .vp-dir-children[data-sub-level="1"],
-html.dark .wb-root[data-skin="moshu"] .vp-dir-children[data-sub-level="1"],
-[data-theme="dark"] .wb-root[data-skin="moshu"] .vp-dir-children[data-sub-level="1"] {
-  border-color: color-mix(in srgb, #DFC4A8 42%, transparent);
+body[data-ds-dark-theme] .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-level="1"]:hover,
+html.dark .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-level="1"]:hover,
+[data-theme="dark"] .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-level="1"]:hover,
+body[data-ds-dark-theme] .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-level="2"]:hover,
+html.dark .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-level="2"]:hover,
+[data-theme="dark"] .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-level="2"]:hover {
+  border-color: color-mix(in srgb, var(--ms-outline-warm, #DFC4A8) 52%, transparent);
 }
 
 /* 12. 恢复：子分类胶囊与写作台分段胶囊毛玻璃美化 */
@@ -33764,8 +35831,15 @@ html.dark .wb-root[data-skin="moshu"] .vp-dir-children[data-sub-level="1"],
 }
 .wbg-exp-textarea[data-locked="true"] {
   opacity: 0.78;
-  cursor: not-allowed;
+  cursor: default;
+  overflow: hidden !important;
+  resize: none;
   background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 62%, transparent);
+}
+.wbg-exp-textarea[data-locked="false"] {
+  overflow-y: auto;
+  resize: vertical;
+  cursor: text;
 }
 .wbg-exp-tool-mini {
   display: inline-flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -33787,7 +35861,7 @@ html.dark .wb-root[data-skin="moshu"] .vp-dir-children[data-sub-level="1"],
 }
 .wbg-switch-thumb {
   width: 13px; height: 13px; border-radius: 50%;
-  background: #fff;
+  background: var(--dsw-alias-label-primary-inverted, #fff);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   transform: translateX(2px);
   transition: transform .18s cubic-bezier(.2, .8, .2, 1);
@@ -33811,7 +35885,7 @@ html.dark .wb-root[data-skin="moshu"] .vp-dir-children[data-sub-level="1"],
 .wbg-dskill-edit-btn:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, transparent); }
 .wbg-skedit-page {
   display: flex; flex-direction: column; gap: 12px;
-  padding: 16px 18px; border-radius: 14px;
+  padding: 16px 18px; border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 52%, transparent);
   background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 76%, transparent);
   backdrop-filter: blur(18px) saturate(145%);
@@ -33865,7 +35939,7 @@ html.dark .wb-root[data-skin="moshu"] .vp-dir-children[data-sub-level="1"],
 }
 .wbg-skedit-ta:focus { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); }
 
-/* ── 文档朗读悬浮按钮 + 配音台样式 ── */
+/* ── 文档朗读悬浮按钮 + 配音台重构样式（统一主题毛玻璃 & 滑动开关 & 三方对比 & 独立设置弹窗） ── */
 .wb-md-speech-wrap { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
 .wb-doc-read-pill {
   position: sticky; top: 8px; align-self: flex-end; margin: 0 12px -28px 0; z-index: 6;
@@ -33879,67 +35953,972 @@ html.dark .wb-root[data-skin="moshu"] .vp-dir-children[data-sub-level="1"],
   opacity: 1; border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary);
 }
 .wb-speech-page {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 18px 22px 32px;
-  display: flex; flex-direction: column; gap: 14px;
+  flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 20px 24px 36px; box-sizing: border-box;
+  background-image:
+    radial-gradient(360px 260px at 14% 12%, color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 12%, transparent), transparent 72%),
+    radial-gradient(320px 240px at 84% 18%, color-mix(in srgb, var(--ms-tertiary, var(--dsw-alias-brand-primary)) 8%, transparent), transparent 72%);
 }
-.wb-speech-loading { padding: 40px; text-align: center; color: var(--dsw-alias-label-secondary); }
-.wb-speech-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.wb-speech-hd-left, .wb-speech-hd-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.wb-speech-title { font-size: 16px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.wb-speech-inner { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.wb-speech-loading { padding: 48px; text-align: center; color: var(--dsw-alias-label-secondary); }
 .wb-speech-badge {
-  font-size: 11.5px; padding: 3px 10px; border-radius: 999px;
+  font-size: 11.5px; padding: 3px 10px; border-radius: 999px; font-weight: 500;
   background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
-  color: var(--dsw-alias-brand-primary); border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent);
+  color: var(--dsw-alias-brand-primary); border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent);
 }
-.wb-speech-switch { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; }
-.wb-speech-notice { padding: 8px 12px; border-radius: 8px; font-size: 12.5px; }
-.wb-speech-notice.ok { background: color-mix(in srgb, var(--dsw-alias-state-done-primary) 14%, transparent); color: var(--dsw-alias-state-done-primary); border: 1px solid color-mix(in srgb, var(--dsw-alias-state-done-primary) 30%, transparent); }
-.wb-speech-notice.err { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 14%, transparent); color: var(--dsw-alias-state-error-primary); border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 30%, transparent); }
-.wb-speech-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-@media (max-width: 900px) { .wb-speech-grid { grid-template-columns: 1fr; } }
+.wb-sp-settings-trigger, .wb-sp-mini-btn, .wb-sp-action-btn, .wb-sp-compare-all-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.wb-speech-notice { padding: 9px 14px; border-radius: 10px; font-size: 12.5px; }
+.wb-speech-notice.ok {
+  background: color-mix(in srgb, var(--dsw-alias-state-done-primary, #30a46c) 14%, transparent);
+  color: var(--dsw-alias-state-done-primary, #30a46c);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-done-primary, #30a46c) 30%, transparent);
+}
+.wb-speech-notice.err {
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 14%, transparent);
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 30%, transparent);
+}
+.wb-speech-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 920px) { .wb-speech-grid { grid-template-columns: 1fr; } }
 .wb-speech-card {
-  border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 14px 16px;
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 78%, transparent);
-  display: flex; flex-direction: column; gap: 10px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 46%, transparent);
+  border-radius: 12px; padding: 16px 18px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-1)) 68%, rgba(255, 255, 255, 0.04)), color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-2)) 58%, transparent));
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 16px rgba(0, 0, 0, 0.12);
+  display: flex; flex-direction: column; gap: 12px;
 }
-.wb-speech-card-wide { grid-column: 1 / -1; }
-.wb-speech-card-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.wb-speech-card-hd h3 { margin: 0; font-size: 14px; font-weight: 600; }
-.wb-speech-seg { display: inline-flex; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; overflow: hidden; }
-.wb-speech-seg button {
-  border: 0; background: transparent; padding: 4px 12px; font-size: 12px; cursor: pointer; color: var(--dsw-alias-label-secondary);
-}
-.wb-speech-seg button.is-on { background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted); font-weight: 600; }
-.wb-speech-field { display: flex; flex-direction: column; gap: 4px; }
-.wb-speech-field label { font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.wb-speech-card-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.wb-speech-card-hd h3 { margin: 0; font-size: 14.5px; font-weight: 650; color: var(--dsw-alias-label-primary); }
+.wb-sp-hd-title-grp { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wb-sp-hd-sub { font-size: 11.5px; color: var(--dsw-alias-label-secondary); line-height: 1.45; }
+.wb-speech-field { display: flex; flex-direction: column; gap: 5px; }
+.wb-speech-field label { font-size: 12px; font-weight: 500; color: var(--dsw-alias-label-secondary); }
 .wb-speech-inp, .wb-speech-sel, .wb-speech-ta {
   width: 100%; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary);
-  font: inherit; font-size: 12.5px; padding: 6px 10px; outline: none;
+  background: color-mix(in srgb, var(--dsw-alias-bg-base) 86%, transparent); color: var(--dsw-alias-label-primary);
+  font: inherit; font-size: 12.5px; padding: 7px 10px; outline: none; transition: border-color .15s, box-shadow .15s;
 }
-.wb-speech-ta { resize: vertical; line-height: 1.55; }
+.wb-speech-inp:focus, .wb-speech-sel:focus, .wb-speech-ta:focus {
+  border-color: var(--dsw-alias-brand-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent);
+}
+.wb-speech-ta { resize: vertical; line-height: 1.6; min-height: 84px; }
 .wb-speech-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.wb-speech-slider-grp { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
-.wb-speech-key-tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(150,150,150,0.16); color: var(--dsw-alias-label-secondary); }
-.wb-speech-key-tag.is-ok { background: color-mix(in srgb, var(--dsw-alias-state-done-primary) 16%, transparent); color: var(--dsw-alias-state-done-primary); }
-.wb-speech-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 4px; }
-.wb-speech-chip {
-  border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary);
-  border-radius: 999px; padding: 2px 9px; font-size: 11.5px; cursor: pointer;
+.wb-sp-toolbar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 60%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 54%, transparent);
 }
-.wb-speech-chip:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
-.wb-speech-checks { display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; }
-.wb-speech-checks label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.wb-sp-playvoice-box { display: inline-flex; align-items: center; gap: 7px; flex: 1 1 250px; min-width: 210px; }
+.wb-sp-toolbar-k { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
+.wb-sp-playvoice-sel { flex: 1; min-width: 0; }
+.wb-sp-title-inp { max-width: 156px; }
+.wb-sp-sliders { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-left: auto; }
+.wb-speech-slider-grp { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
+.wb-speech-slider-grp input[type="range"] { width: 84px; accent-color: var(--dsw-alias-brand-primary); cursor: pointer; }
+.wb-sp-compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 820px) { .wb-sp-compare-grid { grid-template-columns: 1fr; } }
+.wb-sp-tabs {
+  display: inline-flex; align-items: center; gap: 3px; padding: 3px; border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 38%, rgba(0, 0, 0, 0.28));
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--ms-surf-lowest, var(--dsw-alias-bg-base)) 88%, rgba(0, 0, 0, 0.18)),
+    color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-2)) 76%, rgba(0, 0, 0, 0.08)));
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28), inset 0 1px 1px rgba(0, 0, 0, 0.16), 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.wb-sp-tab {
+  height: 28px; padding: 0 12px; border-radius: 8px; border: 1px solid transparent;
+  background: transparent; color: var(--dsw-alias-label-secondary);
+  font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+  transition: background .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .12s ease;
+}
+.wb-sp-tab:hover { color: var(--dsw-alias-label-primary); }
+.wb-sp-tab.is-active {
+  color: var(--ms-primary, var(--dsw-alias-brand-primary)); font-weight: 600;
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 44%, rgba(255, 255, 255, 0.16));
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 20%, color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-1)) 88%, #fff 12%)),
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 12%, var(--ms-surf, var(--dsw-alias-bg-layer-1))));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(0, 0, 0, 0.2), 0 2px 7px rgba(0, 0, 0, 0.24);
+}
+.wb-sp-tab:active { transform: translateY(0.5px); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.28); }
+.wb-sp-model-picker {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+}
+.wb-sp-model-opt {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  padding: 11px 14px; border-radius: 10px; text-align: left; cursor: pointer; font: inherit;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 65%, rgba(255, 255, 255, 0.08));
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)) 82%, rgba(255, 255, 255, 0.06)),
+    color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-1)) 88%, rgba(0, 0, 0, 0.1)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.2), 0 2px 5px rgba(0, 0, 0, 0.16);
+  transition: transform .13s ease, border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.wb-sp-model-opt:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 48%, var(--ms-outline-variant, var(--dsw-alias-border-l2)));
+}
+.wb-sp-model-opt.is-active {
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 72%, rgba(255, 255, 255, 0.28));
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 24%, var(--ms-surf-high, var(--dsw-alias-bg-layer-1))),
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 12%, var(--ms-surf, var(--dsw-alias-bg-layer-1))));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 22%, rgba(0, 0, 0, 0.18));
+}
+.wb-sp-model-opt-top { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
+.wb-sp-model-panel { display: flex; flex-direction: column; gap: 11px; padding-top: 2px; }
+.wb-sp-model-controls { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.wb-sp-unready-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.wb-doc-read-pill.is-speech-off,
+.cb-msg-act.is-speech-off,
+.cb-voice-btn.is-speech-off {
+  opacity: 0.48 !important;
+  border-style: dashed !important;
+}
+.wb-speech-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translate(-50%, 10px);
+  z-index: 9999;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary, #f4efe6));
+  background: color-mix(in srgb, var(--ms-surf-highest, var(--dsw-alias-bg-layer-2, #23201c)) 92%, rgba(0, 0, 0, 0.2));
+  border: 1px solid color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary, #d9824b)) 50%, rgba(255, 255, 255, 0.16));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(14px) saturate(140%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .18s ease, transform .18s ease;
+}
+.wb-speech-toast.is-show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.vp-ebook-dirtree { display: flex; flex-direction: column; gap: 4px; padding: 4px 2px; }
+.vp-ebook-dir-row {
+  display: flex; align-items: center; gap: 7px; min-height: 34px; padding: 5px 10px;
+  border-radius: 9px; cursor: pointer; font-size: 13px; color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  border: 1px solid transparent;
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
+}
+.vp-ebook-dir-row:hover {
+  background: color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)) 80%, transparent);
+  border-color: color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 55%, transparent);
+}
+.vp-ebook-dir-row.is-active {
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 22%, var(--ms-surf-high, var(--dsw-alias-bg-layer-2))),
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 10%, var(--ms-surf, var(--dsw-alias-bg-layer-1))));
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 52%, transparent);
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  font-weight: 600;
+}
+.vp-ebook-dir-exp {
+  width: 16px; height: 16px; padding: 0; border: 0; background: transparent;
+  color: var(--dsw-alias-label-secondary); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: none;
+}
+.vp-ebook-dir-pad { width: 16px; flex: none; }
+.vp-ebook-dir-ic { display: inline-flex; align-items: center; color: var(--ms-primary, var(--dsw-alias-brand-primary)); flex: none; }
+.vp-ebook-dir-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-ebook-stats {
+  display: flex; flex-direction: column; gap: 11px;
+  padding: 15px 18px; border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 62%, transparent);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 9%, var(--ms-surf-high, var(--dsw-alias-bg-layer-1))),
+    color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-1)) 92%, transparent));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 8%, transparent), 0 4px 16px rgba(0, 0, 0, .08);
+}
+.vp-ebook-stats-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.vp-ebook-stats-metrics { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; }
+.vp-ebook-stat { display: inline-flex; align-items: baseline; gap: 7px; }
+.vp-ebook-stat-num {
+  font-size: 23px; font-weight: 700; line-height: 1; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+}
+.vp-ebook-stat.is-primary .vp-ebook-stat-num {
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+}
+.vp-ebook-stat-label {
+  font-size: 12.5px; color: var(--dsw-alias-label-secondary);
+  max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.vp-ebook-stat-div {
+  width: 1px; height: 20px; flex: none;
+  background: color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 55%, transparent);
+}
+.vp-ebook-stats-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.vp-ebook-fmt-tag {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 999px; font-size: 11px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 52%, transparent);
+  background: color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)) 72%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.vp-ebook-fmt-k { color: var(--dsw-alias-label-secondary); font-weight: 600; letter-spacing: 0.03em; }
+.vp-ebook-fmt-v { color: var(--ms-on-surface, var(--dsw-alias-label-primary)); font-weight: 600; }
+.vp-ebook-recent {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 45%, transparent);
+}
+.vp-ebook-recent-label {
+  flex: none; font-size: 11.5px; font-weight: 650;
+  color: var(--dsw-alias-label-secondary);
+  padding-right: 2px;
+}
+.vp-ebook-recent-list { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 0; }
+.vp-ebook-recent-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  max-width: 210px; height: 26px; padding: 0 9px; border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 55%, transparent);
+  background: color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)) 75%, transparent);
+  color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer;
+  transition: border-color .14s ease, background .14s ease, transform .14s ease;
+}
+.vp-ebook-recent-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 12%, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)));
+}
+.vp-ebook-recent-ext {
+  flex: none; font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px;
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 16%, transparent);
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+}
+.vp-ebook-recent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-ebook-recent-empty { font-size: 11.5px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.wb-sp-sfx-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 9px;
+}
+.wb-sp-sfx-chip {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  padding: 10px 12px; border-radius: 10px; text-align: left; cursor: pointer; font: inherit;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 65%, rgba(255, 255, 255, 0.08));
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)) 82%, rgba(255, 255, 255, 0.06)),
+    color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-1)) 88%, rgba(0, 0, 0, 0.1)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.2), 0 2px 5px rgba(0, 0, 0, 0.16);
+  transition: transform .13s ease, border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.wb-sp-sfx-chip:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 48%, var(--ms-outline-variant, var(--dsw-alias-border-l2)));
+}
+.wb-sp-sfx-chip.is-active {
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 70%, rgba(255, 255, 255, 0.25));
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 26%, var(--ms-surf-high, var(--dsw-alias-bg-layer-1))),
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 14%, var(--ms-surf, var(--dsw-alias-bg-layer-1))));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 24%, rgba(0, 0, 0, 0.18));
+}
+.wb-sp-sfx-chip:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.26); }
+.wb-sp-sfx-chip-t { font-size: 12.5px; font-weight: 650; color: var(--dsw-alias-label-primary); }
+.wb-sp-sfx-chip-d { font-size: 11px; color: var(--dsw-alias-label-secondary); line-height: 1.4; }
+.wb-sp-cmp-card {
+  display: flex; flex-direction: column; gap: 10px; padding: 13px 14px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 72%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 66%, transparent);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.wb-sp-cmp-card.is-ready:hover { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, var(--dsw-alias-border-l2)); }
+.wb-sp-cmp-card.is-unready { opacity: 0.78; }
+.wb-sp-cmp-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.wb-sp-cmp-title-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wb-sp-cmp-name { font-size: 13.5px; font-weight: 650; color: var(--dsw-alias-label-primary); }
+.wb-sp-cmp-sub { font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.wb-speech-key-tag {
+  font-size: 11px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;
+  background: color-mix(in srgb, var(--dsw-alias-label-secondary) 14%, transparent); color: var(--dsw-alias-label-secondary);
+}
+.wb-speech-key-tag.is-ok {
+  background: color-mix(in srgb, var(--dsw-alias-state-done-primary, #30a46c) 16%, transparent);
+  color: var(--dsw-alias-state-done-primary, #30a46c);
+}
+.wb-speech-key-tag.is-warn {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+  color: var(--dsw-alias-brand-primary);
+}
+.wb-sp-cfg-link {
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 38%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+  color: var(--dsw-alias-brand-primary);
+  border-radius: 999px; padding: 2px 9px; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.wb-sp-cfg-link:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, transparent); }
+.wb-sp-cmp-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wb-sp-cmp-btn {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px; border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 72%, transparent);
+  color: var(--dsw-alias-label-primary); font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer;
+}
+.wb-sp-cmp-btn:hover:not(:disabled) { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
+.wb-sp-cmp-btn.is-primary {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 50%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+  color: var(--dsw-alias-brand-primary); font-weight: 600;
+}
+.wb-sp-cmp-btn.is-primary:hover:not(:disabled) {
+  background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted, #fff);
+}
+.wb-sp-cmp-btn.is-reading {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-done-primary, #30a46c) 45%, transparent);
+  color: var(--dsw-alias-state-done-primary, #30a46c);
+}
+.wb-sp-cmp-btn:disabled { opacity: 0.48; cursor: not-allowed; }
+.wb-sp-cmp-player { display: flex; flex-direction: column; gap: 5px; margin-top: auto; padding-top: 4px; }
+.wb-sp-cmp-player audio { width: 100%; height: 32px; border-radius: 8px; }
+.wb-sp-cmp-meta { font-size: 11px; color: var(--dsw-alias-label-secondary); text-align: right; }
+.wb-sp-cmp-placeholder {
+  margin-top: auto; padding: 10px; border-radius: 8px; font-size: 11.5px; line-height: 1.45;
+  border: 1px dashed color-mix(in srgb, var(--dsw-alias-border-l2) 70%, transparent);
+  color: var(--dsw-alias-label-secondary); text-align: center;
+}
+.wb-sp-cmp-err {
+  margin-top: auto; padding: 8px 10px; border-radius: 8px; font-size: 11.5px; line-height: 1.45;
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 30%, transparent);
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+}
+.wb-sp-toggles-list { display: flex; flex-direction: column; gap: 8px; }
+.wb-sp-toggle-row {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; border-radius: 10px; text-align: left; cursor: pointer; font: inherit;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 65%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 58%, transparent);
+  color: var(--dsw-alias-label-primary);
+  transition: border-color .15s ease, background .15s ease;
+}
+.wb-sp-toggle-row:hover:not(:disabled) { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, var(--dsw-alias-border-l2)); }
+.wb-sp-toggle-row.is-on {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 36%, var(--dsw-alias-border-l2));
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, var(--dsw-alias-bg-layer-1));
+}
+.wb-sp-toggle-row:disabled { opacity: 0.55; cursor: not-allowed; }
+.wb-sp-toggle-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.wb-sp-toggle-title { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.wb-sp-toggle-desc { font-size: 11.5px; color: var(--dsw-alias-label-secondary); line-height: 1.45; }
+.wb-sp-card-foot { margin-top: auto; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 45%, transparent); }
+.wb-sp-asr-tip {
+  padding: 9px 11px; border-radius: 8px; font-size: 11.5px; line-height: 1.5;
+  color: var(--dsw-alias-label-secondary);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 50%, transparent);
+}
 .wb-speech-asr-out {
-  padding: 8px 10px; border-radius: 8px; font-size: 12.5px;
+  padding: 9px 11px; border-radius: 8px; font-size: 12.5px; line-height: 1.5;
   background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent);
+  color: var(--dsw-alias-label-primary);
+}
+.wb-sp-modal {
+  width: min(640px, calc(100vw - 32px)); max-height: min(82vh, 720px);
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.34);
+}
+.wb-sp-modal-hd {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 15px 18px; border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+.wb-sp-modal-title { font-size: 15.5px; font-weight: 700; color: var(--dsw-alias-label-primary); }
+.wb-sp-modal-body {
+  flex: 1 1 auto; overflow-y: auto; padding: 16px 18px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.wb-sp-modal-sec { display: flex; flex-direction: column; gap: 8px; }
+.wb-sp-sec-title { font-size: 13.5px; font-weight: 650; color: var(--dsw-alias-label-primary); }
+.wb-sp-sec-desc { font-size: 12px; color: var(--dsw-alias-label-secondary); line-height: 1.5; }
+.wb-sp-prov-list { display: flex; flex-direction: column; gap: 10px; }
+.wb-sp-prov-box {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px;
+  border-radius: 12px; border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 75%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 55%, transparent);
+}
+.wb-sp-prov-box .wb-sp-toggle-row { border: 0; background: transparent; padding: 2px 4px; }
+.wb-sp-prov-keyrow { display: flex; align-items: center; gap: 8px; padding: 0 4px 4px; }
+.wb-sp-prov-keyrow .wb-speech-inp { flex: 1; min-width: 0; }
+.wb-sp-modal-ft {
+  display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+  padding: 12px 18px; border-top: 1px solid var(--dsw-alias-border-l2);
 }
 .wb-dsh-read-btn {
   display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border-radius: 6px;
   border: 1px solid transparent; background: transparent; color: inherit; font-size: 12px; cursor: pointer; opacity: 0.78;
 }
 .wb-dsh-read-btn:hover, .wb-dsh-read-btn.is-playing { opacity: 1; background: rgba(128,128,128,0.14); }
+
+/* ═══ 控制台暖光透玻统一视觉（对齐配音台 & 悬浮宠物主页的边框、毛玻璃与环境光特效） ═══ */
+.wb-root .wbg-console,
+.wb-root[data-tone="studio"] .wbg-console {
+  padding: 20px 24px 36px;
+  gap: 16px;
+  background-color: var(--ms-bg, var(--dsw-alias-bg-base));
+  background-image:
+    radial-gradient(380px 270px at 14% 10%, color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 13%, transparent), transparent 72%),
+    radial-gradient(340px 250px at 86% 16%, color-mix(in srgb, var(--ms-tertiary, #59d9d3) 9%, transparent), transparent 72%);
+}
+.wb-root .wbg-console > *,
+.wb-root[data-tone="studio"] .wbg-console > * {
+  width: 100%;
+  max-width: 1120px;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+}
+
+/* 顶部控制台卡片：对齐 .wb-pet-hero / .wb-speech-hero，提升层叠层级防下拉被下方毛玻璃卡片遮挡 */
+.wb-root .wbg-console-topbar,
+.wb-root[data-tone="studio"] .wbg-console-topbar {
+  position: relative;
+  z-index: 40;
+  padding: 14px 18px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 24%, var(--ms-outline-variant, var(--dsw-alias-border-l2)));
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 11%, rgba(255, 255, 255, 0.05)),
+    color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-1)) 68%, transparent));
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+/* 顶部分段标签 & 胶囊按钮：对齐 .wb-pet-tab / .wb-pet-btn */
+.wb-root .wbg-console-seg,
+.wb-root[data-tone="studio"] .wbg-console-seg {
+  padding: 3px;
+  gap: 4px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 48%, transparent);
+  background: color-mix(in srgb, var(--ms-surf-lowest, var(--dsw-alias-bg-base)) 62%, transparent);
+  backdrop-filter: blur(12px);
+}
+.wb-root .wbg-console-seg-btn,
+.wb-root[data-tone="studio"] .wbg-console-seg-btn {
+  padding: 5px 13px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  transition: background .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.wb-root .wbg-console-seg-btn:hover,
+.wb-root[data-tone="studio"] .wbg-console-seg-btn:hover {
+  color: var(--dsw-alias-label-primary);
+  background: color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)) 55%, transparent);
+}
+.wb-root .wbg-console-seg-btn.is-active,
+.wb-root[data-tone="studio"] .wbg-console-seg-btn.is-active {
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 48%, transparent);
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 15%, var(--ms-surf, var(--dsw-alias-bg-layer-1)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.wb-root .wbg-console-switch-btn,
+.wb-root[data-tone="studio"] .wbg-console-switch-btn,
+.wb-root .wbg-console-back,
+.wb-root[data-tone="studio"] .wbg-console-back,
+.wb-root .wbg-console-reset,
+.wb-root[data-tone="studio"] .wbg-console-reset,
+.wb-root .wbg-crefresh,
+.wb-root[data-tone="studio"] .wbg-crefresh,
+.wb-root .wbg-import-btn,
+.wb-root[data-tone="studio"] .wbg-import-btn,
+.wb-root .wbg-persona-edit-btn,
+.wb-root .wbg-skedit-back {
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 58%, transparent);
+  background: color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-1)) 72%, transparent);
+  color: var(--dsw-alias-label-primary);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: border-color .15s ease, color .15s ease, background .15s ease, transform .14s ease, box-shadow .15s ease;
+}
+.wb-root .wbg-console-switch-btn:hover,
+.wb-root[data-tone="studio"] .wbg-console-switch-btn:hover,
+.wb-root .wbg-console-back:hover,
+.wb-root[data-tone="studio"] .wbg-console-back:hover,
+.wb-root .wbg-crefresh:hover,
+.wb-root[data-tone="studio"] .wbg-crefresh:hover,
+.wb-root .wbg-import-btn:hover,
+.wb-root[data-tone="studio"] .wbg-import-btn:hover,
+.wb-root .wbg-persona-edit-btn:hover,
+.wb-root .wbg-skedit-back:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 55%, transparent);
+  color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  background: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 11%, var(--ms-surf, var(--dsw-alias-bg-layer-1)));
+}
+.wb-root .wbg-console-reset:hover:not(:disabled),
+.wb-root[data-tone="studio"] .wbg-console-reset:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 55%, transparent);
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 12%, var(--ms-surf, var(--dsw-alias-bg-layer-1)));
+}
+.wb-root .wbg-console-switch-menu,
+.wb-root[data-tone="studio"] .wbg-console-switch-menu {
+  z-index: 60;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 22%, var(--ms-outline-variant, var(--dsw-alias-border-l2)));
+  background: color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-1)) 86%, transparent);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 12px 32px rgba(0, 0, 0, 0.24);
+}
+
+/* 主玻璃卡片容器：对齐 .wb-speech-card / .wb-pet-card */
+.wb-root .wbg-exp-list,
+.wb-root[data-tone="studio"] .wbg-exp-list,
+.wb-root .wbg-exp-detail,
+.wb-root[data-tone="studio"] .wbg-exp-detail,
+.wb-root .wbg-smap-canvas,
+.wb-root[data-tone="studio"] .wbg-smap-canvas,
+.wb-root .wbg-skedit-page,
+.wb-root[data-tone="studio"] .wbg-skedit-page,
+.wb-root .wbg-shortcut-card,
+.wb-root[data-tone="studio"] .wbg-shortcut-card {
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 46%, transparent);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-1)) 68%, rgba(255, 255, 255, 0.04)),
+    color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-2)) 56%, transparent));
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+/* 左侧助手列表项 */
+.wb-root .wbg-exp-item,
+.wb-root[data-tone="studio"] .wbg-exp-item {
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease, transform .14s ease;
+}
+.wb-root .wbg-exp-item:hover,
+.wb-root[data-tone="studio"] .wbg-exp-item:hover {
+  border-color: color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 52%, transparent);
+  background: color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)) 52%, transparent);
+}
+.wb-root .wbg-exp-item[data-active="true"],
+.wb-root[data-tone="studio"] .wbg-exp-item[data-active="true"] {
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 46%, transparent);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 14%, rgba(255, 255, 255, 0.04)),
+    color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-1)) 62%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* 右侧助手配置分区块 */
+.wb-root .wbg-exp-sec,
+.wb-root[data-tone="studio"] .wbg-exp-sec {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 36%, transparent);
+  background: color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-1)) 46%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* 输入框 / 提示词文本框 / 下拉框：对齐 .wb-speech-inp */
+.wb-root .wbg-exp-input,
+.wb-root[data-tone="studio"] .wbg-exp-input,
+.wb-root .wbg-exp-textarea,
+.wb-root[data-tone="studio"] .wbg-exp-textarea,
+.wb-root .wbg-exp-path,
+.wb-root[data-tone="studio"] .wbg-exp-path,
+.wb-root .wbg-console-select,
+.wb-root[data-tone="studio"] .wbg-console-select,
+.wb-root .wbg-skedit-ta {
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 58%, transparent);
+  background: color-mix(in srgb, var(--ms-surf-lowest, var(--dsw-alias-bg-base)) 78%, transparent);
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.wb-root .wbg-exp-input:focus,
+.wb-root[data-tone="studio"] .wbg-exp-input:focus,
+.wb-root .wbg-exp-textarea:focus,
+.wb-root[data-tone="studio"] .wbg-exp-textarea:focus,
+.wb-root .wbg-console-select:focus,
+.wb-root[data-tone="studio"] .wbg-console-select:focus,
+.wb-root .wbg-skedit-ta:focus {
+  border-color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 18%, transparent);
+}
+
+/* 挂载工具 & 挂载技能开关卡片：对齐 .wb-sp-toggle-row / .wb-pet-card */
+.wb-root .wbg-exp-tool-mini,
+.wb-root[data-tone="studio"] .wbg-exp-tool-mini,
+.wb-root .wbg-skill-card,
+.wb-root[data-tone="studio"] .wbg-skill-card {
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 48%, transparent);
+  background: color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-1)) 58%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease, transform .14s ease;
+}
+.wb-root .wbg-exp-tool-mini:hover,
+.wb-root[data-tone="studio"] .wbg-exp-tool-mini:hover,
+.wb-root .wbg-skill-card:hover,
+.wb-root[data-tone="studio"] .wbg-skill-card:hover {
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 44%, var(--ms-outline-variant, var(--dsw-alias-border-l2)));
+  transform: translateY(-1px);
+}
+.wb-root .wbg-exp-tool-mini.is-on,
+.wb-root[data-tone="studio"] .wbg-exp-tool-mini.is-on,
+.wb-root .wbg-skill-card.is-on,
+.wb-root[data-tone="studio"] .wbg-skill-card.is-on {
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 48%, transparent);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 12%, var(--ms-surf, var(--dsw-alias-bg-layer-1))),
+    color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-1)) 68%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 3px 10px rgba(0, 0, 0, 0.1);
+}
+
+/* 技能管理：图例条、技能节点卡片与编辑按钮 */
+.wb-root .wbg-smap-legend,
+.wb-root[data-tone="studio"] .wbg-smap-legend {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 44%, transparent);
+  background: color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-1)) 60%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.wb-root .wbg-smap-pill,
+.wb-root[data-tone="studio"] .wbg-smap-pill {
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 52%, transparent);
+  background: color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-1)) 60%, transparent);
+}
+.wb-root .wbg-smap-pill.is-active,
+.wb-root[data-tone="studio"] .wbg-smap-pill.is-active {
+  border-color: color-mix(in srgb, var(--smap-c, var(--ms-primary, var(--dsw-alias-brand-primary))) 58%, transparent);
+  background: color-mix(in srgb, var(--smap-c, var(--ms-primary, var(--dsw-alias-brand-primary))) 16%, var(--ms-surf, var(--dsw-alias-bg-layer-1)));
+}
+.wb-root .wbg-dskill-card,
+.wb-root[data-tone="studio"] .wbg-dskill-card,
+.wb-root .wbg-step-card,
+.wb-root[data-tone="studio"] .wbg-step-card {
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 48%, transparent);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-1)) 76%, rgba(255, 255, 255, 0.04)),
+    color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-2)) 66%, transparent));
+  backdrop-filter: blur(12px) saturate(135%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.12);
+  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+.wb-root .wbg-dskill-card:hover,
+.wb-root[data-tone="studio"] .wbg-dskill-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 52%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 20px rgba(0, 0, 0, 0.16);
+}
+.wb-root .wbg-dskill-card[data-selected="true"],
+.wb-root[data-tone="studio"] .wbg-dskill-card[data-selected="true"] {
+  outline: none;
+  border-color: var(--ms-primary, var(--dsw-alias-brand-primary));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 1px color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 36%, transparent), 0 8px 22px rgba(0, 0, 0, 0.18);
+}
+.wb-root .wbg-dskill-edit-btn {
+  border-radius: 999px;
+}
+
+/* ═══ 全站 A + B + D 立体深浅按钮体系（顶栏 / 素材库 / 写作台 / 控制台 / 悬浮宠物 / 配音台） ═══ */
+
+/* ── 方案 D：深槽浮键（凹槽轨道 + 浮起选中键） ── */
+.wb-root .wb-switch,
+.wb-root[data-tone="studio"] .wb-switch,
+.wb-root .wbg-console-seg,
+.wb-root[data-tone="studio"] .wbg-console-seg,
+.wb-root .wbg-seg,
+.wb-root[data-tone="studio"] .wbg-seg,
+.wb-root .wb-pet-tabs {
+  padding: 3px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 38%, rgba(0, 0, 0, 0.28));
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--ms-surf-lowest, var(--dsw-alias-bg-base)) 88%, rgba(0, 0, 0, 0.18)),
+    color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-2)) 76%, rgba(0, 0, 0, 0.08)));
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.28),
+    inset 0 1px 1px rgba(0, 0, 0, 0.16),
+    0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.wb-root .wb-sw[data-active="true"],
+.wb-root[data-tone="studio"] .wb-sw[data-active="true"],
+.wb-root .wbg-console-seg-btn.is-active,
+.wb-root[data-tone="studio"] .wbg-console-seg-btn.is-active,
+.wb-root .wbg-seg-btn.is-active,
+.wb-root[data-tone="studio"] .wbg-seg-btn.is-active,
+.wb-root .wb-pet-tab.is-active,
+.wb-root .wb-pet-role-chip.is-active {
+  border: 1px solid color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 44%, rgba(255, 255, 255, 0.16));
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 20%, color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-1)) 88%, #fff 12%)),
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 12%, var(--ms-surf, var(--dsw-alias-bg-layer-1))));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+    0 2px 7px rgba(0, 0, 0, 0.24);
+}
+
+.wb-root .wb-sw:active,
+.wb-root .wbg-console-seg-btn:active,
+.wb-root .wbg-seg-btn:active,
+.wb-root .wb-pet-tab:active {
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.28);
+  transform: translateY(0.5px);
+}
+
+/* ── 方案 A：微立体浮雕键帽（全站常规功能与次级操作按钮） ── */
+.wb-root .wb-console-btn,
+.wb-root[data-tone="studio"] .wb-console-btn,
+.wb-root .wb-menu-btn,
+.wb-root[data-tone="studio"] .wb-menu-btn,
+.wb-root .wb-iconbtn:not(.wb-panel-toggle),
+.wb-root[data-tone="studio"] .wb-iconbtn:not(.wb-panel-toggle),
+.wb-root .wbg-console-switch-btn,
+.wb-root[data-tone="studio"] .wbg-console-switch-btn,
+.wb-root .wbg-console-back,
+.wb-root[data-tone="studio"] .wbg-console-back,
+.wb-root .wbg-console-reset,
+.wb-root[data-tone="studio"] .wbg-console-reset,
+.wb-root .wbg-crefresh,
+.wb-root[data-tone="studio"] .wbg-crefresh,
+.wb-root .wbg-import-btn,
+.wb-root[data-tone="studio"] .wbg-import-btn,
+.wb-root .wbg-persona-edit-btn,
+.wb-root .wbg-dskill-edit-btn,
+.wb-root .wbg-skedit-back,
+.wb-root .wbg-skedit-del,
+.wb-root .wbg-smap-pill,
+.wb-root[data-tone="studio"] .wbg-smap-pill,
+.wb-root .wb-pet-btn,
+.wb-root .wb-pet-power-btn,
+.wb-root .wb-pet-role-chip,
+.wb-root .wb-sp-cmp-btn,
+.wb-root .wb-sp-settings-trigger,
+.wb-root .wb-sp-mini-btn,
+.wb-root .wb-sp-action-btn,
+.wb-root .wb-sp-compare-all-btn,
+.wb-root .vp-board-act,
+.wb-root .vp-board-backbtn,
+.wb-root .vp-board-navbtn,
+.wb-root .vp-treehead-btn,
+.wb-root .vp-search-add,
+.wb-root .cb-sess-trigger,
+.wb-root .cb-msg-act,
+.wb-root .cb-newbtn,
+.wb-root .wbg-proj-home-btn,
+.wb-root .dn-btn,
+.wb-root .wb-ws-btn {
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 68%, rgba(255, 255, 255, 0.1));
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)) 84%, rgba(255, 255, 255, 0.08)),
+    color-mix(in srgb, var(--ms-surf, var(--dsw-alias-bg-layer-1)) 90%, rgba(0, 0, 0, 0.12)));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    0 2px 5px rgba(0, 0, 0, 0.18);
+  transition: transform .13s cubic-bezier(.2, .8, .2, 1), background .15s ease, border-color .15s ease, box-shadow .15s ease, color .15s ease;
+}
+
+.wb-root .wb-console-btn:hover:not(:disabled),
+.wb-root[data-tone="studio"] .wb-console-btn:hover:not(:disabled),
+.wb-root .wb-menu-btn:hover:not(:disabled),
+.wb-root[data-tone="studio"] .wb-menu-btn:hover:not(:disabled),
+.wb-root .wb-iconbtn:not(.wb-panel-toggle):hover:not(:disabled),
+.wb-root[data-tone="studio"] .wb-iconbtn:not(.wb-panel-toggle):hover:not(:disabled),
+.wb-root .wbg-console-switch-btn:hover:not(:disabled),
+.wb-root[data-tone="studio"] .wbg-console-switch-btn:hover:not(:disabled),
+.wb-root .wbg-console-back:hover:not(:disabled),
+.wb-root[data-tone="studio"] .wbg-console-back:hover:not(:disabled),
+.wb-root .wbg-crefresh:hover:not(:disabled),
+.wb-root[data-tone="studio"] .wbg-crefresh:hover:not(:disabled),
+.wb-root .wbg-import-btn:hover:not(:disabled),
+.wb-root[data-tone="studio"] .wbg-import-btn:hover:not(:disabled),
+.wb-root .wbg-persona-edit-btn:hover:not(:disabled),
+.wb-root .wbg-dskill-edit-btn:hover:not(:disabled),
+.wb-root .wbg-skedit-back:hover:not(:disabled),
+.wb-root .wbg-smap-pill:hover:not(:disabled),
+.wb-root .wb-pet-btn:hover:not(:disabled),
+.wb-root .wb-pet-power-btn:hover:not(:disabled),
+.wb-root .wb-pet-role-chip:hover:not(:disabled),
+.wb-root .wb-sp-cmp-btn:hover:not(:disabled),
+.wb-root .wb-sp-settings-trigger:hover:not(:disabled),
+.wb-root .wb-sp-mini-btn:hover:not(:disabled),
+.wb-root .wb-sp-action-btn:hover:not(:disabled),
+.wb-root .wb-sp-compare-all-btn:hover:not(:disabled),
+.wb-root .vp-board-act:hover:not(:disabled),
+.wb-root .vp-board-backbtn:hover:not(:disabled),
+.wb-root .vp-board-navbtn:hover:not(:disabled),
+.wb-root .vp-treehead-btn:hover:not(:disabled),
+.wb-root .vp-search-add:hover:not(:disabled),
+.wb-root .cb-sess-trigger:hover:not(:disabled),
+.wb-root .cb-msg-act:hover:not(:disabled),
+.wb-root .cb-newbtn:hover:not(:disabled),
+.wb-root .wbg-proj-home-btn:hover:not(:disabled),
+.wb-root .dn-btn:hover:not(:disabled),
+.wb-root .wb-ws-btn:hover:not(:disabled) {
+  transform: translateY(-0.5px);
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 48%, var(--ms-outline-variant, var(--dsw-alias-border-l2)));
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--ms-surf-highest, var(--dsw-alias-bg-layer-2)) 88%, rgba(255, 255, 255, 0.12)),
+    color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-1)) 92%, rgba(0, 0, 0, 0.06)));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+    0 4px 10px rgba(0, 0, 0, 0.22);
+}
+
+.wb-root .wb-console-btn:active:not(:disabled),
+.wb-root .wb-menu-btn:active:not(:disabled),
+.wb-root .wb-iconbtn:not(.wb-panel-toggle):active:not(:disabled),
+.wb-root .wbg-console-switch-btn:active:not(:disabled),
+.wb-root .wbg-console-back:active:not(:disabled),
+.wb-root .wbg-console-reset:active:not(:disabled),
+.wb-root .wbg-crefresh:active:not(:disabled),
+.wb-root .wbg-import-btn:active:not(:disabled),
+.wb-root .wbg-persona-edit-btn:active:not(:disabled),
+.wb-root .wbg-dskill-edit-btn:active:not(:disabled),
+.wb-root .wbg-skedit-back:active:not(:disabled),
+.wb-root .wbg-skedit-del:active:not(:disabled),
+.wb-root .wbg-smap-pill:active:not(:disabled),
+.wb-root .wb-pet-btn:active:not(:disabled),
+.wb-root .wb-pet-power-btn:active:not(:disabled),
+.wb-root .wb-pet-role-chip:active:not(:disabled),
+.wb-root .wb-sp-cmp-btn:active:not(:disabled),
+.wb-root .wb-sp-settings-trigger:active:not(:disabled),
+.wb-root .wb-sp-mini-btn:active:not(:disabled),
+.wb-root .wb-sp-action-btn:active:not(:disabled),
+.wb-root .wb-sp-compare-all-btn:active:not(:disabled),
+.wb-root .vp-board-act:active:not(:disabled),
+.wb-root .vp-board-backbtn:active:not(:disabled),
+.wb-root .vp-board-navbtn:active:not(:disabled),
+.wb-root .vp-treehead-btn:active:not(:disabled),
+.wb-root .vp-search-add:active:not(:disabled),
+.wb-root .cb-sess-trigger:active:not(:disabled),
+.wb-root .cb-msg-act:active:not(:disabled),
+.wb-root .cb-newbtn:active:not(:disabled),
+.wb-root .wbg-proj-home-btn:active:not(:disabled),
+.wb-root .dn-btn:active:not(:disabled),
+.wb-root .wb-ws-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.28),
+    0 1px 1px rgba(255, 255, 255, 0.06);
+}
+
+/* ── 方案 B：晶玻光泽倒角键（主操作按钮 / 开启态 / 强调态） ── */
+.wb-root .wb-pet-import-btn,
+.wb-root .wb-pet-use-btn,
+.wb-root .wb-sp-cmp-btn.is-primary,
+.wb-root .wbg-skedit-save,
+.wb-root .wbg-persona-edit-btn.is-editing,
+.wb-root .dn-btn-primary,
+.wb-root[data-tone="studio"] .dn-btn-primary,
+.wb-root .vp-media-modal-ok,
+.wb-root .wb-ws-btn-primary,
+.wb-root .wb-onboard-primary,
+.wb-root .wb-console-btn[data-active="true"],
+.wb-root[data-tone="studio"] .wb-console-btn[data-active="true"],
+.wb-root .wb-pet-power-btn.is-on {
+  border: 1px solid color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 68%, rgba(255, 255, 255, 0.28));
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 34%, color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-1)) 74%, #fff 14%)),
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 20%, var(--ms-surf, var(--dsw-alias-bg-layer-1))));
+  color: var(--ms-on-surface, var(--dsw-alias-label-primary));
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.24),
+    0 4px 14px color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 26%, rgba(0, 0, 0, 0.2));
+  transition: transform .14s cubic-bezier(.2, .8, .2, 1), background .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+/* 实心强调主按钮保持高对比文字与强晶玻质感 */
+.wb-root .wb-pet-import-btn,
+.wb-root .wbg-skedit-save,
+.wb-root .wbg-persona-edit-btn.is-editing,
+.wb-root .vp-media-modal-ok,
+.wb-root .wb-ws-btn-primary,
+.wb-root .wb-onboard-primary {
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 92%, #fff 16%),
+    color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 86%, #000 18%));
+  color: var(--dsw-alias-label-primary-inverted, #fff);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.26),
+    0 5px 16px color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 34%, rgba(0, 0, 0, 0.22));
+}
+
+.wb-root .wb-pet-import-btn:hover:not(:disabled),
+.wb-root .wb-pet-use-btn:hover:not(:disabled),
+.wb-root .wb-sp-cmp-btn.is-primary:hover:not(:disabled),
+.wb-root .wbg-skedit-save:hover:not(:disabled),
+.wb-root .wbg-persona-edit-btn.is-editing:hover:not(:disabled),
+.wb-root .dn-btn-primary:hover:not(:disabled),
+.wb-root[data-tone="studio"] .dn-btn-primary:hover:not(:disabled),
+.wb-root .vp-media-modal-ok:hover:not(:disabled),
+.wb-root .wb-ws-btn-primary:hover:not(:disabled),
+.wb-root .wb-onboard-primary:hover:not(:disabled),
+.wb-root .wb-console-btn[data-active="true"]:hover:not(:disabled),
+.wb-root .wb-pet-power-btn.is-on:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 82%, #fff 24%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    0 6px 20px color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 40%, rgba(0, 0, 0, 0.24));
+}
+
+.wb-root .wb-pet-import-btn:active:not(:disabled),
+.wb-root .wb-pet-use-btn:active:not(:disabled),
+.wb-root .wb-sp-cmp-btn.is-primary:active:not(:disabled),
+.wb-root .wbg-skedit-save:active:not(:disabled),
+.wb-root .wbg-persona-edit-btn.is-editing:active:not(:disabled),
+.wb-root .dn-btn-primary:active:not(:disabled),
+.wb-root .vp-media-modal-ok:active:not(:disabled),
+.wb-root .wb-ws-btn-primary:active:not(:disabled),
+.wb-root .wb-onboard-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.3),
+    0 2px 6px color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 22%, rgba(0, 0, 0, 0.18));
+}
+
+/* 素材库固定分组胶囊增强晶玻深浅层次（方案 A+B 呼应） */
+.wb-root .vp-subtab {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+    0 2px 6px rgba(0, 0, 0, 0.16);
+}
+.wb-root .vp-subtab[data-active="true"] {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    0 4px 14px color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 26%, rgba(0, 0, 0, 0.2));
+}
+.wb-root .vp-subtab:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.26);
+}
 `
 
     const appliedContexts = typeof WeakSet === 'function' ? new WeakSet() : null
@@ -33981,138 +36960,21 @@ html.dark .wb-root[data-skin="moshu"] .vp-dir-children[data-sub-level="1"],
         ),
       )
 
-      // ── DSH 主界面全局朗读按钮 + 主界面交互音效（合并自原音色工坊） ──
+      // ── 仅作用于工作台容器（.wb-root）内的纯电子交互点击音效，不接管 DSH 主界面 ──
       void doclibSpeech.loadSettings(true)
-      try {
-        ctx.slots.inject('conversation.chat.assistant-actions', () =>
-          ctx.slots.register(
-            { name: 'conversation.chat.assistant-actions', id: 'dsh-doclib-read-aloud', order: 20 },
-            function DshMainReadAloudAction(slotProps) {
-              const [sp, setSp] = useState(() => doclibSpeech.getSnapshot())
-              useEffect(() => doclibSpeech.subscribe(setSp), [])
-              const msg = slotProps && (slotProps.message || slotProps.item)
-              const msgId = (msg && (msg.id || msg.messageId)) || (slotProps && slotProps.messageId) || 'main-msg'
-              const extractText = (m) => {
-                if (!m) return ''
-                if (typeof m.text === 'string') return m.text
-                if (typeof m.content === 'string') return m.content
-                if (Array.isArray(m.content)) return m.content.map((p) => (typeof p === 'string' ? p : (p && p.text) || '')).join('\n')
-                if (Array.isArray(m.parts)) return m.parts.map((p) => (p && p.text) || '').join('\n')
-                return ''
-              }
-              const ownerId = 'dsh-main-' + msgId
-              const active = sp.playing && sp.ownerId === ownerId
-              return h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'wb-dsh-read-btn' + (active ? ' is-playing' : ''),
-                  title: active ? '停止朗读' : '使用配音台朗读此条回复',
-                  onClick: () => {
-                    if (active) {
-                      doclibSpeech.stop()
-                      return
-                    }
-                    const txt = extractText(msg) || (slotProps && typeof slotProps.text === 'string' ? slotProps.text : '')
-                    if (txt.trim()) void doclibSpeech.speak(txt, { ownerId, scope: 'smart' })
-                  },
-                },
-                active ? '⏹ 停止' : '🔊 朗读',
-              )
-            },
-          ),
-        )
-      } catch {
-        /* 测试环境或未提供主界面插槽时静默跳过 */
-      }
-
       if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
         ctx.effect(() => {
           const onPointerDown = (ev) => {
             const target = ev && ev.target
             if (!target || typeof target.closest !== 'function') return
+            if (!target.closest('.wb-root')) return
             if (target.closest('button, [role="button"], [role="switch"], input[type="checkbox"], summary')) {
               doclibSpeech.playSfx('click')
             }
           }
           document.addEventListener('pointerdown', onPointerDown, true)
           return () => document.removeEventListener('pointerdown', onPointerDown, true)
-        }, 'dsh-doclib: main ui click sounds')
-      }
-
-      // ── DSH 主界面任务完成提示音 + 自动朗读/播报 ──
-      try {
-        if (typeof ctx.inject === 'function') {
-          ctx.inject(['sessions', 'uiConversation'], (child) => {
-            const sessions = child.sessions
-            const uiConv = child.uiConversation
-            if (!sessions || !sessions.list || !uiConv) return
-            let watchedId
-            let offSession = () => {}
-            let retryTimer
-            const watchCurrent = () => {
-              const list = sessions.list.getSnapshot()
-              const id = list && list.phase === 'ready'
-                ? (Object.values(list.byId || {}).find((row) => row && row.retainedBy && (row.retainedBy.mainView || 0) > 0) || {}).id
-                : undefined
-              if (id === watchedId) return
-              offSession()
-              offSession = () => {}
-              watchedId = undefined
-              clearTimeout(retryTimer)
-              if (!id) return
-              const binding = sessions.binding(id)
-              if (!binding) { retryTimer = setTimeout(watchCurrent, 250); return }
-              watchedId = id
-              const chat = uiConv.binding(binding).target('chat')
-              let lastRunning = Boolean(binding.session.getSnapshot().running)
-              let observedRun = lastRunning
-              const tick = () => {
-                const snap = binding.session.getSnapshot()
-                if (snap.running && !lastRunning) {
-                  observedRun = true
-                }
-                if (!snap.running && observedRun) {
-                  observedRun = false
-                  doclibSpeech.playSfx('task')
-                  const s = doclibSpeech.getSettingsCache()
-                  if (s && s.enabled !== false) {
-                    if (s.autoPlayMain) {
-                      try {
-                        const cSnap = chat.getSnapshot()
-                        const items = Array.isArray(cSnap && cSnap.items) ? cSnap.items : []
-                        for (let i = items.length - 1; i >= 0; i--) {
-                          const it = items[i]
-                          if (it && (it.role === 'assistant' || it.kind === 'assistant')) {
-                            const txt = typeof it.text === 'string' ? it.text : (typeof it.content === 'string' ? it.content : '')
-                            if (txt.trim()) {
-                              void doclibSpeech.speak(txt, { ownerId: 'dsh-main-auto', scope: s.readScope || 'smart' })
-                              break
-                            }
-                          }
-                        }
-                      } catch {}
-                    } else if (s.broadcastEvents) {
-                      /* 仅在有配置密钥时轻量播报完成 */
-                      if (s.hasXiaomiKey || s.hasDoubaoKey) {
-                        void doclibSpeech.speak('主界面任务已完成', { ownerId: 'dsh-main-event', scope: 'concise' })
-                      }
-                    }
-                  }
-                }
-                lastRunning = Boolean(snap.running)
-              }
-              const offState = binding.session.subscribe(tick)
-              const offChat = chat && typeof chat.subscribe === 'function' ? chat.subscribe(tick) : () => {}
-              offSession = () => { offState(); offChat() }
-            }
-            const offList = sessions.list.subscribe(watchCurrent)
-            watchCurrent()
-            child.effect(() => () => { offList(); offSession(); clearTimeout(retryTimer) }, 'dsh-doclib: main ui task watcher')
-          })
-        }
-      } catch {
-        /* 测试环境无 sessions/uiConversation 时静默跳过 */
+        }, 'dsh-doclib: workbench click sounds')
       }
     }
 
