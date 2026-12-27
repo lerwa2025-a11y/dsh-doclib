@@ -39126,7 +39126,7 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
         ),
       )
 
-      // ── 仅作用于工作台容器（.wb-root）内的纯电子交互点击音效，不接管 DSH 主界面 ──
+      // ── 仅作用于工作台容器（.wb-root）内的纯电子交互点击音效 + 音视频拖进度条提示 ──
       void doclibSpeech.loadSettings(true)
       if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
         ctx.effect(() => {
@@ -39138,8 +39138,26 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
               doclibSpeech.playSfx('click')
             }
           }
+          let lastSeekTipAt = 0
+          const onMediaSeeking = (ev) => {
+            const target = ev && ev.target
+            if (!target || typeof target.closest !== 'function') return
+            const tag = target.tagName ? String(target.tagName).toUpperCase() : ''
+            if (tag !== 'VIDEO' && tag !== 'AUDIO') return
+            if (!target.controls) return
+            if (!target.closest('.wb-root')) return
+            if (typeof target.currentTime === 'number' && target.currentTime < 0.25) return
+            const now = Date.now()
+            if (now - lastSeekTipAt < 3500) return
+            lastSeekTipAt = now
+            doclibSpeech.showToast('内置预览暂不支持拖动进度条，如需跳转进度请点「用系统播放器打开」')
+          }
           document.addEventListener('pointerdown', onPointerDown, true)
-          return () => document.removeEventListener('pointerdown', onPointerDown, true)
+          document.addEventListener('seeking', onMediaSeeking, true)
+          return () => {
+            document.removeEventListener('pointerdown', onPointerDown, true)
+            document.removeEventListener('seeking', onMediaSeeking, true)
+          }
         }, 'dsh-doclib: workbench click sounds')
       }
     }
