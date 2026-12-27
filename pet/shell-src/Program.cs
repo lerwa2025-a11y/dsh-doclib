@@ -190,10 +190,10 @@ public sealed class PetWindow : Window
     private readonly WebView2 _webView;
     private readonly DispatcherTimer _parentWatchTimer;
 
-    private const double CompactW = 248;
-    private const double CompactH = 268;
-    private const double ExpandedW = 736;
-    private const double ExpandedH = 560;
+    private const double CompactW = 200;
+    private const double CompactH = 218;
+    private const double ExpandedW = 688;
+    private const double ExpandedH = 540;
 
     public PetWindow(string url, int parentPid)
     {
@@ -296,9 +296,9 @@ public sealed class PetWindow : Window
                                 var expand = root.TryGetProperty("expanded", out var ex) && ex.GetBoolean();
                                 double targetW = expand ? ExpandedW : CompactW;
                                 double targetH = expand ? ExpandedH : CompactH;
-                                if (root.TryGetProperty("width", out var wEl) && wEl.TryGetDouble(out var customW) && customW >= 200 && customW <= 900)
+                                if (root.TryGetProperty("width", out var wEl) && wEl.TryGetDouble(out var customW) && customW >= 160 && customW <= 900)
                                     targetW = customW;
-                                if (root.TryGetProperty("height", out var hEl) && hEl.TryGetDouble(out var customH) && customH >= 180 && customH <= 760)
+                                if (root.TryGetProperty("height", out var hEl) && hEl.TryGetDouble(out var customH) && customH >= 150 && customH <= 760)
                                     targetH = customH;
                                 ApplyWindowSize(targetW, targetH);
                                 break;

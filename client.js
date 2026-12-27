@@ -26,6 +26,16 @@ window.__ModuleLoader__.load({
     const DICT = {
       zh: {
         panel: '工作台',
+        fsDockOpenTip: '全屏打开工作台',
+        fsDockCloseTip: '返回 DSH 主界面',
+        fsDockBackLabel: '返回 DSH',
+        entryCfgTitle: '工作台入口设置',
+        entryCfgSub: '默认同时启用两个入口，可按需关闭其中一个（至少保留一个入口）。',
+        entryCfgSidebarTitle: '左侧栏面板入口',
+        entryCfgSidebarDesc: '在 DSH 左侧导航栏显示「工作台」图标，点击在主内容区打开。',
+        entryCfgDockTitle: '左下角全屏快捷图标',
+        entryCfgDockDesc: '在客户端左下角常驻工作台图标，点击全屏覆盖展示工作台，再点切回 DSH。',
+        entryCfgKeepOne: '至少需保留一个启用中的入口',
         // ── [工作台三板块] ──
         tabVault: '素材',
         wsLabel: '工作台区域',
@@ -739,6 +749,16 @@ window.__ModuleLoader__.load({
       },
       en: {
         panel: 'Workbench',
+        fsDockOpenTip: 'Open Workbench Fullscreen',
+        fsDockCloseTip: 'Return to DSH',
+        fsDockBackLabel: 'Back to DSH',
+        entryCfgTitle: 'Workbench Entry Points',
+        entryCfgSub: 'Both entries are enabled by default. You can disable either one (at least one must remain enabled).',
+        entryCfgSidebarTitle: 'Sidebar Panel Entry',
+        entryCfgSidebarDesc: 'Show the Workbench icon in the DSH left sidebar to open it in the main pane.',
+        entryCfgDockTitle: 'Bottom-Left Fullscreen Icon',
+        entryCfgDockDesc: 'Show a floating Workbench icon at the bottom-left corner to toggle fullscreen overlay.',
+        entryCfgKeepOne: 'At least one entry point must remain enabled',
         // ── [Workbench tabs] ──
         tabVault: 'Assets',
         wsLabel: 'Workspace',
@@ -2272,6 +2292,9 @@ window.__ModuleLoader__.load({
           }
           if (seq === runSeq) {
             setState({ playing: false, loading: false, ownerId: '', segIndex: 0, segTotal: 0 })
+            if (typeof opts.onComplete === 'function') {
+              try { opts.onComplete() } catch {}
+            }
           }
         } catch (err) {
           if (seq === runSeq) {
@@ -6000,15 +6023,26 @@ function useScrollMemo(bucket, selector, ready) {
 
 
 
+    const WORKBENCH_ICON_URI = 'data:image/png;base64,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'
+
     function VaultIcon(props) {
       const size = typeof props.size === 'number' ? props.size : 20
-      return h(
-        'svg',
-        { width: size, height: size, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, strokeLinejoin: 'round', 'aria-hidden': true, focusable: 'false' },
-        h('path', { d: 'M4.5 2.5h5l2.5 2.5v8a1 1 0 0 1-1 1h-6.5a1 1 0 0 1-1-1v-9.5a1 1 0 0 1 1-1z' }),
-        h('path', { d: 'M9.5 2.5V5H12' }),
-        h('path', { d: 'M5.75 8h4.5M5.75 10.5h3' }),
-      )
+      return h('img', {
+        src: WORKBENCH_ICON_URI,
+        width: size,
+        height: size,
+        alt: '',
+        'aria-hidden': true,
+        draggable: false,
+        style: {
+          width: size + 'px',
+          height: size + 'px',
+          borderRadius: '4px',
+          objectFit: 'cover',
+          display: 'block',
+          flexShrink: 0,
+        },
+      })
     }
 
     // ── [t7 · 视觉主题] 阅读底色与磨砂玻璃 ──────────────────────────────────
@@ -6484,6 +6518,136 @@ function useScrollMemo(bucket, selector, ready) {
       /** 各章的阅读位置记忆（滚到哪儿）：换回来时不用重新翻。 */
       const chapterPosRef = useRef({})
 
+      /** 媒体/电子书批量勾选状态（仅 图片 / 视频 / 音频 / 电子书 启用） */
+      const [batchMode, setBatchMode] = useState(false)
+      const [batchSelected, setBatchSelected] = useState([])
+      const [batchBusy, setBatchBusy] = useState(false)
+      const [batchMoveOpen, setBatchMoveOpen] = useState(false)
+      const [batchConfirmDelete, setBatchConfirmDelete] = useState(false)
+      useEffect(() => {
+        setBatchMode(false)
+        setBatchSelected([])
+        setBatchMoveOpen(false)
+        setBatchConfirmDelete(false)
+      }, [activeGroup, mediaSubDir])
+      const toggleBatchPath = (p) => {
+        if (!p) return
+        setBatchConfirmDelete(false)
+        setBatchSelected((prev) => (prev.includes(p) ? prev.filter((x) => x !== p) : prev.concat(p)))
+      }
+      const doBatchMove = async (targetDir) => {
+        const paths = batchSelected.slice()
+        setBatchMoveOpen(false)
+        if (paths.length === 0) return
+        setBatchBusy(true)
+        let okCount = 0
+        let lastErr = ''
+        try {
+          for (const p of paths) {
+            try {
+              await vaultApiPost('/move', { path: p, targetDir })
+              okCount += 1
+            } catch (err) {
+              lastErr = messageOf(err)
+            }
+          }
+          setBatchSelected([])
+          setBatchMode(false)
+          if (openedFile && paths.some((p) => openedFile.path === p || openedFile.path.startsWith(p + '/'))) {
+            setOpenedFile(null)
+            setDoc(null)
+            setDraft('')
+          }
+          await reloadTree()
+          setImageTick((tk) => tk + 1)
+          if (lastErr) setError(`已移动 ${okCount}/${paths.length} 项：${lastErr}`)
+          else flashMessage(`已移动 ${okCount} 个文件`)
+        } finally {
+          setBatchBusy(false)
+        }
+      }
+      const doBatchDelete = async () => {
+        const paths = batchSelected.slice()
+        setBatchConfirmDelete(false)
+        if (paths.length === 0) return
+        setBatchBusy(true)
+        let okCount = 0
+        let lastErr = ''
+        try {
+          for (const p of paths) {
+            try {
+              await vaultApiPost('/delete', { path: p })
+              okCount += 1
+            } catch (err) {
+              lastErr = messageOf(err)
+            }
+          }
+          setBatchSelected([])
+          setBatchMode(false)
+          if (openedFile && paths.some((p) => openedFile.path === p || openedFile.path.startsWith(p + '/'))) {
+            setOpenedFile(null)
+            setDoc(null)
+            setDraft('')
+          }
+          if (inlineVideoPath && paths.includes(inlineVideoPath)) setInlineVideoPath('')
+          if (inlineAudioFile && paths.includes(inlineAudioFile.path)) setInlineAudioFile(null)
+          await reloadTree()
+          setImageTick((tk) => tk + 1)
+          if (lastErr) setError(`已删除 ${okCount}/${paths.length} 项：${lastErr}`)
+          else flashMessage(`已删除 ${okCount} 个文件`)
+        } finally {
+          setBatchBusy(false)
+        }
+      }
+
+      /** 图片画廊缩略图大小（sm / md / lg）与悬浮灯箱状态 */
+      const [imgThumbSize, setImgThumbSize] = useState(() => {
+        try {
+          const saved = window.localStorage.getItem('dsh-notes:imgThumbSize')
+          return saved === 'sm' || saved === 'md' || saved === 'lg' ? saved : 'md'
+        } catch {
+          return 'md'
+        }
+      })
+      useEffect(() => {
+        try { window.localStorage.setItem('dsh-notes:imgThumbSize', imgThumbSize) } catch {}
+      }, [imgThumbSize])
+      const [imgLightbox, setImgLightbox] = useState(null)
+      useEffect(() => {
+        if (!imgLightbox) return undefined
+        const onKey = (ev) => {
+          if (ev.key === 'Escape') {
+            ev.preventDefault()
+            setImgLightbox(null)
+          } else if (ev.key === 'ArrowLeft') {
+            ev.preventDefault()
+            setImgLightbox((cur) => {
+              if (!cur || !Array.isArray(cur.list) || cur.list.length <= 1) return cur
+              const nextIdx = (cur.index - 1 + cur.list.length) % cur.list.length
+              return { ...cur, index: nextIdx, zoom: 1 }
+            })
+          } else if (ev.key === 'ArrowRight') {
+            ev.preventDefault()
+            setImgLightbox((cur) => {
+              if (!cur || !Array.isArray(cur.list) || cur.list.length <= 1) return cur
+              const nextIdx = (cur.index + 1) % cur.list.length
+              return { ...cur, index: nextIdx, zoom: 1 }
+            })
+          } else if (ev.key === '+' || ev.key === '=') {
+            ev.preventDefault()
+            setImgLightbox((cur) => (cur ? { ...cur, zoom: Math.min(4, Math.round((cur.zoom + 0.25) * 100) / 100) } : cur))
+          } else if (ev.key === '-') {
+            ev.preventDefault()
+            setImgLightbox((cur) => (cur ? { ...cur, zoom: Math.max(0.25, Math.round((cur.zoom - 0.25) * 100) / 100) } : cur))
+          } else if (ev.key === '0') {
+            ev.preventDefault()
+            setImgLightbox((cur) => (cur ? { ...cur, zoom: 1 } : cur))
+          }
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [Boolean(imgLightbox)])
+
       /** 文档工具条自绘下拉的互斥开关：'' = 全收起；否则是当前打开的那个（font / line / bg）。
        *  docBar 是常量 JSX（不是组件），不能在里面调 hook，所以展开状态必须提到这里。 */
       const [openMenu, setOpenMenu] = useState('')
@@ -6874,6 +7038,118 @@ function useScrollMemo(bucket, selector, ready) {
         }
       }
 
+      /** 电子书朗读状态与连播续读标记（读完本章自动翻下一章；朗读中切章自动读新章） */
+      const EBOOK_SPEECH_OWNER = 'ebook-reader'
+      const [ebookSpeaking, setEbookSpeaking] = useState(() => {
+        const st = doclibSpeech.getSnapshot()
+        return Boolean(st.playing && st.ownerId === EBOOK_SPEECH_OWNER)
+      })
+      const [ebookSpeechEnabled, setEbookSpeechEnabled] = useState(() => doclibSpeech.getSnapshot().enabled !== false)
+      const ebookAutoReadRef = useRef(false)
+      const ebookLastSpokenKeyRef = useRef('')
+      useEffect(() => doclibSpeech.subscribe((st) => {
+        setEbookSpeaking(Boolean(st.playing && st.ownerId === EBOOK_SPEECH_OWNER))
+        setEbookSpeechEnabled(st.enabled !== false)
+      }), [])
+
+      const extractEbookReadText = () => {
+        if (pagedBook && chapterBody && Array.isArray(chapterBody.chapters)) {
+          const parts = []
+          for (const ch of chapterBody.chapters) {
+            if (!ch) continue
+            if (ch.title) parts.push(String(ch.title).trim())
+            if (Array.isArray(ch.blocks)) {
+              for (const blk of ch.blocks) {
+                const s = String(blk || '').trim()
+                if (s) parts.push(s)
+              }
+            }
+          }
+          return parts.join('\n')
+        }
+        const readEl = readerRef.current ? readerRef.current.querySelector('.vp-read') : null
+        if (readEl && typeof readEl.innerText === 'string' && readEl.innerText.trim() !== '') {
+          return readEl.innerText.trim()
+        }
+        return doc && typeof doc.text === 'string' ? doc.text.trim() : ''
+      }
+
+      const startEbookChapterSpeech = (textToSpeak, allowAutoNext) => {
+        const clean = String(textToSpeak || '').trim()
+        if (!clean) return
+        const totalChaps = pagedBook && book && Array.isArray(book.chapters) ? book.chapters.length : 0
+        const curIdx = chapterIndex
+        void doclibSpeech.speak(clean, {
+          ownerId: EBOOK_SPEECH_OWNER,
+          scope: 'full',
+          onComplete: () => {
+            if (!allowAutoNext || !ebookAutoReadRef.current) return
+            if (pagedBook && totalChaps > 0 && curIdx + 1 < totalChaps) {
+              gotoChapter(curIdx + 1)
+            } else {
+              ebookAutoReadRef.current = false
+            }
+          },
+        })
+      }
+
+      const handleToggleEbookSpeech = async () => {
+        if (ebookSpeaking || ebookAutoReadRef.current) {
+          ebookAutoReadRef.current = false
+          ebookLastSpokenKeyRef.current = ''
+          doclibSpeech.stop()
+          return
+        }
+        if (!(await doclibSpeech.requireEnabled())) return
+        let selectedText = ''
+        try {
+          const sel = window.getSelection ? String(window.getSelection() || '').trim() : ''
+          if (sel && readerRef.current && window.getSelection().anchorNode && readerRef.current.contains(window.getSelection().anchorNode)) {
+            selectedText = sel
+          }
+        } catch {}
+        if (selectedText !== '') {
+          ebookAutoReadRef.current = false
+          startEbookChapterSpeech(selectedText, false)
+          return
+        }
+        const fullText = extractEbookReadText()
+        if (!fullText) return
+        ebookAutoReadRef.current = true
+        ebookLastSpokenKeyRef.current = `${doc ? doc.path : ''}:${chapterIndex}`
+        startEbookChapterSpeech(fullText, true)
+      }
+
+      // 换书或离开阅读模式时自动停止电子书朗读
+      useEffect(() => {
+        ebookAutoReadRef.current = false
+        ebookLastSpokenKeyRef.current = ''
+        const st = doclibSpeech.getSnapshot()
+        if (st.playing && st.ownerId === EBOOK_SPEECH_OWNER) doclibSpeech.stop()
+      }, [doc && doc.path, mode])
+
+      // 朗读中手动切章时，先停掉上一章语音，等新章正文加载完自动续读
+      useEffect(() => {
+        if (!ebookAutoReadRef.current) return
+        const key = `${doc ? doc.path : ''}:${chapterIndex}`
+        if (ebookLastSpokenKeyRef.current !== key) {
+          const st = doclibSpeech.getSnapshot()
+          if (st.playing && st.ownerId === EBOOK_SPEECH_OWNER) doclibSpeech.stop()
+        }
+      }, [chapterIndex, doc && doc.path])
+
+      // 新章正文就绪且处于连播状态时，自动开始朗读新章节
+      useEffect(() => {
+        if (mode !== 'read' || !pagedBook || !ebookAutoReadRef.current || chapterBusy || !chapterBody) return
+        const key = `${doc ? doc.path : ''}:${chapterIndex}`
+        if (ebookLastSpokenKeyRef.current === key) return
+        const fullText = extractEbookReadText()
+        if (!fullText) return
+        ebookLastSpokenKeyRef.current = key
+        startEbookChapterSpeech(fullText, true)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [mode, pagedBook, chapterBusy, chapterBody, chapterIndex, doc && doc.path])
+
       /* 键盘翻章：← / → 上一章下一章（PageUp/PageDown 之外的顺手键）。
          只在分章书 + 阅读态 + 焦点不在输入框时接管，绝不抢编辑器与查找框的按键。 */
       useEffect(() => {
@@ -7254,6 +7530,19 @@ function useScrollMemo(bucket, selector, ready) {
        */
       const openMediaExternally = async (entry) => {
         if (!entry || typeof entry.path !== 'string' || entry.path === '') return
+        // 切给系统播放器前，自动暂停工作台内正在播放的视频/音频预览与朗读，避免双重出声
+        try {
+          if (typeof document !== 'undefined') {
+            for (const el of document.querySelectorAll('.wb-root video, .wb-root audio')) {
+              try { if (!el.paused) el.pause() } catch {}
+            }
+          }
+        } catch {}
+        setInlineVideoPath('')
+        setInlineAudioFile(null)
+        try {
+          if (doclibSpeech && doclibSpeech.getSnapshot().playing) doclibSpeech.stop()
+        } catch {}
         setError('')
         try {
           await vaultApiPost('/open-file', { path: entry.path })
@@ -9103,6 +9392,29 @@ function useScrollMemo(bucket, selector, ready) {
                       : null,
                   )
                 : null,
+              isImgBoard
+                ? h(
+                    'div',
+                    { className: 'vp-gal-size-seg', role: 'group', 'aria-label': '缩略图大小', title: '缩略图大小' },
+                    [
+                      { id: 'sm', label: '小' },
+                      { id: 'md', label: '中' },
+                      { id: 'lg', label: '大' },
+                    ].map((opt) =>
+                      h(
+                        'button',
+                        {
+                          key: opt.id,
+                          type: 'button',
+                          className: 'vp-gal-size-btn' + (imgThumbSize === opt.id ? ' is-active' : ''),
+                          'aria-pressed': imgThumbSize === opt.id ? 'true' : 'false',
+                          onClick: () => setImgThumbSize(opt.id),
+                        },
+                        opt.label,
+                      ),
+                    ),
+                  )
+                : null,
               h(
                 'div',
                 { className: 'vp-board-search' },
@@ -9166,6 +9478,68 @@ function useScrollMemo(bucket, selector, ready) {
               ),
             ),
           ),
+          (isImgBoard || isBookBoard || isAudioBoard || activeGroup === '视频') && batchMode
+            ? (() => {
+                const visiblePaths = showFiles.map((f) => f.path)
+                const selectedVisibleCount = visiblePaths.filter((p) => batchSelected.includes(p)).length
+                const allSelected = visiblePaths.length > 0 && selectedVisibleCount === visiblePaths.length
+                return h(
+                  'div',
+                  { className: 'vp-batch-bar' },
+                  h('span', { className: 'vp-batch-stat' }, `已选 ${batchSelected.length} / ${visiblePaths.length} 项`),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'vp-board-act',
+                      disabled: batchBusy || visiblePaths.length === 0,
+                      onClick: () => {
+                        setBatchConfirmDelete(false)
+                        setBatchSelected(allSelected ? [] : visiblePaths)
+                      },
+                    },
+                    allSelected ? '取消全选' : '全选当前',
+                  ),
+                  h('span', { className: 'dn-spacer' }),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'vp-board-act',
+                      disabled: batchBusy || batchSelected.length === 0,
+                      onClick: () => setBatchMoveOpen(true),
+                    },
+                    h(BoardIcon, { name: 'folder', className: 'wb-ic-xs' }),
+                    h('span', null, '批量移动'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'vp-board-act vp-batch-del-btn',
+                      disabled: batchBusy || batchSelected.length === 0,
+                      onClick: () => setBatchConfirmDelete(true),
+                    },
+                    h(BoardIcon, { name: 'trash', className: 'wb-ic-xs' }),
+                    h('span', null, '批量删除'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'vp-board-act',
+                      disabled: batchBusy,
+                      onClick: () => {
+                        setBatchMode(false)
+                        setBatchSelected([])
+                        setBatchConfirmDelete(false)
+                      },
+                    },
+                    '完成',
+                  ),
+                )
+              })()
+            : null,
           crumbParts.length > 0
             ? h(
                 'div',
@@ -9421,31 +9795,46 @@ function useScrollMemo(bucket, selector, ready) {
               : isImgBoard
                 ? h(
                     'div',
-                    { className: 'vp-gallery' },
-                    showFiles.map((file) => h(
-                      'div',
-                      {
-                        key: file.path,
-                        className: 'vp-gal-card',
-                        role: 'button',
-                        tabIndex: 0,
-                        title: file.path,
-                        onClick: () => void openFile(file),
-                        onContextMenu: (event) => openCtxMenu(event, file),
-                        onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void openFile(file) } },
-                      },
-                      h(
+                    { className: 'vp-gallery', 'data-size': imgThumbSize },
+                    showFiles.map((file, idx) => {
+                      const isChecked = batchMode && batchSelected.includes(file.path)
+                      return h(
                         'div',
-                        { className: 'vp-gal-thumb' },
-                        h('img', { src: buildImage(file.path), alt: file.name, loading: 'lazy' }),
-                      ),
-                      h(
-                        'div',
-                        { className: 'vp-gal-info' },
-                        h('div', { className: 'vp-gal-name' }, file.name),
-                        h('div', { className: 'vp-gal-meta' }, [mediaKeyword !== '' ? file.relDir : '', vaultSizeLabel(file.size)].filter(Boolean).join(' · ') || extLabelOf(file.name)),
-                      ),
-                    )),
+                        {
+                          key: file.path,
+                          className: 'vp-gal-card' + (isChecked ? ' is-batch-selected' : ''),
+                          role: 'button',
+                          tabIndex: 0,
+                          title: file.path,
+                          onClick: () => {
+                            if (batchMode) toggleBatchPath(file.path)
+                            else setImgLightbox({ list: showFiles, index: idx, zoom: 1 })
+                          },
+                          onContextMenu: (event) => openCtxMenu(event, file),
+                          onKeyDown: (event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault()
+                              if (batchMode) toggleBatchPath(file.path)
+                              else setImgLightbox({ list: showFiles, index: idx, zoom: 1 })
+                            }
+                          },
+                        },
+                        h(
+                          'div',
+                          { className: 'vp-gal-thumb' },
+                          batchMode
+                            ? h('span', { className: 'vp-batch-check' + (isChecked ? ' is-checked' : '') }, isChecked ? h(BoardIcon, { name: 'check', className: 'wb-ic-xs' }) : null)
+                            : null,
+                          h('img', { src: buildImage(file.path), alt: file.name, loading: 'lazy' }),
+                        ),
+                        h(
+                          'div',
+                          { className: 'vp-gal-info' },
+                          h('div', { className: 'vp-gal-name' }, file.name),
+                          h('div', { className: 'vp-gal-meta' }, [mediaKeyword !== '' ? file.relDir : '', vaultSizeLabel(file.size)].filter(Boolean).join(' · ') || extLabelOf(file.name)),
+                        ),
+                      )
+                    }),
                   )
                 : isModelBoard
                   ? h(
@@ -9482,28 +9871,43 @@ function useScrollMemo(bucket, selector, ready) {
                   ? h(
                       'div',
                       { className: 'vp-bookshelf' },
-                      showFiles.map((file) => h(
-                        'div',
-                        {
-                          key: file.path,
-                          className: 'vp-book-card',
-                          role: 'button',
-                          tabIndex: 0,
-                          title: file.path,
-                          onClick: () => void openFile(file),
-                          onContextMenu: (event) => openCtxMenu(event, file),
-                          onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void openFile(file) } },
-                        },
-                        h('div', { className: 'vp-book-top' },
-                          h('span', { className: 'vp-book-ext' }, extLabelOf(file.name)),
-                          mediaKeyword !== '' && file.relDir ? h('span', { className: 'vp-book-dir' }, file.relDir) : null,
-                        ),
-                        h('div', { className: 'vp-book-title' }, stripExtOf(file.name)),
-                        h('div', { className: 'vp-book-foot' },
-                          h('span', null, vaultSizeLabel(file.size) || '电子书'),
-                          h('span', { className: 'vp-book-go' }, '阅读 ›'),
-                        ),
-                      )),
+                      showFiles.map((file) => {
+                        const isChecked = batchMode && batchSelected.includes(file.path)
+                        return h(
+                          'div',
+                          {
+                            key: file.path,
+                            className: 'vp-book-card' + (isChecked ? ' is-batch-selected' : ''),
+                            role: 'button',
+                            tabIndex: 0,
+                            title: file.path,
+                            onClick: () => {
+                              if (batchMode) toggleBatchPath(file.path)
+                              else void openFile(file)
+                            },
+                            onContextMenu: (event) => openCtxMenu(event, file),
+                            onKeyDown: (event) => {
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault()
+                                if (batchMode) toggleBatchPath(file.path)
+                                else void openFile(file)
+                              }
+                            },
+                          },
+                          h('div', { className: 'vp-book-top' },
+                            batchMode
+                              ? h('span', { className: 'vp-batch-check is-inline' + (isChecked ? ' is-checked' : '') }, isChecked ? h(BoardIcon, { name: 'check', className: 'wb-ic-xs' }) : null)
+                              : null,
+                            h('span', { className: 'vp-book-ext' }, extLabelOf(file.name)),
+                            mediaKeyword !== '' && file.relDir ? h('span', { className: 'vp-book-dir' }, file.relDir) : null,
+                          ),
+                          h('div', { className: 'vp-book-title' }, stripExtOf(file.name)),
+                          h('div', { className: 'vp-book-foot' },
+                            h('span', null, vaultSizeLabel(file.size) || '电子书'),
+                            h('span', { className: 'vp-book-go' }, batchMode ? (isChecked ? '已选' : '点选') : '阅读 ›'),
+                          ),
+                        )
+                      }),
                     )
                   : h(
                       'div',
@@ -9511,18 +9915,23 @@ function useScrollMemo(bucket, selector, ready) {
                       showFiles.map((file) => {
                         const isAudioPlaying = isAudioBoard && inlineAudioFile && inlineAudioFile.path === file.path
                         const isVideoPlaying = !isAudioBoard && inlineVideoPath === file.path
+                        const isChecked = batchMode && batchSelected.includes(file.path)
                         if (isAudioBoard) {
                           return h(
                             'div',
                             {
                               key: file.path,
-                              className: 'vp-media-card is-audio' + (isAudioPlaying ? ' is-playing' : ''),
+                              className: 'vp-media-card is-audio' + (isAudioPlaying ? ' is-playing' : '') + (isChecked ? ' is-batch-selected' : ''),
                               title: file.path,
+                              onClick: batchMode ? () => toggleBatchPath(file.path) : undefined,
                               onContextMenu: (event) => openCtxMenu(event, file),
                             },
                             h(
                               'div',
                               { className: 'vp-acard-top' },
+                              batchMode
+                                ? h('span', { className: 'vp-batch-check is-inline' + (isChecked ? ' is-checked' : '') }, isChecked ? h(BoardIcon, { name: 'check', className: 'wb-ic-xs' }) : null)
+                                : null,
                               h('span', { className: 'vp-acard-ic' }, h(BoardIcon, { name: 'music', className: 'wb-ic' })),
                               h('span', { className: 'vp-mcard-ext' }, extLabelOf(file.name)),
                               h('span', { className: 'dn-spacer' }),
@@ -9547,8 +9956,21 @@ function useScrollMemo(bucket, selector, ready) {
                                 className: 'vp-mcard-body',
                                 role: 'button',
                                 tabIndex: 0,
-                                onClick: () => void openFile(file),
-                                onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void openFile(file) } },
+                                onClick: (event) => {
+                                  if (batchMode) {
+                                    event.stopPropagation()
+                                    toggleBatchPath(file.path)
+                                    return
+                                  }
+                                  void openFile(file)
+                                },
+                                onKeyDown: (event) => {
+                                  if (event.key === 'Enter' || event.key === ' ') {
+                                    event.preventDefault()
+                                    if (batchMode) toggleBatchPath(file.path)
+                                    else void openFile(file)
+                                  }
+                                },
                               },
                               h('div', { className: 'vp-mcard-name' }, stripExtOf(file.name)),
                               h('div', { className: 'vp-mcard-meta' }, [mediaKeyword !== '' ? file.relDir : '', vaultSizeLabel(file.size)].filter(Boolean).join(' · ') || '音频文件'),
@@ -9603,8 +10025,9 @@ function useScrollMemo(bucket, selector, ready) {
                           'div',
                           {
                             key: file.path,
-                            className: 'vp-media-card is-video' + (isVideoPlaying ? ' is-playing' : ''),
+                            className: 'vp-media-card is-video' + (isVideoPlaying ? ' is-playing' : '') + (isChecked ? ' is-batch-selected' : ''),
                             title: file.path,
+                            onClick: batchMode ? () => toggleBatchPath(file.path) : undefined,
                             onContextMenu: (event) => openCtxMenu(event, file),
                           },
                           h(
@@ -9613,9 +10036,16 @@ function useScrollMemo(bucket, selector, ready) {
                               className: 'vp-vcard-stage',
                               onClick: (event) => {
                                 event.stopPropagation()
+                                if (batchMode) {
+                                  toggleBatchPath(file.path)
+                                  return
+                                }
                                 if (!isVideoPlaying) setInlineVideoPath(file.path)
                               },
                             },
+                            batchMode
+                              ? h('span', { className: 'vp-batch-check' + (isChecked ? ' is-checked' : '') }, isChecked ? h(BoardIcon, { name: 'check', className: 'wb-ic-xs' }) : null)
+                              : null,
                             isVideoPlaying
                               ? h(
                                   Fragment,
@@ -9676,8 +10106,21 @@ function useScrollMemo(bucket, selector, ready) {
                               className: 'vp-mcard-body',
                               role: 'button',
                               tabIndex: 0,
-                              onClick: () => void openFile(file),
-                              onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void openFile(file) } },
+                              onClick: (event) => {
+                                if (batchMode) {
+                                  event.stopPropagation()
+                                  toggleBatchPath(file.path)
+                                  return
+                                }
+                                void openFile(file)
+                              },
+                              onKeyDown: (event) => {
+                                if (event.key === 'Enter' || event.key === ' ') {
+                                  event.preventDefault()
+                                  if (batchMode) toggleBatchPath(file.path)
+                                  else void openFile(file)
+                                }
+                              },
                             },
                             h('div', { className: 'vp-mcard-name' }, stripExtOf(file.name)),
                             h('div', { className: 'vp-mcard-meta' }, [extLabelOf(file.name), mediaKeyword !== '' ? file.relDir : '', vaultSizeLabel(file.size)].filter(Boolean).join(' · ')),
@@ -10012,7 +10455,21 @@ function useScrollMemo(bucket, selector, ready) {
             ),
           ))
         }
-        if (isImage) return wrapMediaBackBar(h('div', { className: 'vp-imgwrap' }, h('img', { className: 'vp-img', src: buildImage(openedFile.path) })))
+        if (isImage) {
+          return wrapMediaBackBar(
+            h(
+              'div',
+              { className: 'vp-imgwrap' },
+              h('img', {
+                className: 'vp-img',
+                src: buildImage(openedFile.path),
+                alt: openedFile.name || '',
+                title: '点击悬浮放大预览',
+                onClick: () => setImgLightbox({ list: [openedFile], index: 0, zoom: 1 }),
+              }),
+            ),
+          )
+        }
         if (!doc) return wrapMediaBackBar(h('div', { className: 'vp-pad vp-hint' }, error !== '' ? error : t('vaultUnsupported')))
         const renamingDocTitle = renaming && renameTargetRef.current !== null && renameTargetRef.current.path === openedFile.path && renameTargetRef.current.type !== 'dir'
         return wrapMediaBackBar(h(
@@ -10084,6 +10541,21 @@ function useScrollMemo(bucket, selector, ready) {
               ? h(
                 Fragment,
                 null,
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'wb-doc-read-pill wb-ebook-read-pill' + (ebookSpeaking ? ' is-playing' : '') + (!ebookSpeechEnabled ? ' is-speech-off' : ''),
+                    disabled: pagedBook && chapterBusy,
+                    title: !ebookSpeechEnabled
+                      ? '语音已关闭，请先在「配音台」开启语音'
+                      : (ebookSpeaking ? '停止朗读（同时取消自动翻章连播）' : '朗读本章（选中文字只读选中部分；整章朗读完自动翻下一章）'),
+                    onMouseDown: (e) => e.preventDefault(),
+                    onClick: () => { void handleToggleEbookSpeech() },
+                  },
+                  h(BoardIcon, { name: ebookSpeaking ? 'square' : 'mic', className: 'wb-ic-xs' }),
+                  h('span', null, ebookSpeaking ? '停止朗读' : (!ebookSpeechEnabled ? '语音已关' : (pagedBook ? '朗读本章' : '朗读'))),
+                ),
                 h(
                   'div',
                   {
@@ -10189,18 +10661,28 @@ function useScrollMemo(bucket, selector, ready) {
 
         h(MoveFolderModal, {
           t,
-          open: moveOpen && Boolean(moveItem || selected),
-          item: moveItem || selected,
+          open: (moveOpen && Boolean(moveItem || selected)) || (batchMoveOpen && batchSelected.length > 0),
+          item: batchMoveOpen
+            ? { path: batchSelected[0] || '', name: `已选 ${batchSelected.length} 个文件`, type: 'file' }
+            : (moveItem || selected),
           tree: flatTree,
           rootPath: MATERIAL_ROOT,
           rootLabel: t('vaultMoveRoot'),
-          onConfirm: (dir) => void doMove(dir),
-          onClose: () => { setMoveOpen(false); setMoveItem(null) },
+          onConfirm: (dir) => {
+            if (batchMoveOpen) void doBatchMove(dir)
+            else void doMove(dir)
+          },
+          onClose: () => {
+            setMoveOpen(false)
+            setMoveItem(null)
+            setBatchMoveOpen(false)
+          },
         }),
         ctxMenu
           ? (() => {
               const node = ctxMenu.node
               const groupNode = isMaterialGroupPath(node.path)
+              const inBatch = batchMode && batchSelected.length > 0 && batchSelected.includes(node.path)
               return h(
                 'div',
                 {
@@ -10215,7 +10697,25 @@ function useScrollMemo(bucket, selector, ready) {
                   onMouseDown: (event) => event.stopPropagation(),
                   onContextMenu: (event) => event.preventDefault(),
                 },
-                h('div', { className: 'vp-ctxmenu-h' }, node.name),
+                h('div', { className: 'vp-ctxmenu-h' }, inBatch ? `${node.name}（已勾选 ${batchSelected.length} 项）` : node.name),
+                !groupNode && node.type !== 'dir' && (activeGroup === '图片' || activeGroup === '视频' || activeGroup === '音频' || activeGroup === '电子书')
+                  ? h('button', {
+                      type: 'button',
+                      className: 'vp-ctxmenu-item',
+                      onClick: () => {
+                        setCtxMenu(null)
+                        if (batchMode) {
+                          setBatchMode(false)
+                          setBatchSelected([])
+                          setBatchConfirmDelete(false)
+                        } else {
+                          setBatchMode(true)
+                          setBatchSelected([node.path])
+                          setBatchConfirmDelete(false)
+                        }
+                      },
+                    }, batchMode ? '退出批量勾选' : '批量勾选')
+                  : null,
                 h('button', {
                   type: 'button',
                   className: 'vp-ctxmenu-item',
@@ -10231,9 +10731,10 @@ function useScrollMemo(bucket, selector, ready) {
                       className: 'vp-ctxmenu-item',
                       onClick: () => {
                         setCtxMenu(null)
-                        openMovePicker(node)
+                        if (inBatch) setBatchMoveOpen(true)
+                        else openMovePicker(node)
                       },
-                    }, t('vaultMoveTo')),
+                    }, inBatch ? `${t('vaultMoveTo')}（已选 ${batchSelected.length} 项）` : t('vaultMoveTo')),
                 h('button', {
                   type: 'button',
                   className: 'vp-ctxmenu-item',
@@ -10272,13 +10773,53 @@ function useScrollMemo(bucket, selector, ready) {
                       disabled: isFixedLib(node.path),
                       onClick: () => {
                         setCtxMenu(null)
-                        setSelected(node)
-                        setDeleteTarget(node)
-                        setConfirmDelete(true)
+                        if (inBatch) {
+                          setBatchConfirmDelete(true)
+                        } else {
+                          setSelected(node)
+                          setDeleteTarget(node)
+                          setConfirmDelete(true)
+                        }
                       },
-                    }, t('vaultDelete')),
+                    }, inBatch ? `${t('vaultDelete')}（已选 ${batchSelected.length} 项）` : t('vaultDelete')),
               )
             })()
+          : null,
+        batchConfirmDelete && batchSelected.length > 0
+          ? h(
+              'div',
+              {
+                className: 'vp-media-modal-mask',
+                onClick: () => { if (!batchBusy) setBatchConfirmDelete(false) },
+              },
+              h(
+                'div',
+                {
+                  className: 'vp-media-modal',
+                  role: 'dialog',
+                  'aria-modal': 'true',
+                  onClick: (event) => event.stopPropagation(),
+                },
+                h('div', { className: 'vp-media-modal-t' }, '确认批量删除'),
+                h('div', { className: 'vp-media-modal-desc' }, `已勾选 ${batchSelected.length} 个文件，确定全部移入回收站吗？删除后可在回收站还原。`),
+                h(
+                  'div',
+                  { className: 'vp-media-modal-acts' },
+                  h('button', {
+                    type: 'button',
+                    className: 'vp-board-act',
+                    disabled: batchBusy,
+                    onClick: () => setBatchConfirmDelete(false),
+                  }, t('cancel')),
+                  h('button', {
+                    type: 'button',
+                    className: 'vp-media-modal-danger',
+                    disabled: batchBusy,
+                    onClick: () => void doBatchDelete(),
+                  }, batchBusy ? '删除中…' : `确认删除 (${batchSelected.length})`),
+                ),
+              ),
+            )
           : null,
         isMediaBoard && confirmDelete && (deleteTarget || selected)
           ? (() => {
@@ -10423,6 +10964,149 @@ function useScrollMemo(bucket, selector, ready) {
                 ),
               ),
             )
+          : null,
+        imgLightbox && imgLightbox.list && imgLightbox.list[imgLightbox.index]
+          ? (() => {
+              const cur = imgLightbox.list[imgLightbox.index]
+              const total = imgLightbox.list.length
+              const zoomPct = Math.round((imgLightbox.zoom || 1) * 100)
+              const modalEl = h(
+                'div',
+                {
+                  className: 'vp-lightbox-mask',
+                  role: 'dialog',
+                  'aria-modal': 'true',
+                  'aria-label': cur.name || '图片预览',
+                  onClick: (event) => {
+                    if (event.target === event.currentTarget) setImgLightbox(null)
+                  },
+                },
+                h(
+                  'div',
+                  { className: 'vp-lightbox-bar', onClick: (event) => event.stopPropagation() },
+                  h('div', { className: 'vp-lightbox-title', title: cur.path || cur.name }, cur.name || ''),
+                  h(
+                    'div',
+                    { className: 'vp-lightbox-meta' },
+                    [total > 1 ? `${imgLightbox.index + 1} / ${total}` : '', vaultSizeLabel(cur.size)].filter(Boolean).join(' · '),
+                  ),
+                  h(
+                    'div',
+                    { className: 'vp-lightbox-tools' },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'vp-lightbox-btn',
+                        title: '缩小 (-)',
+                        onClick: () => setImgLightbox((st) => (st ? { ...st, zoom: Math.max(0.25, Math.round((st.zoom - 0.25) * 100) / 100) } : st)),
+                      },
+                      '−',
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'vp-lightbox-btn vp-lightbox-pct',
+                        title: '适应窗口 (0)',
+                        onClick: () => setImgLightbox((st) => (st ? { ...st, zoom: 1 } : st)),
+                      },
+                      `${zoomPct}%`,
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'vp-lightbox-btn',
+                        title: '放大 (+)',
+                        onClick: () => setImgLightbox((st) => (st ? { ...st, zoom: Math.min(4, Math.round((st.zoom + 0.25) * 100) / 100) } : st)),
+                      },
+                      '+',
+                    ),
+                    cur.path
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'vp-lightbox-btn',
+                            title: t('vaultOpenFolder'),
+                            onClick: () => void openFolderAt(dirOf(cur.path)),
+                          },
+                          h(BoardIcon, { name: 'folder', className: 'wb-ic-xs' }),
+                        )
+                      : null,
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'vp-lightbox-btn is-close',
+                        title: '关闭 (Esc)',
+                        onClick: () => setImgLightbox(null),
+                      },
+                      h(BoardIcon, { name: 'x', className: 'wb-ic-xs' }),
+                    ),
+                  ),
+                ),
+                h(
+                  'div',
+                  {
+                    className: 'vp-lightbox-stage',
+                    onClick: (event) => {
+                      if (event.target === event.currentTarget) setImgLightbox(null)
+                    },
+                    onWheel: (event) => {
+                      event.preventDefault()
+                      const delta = event.deltaY < 0 ? 0.2 : -0.2
+                      setImgLightbox((st) => (st ? { ...st, zoom: Math.min(4, Math.max(0.25, Math.round((st.zoom + delta) * 100) / 100)) } : st))
+                    },
+                  },
+                  total > 1
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'vp-lightbox-nav is-prev',
+                          title: '上一张 (←)',
+                          onClick: (event) => {
+                            event.stopPropagation()
+                            setImgLightbox((st) => (st ? { ...st, index: (st.index - 1 + st.list.length) % st.list.length, zoom: 1 } : st))
+                          },
+                        },
+                        '‹',
+                      )
+                    : null,
+                  h('img', {
+                    className: 'vp-lightbox-img',
+                    src: buildImage(cur.path),
+                    alt: cur.name || '',
+                    style: { transform: `scale(${imgLightbox.zoom || 1})` },
+                    onClick: (event) => event.stopPropagation(),
+                    onDoubleClick: (event) => {
+                      event.stopPropagation()
+                      setImgLightbox((st) => (st ? { ...st, zoom: st.zoom > 1.1 ? 1 : 2 } : st))
+                    },
+                  }),
+                  total > 1
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'vp-lightbox-nav is-next',
+                          title: '下一张 (→)',
+                          onClick: (event) => {
+                            event.stopPropagation()
+                            setImgLightbox((st) => (st ? { ...st, index: (st.index + 1) % st.list.length, zoom: 1 } : st))
+                          },
+                        },
+                        '›',
+                      )
+                    : null,
+                ),
+              )
+              const canPortal = reactDom && typeof reactDom.createPortal === 'function' && typeof document !== 'undefined'
+              const portalHost = canPortal ? (document.querySelector('.wb-root') || document.body) : null
+              return canPortal && portalHost ? reactDom.createPortal(modalEl, portalHost) : modalEl
+            })()
           : null,
         h(
           'div',
@@ -14979,7 +15663,7 @@ function useScrollMemo(bucket, selector, ready) {
           { id: 'celadon', labelKey: 'skinNameCeladon', swatch: '#A6D1B1', bg: '#0B0F0C' },
           { id: 'indigo', labelKey: 'skinNameIndigo', swatch: '#B7C6EE', bg: '#0D0E12' },
           { id: 'songyan', labelKey: 'skinNameSongyan', swatch: '#E5B57B', bg: '#14100D' },
-          { id: 'native', labelKey: 'skinNameNative', swatch: '#4F7CFF', bg: '#1E2128' },
+          { id: 'native', labelKey: 'skinNameNative', swatch: '#2563EB', bg: '#0C0E14' },
         ]
         const [skin, setSkin] = useState(() => {
           try {
@@ -15056,6 +15740,40 @@ function useScrollMemo(bucket, selector, ready) {
             setPetBusy(false)
           }
         }
+        useEffect(() => {
+          if (typeof root !== 'string' || root.trim() === '') return undefined
+          let alive = true
+          let lastRev = null
+          const checkRev = async () => {
+            if (!alive) return
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+            try {
+              const data = await vaultApiGet('/rev')
+              if (!alive || !data || typeof data.rev !== 'number') return
+              if (lastRev === null) {
+                lastRev = data.rev
+              } else if (data.rev !== lastRev) {
+                lastRev = data.rev
+                setRefreshTick((n) => n + 1)
+              }
+            } catch {}
+          }
+          void checkRev()
+          const timer = setInterval(() => void checkRev(), 2500)
+          const onFocus = () => void checkRev()
+          const onVis = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'visible') void checkRev()
+          }
+          if (typeof window !== 'undefined') window.addEventListener('focus', onFocus)
+          if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis)
+          return () => {
+            alive = false
+            clearInterval(timer)
+            if (typeof window !== 'undefined') window.removeEventListener('focus', onFocus)
+            if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis)
+          }
+        }, [root])
+
         useEffect(() => { void refreshPetStatus() }, [refreshTick])
         useEffect(() => {
           if (tab === 'pet') void refreshPetStatus()
@@ -15233,7 +15951,7 @@ function useScrollMemo(bucket, selector, ready) {
 
         return h(
           'div',
-          { className: 'dn-root wb-root', 'data-skin': skin, 'data-tone': skin !== 'native' ? 'studio' : 'native', 'data-console': hideTopHeader ? 'true' : 'false' },
+          { className: 'dn-root wb-root', 'data-skin': skin, 'data-tone': 'studio', 'data-console': hideTopHeader ? 'true' : 'false' },
           hideTopHeader
             ? null
             : h(
@@ -15488,7 +16206,7 @@ function useScrollMemo(bucket, selector, ready) {
                 {
                   type: 'button',
                   className: 'wb-iconbtn wb-skin-btn',
-                  'data-active': skin !== 'native' ? 'true' : 'false',
+                  'data-active': 'true',
                   'aria-expanded': skinMenuOpen ? 'true' : 'false',
                   'aria-haspopup': 'menu',
                   title: t('skinCurrentPrefix') + t(curSkinOpt.labelKey),
@@ -27112,8 +27830,8 @@ body.dsh-resizing, body.dsh-resizing * {
 .vp-media-hint { max-width: 380px; font-size: 12px; line-height: 1.7; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); text-align: center; }
 .vp-media-go { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border: 0; border-radius: var(--dsw-radius-sm, 8px); background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted, #fff); font: inherit; font-size: 13px; line-height: 1; white-space: nowrap; cursor: pointer; transition: opacity .12s ease; }
 .vp-media-go:hover { opacity: .88; }
-.vp-imgwrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; }
-.vp-img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+.vp-imgwrap { flex: 1; min-height: 0; min-width: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+.vp-img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 8px; cursor: zoom-in; display: block; }
 .vp-error { font-size: 12px; color: var(--dsw-alias-state-error-primary); }
 .vp-error-bar { margin: 8px 16px 0; padding: 8px 12px; border: 1px solid var(--dsw-alias-state-error-primary); border-radius: 8px; }
 .vp-message { margin: 8px 16px 0; padding: 8px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; font-size: 12px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); }
@@ -28423,11 +29141,44 @@ mark.df-hit[data-active="true"] {
 .vp-board-empty-ic { width: 52px; height: 52px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); }
 .vp-board-empty-t { font-size: 14px; font-weight: 600; color: var(--dsw-alias-label-primary); }
 .vp-board-empty-sub { font-size: 12px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); margin-bottom: 6px; }
-/* 图片画廊网格 */
-.vp-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); gap: 13px; }
+/* 图片画廊网格 + 缩略图大小调节 + 悬浮放大灯箱 */
+.vp-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 13px; }
+.vp-gallery[data-size="sm"] { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.vp-gallery[data-size="md"] { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 13px; }
+.vp-gallery[data-size="lg"] { grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)); gap: 16px; }
+.vp-gal-size-seg { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24)); background: var(--dsw-alias-bg-layer-2); flex: none; }
+.vp-gal-size-btn { height: 24px; min-width: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer; transition: background .14s ease, color .14s ease; }
+.vp-gal-size-btn:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.12)); }
+.vp-gal-size-btn.is-active { background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted, white); font-weight: 600; }
+.vp-lightbox-mask { position: fixed; inset: 0; z-index: 990; display: flex; flex-direction: column; background: rgba(8, 10, 14, 0.84); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.vp-lightbox-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: rgba(14, 16, 22, 0.72); border-bottom: 1px solid rgba(255, 255, 255, 0.1); color: white; }
+.vp-lightbox-title { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.vp-lightbox-meta { font-size: 11.5px; color: rgba(255, 255, 255, 0.65); white-space: nowrap; margin-right: auto; }
+.vp-lightbox-tools { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.vp-lightbox-btn { height: 28px; min-width: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.08); color: white; font: inherit; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background .14s ease, border-color .14s ease; }
+.vp-lightbox-btn:hover { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.32); }
+.vp-lightbox-btn.is-close:hover { background: rgba(220, 38, 38, 0.82); border-color: transparent; }
+.vp-lightbox-pct { min-width: 48px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.vp-lightbox-stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 20px 56px; }
+.vp-lightbox-img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 8px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55); transition: transform .14s ease; user-select: none; }
+.vp-lightbox-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 38px; height: 52px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(14, 16, 22, 0.66); color: white; font-size: 24px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; z-index: 3; transition: background .14s ease; }
+.vp-lightbox-nav:hover { background: rgba(255, 255, 255, 0.22); }
+.vp-lightbox-nav.is-prev { left: 12px; }
+.vp-lightbox-nav.is-next { right: 12px; }
 .vp-gal-card { display: flex; flex-direction: column; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); overflow: hidden; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .04); transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
 .vp-gal-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent); box-shadow: 0 10px 24px rgba(0, 0, 0, .11); }
-.vp-gal-thumb { aspect-ratio: 4 / 3; background: var(--dsw-alias-bg-layer-2); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.vp-gal-thumb { position: relative; aspect-ratio: 4 / 3; background: var(--dsw-alias-bg-layer-2); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.vp-batch-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 34%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-1)); }
+.vp-batch-stat { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); font-variant-numeric: tabular-nums; }
+.vp-batch-warn { font-size: 12px; font-weight: 600; color: var(--dsw-alias-state-error-primary, #e5484d); }
+.vp-batch-del-btn { color: var(--dsw-alias-state-error-primary, #e5484d); }
+.vp-board-act.is-active { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.vp-batch-check { position: absolute; top: 8px; left: 8px; z-index: 4; width: 20px; height: 20px; border-radius: 6px; border: 2px solid rgba(255, 255, 255, 0.88); background: rgba(14, 16, 22, 0.56); color: white; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28); pointer-events: none; transition: background .12s ease, border-color .12s ease; }
+.vp-batch-check.is-inline { position: static; border-color: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.45)); background: var(--dsw-alias-bg-layer-2); box-shadow: none; flex: none; }
+.vp-batch-check.is-checked { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted, white); }
+.vp-gal-card.is-batch-selected,
+.vp-book-card.is-batch-selected,
+.vp-media-card.is-batch-selected { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent), 0 8px 20px rgba(0, 0, 0, 0.1); }
 .vp-gal-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .24s ease; }
 .vp-gal-card:hover .vp-gal-thumb img { transform: scale(1.04); }
 .vp-gal-info { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
@@ -31677,6 +32428,75 @@ html.dark .wb-root[data-skin="indigo"],
   --ms-on-surface-variant: #A9ABB5;
   --ms-outline: #787B87;
   --ms-outline-variant: #292C34;
+}
+
+/* ── 主题 5：DSH 原生 · 曜石晴空（晴空皓白 × 深空曜石 双模现代配色） ── */
+.wb-root[data-skin="native"] {
+  color-scheme: light;
+  --ms-bg: #F7F8FA;
+  --ms-surface: #FFFFFF;
+  --ms-surf-lowest: #FFFFFF;
+  --ms-surf-low: #F3F5F8;
+  --ms-surf: #EEF1F6;
+  --ms-surf-high: #E5E9F2;
+  --ms-surf-highest: #DCE2EE;
+  --ms-primary: #2563EB;
+  --ms-on-primary: #FFFFFF;
+  --ms-primary-container: #EBF2FF;
+  --ms-on-primary-container: #173F9C;
+  --ms-secondary: #475569;
+  --ms-secondary-container: #EEF2F9;
+  --ms-on-secondary-container: #1E293B;
+  --ms-tertiary: #0D9488;
+  --ms-on-tertiary: #FFFFFF;
+  --ms-error: #DC2626;
+  --ms-error-container: #FEE2E2;
+  --ms-on-error-container: #991B1B;
+  --ms-warn: #D97706;
+  --ms-on-surface: #0F172A;
+  --ms-on-surface-variant: #475569;
+  --ms-outline: #64748B;
+  --ms-outline-variant: #CBD5E1;
+  --dsw-alias-state-error-primary: var(--ms-error);
+  --dsw-alias-state-warn-primary: var(--ms-warn);
+  --dsw-alias-state-done-primary: var(--ms-tertiary);
+  --dsw-alias-state-info-primary: var(--ms-primary);
+  --dsw-alias-label-dimmed: #94A3B8;
+}
+
+body[data-ds-dark-theme] .wb-root[data-skin="native"],
+html.dark .wb-root[data-skin="native"],
+[data-theme="dark"] .wb-root[data-skin="native"] {
+  color-scheme: dark;
+  --ms-bg: #0C0E14;
+  --ms-surface: #10131A;
+  --ms-surf-lowest: #090B10;
+  --ms-surf-low: #131722;
+  --ms-surf: #191E2C;
+  --ms-surf-high: #212738;
+  --ms-surf-highest: #2A3248;
+  --ms-primary: #60A5FA;
+  --ms-on-primary: #071936;
+  --ms-primary-container: #1B325F;
+  --ms-on-primary-container: #DBEAFE;
+  --ms-secondary: #94A3B8;
+  --ms-secondary-container: #1E2538;
+  --ms-on-secondary-container: #E2E8F0;
+  --ms-tertiary: #2DD4BF;
+  --ms-on-tertiary: #042F2E;
+  --ms-error: #F87171;
+  --ms-error-container: #451217;
+  --ms-on-error-container: #FECACA;
+  --ms-warn: #FBBF24;
+  --ms-on-surface: #F1F5F9;
+  --ms-on-surface-variant: #94A3B8;
+  --ms-outline: #64748B;
+  --ms-outline-variant: #2B3347;
+  --dsw-alias-state-error-primary: var(--ms-error);
+  --dsw-alias-state-warn-primary: var(--ms-warn);
+  --dsw-alias-state-done-primary: var(--ms-tertiary);
+  --dsw-alias-state-info-primary: var(--ms-primary);
+  --dsw-alias-label-dimmed: #64748B;
 }
 
 /* ── 顶栏皮肤选择下拉 ── */
@@ -37397,6 +38217,672 @@ html.dark .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-lev
   .wb-root .wb-confirm-backdrop.wbg-skill-import-backdrop,
   .wb-root .wbg-skill-import-backdrop .wbg-gskill-modal { animation: none; }
 }
+
+/* ═══ 2026-12-27 原生皮肤「曜石晴空」双模精修（亮色清透皓白 / 暗色深空曜石，去重浮雕去灰蓝雾） ═══ */
+
+/* 1. 亮色与暗色共用结构精修：克制细描边、清晰层次、通透画布 */
+.wb-root[data-skin="native"] .wb-header {
+  background: var(--ms-surf-low);
+  border-bottom: 1px solid color-mix(in srgb, var(--ms-outline-variant) 58%, transparent);
+}
+.wb-root[data-skin="native"] .dn-side,
+.wb-root[data-skin="native"] .cb-list,
+.wb-root[data-skin="native"] .wbg-list {
+  background-color: var(--ms-surf-low);
+  background-image: none;
+  border-right: 1px solid color-mix(in srgb, var(--ms-outline-variant) 52%, transparent);
+}
+.wb-root[data-skin="native"] .vp-treepanel {
+  background-image: none;
+}
+.wb-root[data-skin="native"] .cb-aside {
+  background: var(--ms-surf-low);
+  border-left: 1px solid color-mix(in srgb, var(--ms-outline-variant) 52%, transparent);
+}
+.wb-root[data-skin="native"] .cb-aside-h {
+  background: color-mix(in srgb, var(--ms-surf-low) 92%, var(--ms-surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--ms-outline-variant) 48%, transparent);
+}
+
+/* 2. 分段切换槽：柔和轻凹槽 + 清爽浮起激活键 */
+.wb-root[data-skin="native"] .wb-switch,
+.wb-root[data-skin="native"] .wbg-console-seg,
+.wb-root[data-skin="native"] .wbg-seg,
+.wb-root[data-skin="native"] .wb-pet-tabs {
+  background: var(--ms-surf);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 58%, transparent);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+.wb-root[data-skin="native"] .wb-sw[data-active="true"],
+.wb-root[data-skin="native"] .wbg-console-seg-btn.is-active,
+.wb-root[data-skin="native"] .wbg-seg-btn.is-active,
+.wb-root[data-skin="native"] .wb-pet-tab.is-active,
+.wb-root[data-skin="native"] .wb-pet-role-chip.is-active {
+  background: var(--ms-surf-lowest);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 55%, transparent);
+  color: var(--ms-primary);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 1px rgba(15, 23, 42, 0.04);
+}
+.wb-root[data-skin="native"] .wb-sw:hover:not([data-active="true"]) {
+  background: color-mix(in srgb, var(--ms-surf-lowest) 62%, transparent);
+  color: var(--ms-on-surface);
+}
+
+/* 3. 顶栏与全站次级功能按钮：纯白轻抬面 + 纤细描边（告别厚重灰蓝塑料感） */
+.wb-root[data-skin="native"] .wb-console-btn,
+.wb-root[data-skin="native"] .wb-menu-btn,
+.wb-root[data-skin="native"] .wb-iconbtn:not(.wb-panel-toggle),
+.wb-root[data-skin="native"] .wbg-console-switch-btn,
+.wb-root[data-skin="native"] .wbg-console-back,
+.wb-root[data-skin="native"] .wbg-console-reset,
+.wb-root[data-skin="native"] .wbg-crefresh,
+.wb-root[data-skin="native"] .wbg-import-btn,
+.wb-root[data-skin="native"] .wbg-persona-edit-btn,
+.wb-root[data-skin="native"] .wbg-dskill-edit-btn,
+.wb-root[data-skin="native"] .wbg-skedit-back,
+.wb-root[data-skin="native"] .wbg-skedit-del,
+.wb-root[data-skin="native"] .wbg-smap-pill,
+.wb-root[data-skin="native"] .wb-pet-btn,
+.wb-root[data-skin="native"] .wb-pet-power-btn,
+.wb-root[data-skin="native"] .wb-pet-role-chip,
+.wb-root[data-skin="native"] .wb-sp-cmp-btn,
+.wb-root[data-skin="native"] .wb-sp-settings-trigger,
+.wb-root[data-skin="native"] .wb-sp-mini-btn,
+.wb-root[data-skin="native"] .wb-sp-action-btn,
+.wb-root[data-skin="native"] .wb-sp-compare-all-btn,
+.wb-root[data-skin="native"] .vp-board-act,
+.wb-root[data-skin="native"] .vp-board-backbtn,
+.wb-root[data-skin="native"] .vp-board-navbtn,
+.wb-root[data-skin="native"] .vp-treehead-btn,
+.wb-root[data-skin="native"] .vp-search-add,
+.wb-root[data-skin="native"] .cb-sess-trigger,
+.wb-root[data-skin="native"] .cb-msg-act,
+.wb-root[data-skin="native"] .cb-newbtn,
+.wb-root[data-skin="native"] .wbg-proj-home-btn,
+.wb-root[data-skin="native"] .dn-btn,
+.wb-root[data-skin="native"] .wb-ws-btn {
+  background: var(--ms-surf-lowest);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 72%, transparent);
+  color: var(--ms-on-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+.wb-root[data-skin="native"] .wb-console-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-menu-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-iconbtn:not(.wb-panel-toggle):hover:not(:disabled),
+.wb-root[data-skin="native"] .wbg-console-switch-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .wbg-console-back:hover:not(:disabled),
+.wb-root[data-skin="native"] .wbg-crefresh:hover:not(:disabled),
+.wb-root[data-skin="native"] .wbg-import-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .wbg-persona-edit-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .wbg-dskill-edit-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .wbg-skedit-back:hover:not(:disabled),
+.wb-root[data-skin="native"] .wbg-smap-pill:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-pet-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-pet-power-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-pet-role-chip:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-sp-cmp-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-sp-settings-trigger:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-sp-mini-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-sp-action-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-sp-compare-all-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .vp-board-act:hover:not(:disabled),
+.wb-root[data-skin="native"] .vp-board-backbtn:hover:not(:disabled),
+.wb-root[data-skin="native"] .vp-board-navbtn:hover:not(:disabled),
+.wb-root[data-skin="native"] .vp-treehead-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .vp-search-add:hover:not(:disabled),
+.wb-root[data-skin="native"] .cb-sess-trigger:hover:not(:disabled),
+.wb-root[data-skin="native"] .cb-msg-act:hover:not(:disabled),
+.wb-root[data-skin="native"] .cb-newbtn:hover:not(:disabled),
+.wb-root[data-skin="native"] .wbg-proj-home-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .dn-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-ws-btn:hover:not(:disabled) {
+  background: var(--ms-surf);
+  border-color: color-mix(in srgb, var(--ms-primary) 42%, var(--ms-outline-variant));
+  color: var(--ms-on-surface);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  transform: translateY(-0.5px);
+}
+.wb-root[data-skin="native"] .wb-console-btn:active:not(:disabled),
+.wb-root[data-skin="native"] .wb-iconbtn:not(.wb-panel-toggle):active:not(:disabled),
+.wb-root[data-skin="native"] .wb-ws-btn:active:not(:disabled),
+.wb-root[data-skin="native"] .vp-treehead-btn:active:not(:disabled),
+.wb-root[data-skin="native"] .cb-sess-trigger:active:not(:disabled),
+.wb-root[data-skin="native"] .dn-btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+/* 4. 主强调按钮：通透钴蓝主按钮，干净高对比 */
+.wb-root[data-skin="native"] .vp-lp-btn {
+  background: var(--ms-surf-lowest);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 76%, transparent);
+  color: var(--ms-on-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+.wb-root[data-skin="native"] .vp-lp-btn:hover {
+  background: var(--ms-surf);
+  border-color: color-mix(in srgb, var(--ms-primary) 42%, var(--ms-outline-variant));
+}
+.wb-root[data-skin="native"] .vp-lp-btn.is-primary,
+.wb-root[data-skin="native"] .dn-btn-primary,
+.wb-root[data-skin="native"] .wb-ws-btn-primary,
+.wb-root[data-skin="native"] .wb-pet-import-btn,
+.wb-root[data-skin="native"] .wbg-skedit-save,
+.wb-root[data-skin="native"] .vp-media-modal-ok,
+.wb-root[data-skin="native"] .wb-onboard-primary,
+.wb-root[data-skin="native"] .wb-console-btn[data-active="true"] {
+  background: var(--ms-primary);
+  border: 1px solid color-mix(in srgb, var(--ms-primary) 88%, black 12%);
+  color: var(--ms-on-primary);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ms-primary) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.wb-root[data-skin="native"] .vp-lp-btn.is-primary:hover:not(:disabled),
+.wb-root[data-skin="native"] .dn-btn-primary:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-ws-btn-primary:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-pet-import-btn:hover:not(:disabled),
+.wb-root[data-skin="native"] .wbg-skedit-save:hover:not(:disabled),
+.wb-root[data-skin="native"] .vp-media-modal-ok:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-onboard-primary:hover:not(:disabled),
+.wb-root[data-skin="native"] .wb-console-btn[data-active="true"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ms-primary) 92%, white 8%);
+  border-color: var(--ms-primary);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--ms-primary) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  filter: none;
+}
+
+/* 5. 素材库分组子标签：清爽胶囊 + 柔和语义高光 */
+.wb-root[data-skin="native"] .vp-subtab {
+  background: var(--ms-surf-lowest);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 66%, transparent);
+  color: var(--ms-on-surface-variant);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.wb-root[data-skin="native"] .vp-subtab:hover {
+  background: var(--ms-surf);
+  border-color: color-mix(in srgb, var(--vp-tab-accent, var(--ms-primary)) 36%, var(--ms-outline-variant));
+  color: var(--ms-on-surface);
+}
+.wb-root[data-skin="native"] .vp-subtab[data-active="true"] {
+  background: color-mix(in srgb, var(--vp-tab-accent, var(--ms-primary)) 10%, var(--ms-surf-lowest));
+  border-color: color-mix(in srgb, var(--vp-tab-accent, var(--ms-primary)) 46%, transparent);
+  color: var(--ms-on-surface);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--vp-tab-accent, var(--ms-primary)) 14%, transparent);
+}
+
+/* 6. 左侧文件夹卡片 / 分组卡片 / 写作卷卡片：洁净卡片感（去除暗色厚蓝框） */
+.wb-root[data-skin="native"] .vp-dir-card {
+  background: var(--ms-surf-lowest);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 58%, transparent);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.wb-root[data-skin="native"] .vp-dir-card[data-open="true"] {
+  background: var(--ms-surf-lowest);
+  border-color: color-mix(in srgb, var(--ms-primary) 30%, var(--ms-outline-variant));
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+}
+.wb-root[data-skin="native"] .cb-list .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+.wb-root[data-skin="native"] .vp-tree .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]) {
+  background: var(--ms-surf-lowest);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 58%, transparent);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.wb-root[data-skin="native"] .cb-list .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]):hover,
+.wb-root[data-skin="native"] .vp-tree .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]):hover {
+  background: color-mix(in srgb, var(--ms-primary) 6%, var(--ms-surf-lowest));
+  border-color: color-mix(in srgb, var(--ms-primary) 42%, var(--ms-outline-variant));
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--ms-primary) 10%, rgba(15, 23, 42, 0.05));
+}
+.wb-root[data-skin="native"] .cb-list .vp-tree-row[data-kind="dir"][data-active="true"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+.wb-root[data-skin="native"] .vp-tree .vp-tree-row[data-kind="dir"][data-active="true"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]) {
+  background: var(--ms-primary-container);
+  border-color: color-mix(in srgb, var(--ms-primary) 52%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ms-primary) 14%, transparent);
+}
+.wb-root[data-skin="native"] .vp-folder-card,
+.wb-root[data-skin="native"] .wbg-vol-group {
+  background: var(--ms-surf-lowest);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 64%, transparent);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.wb-root[data-skin="native"] .vp-folder-card:hover {
+  background: color-mix(in srgb, var(--vp-fc-accent, var(--ms-primary)) 6%, var(--ms-surf-lowest));
+  border-color: color-mix(in srgb, var(--vp-fc-accent, var(--ms-primary)) 44%, var(--ms-outline-variant));
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+}
+
+/* 7. 中央概览统计卡 & 最近打开行：白画布上的精致柔灰卡片 */
+.wb-root[data-skin="native"] .vp-stat-card {
+  background: var(--ms-surf-low);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 58%, transparent);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.wb-root[data-skin="native"] .vp-recent-item {
+  background: var(--ms-surf-low);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 56%, transparent);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.wb-root[data-skin="native"] .vp-recent-item:hover {
+  background: var(--ms-surf-lowest);
+  border-color: color-mix(in srgb, var(--ms-primary) 42%, var(--ms-outline-variant));
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+}
+
+/* 8. 右侧助手栏：通透白输入盒、精致选项卡、清晰对话气泡 */
+.wb-root[data-skin="native"] .cb-msg-ai .cb-msg-text {
+  background: var(--ms-surf-lowest);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 50%, transparent);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.wb-root[data-skin="native"] .cb-msg-user .cb-msg-text {
+  background: var(--ms-primary-container);
+  color: var(--ms-on-primary-container);
+  border: 1px solid color-mix(in srgb, var(--ms-primary) 22%, transparent);
+}
+.wb-root[data-skin="native"] .cb-choice-btn {
+  background: var(--ms-surf-lowest);
+  border: 1px solid color-mix(in srgb, var(--ms-primary) 30%, var(--ms-outline-variant));
+  color: var(--ms-primary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.wb-root[data-skin="native"] .cb-choice-btn:hover:not(:disabled) {
+  background: var(--ms-primary-container);
+  border-color: color-mix(in srgb, var(--ms-primary) 62%, transparent);
+  color: var(--ms-on-primary-container);
+}
+.wb-root[data-skin="native"] .cb-ctx-bar {
+  background: var(--ms-surf);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 48%, transparent);
+}
+.wb-root[data-skin="native"] .cb-input,
+.wb-root[data-skin="native"] .cb-aside[data-split="true"] > .cb-input {
+  background: var(--ms-surf-lowest);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 76%, transparent);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+.wb-root[data-skin="native"] .cb-input:focus-within {
+  border-color: var(--ms-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ms-primary) 14%, transparent), 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+.wb-root[data-skin="native"] .cb-send {
+  background: var(--ms-primary);
+  color: var(--ms-on-primary);
+}
+.wb-root[data-skin="native"] .cb-send:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ms-primary) 90%, white 10%);
+}
+.wb-root[data-skin="native"] .wb-skin-menu {
+  background: var(--ms-surf-lowest);
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant) 68%, transparent);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+}
+
+/* 9. 暗色模式专属精修（深空曜石 · 柔和顶部微高光 + 极光蓝焦点） */
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wb-switch,
+html.dark .wb-root[data-skin="native"] .wb-switch,
+[data-theme="dark"] .wb-root[data-skin="native"] .wb-switch,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wbg-console-seg,
+html.dark .wb-root[data-skin="native"] .wbg-console-seg,
+[data-theme="dark"] .wb-root[data-skin="native"] .wbg-console-seg,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wbg-seg,
+html.dark .wb-root[data-skin="native"] .wbg-seg,
+[data-theme="dark"] .wb-root[data-skin="native"] .wbg-seg,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wb-pet-tabs,
+html.dark .wb-root[data-skin="native"] .wb-pet-tabs,
+[data-theme="dark"] .wb-root[data-skin="native"] .wb-pet-tabs {
+  background: var(--ms-surf-lowest);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 78%, transparent);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.42);
+}
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wb-sw[data-active="true"],
+html.dark .wb-root[data-skin="native"] .wb-sw[data-active="true"],
+[data-theme="dark"] .wb-root[data-skin="native"] .wb-sw[data-active="true"],
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wbg-console-seg-btn.is-active,
+html.dark .wb-root[data-skin="native"] .wbg-console-seg-btn.is-active,
+[data-theme="dark"] .wb-root[data-skin="native"] .wbg-console-seg-btn.is-active,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wbg-seg-btn.is-active,
+html.dark .wb-root[data-skin="native"] .wbg-seg-btn.is-active,
+[data-theme="dark"] .wb-root[data-skin="native"] .wbg-seg-btn.is-active,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wb-pet-tab.is-active,
+html.dark .wb-root[data-skin="native"] .wb-pet-tab.is-active,
+[data-theme="dark"] .wb-root[data-skin="native"] .wb-pet-tab.is-active {
+  background: var(--ms-surf-high);
+  border-color: color-mix(in srgb, var(--ms-primary) 34%, var(--ms-outline-variant));
+  color: var(--ms-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.36);
+}
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wb-console-btn,
+html.dark .wb-root[data-skin="native"] .wb-console-btn,
+[data-theme="dark"] .wb-root[data-skin="native"] .wb-console-btn,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wb-ws-btn,
+html.dark .wb-root[data-skin="native"] .wb-ws-btn,
+[data-theme="dark"] .wb-root[data-skin="native"] .wb-ws-btn,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wb-iconbtn:not(.wb-panel-toggle),
+html.dark .wb-root[data-skin="native"] .wb-iconbtn:not(.wb-panel-toggle),
+[data-theme="dark"] .wb-root[data-skin="native"] .wb-iconbtn:not(.wb-panel-toggle),
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-treehead-btn,
+html.dark .wb-root[data-skin="native"] .vp-treehead-btn,
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-treehead-btn,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-search-add,
+html.dark .wb-root[data-skin="native"] .vp-search-add,
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-search-add,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .cb-sess-trigger,
+html.dark .wb-root[data-skin="native"] .cb-sess-trigger,
+[data-theme="dark"] .wb-root[data-skin="native"] .cb-sess-trigger,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .cb-msg-act,
+html.dark .wb-root[data-skin="native"] .cb-msg-act,
+[data-theme="dark"] .wb-root[data-skin="native"] .cb-msg-act,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .dn-btn,
+html.dark .wb-root[data-skin="native"] .dn-btn,
+[data-theme="dark"] .wb-root[data-skin="native"] .dn-btn,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-lp-btn,
+html.dark .wb-root[data-skin="native"] .vp-lp-btn,
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-lp-btn {
+  background: var(--ms-surf);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 85%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wb-console-btn:hover:not(:disabled),
+html.dark .wb-root[data-skin="native"] .wb-console-btn:hover:not(:disabled),
+[data-theme="dark"] .wb-root[data-skin="native"] .wb-console-btn:hover:not(:disabled),
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wb-ws-btn:hover:not(:disabled),
+html.dark .wb-root[data-skin="native"] .wb-ws-btn:hover:not(:disabled),
+[data-theme="dark"] .wb-root[data-skin="native"] .wb-ws-btn:hover:not(:disabled),
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wb-iconbtn:not(.wb-panel-toggle):hover:not(:disabled),
+html.dark .wb-root[data-skin="native"] .wb-iconbtn:not(.wb-panel-toggle):hover:not(:disabled),
+[data-theme="dark"] .wb-root[data-skin="native"] .wb-iconbtn:not(.wb-panel-toggle):hover:not(:disabled),
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-treehead-btn:hover:not(:disabled),
+html.dark .wb-root[data-skin="native"] .vp-treehead-btn:hover:not(:disabled),
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-treehead-btn:hover:not(:disabled),
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .cb-sess-trigger:hover:not(:disabled),
+html.dark .wb-root[data-skin="native"] .cb-sess-trigger:hover:not(:disabled),
+[data-theme="dark"] .wb-root[data-skin="native"] .cb-sess-trigger:hover:not(:disabled),
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-lp-btn:hover,
+html.dark .wb-root[data-skin="native"] .vp-lp-btn:hover,
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-lp-btn:hover {
+  background: var(--ms-surf-high);
+  border-color: color-mix(in srgb, var(--ms-primary) 45%, var(--ms-outline-variant));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 3px 10px rgba(0, 0, 0, 0.36);
+}
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-subtab,
+html.dark .wb-root[data-skin="native"] .vp-subtab,
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-subtab {
+  background: var(--ms-surf);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 78%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-subtab:hover,
+html.dark .wb-root[data-skin="native"] .vp-subtab:hover,
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-subtab:hover {
+  background: var(--ms-surf-high);
+  border-color: color-mix(in srgb, var(--vp-tab-accent, var(--ms-primary)) 44%, var(--ms-outline-variant));
+  color: var(--ms-on-surface);
+}
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-subtab[data-active="true"],
+html.dark .wb-root[data-skin="native"] .vp-subtab[data-active="true"],
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-subtab[data-active="true"] {
+  background: color-mix(in srgb, var(--vp-tab-accent, var(--ms-primary)) 16%, var(--ms-surf-high));
+  border-color: color-mix(in srgb, var(--vp-tab-accent, var(--ms-primary)) 56%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 12px rgba(0, 0, 0, 0.32);
+}
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-dir-card,
+html.dark .wb-root[data-skin="native"] .vp-dir-card,
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-dir-card,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .cb-list .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+html.dark .wb-root[data-skin="native"] .cb-list .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+[data-theme="dark"] .wb-root[data-skin="native"] .cb-list .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-tree .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+html.dark .wb-root[data-skin="native"] .vp-tree .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-tree .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]),
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-folder-card,
+html.dark .wb-root[data-skin="native"] .vp-folder-card,
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-folder-card,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wbg-vol-group,
+html.dark .wb-root[data-skin="native"] .wbg-vol-group,
+[data-theme="dark"] .wb-root[data-skin="native"] .wbg-vol-group {
+  background: var(--ms-surf);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 78%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .cb-list .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]):hover,
+html.dark .wb-root[data-skin="native"] .cb-list .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]):hover,
+[data-theme="dark"] .wb-root[data-skin="native"] .cb-list .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]):hover,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-tree .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]):hover,
+html.dark .wb-root[data-skin="native"] .vp-tree .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]):hover,
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-tree .vp-tree-row[data-kind="dir"]:not([data-sub-level="1"]):not([data-sub-level="2"]):not([data-sub-level="3"]):hover,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-folder-card:hover,
+html.dark .wb-root[data-skin="native"] .vp-folder-card:hover,
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-folder-card:hover,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-recent-item:hover,
+html.dark .wb-root[data-skin="native"] .vp-recent-item:hover,
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-recent-item:hover {
+  background: var(--ms-surf-high);
+  border-color: color-mix(in srgb, var(--ms-primary) 46%, var(--ms-outline-variant));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.36);
+}
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-stat-card,
+html.dark .wb-root[data-skin="native"] .vp-stat-card,
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-stat-card,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .vp-recent-item,
+html.dark .wb-root[data-skin="native"] .vp-recent-item,
+[data-theme="dark"] .wb-root[data-skin="native"] .vp-recent-item,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .cb-msg-ai .cb-msg-text,
+html.dark .wb-root[data-skin="native"] .cb-msg-ai .cb-msg-text,
+[data-theme="dark"] .wb-root[data-skin="native"] .cb-msg-ai .cb-msg-text,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .cb-choice-btn,
+html.dark .wb-root[data-skin="native"] .cb-choice-btn,
+[data-theme="dark"] .wb-root[data-skin="native"] .cb-choice-btn {
+  background: var(--ms-surf);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 78%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .cb-choice-btn:hover:not(:disabled),
+html.dark .wb-root[data-skin="native"] .cb-choice-btn:hover:not(:disabled),
+[data-theme="dark"] .wb-root[data-skin="native"] .cb-choice-btn:hover:not(:disabled) {
+  background: var(--ms-primary-container);
+  border-color: color-mix(in srgb, var(--ms-primary) 58%, transparent);
+  color: var(--ms-on-primary-container);
+}
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .cb-input,
+html.dark .wb-root[data-skin="native"] .cb-input,
+[data-theme="dark"] .wb-root[data-skin="native"] .cb-input,
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .cb-aside[data-split="true"] > .cb-input,
+html.dark .wb-root[data-skin="native"] .cb-aside[data-split="true"] > .cb-input,
+[data-theme="dark"] .wb-root[data-skin="native"] .cb-aside[data-split="true"] > .cb-input {
+  background: var(--ms-surf-lowest);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 90%, transparent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+body[data-ds-dark-theme] .wb-root[data-skin="native"] .wb-skin-menu,
+html.dark .wb-root[data-skin="native"] .wb-skin-menu,
+[data-theme="dark"] .wb-root[data-skin="native"] .wb-skin-menu {
+  background: var(--ms-surf-high);
+  border-color: color-mix(in srgb, var(--ms-outline-variant) 85%, transparent);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+/* ═══ 2026-12-27 左下角常驻工作台全屏切换图标 + 全屏覆盖层（避让顶部系统标题栏） ═══ */
+.wb-fs-overlay {
+  position: fixed;
+  top: max(38px, env(titlebar-area-height, 38px));
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 860;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: calc(100vh - max(38px, env(titlebar-area-height, 38px)));
+  overflow: hidden;
+  background: var(--dsw-alias-bg-base);
+}
+.wb-fs-overlay[data-open="false"] {
+  display: none;
+}
+.wb-fs-overlay .dn-side,
+.wb-fs-overlay .cb-list,
+.wb-fs-overlay .wbg-list {
+  padding-bottom: 112px;
+}
+.wb-fs-dock-btn {
+  position: fixed;
+  left: 12px;
+  bottom: 64px;
+  z-index: 870;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.28));
+  background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  transition: transform .15s cubic-bezier(.2, .8, .2, 1), background .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.wb-fs-dock-btn:hover {
+  transform: translateY(-1px) scale(1.03);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 58%, var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.3)));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.wb-fs-dock-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+.wb-fs-dock-btn[data-active="true"] {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 72%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent), 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+.wb-fs-dock-ic {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  object-fit: cover;
+  display: block;
+  flex: none;
+}
+
+/* ── 插件详情页「设置」：工作台双入口开关面板 ── */
+.wb-cfg-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  margin: 8px 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.22));
+  background: var(--dsw-alias-bg-layer-1, transparent);
+  color: var(--dsw-alias-label-primary);
+  box-sizing: border-box;
+}
+.wb-cfg-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wb-cfg-title {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--dsw-alias-label-primary);
+}
+.wb-cfg-sub {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-secondary);
+}
+.wb-cfg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wb-cfg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+  background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, 0.05));
+}
+.wb-cfg-row-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.wb-cfg-row-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+.wb-cfg-row-desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-secondary);
+}
+.wb-cfg-switch {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.3));
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-3, rgba(128, 128, 128, 0.24));
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, opacity .16s ease;
+}
+.wb-cfg-switch[aria-checked="true"] {
+  background: var(--dsw-alias-brand-primary);
+  border-color: var(--dsw-alias-brand-primary);
+}
+.wb-cfg-switch:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.wb-cfg-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--dsw-alias-label-primary-inverted, white);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+  transition: transform .16s cubic-bezier(.2, .8, .2, 1);
+}
+.wb-cfg-switch[aria-checked="true"] .wb-cfg-switch-thumb {
+  transform: translateX(18px);
+}
+.wb-cfg-hint {
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+}
+.wb-ebook-read-pill {
+  position: sticky;
+  top: 10px;
+  float: right;
+  margin: 10px 14px -38px 0;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 `
 
     const appliedContexts = typeof WeakSet === 'function' ? new WeakSet() : null
@@ -37428,13 +38914,215 @@ html.dark .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-lev
         }
       }, 'dsh-notes: styles')
 
-      // 一个侧栏入口「工作台」+ 一个主面板；面板内分素材库 / 文案 / 写作 / 回收站四个板块。
+      // 工作台双入口配置（侧栏面板入口 / 左下角全屏图标），默认双开，至少保留一个
+      const ENTRY_PREFS_KEY = 'dsh-notes:entryPrefs'
+      const readEntryPrefs = () => {
+        try {
+          const raw = typeof window !== 'undefined' && window.localStorage ? window.localStorage.getItem(ENTRY_PREFS_KEY) : null
+          if (!raw) return { sidebar: true, dock: true }
+          const parsed = JSON.parse(raw)
+          const sidebar = parsed && typeof parsed.sidebar === 'boolean' ? parsed.sidebar : true
+          const dock = parsed && typeof parsed.dock === 'boolean' ? parsed.dock : true
+          if (!sidebar && !dock) return { sidebar: true, dock: true }
+          return { sidebar, dock }
+        } catch {
+          return { sidebar: true, dock: true }
+        }
+      }
+      let entryPrefsState = readEntryPrefs()
+      const entryPrefsListeners = new Set()
+      const notifyEntryPrefs = () => {
+        for (const fn of entryPrefsListeners) {
+          try { fn(entryPrefsState) } catch {}
+        }
+      }
+      const setEntryPref = (key, nextVal) => {
+        const next = { ...entryPrefsState, [key]: Boolean(nextVal) }
+        if (!next.sidebar && !next.dock) return false
+        entryPrefsState = next
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem(ENTRY_PREFS_KEY, JSON.stringify(next))
+          }
+        } catch {}
+        notifyEntryPrefs()
+        return true
+      }
+      const useEntryPrefs = () => {
+        const [prefs, setPrefs] = useState(() => entryPrefsState)
+        useEffect(() => {
+          const onChange = (next) => setPrefs(next)
+          entryPrefsListeners.add(onChange)
+          return () => { entryPrefsListeners.delete(onChange) }
+        }, [])
+        return prefs
+      }
+
+      // 一个主面板；面板内分素材库 / 文案 / 写作 / 回收站四个板块。
       ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, () => h(WorkbenchPage, { t, ctx })))
 
-      ctx.slots.inject('sidebar.panellist', () =>
+      // 侧栏入口支持在插件设置页实时开关
+      let sidebarEntryDispose = null
+      const syncSidebarEntry = (enabled) => {
+        if (enabled) {
+          if (!sidebarEntryDispose) {
+            sidebarEntryDispose = ctx.slots.inject('sidebar.panellist', () =>
+              ctx.slots.register(
+                { name: 'sidebar.panellist', id: PANEL_ID, order: 35, label: () => t('panel') },
+                VaultIcon,
+              ),
+            )
+          }
+        } else if (sidebarEntryDispose) {
+          try { sidebarEntryDispose() } catch {}
+          sidebarEntryDispose = null
+        }
+      }
+      syncSidebarEntry(entryPrefsState.sidebar)
+      ctx.effect(() => {
+        const onChange = (next) => syncSidebarEntry(next.sidebar)
+        entryPrefsListeners.add(onChange)
+        return () => {
+          entryPrefsListeners.delete(onChange)
+          syncSidebarEntry(false)
+        }
+      }, 'dsh-doclib: sidebar entry toggle')
+
+      // 左下角常驻全屏工作台开关（通过 shell.overlay 挂载，点一下全屏覆盖 DSH，再点一下切回并保持后台状态）
+      function WorkbenchFullscreenDock() {
+        const prefs = useEntryPrefs()
+        const [open, setOpen] = useState(false)
+        const [everOpened, setEverOpened] = useState(false)
+        useEffect(() => {
+          if (!prefs.dock && open) setOpen(false)
+        }, [prefs.dock, open])
+        if (!prefs.dock) return null
+        const toggle = () => {
+          setOpen((prev) => {
+            const next = !prev
+            if (next) setEverOpened(true)
+            return next
+          })
+        }
+        return h(
+          React.Fragment,
+          null,
+          everOpened
+            ? h(
+              'div',
+              {
+                className: 'wb-fs-overlay',
+                'data-open': open ? 'true' : 'false',
+                'aria-hidden': open ? 'false' : 'true',
+              },
+              h(WorkbenchPage, { t, ctx }),
+            )
+            : null,
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'wb-fs-dock-btn',
+              'data-active': open ? 'true' : 'false',
+              title: open ? t('fsDockCloseTip') : t('fsDockOpenTip'),
+              'aria-label': open ? t('fsDockCloseTip') : t('fsDockOpenTip'),
+              'aria-pressed': open ? 'true' : 'false',
+              onClick: toggle,
+            },
+            h('img', {
+              className: 'wb-fs-dock-ic',
+              src: WORKBENCH_ICON_URI,
+              alt: '',
+              'aria-hidden': true,
+              draggable: false,
+            }),
+          ),
+        )
+      }
+
+      ctx.slots.inject('shell.overlay', () =>
         ctx.slots.register(
-          { name: 'sidebar.panellist', id: PANEL_ID, order: 35, label: () => t('panel') },
-          VaultIcon,
+          { name: 'shell.overlay', id: 'dsh-doclib-fullscreen-dock', order: 50 },
+          WorkbenchFullscreenDock,
+        ),
+      )
+
+      // 插件详情页「设置」面板：双入口启用开关
+      function WorkbenchEntryConfigPanel() {
+        const prefs = useEntryPrefs()
+        const onlySidebar = prefs.sidebar && !prefs.dock
+        const onlyDock = !prefs.sidebar && prefs.dock
+        return h(
+          'div',
+          { className: 'wb-cfg-panel' },
+          h(
+            'div',
+            { className: 'wb-cfg-head' },
+            h('div', { className: 'wb-cfg-title' }, t('entryCfgTitle')),
+            h('div', { className: 'wb-cfg-sub' }, t('entryCfgSub')),
+          ),
+          h(
+            'div',
+            { className: 'wb-cfg-list' },
+            h(
+              'div',
+              { className: 'wb-cfg-row' },
+              h(
+                'div',
+                { className: 'wb-cfg-row-info' },
+                h('div', { className: 'wb-cfg-row-name' }, t('entryCfgSidebarTitle')),
+                h('div', { className: 'wb-cfg-row-desc' }, t('entryCfgSidebarDesc')),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  role: 'switch',
+                  className: 'wb-cfg-switch',
+                  'aria-checked': prefs.sidebar ? 'true' : 'false',
+                  'aria-label': t('entryCfgSidebarTitle'),
+                  disabled: onlySidebar,
+                  title: onlySidebar ? t('entryCfgKeepOne') : t('entryCfgSidebarTitle'),
+                  onClick: () => setEntryPref('sidebar', !prefs.sidebar),
+                },
+                h('span', { className: 'wb-cfg-switch-thumb' }),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'wb-cfg-row' },
+              h(
+                'div',
+                { className: 'wb-cfg-row-info' },
+                h('div', { className: 'wb-cfg-row-name' }, t('entryCfgDockTitle')),
+                h('div', { className: 'wb-cfg-row-desc' }, t('entryCfgDockDesc')),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  role: 'switch',
+                  className: 'wb-cfg-switch',
+                  'aria-checked': prefs.dock ? 'true' : 'false',
+                  'aria-label': t('entryCfgDockTitle'),
+                  disabled: onlyDock,
+                  title: onlyDock ? t('entryCfgKeepOne') : t('entryCfgDockTitle'),
+                  onClick: () => setEntryPref('dock', !prefs.dock),
+                },
+                h('span', { className: 'wb-cfg-switch-thumb' }),
+              ),
+            ),
+          ),
+          (onlySidebar || onlyDock)
+            ? h('div', { className: 'wb-cfg-hint' }, t('entryCfgKeepOne'))
+            : null,
+        )
+      }
+
+      ctx.slots.inject('plugins.bundle.config', () =>
+        ctx.slots.register(
+          { name: 'plugins.bundle.config', key: 'dsh-doclib' },
+          WorkbenchEntryConfigPanel,
         ),
       )
 

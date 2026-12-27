@@ -350,12 +350,12 @@
       transition: height 60ms linear;
     }
 
-    /* ── 右侧紧凑贴合 2D / 3D 宠物舞台（按较大宠物尺寸定框，去除顶部大块留白） ── */
+    /* ── 右侧紧凑贴合 2D / 3D 宠物舞台（紧贴模型尺寸，去除顶部多余留白） ── */
     .pet-stage {
       position: relative;
-      width: min(236px, 100%);
+      width: min(192px, 100%);
       height: 100%;
-      max-height: 258px;
+      max-height: 210px;
       flex-shrink: 0;
       display: flex;
       flex-direction: column;
@@ -364,38 +364,38 @@
       padding-bottom: 2px;
     }
     body.expanded .pet-stage {
-      width: 236px;
+      width: 192px;
     }
     #petCanvas {
-      width: 232px;
-      height: 214px;
+      width: 184px;
+      height: 168px;
       max-width: 100%;
-      max-height: calc(100% - 36px);
+      max-height: calc(100% - 34px);
       flex: 0 1 auto;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
       display: block;
       cursor: grab;
     }
     #petCanvas:active { cursor: grabbing; }
     .pet-2d-stage {
       display: none;
-      width: 232px;
-      height: 214px;
+      width: 184px;
+      height: 168px;
       max-width: 100%;
-      max-height: calc(100% - 36px);
+      max-height: calc(100% - 34px);
       flex: 0 1 auto;
       align-items: flex-end;
       justify-content: center;
       cursor: grab;
       overflow: visible;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
     .pet-2d-stage:active { cursor: grabbing; }
     .pet-2d-stage video,
     .pet-2d-stage img,
     .pet-2d-stage canvas {
-      width: 232px;
-      height: 214px;
+      width: 184px;
+      height: 168px;
       max-width: 100%;
       max-height: 100%;
       object-fit: contain;
@@ -411,10 +411,10 @@
 
     .pet-bubble {
       position: absolute;
-      top: 6px;
+      bottom: 164px;
       left: 50%;
       transform: translateX(-50%);
-      max-width: 232px;
+      max-width: 188px;
       padding: 3px 10px;
       border-radius: 999px;
       background: rgba(18, 20, 26, 0.92);
@@ -455,12 +455,12 @@
     /* 2D 动作 / 表情选择浮层（右键宠物或点底栏「动作」按钮打开，视口边界自适应防裁切） */
     .action-menu {
       position: absolute;
-      bottom: 42px;
+      bottom: 38px;
       left: 50%;
       transform: translateX(-50%);
-      width: min(236px, calc(100vw - 12px));
+      width: min(192px, calc(100vw - 8px));
       max-width: calc(100% - 4px);
-      max-height: min(224px, calc(100vh - 54px));
+      max-height: min(172px, calc(100vh - 42px));
       display: none;
       flex-direction: column;
       background: rgba(18, 20, 27, 0.97);
@@ -744,8 +744,8 @@
         postHost({
           type: 'resize',
           expanded: false,
-          width: 248,
-          height: 268,
+          width: 200,
+          height: 218,
         })
         return
       }
@@ -753,15 +753,15 @@
         postHost({
           type: 'resize',
           expanded: true,
-          width: 640,
-          height: 340,
+          width: 596,
+          height: 330,
         })
       } else {
         postHost({
           type: 'resize',
           expanded: true,
-          width: 736,
-          height: 560,
+          width: 688,
+          height: 540,
         })
       }
     }
@@ -838,16 +838,16 @@
 
     attachWindowDrag(document.getElementById('panelHeader'))
 
-    // ── Three.js 3D 场景（248×236，HiDPI，底部上提与工具栏拉开距离） ──
+    // ── Three.js 3D 场景（184×168，HiDPI，紧凑贴合人物与底栏） ──
     const canvas = document.getElementById('petCanvas')
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-    renderer.setSize(248, 236, false)
+    renderer.setSize(184, 168, false)
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.setClearColor(0x000000, 0)
 
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(32, 248 / 236, 0.1, 30)
+    const camera = new THREE.PerspectiveCamera(32, 184 / 168, 0.1, 30)
     camera.position.set(0, 0.02, 3.06)
     camera.lookAt(0, -0.04, 0)
 

@@ -7,7 +7,7 @@
  * ⚠️ 便签数据路由（/dsh-notes/data）与 store.js 已于 2026-11-04 整体移除。
  */
 import { spawn } from 'node:child_process'
-import { createReadStream } from 'node:fs'
+import { createReadStream, watch } from 'node:fs'
 import { copyFile, mkdir, readFile, stat } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { mergeSettings, readSettings } from './reader-settings.js'
@@ -370,6 +370,13 @@ export function apply(ctx) {
                  * 同一次进程里每个库根只 stat 一轮。
                  */
                 try { await ensureMaterialGroups(root) } catch { /* 同上 */ }
+              }
+
+              // 目录变更监听器：新增/删改文件时自动递增版本号，供前端轻量轮询无感刷新目录
+              if (route === '/rev' && req.method === 'GET') {
+                if (typeof root === 'string' && root !== '') ensureVaultWatcher(root)
+                sendJson(res, 200, { rev: vaultRev })
+                return
               }
 
               // 库根目录的读取与设置（不要求已设置）
@@ -1824,5 +1831,45 @@ export function apply(ctx) {
         }),
       'dsh-notes: vault routes',
     )
+
+    let watchedRoot = ''
+    let vaultWatcher = null
+    let vaultRev = 1
+    let revTimer = null
+    const closeVaultWatcher = () => {
+      if (revTimer) { clearTimeout(revTimer); revTimer = null }
+      if (vaultWatcher) {
+        try { vaultWatcher.close() } catch {}
+        vaultWatcher = null
+      }
+      watchedRoot = ''
+    }
+    const bumpVaultRev = () => {
+      if (revTimer) clearTimeout(revTimer)
+      revTimer = setTimeout(() => {
+        revTimer = null
+        vaultRev += 1
+      }, 320)
+    }
+    const ensureVaultWatcher = (dir) => {
+      if (!dir || dir === watchedRoot) return
+      closeVaultWatcher()
+      watchedRoot = dir
+      try {
+        vaultWatcher = watch(dir, { recursive: true }, (_ev, fname) => {
+          const s = typeof fname === 'string' ? fname.replace(/\\/g, '/') : ''
+          if (s.includes('/.git/') || s.startsWith('.git/') || s.endsWith('.tmp')) return
+          bumpVaultRev()
+        })
+        vaultWatcher.on('error', () => {
+          closeVaultWatcher()
+        })
+      } catch {
+        closeVaultWatcher()
+      }
+    }
+    if (typeof ctx.effect === 'function') {
+      ctx.effect(() => () => closeVaultWatcher(), 'dsh-notes: vault fs watcher')
+    }
   })
 }
