@@ -887,12 +887,13 @@ export async function pickLocalSkillFolder() {
     '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
     'Add-Type -AssemblyName System.Windows.Forms',
     '$dlg = New-Object System.Windows.Forms.FolderBrowserDialog',
+    '$dlg.AutoUpgradeEnabled = $true',
     '$dlg.Description = "选择要导入的技能文件夹（包含 SKILL.md，或其上级目录）"',
     '$dlg.ShowNewFolderButton = $false',
     'if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dlg.SelectedPath }',
   ].join('; ')
   const picked = await new Promise((resolvePath, rejectPath) => {
-    const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], { windowsHide: true })
+    const child = spawn('pwsh', ['-NoProfile', '-STA', '-Command', ps], { windowsHide: true })
     let stdout = ''
     let stderr = ''
     child.stdout.setEncoding('utf8')

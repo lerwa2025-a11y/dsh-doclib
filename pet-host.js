@@ -1060,7 +1060,7 @@ export async function pickLocalPetModel(roleArg, rootArg) {
   ].join('; ')
 
   const picked = await new Promise((resolvePath, rejectPath) => {
-    const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], {
+    const child = spawn('pwsh', ['-NoProfile', '-STA', '-Command', ps], {
       windowsHide: true,
     })
     const chunks = []
@@ -1108,6 +1108,7 @@ export async function importPetModelToVault({ kind = '3d', root } = {}) {
       '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
       'Add-Type -AssemblyName System.Windows.Forms',
       '$dlg = New-Object System.Windows.Forms.FolderBrowserDialog',
+      '$dlg.AutoUpgradeEnabled = $true',
       '$dlg.Description = "选择要导入的 2D 模型文件夹（将录入 素材/2D模型）"',
       '$dlg.ShowNewFolderButton = $false',
       'if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dlg.SelectedPath }',
@@ -1131,7 +1132,7 @@ export async function importPetModelToVault({ kind = '3d', root } = {}) {
       ].join('; ')
 
   const picked = await new Promise((resolvePath, rejectPath) => {
-    const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], {
+    const child = spawn('pwsh', ['-NoProfile', '-STA', '-Command', ps], {
       windowsHide: true,
     })
     const chunks = []

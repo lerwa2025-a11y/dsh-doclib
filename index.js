@@ -748,7 +748,7 @@ export function apply(ctx) {
                       "$d.Filter = 'Images|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.svg;*.avif|All|*.*'",
                       'if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.FileName) }',
                     ].join('; ')
-                    const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], {
+                    const child = spawn('pwsh', ['-NoProfile', '-STA', '-Command', ps], {
                       windowsHide: true,
                       env: { ...process.env, DSH_PICK_DIR: imgDir },
                     })
