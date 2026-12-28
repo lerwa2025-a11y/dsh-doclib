@@ -2,15 +2,9 @@
 
 > DeepSeek Harness（DSH）的本地知识与创作工作台 —— 素材 / 文案台 / 写作台 三个板块 + 回收站，直接读写磁盘目录，不落重复副本。
 
-![文案台 · 创作启动台](docs/01-copy-desk.png)
+![素材 · 资料工作台（墨枢暖色 + 悬浮宠物）](docs/01-vault-desk.png)
 
-![素材 · 整库资料台](docs/02-vault-desk.png)
-
-![写作台 · 创作工作台](docs/03-write-desk.png)
-
-![写作台控制台 · Agent 配置](docs/04-console-agents.png)
-
-![技能管理](docs/05-skill-manager.png)
+![写作台 · 创作工作台（青瓷墨绿）](docs/02-write-desk.png)
 
 ---
 
