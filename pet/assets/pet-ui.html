@@ -72,7 +72,7 @@
     body.expanded .panel { display: flex; }
     body.expanded.mode-notes .panel {
       height: auto;
-      max-height: 100%;
+      max-height: calc(100% - 2px);
     }
 
     .panel-hd {
@@ -163,6 +163,14 @@
       padding: 8px 10px;
       gap: 7px;
     }
+    body.expanded.mode-notes .panel-body,
+    body.expanded.mode-notes #paneNotes {
+      flex: 0 1 auto;
+      min-height: 0;
+    }
+    body.expanded.mode-notes .panel-body {
+      padding: 9px 10px 10px;
+    }
     .pane {
       display: none;
       flex: 1;
@@ -193,8 +201,9 @@
 
     .note-input {
       width: 100%;
-      min-height: 84px;
-      max-height: 200px;
+      flex: 0 1 auto;
+      min-height: 92px;
+      max-height: 220px;
       resize: none;
       overflow-y: auto;
       padding: 8px 10px;
@@ -508,6 +517,24 @@
       color: var(--muted);
       text-align: center;
     }
+    .pet-cap-menu {
+      left: auto;
+      right: 44px;
+      width: 226px;
+      padding: 5px;
+      gap: 3px;
+    }
+    .pet-pop-kbd {
+      flex: none;
+      padding: 1px 5px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.07);
+      font-size: 10px;
+      color: var(--muted);
+      font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+      white-space: nowrap;
+    }
     .composer textarea {
       border: 0;
       background: transparent;
@@ -555,9 +582,9 @@
     /* ── 右侧紧凑贴合 2D / 3D 宠物舞台（紧贴模型尺寸，去除顶部多余留白） ── */
     .pet-stage {
       position: relative;
-      width: min(192px, 100%);
+      width: min(168px, 100%);
       height: 100%;
-      max-height: 210px;
+      max-height: 208px;
       flex-shrink: 0;
       display: flex;
       flex-direction: column;
@@ -566,11 +593,11 @@
       padding-bottom: 2px;
     }
     body.expanded .pet-stage {
-      width: 192px;
+      width: 168px;
     }
     #petCanvas {
-      width: 184px;
-      height: 168px;
+      width: 148px;
+      height: 136px;
       max-width: 100%;
       max-height: calc(100% - 34px);
       flex: 0 1 auto;
@@ -581,8 +608,8 @@
     #petCanvas:active { cursor: grabbing; }
     .pet-2d-stage {
       display: none;
-      width: 184px;
-      height: 168px;
+      width: 148px;
+      height: 136px;
       max-width: 100%;
       max-height: calc(100% - 34px);
       flex: 0 1 auto;
@@ -596,8 +623,8 @@
     .pet-2d-stage video,
     .pet-2d-stage img,
     .pet-2d-stage canvas {
-      width: 184px;
-      height: 168px;
+      width: 148px;
+      height: 136px;
       max-width: 100%;
       max-height: 100%;
       object-fit: contain;
@@ -607,16 +634,21 @@
       display: none;
     }
     .pet-2d-stage video {
-      transform: translateY(-2px) scale(1.04);
+      transform: translateY(-2px) scale(var(--pet2d-scale, 1.04));
+      transform-origin: center bottom;
+    }
+    .pet-2d-stage img,
+    .pet-2d-stage canvas {
+      transform: scale(var(--pet2d-scale, 1));
       transform-origin: center bottom;
     }
 
     .pet-bubble {
       position: absolute;
-      bottom: 164px;
+      top: 4px;
       left: 50%;
       transform: translateX(-50%);
-      max-width: 188px;
+      max-width: 162px;
       padding: 3px 10px;
       border-radius: 999px;
       background: rgba(18, 20, 26, 0.92);
@@ -726,7 +758,7 @@
       align-items: center;
       justify-content: center;
       gap: 2px;
-      padding: 3px 8px;
+      padding: 3px 5px;
       border-radius: 999px;
       background: rgba(18, 21, 28, 0.92);
       border: 1px solid rgba(255, 255, 255, 0.16);
@@ -737,14 +769,34 @@
       border: 0;
       background: transparent;
       color: #eef2f9;
-      font-size: 11.5px;
-      padding: 4px 9px;
+      font-size: 11px;
+      padding: 4px 6px;
       border-radius: 999px;
       cursor: pointer;
       line-height: 1;
       white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .dock-btn:hover { background: rgba(106, 167, 255, 0.28); color: #fff; }
+    .dock-btn.dock-ic {
+      width: 24px;
+      height: 22px;
+      padding: 0;
+    }
+    .dock-btn.dock-ic svg {
+      width: 13px;
+      height: 13px;
+    }
+    .dock-btn.dock-ic.recording {
+      background: rgba(249, 112, 102, 0.34);
+      color: #ffd3cf;
+      box-shadow: 0 0 0 1px rgba(249, 112, 102, 0.85);
+    }
+    .pet-dock .dock-extra { display: none; }
+    .dock-more-btn svg { transition: transform 0.16s ease; }
+    .dock-more-btn.is-open svg { transform: rotate(-90deg); }
     .pet-stage-close {
       position: absolute;
       top: 4px;
@@ -855,6 +907,22 @@
               </div>
               <div class="pet-pop-list" id="petSkillList"></div>
             </div>
+            <div class="pet-pop-menu pet-cap-menu" id="petCaptureMenu" role="menu">
+              <button type="button" class="pet-pop-item" id="btnCapFull" role="menuitem">
+                <span class="pet-pop-item-row">
+                  <span class="pet-pop-item-name">截取全屏（隐藏助手）</span>
+                  <span class="pet-pop-kbd" id="kbdCapFull">Alt+Shift+S</span>
+                </span>
+                <span class="pet-pop-item-desc">先隐藏悬浮宠物与窗口，再截取整屏</span>
+              </button>
+              <button type="button" class="pet-pop-item" id="btnCapRegion" role="menuitem">
+                <span class="pet-pop-item-row">
+                  <span class="pet-pop-item-name">框选截图</span>
+                  <span class="pet-pop-kbd" id="kbdCapRegion">Alt+S</span>
+                </span>
+                <span class="pet-pop-item-desc">隐藏助手后拖动鼠标手动框选区域</span>
+              </button>
+            </div>
             <div class="chat-img-strip" id="chatImgStrip"></div>
             <input type="file" id="chatImgFileInput" accept="image/*" multiple style="display:none" />
             <textarea id="chatInput" placeholder="给助手发消息（Enter 发送，Shift+Enter 换行，支持粘贴图片）..."></textarea>
@@ -869,10 +937,10 @@
               <button type="button" class="ic-btn" id="btnChatImage" title="插入本地图片（也支持 Ctrl+V 粘贴）">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
               </button>
-              <button type="button" class="ic-btn" id="btnChatCapture" title="截取当前屏幕">
+              <button type="button" class="ic-btn" id="btnChatCapture" title="截屏（全屏隐藏助手 / 框选截图 · 快捷键 Alt+S）">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
               </button>
-              <button type="button" class="ic-btn" id="btnChatVoice" title="语音输入（识别后确认再发送）">
+              <button type="button" class="ic-btn" id="btnChatVoice" title="语音输入（识别后确认再发送 · 快捷键 Alt+V）">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
               </button>
               <span class="voice-meter" id="chatVoiceMeter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -908,8 +976,14 @@
       </div>
       <div class="pet-dock" id="petDock">
         <button class="dock-btn" id="dockNote" title="打开便签">便签</button>
-        <button class="dock-btn" id="dockAction" title="选择动作 / 表情" style="display:none">动作</button>
         <button class="dock-btn" id="dockChat" title="打开助手">助手</button>
+        <button class="dock-btn dock-ic" id="dockVoice" title="语音输入（识别完自动打开助手 · Alt+V）" aria-label="语音输入">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+        </button>
+        <button class="dock-btn dock-extra" id="dockAction" title="选择动作 / 表情">动作</button>
+        <button class="dock-btn dock-ic dock-more-btn" id="dockMore" title="展开动作菜单" aria-label="展开更多" style="display:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
       </div>
     </div>
   </div>
@@ -968,8 +1042,8 @@
         postHost({
           type: 'resize',
           expanded: false,
-          width: 200,
-          height: 218,
+          width: 176,
+          height: 212,
         })
         return
       }
@@ -977,8 +1051,8 @@
         postHost({
           type: 'resize',
           expanded: true,
-          width: 596,
-          height: 330,
+          width: 580,
+          height: 360,
         })
       } else {
         postHost({
@@ -1187,14 +1261,25 @@
 
     const actionMenuEl = document.getElementById('actionMenu')
     const actionMenuListEl = document.getElementById('actionMenuList')
+    const petDockEl = document.getElementById('petDock')
     const dockActionBtn = document.getElementById('dockAction')
+    const dockMoreBtn = document.getElementById('dockMore')
+    const dockVoiceBtn = document.getElementById('dockVoice')
     const chkAutoRotate = document.getElementById('chkAutoRotate')
 
     function renderActionMenu() {
       const list = (activeSkinKind === '2d' && active2dMeta && Array.isArray(active2dMeta.actions))
         ? active2dMeta.actions
         : []
-      dockActionBtn.style.display = list.length > 1 ? '' : 'none'
+      const hasActions = list.length > 1
+      dockActionBtn.classList.toggle('has-actions', hasActions)
+      dockMoreBtn.style.display = hasActions ? '' : 'none'
+      if (!hasActions) {
+        petDockEl.classList.remove('dock-expanded')
+        actionMenuEl.classList.remove('show')
+        dockMoreBtn.classList.remove('is-open')
+        dockMoreBtn.title = '展开动作菜单'
+      }
       actionMenuListEl.innerHTML = ''
       for (const act of list) {
         const b = document.createElement('button')
@@ -1312,6 +1397,14 @@
         disposeCurrentModel()
         canvas.style.display = 'none'
         pet2dStage.style.display = 'flex'
+        const skinKey = String(st.activeModel || active2dMeta.id || active2dMeta.name || '').toLowerCase()
+        let scale2d = 1.04
+        if (skinKey.includes('claude-4.1 flash') || skinKey.includes('claude')) {
+          scale2d = 0.88
+        } else if (skinKey.includes('大肥鱼') || skinKey.includes('哈gemi')) {
+          scale2d = 1.42
+        }
+        pet2dStage.style.setProperty('--pet2d-scale', String(scale2d))
         set2dAnimState('idle')
         renderActionMenu()
         startIdleRotate()
@@ -1440,7 +1533,45 @@
       }
     })
 
-    // 定期同步工作台侧换皮结果
+    // 定期同步工作台侧换皮结果与快捷键配置
+    let lastHotkeysSig = ''
+    function syncPetHotkeys(hk, pushToHost = true) {
+      if (!hk || typeof hk !== 'object') return
+      const snip = typeof hk.snip === 'string' ? hk.snip.trim() : 'Alt+S'
+      const voice = typeof hk.voice === 'string' ? hk.voice.trim() : 'Alt+V'
+      const full = typeof hk.full === 'string' ? hk.full.trim() : 'Alt+Shift+S'
+      const sig = `${snip}|${voice}|${full}`
+      if (sig === lastHotkeysSig) return
+      lastHotkeysSig = sig
+
+      const kbdRegion = document.getElementById('kbdCapRegion')
+      if (kbdRegion) {
+        kbdRegion.textContent = snip || '未设置'
+        kbdRegion.style.display = snip ? '' : 'none'
+      }
+      const kbdFull = document.getElementById('kbdCapFull')
+      if (kbdFull) {
+        kbdFull.textContent = full || '未设置'
+        kbdFull.style.display = full ? '' : 'none'
+      }
+      const capBtn = document.getElementById('btnChatCapture')
+      if (capBtn) {
+        capBtn.title = `截屏（全屏${full ? ' ' + full : ''} / 框选${snip ? ' ' + snip : ''}）`
+      }
+      dockVoiceBtn.title = voice
+        ? `语音输入（识别完自动打开助手 · ${voice}）`
+        : '语音输入（识别完自动打开助手）'
+      const cv = document.getElementById('btnChatVoice')
+      if (cv) {
+        cv.title = voice
+          ? `语音输入（识别后确认再发送 · 快捷键 ${voice}）`
+          : '语音输入（识别后确认再发送）'
+      }
+      if (pushToHost) {
+        postHost({ type: 'set-hotkeys', snip, voice, full })
+      }
+    }
+
     setInterval(async () => {
       try {
         const st = await apiGet('/pet-status')
@@ -1448,6 +1579,7 @@
           loadedModelVersion = st.version
           await applyPetSkinStatus(st)
         }
+        if (st.hotkeys) syncPetHotkeys(st.hotkeys, true)
       } catch {}
     }, 3000)
 
@@ -1707,7 +1839,7 @@
 
     function autoResizeNoteInput() {
       noteQuick.style.height = 'auto'
-      const target = Math.max(84, Math.min(200, noteQuick.scrollHeight))
+      const target = Math.max(92, Math.min(220, noteQuick.scrollHeight))
       noteQuick.style.height = target + 'px'
     }
     noteQuick.addEventListener('input', autoResizeNoteInput)
@@ -1759,24 +1891,148 @@
       }
     })
 
-    // ── 纯截屏 ──
+    // ── 截屏（全屏隐藏助手 / 框选截图 / 全局快捷键 Alt+S） ──
     let pendingCapture = null
     const capPreview = document.getElementById('capPreview')
     const capThumb = document.getElementById('capThumb')
     const capMeta = document.getElementById('capMeta')
+    const petCaptureMenu = document.getElementById('petCaptureMenu')
 
-    async function doCapture() {
+    function applyCapturePreview(cap, mode = 'full') {
+      pendingCapture = cap
+      capThumb.src = cap.dataUrl
+      const prefix = mode === 'region' ? '已框选截图' : '已截取当前屏幕'
+      capMeta.textContent = cap.width && cap.height
+        ? `${prefix} (${cap.width}×${cap.height})`
+        : prefix
+      capPreview.classList.add('show')
+    }
+
+    async function doCaptureFallback() {
       showBubble('正在截屏...')
       postHost({ type: 'hide-briefly', ms: 380 })
       await new Promise((r) => setTimeout(r, 180))
       const cap = await apiPost('/pet-capture', {})
-      pendingCapture = cap
-      capThumb.src = cap.dataUrl
-      capMeta.textContent = cap.width && cap.height
-        ? `已截取当前屏幕 (${cap.width}×${cap.height})`
-        : '已截取当前屏幕'
-      capPreview.classList.add('show')
+      applyCapturePreview(cap, 'full')
       return cap
+    }
+
+    function triggerCaptureFull(openChat = true) {
+      petCaptureMenu.classList.remove('open')
+      if (window.chrome && window.chrome.webview) {
+        postHost({ type: 'capture-full', openChat })
+      } else {
+        void doCaptureFallback().then(() => {
+          if (openChat && openMode !== 'chat') setOpenMode('chat')
+          setChatMsg('全屏截图已附加', 'ok')
+        }).catch((err) => setChatMsg('截屏失败：' + err.message, 'err'))
+      }
+    }
+
+    function triggerCaptureRegion(openChat = true) {
+      petCaptureMenu.classList.remove('open')
+      if (window.chrome && window.chrome.webview) {
+        postHost({ type: 'capture-region', openChat })
+      } else {
+        void doCaptureFallback().then(() => {
+          if (openChat && openMode !== 'chat') setOpenMode('chat')
+          setChatMsg('截屏已附加', 'ok')
+        }).catch((err) => setChatMsg('截屏失败：' + err.message, 'err'))
+      }
+    }
+
+    async function handleHostCaptureResult(msg) {
+      try {
+        const cap = await apiPost('/pet-capture-save', {
+          dataUrl: msg.dataUrl,
+          width: msg.width || 0,
+          height: msg.height || 0,
+        })
+        const mode = msg.mode === 'region' ? 'region' : 'full'
+        applyCapturePreview(cap, mode)
+        if (msg.openChat || openMode !== 'chat') {
+          setOpenMode('chat')
+          setTimeout(() => chatInput.focus(), 80)
+        }
+        setChatMsg(mode === 'region' ? '框选截图已附加' : '全屏截图已附加', 'ok')
+        showBubble(mode === 'region' ? '框选截图已附加到助手' : '全屏截图已附加到助手', 1800)
+      } catch (err) {
+        setChatMsg('截图保存失败：' + (err && err.message ? err.message : String(err)), 'err')
+        showBubble('截图保存失败', 2000)
+      }
+    }
+
+    function triggerDockVoice() {
+      actionMenuEl.classList.remove('show')
+      const chatVoiceBtn = document.getElementById('btnChatVoice')
+      const notifyBoth = (msg, cls) => {
+        setChatMsg(msg, cls)
+        if (cls === 'live') {
+          showBubble(msg, 60000)
+        } else {
+          showBubble(msg, 2200)
+        }
+        if (chatVoiceBtn) {
+          chatVoiceBtn.classList.toggle('recording', cls === 'live' && typeof msg === 'string' && msg.includes('正在录音'))
+        }
+      }
+      void toggleVoiceRecord((txt) => {
+        if (chatVoiceBtn) chatVoiceBtn.classList.remove('recording')
+        if (openMode !== 'chat') {
+          setOpenMode('chat')
+        }
+        postHost({ type: 'activate' })
+        chatInput.value = (chatInput.value ? chatInput.value + ' ' : '') + txt
+        setTimeout(() => chatInput.focus(), 80)
+        setChatMsg('已识别，确认后发送', 'ok')
+        showBubble('语音已填入助手', 1600)
+      }, dockVoiceBtn, notifyBoth, openMode === 'chat' ? chatVoiceMeter : null)
+    }
+
+    if (window.chrome && window.chrome.webview && typeof window.chrome.webview.addEventListener === 'function') {
+      window.chrome.webview.addEventListener('message', (ev) => {
+        const msg = ev && ev.data
+        if (!msg || typeof msg !== 'object') return
+        if (msg.type === 'capture-result' && msg.dataUrl) {
+          void handleHostCaptureResult(msg)
+        } else if (msg.type === 'capture-cancelled') {
+          showBubble('已取消截图', 1400)
+        } else if (msg.type === 'capture-error') {
+          setChatMsg('截图失败：' + (msg.message || '未知错误'), 'err')
+          showBubble('截图失败', 2000)
+        } else if (msg.type === 'hotkey' && msg.action === 'voice') {
+          triggerDockVoice()
+        } else if (msg.type === 'hotkey-status') {
+          const hk = (msg.hotkeys && typeof msg.hotkeys === 'object') ? msg.hotkeys : {}
+          const snipKey = hk.snip || 'Alt+S'
+          const voiceKey = hk.voice || 'Alt+V'
+          const fullKey = hk.full || 'Alt+Shift+S'
+          const conflicts = []
+          if (msg.snipOk === false && snipKey) {
+            conflicts.push(`${snipKey}（框选截图）`)
+            const kbd = document.getElementById('kbdCapRegion')
+            if (kbd) { kbd.textContent = `${snipKey} 已占用`; kbd.style.display = '' }
+            const capBtn = document.getElementById('btnChatCapture')
+            if (capBtn) capBtn.title = `截屏（框选 ${snipKey} 已被其他软件占用）`
+          }
+          if (msg.fullOk === false && fullKey) {
+            conflicts.push(`${fullKey}（全屏截图）`)
+            const kbdF = document.getElementById('kbdCapFull')
+            if (kbdF) { kbdF.textContent = `${fullKey} 已占用`; kbdF.style.display = '' }
+          }
+          if (msg.voiceOk === false && voiceKey) {
+            conflicts.push(`${voiceKey}（语音输入）`)
+            dockVoiceBtn.title = `语音输入（${voiceKey} 已被其他软件占用）`
+            const cv = document.getElementById('btnChatVoice')
+            if (cv) cv.title = `语音输入（${voiceKey} 已被其他软件占用）`
+          }
+          if (conflicts.length > 0) {
+            setTimeout(() => {
+              showBubble(`快捷键冲突：${conflicts.join('、')} 被占用，可在控制台修改`, 5500)
+            }, 900)
+          }
+        }
+      })
     }
 
     document.getElementById('btnCapClear').addEventListener('click', () => {
@@ -2261,13 +2517,19 @@
         setChatMsg('已识别，确认后发送', 'ok')
       }, e.currentTarget, setChatMsg, chatVoiceMeter)
     })
-    document.getElementById('btnChatCapture').addEventListener('click', async () => {
-      try {
-        await doCapture()
-        setChatMsg('截屏已附加', 'ok')
-      } catch (err) {
-        setChatMsg('截屏失败：' + err.message, 'err')
-      }
+    document.getElementById('btnChatCapture').addEventListener('click', (e) => {
+      e.stopPropagation()
+      petModelMenu.classList.remove('open')
+      petSkillMenu.classList.remove('open')
+      petCaptureMenu.classList.toggle('open')
+    })
+    document.getElementById('btnCapFull').addEventListener('click', (e) => {
+      e.stopPropagation()
+      triggerCaptureFull(true)
+    })
+    document.getElementById('btnCapRegion').addEventListener('click', (e) => {
+      e.stopPropagation()
+      triggerCaptureRegion(true)
     })
 
     // ── 模型选择、技能选择与图片插入（与工作台内助手一致） ──
@@ -2674,6 +2936,13 @@
       })
     }
 
+    function setActionMenuOpen(open) {
+      actionMenuEl.classList.toggle('show', open)
+      dockMoreBtn.classList.toggle('is-open', open)
+      dockMoreBtn.title = open ? '收起动作菜单' : '展开动作菜单'
+      if (open) clampActionMenuInViewport()
+    }
+
     function toggleActionMenu() {
       if (activeSkinKind !== '2d' || !active2dMeta || !Array.isArray(active2dMeta.actions) || active2dMeta.actions.length <= 1) return
       exitConfirmEl.classList.remove('show')
@@ -2681,10 +2950,9 @@
       if (willShow) {
         syncHostSize()
         renderActionMenu()
-        actionMenuEl.classList.add('show')
-        clampActionMenuInViewport()
+        setActionMenuOpen(true)
       } else {
-        actionMenuEl.classList.remove('show')
+        setActionMenuOpen(false)
       }
     }
 
@@ -2708,23 +2976,34 @@
       e.preventDefault()
     })
     document.addEventListener('click', (e) => {
-      if (actionMenuEl.classList.contains('show') && !actionMenuEl.contains(e.target) && e.target !== dockActionBtn) {
-        actionMenuEl.classList.remove('show')
+      if (actionMenuEl.classList.contains('show') && !actionMenuEl.contains(e.target) && e.target !== dockActionBtn && !dockMoreBtn.contains(e.target)) {
+        setActionMenuOpen(false)
       }
+      if (petCaptureMenu.classList.contains('open') && !petCaptureMenu.contains(e.target) && !document.getElementById('btnChatCapture').contains(e.target)) {
+        petCaptureMenu.classList.remove('open')
+      }
+    })
+    dockMoreBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      toggleActionMenu()
+    })
+    dockVoiceBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      triggerDockVoice()
     })
     document.getElementById('dockNote').addEventListener('click', (e) => {
       e.stopPropagation()
-      actionMenuEl.classList.remove('show')
+      setActionMenuOpen(false)
       setOpenMode(openMode === 'notes' ? '' : 'notes')
     })
     document.getElementById('dockChat').addEventListener('click', (e) => {
       e.stopPropagation()
-      actionMenuEl.classList.remove('show')
+      setActionMenuOpen(false)
       setOpenMode(openMode === 'chat' ? '' : 'chat')
     })
     document.getElementById('dockClose').addEventListener('click', (e) => {
       e.stopPropagation()
-      actionMenuEl.classList.remove('show')
+      setActionMenuOpen(false)
       exitConfirmEl.classList.toggle('show')
     })
     document.getElementById('btnExitCancel').addEventListener('click', (e) => {
@@ -2744,6 +3023,7 @@
       loadedModelVersion = st.version || 1
       updateRoleHeader()
       if (activeRole === 'write') void loadWriteProjects()
+      if (st.hotkeys) syncPetHotkeys(st.hotkeys, true)
       void applyPetSkinStatus(st)
     }).catch(() => void loadCustomExternalModel(1, 'vault', ''))
   </script>

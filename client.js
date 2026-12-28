@@ -13450,6 +13450,12 @@ function useScrollMemo(bucket, selector, ready) {
         square: [
           'M6 6h12v12H6z',
         ],
+        // Lucide box —— 3D 模型库
+        box: [
+          'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z',
+          'm3.3 7 8.7 5 8.7-5',
+          'M12 22V12',
+        ],
         // Lucide folder-closed —— 素材库
         vault: [
           'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z',
@@ -16118,6 +16124,7 @@ function useScrollMemo(bucket, selector, ready) {
         }, [tab])
         const [petStatus, setPetStatus] = useState({ running: false, activeName: '', activeModel: '', activeRole: 'vault', custom: false, models: [], models2d: [], defaultModelsByRole: { vault: 'preset/2d/大肥鱼', write: 'preset/2d/哈Gemi' }, modelsByRole: { vault: 'preset/2d/大肥鱼', write: 'preset/2d/哈Gemi' }, modelNamesByRole: { vault: '大肥鱼 (2D)', write: '哈Gemi (2D)' } })
         const [petRoleTarget, setPetRoleTarget] = useState('vault')
+        const [petLibTab, setPetLibTab] = useState('2d')
         const [petBusy, setPetBusy] = useState(false)
         const [petNotice, setPetNotice] = useState('')
         const refreshPetStatus = async () => {
@@ -16164,13 +16171,35 @@ function useScrollMemo(bucket, selector, ready) {
             const st = await vaultApiPost('/pet-model-import', { kind })
             if (st && typeof st === 'object') {
               setPetStatus(st)
-              if (!st.cancelled && st.importedPath) {
-                setPetNotice('已导入并录入：' + st.importedPath)
-                setRefreshTick((tk) => tk + 1)
+              if (!st.cancelled && (st.importedName || st.importedPath)) {
+                if (kind === '3d-library' || kind === '3d') {
+                  setPetLibTab('3d')
+                  setPetNotice('已导入 3D 模型：' + (st.importedName || st.importedPath) + '（独立存储，插件更新不丢失）')
+                } else {
+                  setPetNotice('已导入并录入：' + st.importedPath)
+                  setRefreshTick((tk) => tk + 1)
+                }
               }
             }
           } catch (err) {
             setPetNotice('导入失败：' + messageOf(err))
+          } finally {
+            setPetBusy(false)
+          }
+        }
+        const deletePet3DModel = async (modelId, displayName) => {
+          if (petBusy) return
+          if (typeof window !== 'undefined' && !window.confirm('确定从 3D 模型库删除「' + (displayName || modelId) + '」吗？（不会影响素材区原文件）')) return
+          setPetBusy(true)
+          setPetNotice('')
+          try {
+            const st = await vaultApiPost('/pet-model-delete', { model: modelId })
+            if (st && typeof st === 'object') {
+              setPetStatus(st)
+              setPetNotice('已移除 3D 模型：' + (displayName || modelId))
+            }
+          } catch (err) {
+            setPetNotice('删除失败：' + messageOf(err))
           } finally {
             setPetBusy(false)
           }
@@ -16444,29 +16473,6 @@ function useScrollMemo(bucket, selector, ready) {
               'button',
               {
                 type: 'button',
-                className: 'wb-console-btn wb-pet-entry-btn',
-                'data-active': tab === 'pet' ? 'true' : 'false',
-                'data-running': petStatus.running ? 'true' : 'false',
-                title: tab === 'pet' ? '返回工作台' : t('petBtnTip'),
-                onClick: () => {
-                  if (tab === 'pet') {
-                    setTab(petReturnTab || lastContentTab || 'vault')
-                  } else {
-                    const backTo = (tab === 'copy' || tab === 'write' || tab === 'vault') ? tab : (lastContentTab || 'vault')
-                    setBoardConsoleOpen({ vault: false, copy: false, write: false })
-                    setPetReturnTab(backTo)
-                    setTab('pet')
-                  }
-                },
-              },
-              h(BoardIcon, { name: 'eye', className: 'wb-ic-sm' }),
-              h('span', null, t('petBtnLabel')),
-              petStatus.running ? h('span', { className: 'wb-pet-live-dot', title: '悬浮宠物运行中' }) : null,
-            ),
-            h(
-              'button',
-              {
-                type: 'button',
                 className: 'wb-console-btn wb-speech-entry-btn',
                 'data-active': tab === 'speech' ? 'true' : 'false',
                 title: tab === 'speech' ? '返回工作台' : t('speechBtnTip'),
@@ -16493,7 +16499,7 @@ function useScrollMemo(bucket, selector, ready) {
                   type: 'button',
                   className: 'wb-menu-btn',
                   'data-open': wbMenuOpen ? 'true' : 'false',
-                  'data-active': (activeBoardConsole || tab === 'trash' || tab === 'scratch') ? 'true' : 'false',
+                  'data-active': (activeBoardConsole || tab === 'pet' || tab === 'trash' || tab === 'scratch') ? 'true' : 'false',
                   'aria-expanded': wbMenuOpen ? 'true' : 'false',
                   'aria-haspopup': 'menu',
                   'aria-label': t('wbMenuAria'),
@@ -16502,6 +16508,7 @@ function useScrollMemo(bucket, selector, ready) {
                 },
                 h(BoardIcon, { name: 'workspaces', className: 'wb-ic-sm' }),
                 h('span', { className: 'wb-menu-btn-label' }, t('wbMenuLabel')),
+                petStatus.running ? h('span', { className: 'wb-pet-live-dot', title: '悬浮宠物运行中' }) : null,
                 h(BoardIcon, { name: 'chevronDown', className: 'wb-ic-xs wb-menu-caret' }),
               ),
               wbMenuOpen
@@ -16540,6 +16547,36 @@ function useScrollMemo(bucket, selector, ready) {
                       ),
                     )
                     : null,
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      role: 'menuitem',
+                      className: 'wb-menu-item',
+                      'data-active': tab === 'pet' ? 'true' : 'false',
+                      'data-running': petStatus.running ? 'true' : 'false',
+                      title: tab === 'pet' ? '返回工作台' : t('petBtnTip'),
+                      onClick: () => {
+                        setWbMenuOpen(false)
+                        if (tab === 'pet') {
+                          setTab(petReturnTab || lastContentTab || 'vault')
+                        } else {
+                          const backTo = (tab === 'copy' || tab === 'write' || tab === 'vault') ? tab : (lastContentTab || 'vault')
+                          setBoardConsoleOpen({ vault: false, copy: false, write: false })
+                          setPetReturnTab(backTo)
+                          setTab('pet')
+                        }
+                      },
+                    },
+                    h(BoardIcon, { name: 'eye', className: 'wb-ic-sm wb-menu-ic' }),
+                    h(
+                      'span',
+                      { className: 'wb-menu-item-body' },
+                      h('span', { className: 'wb-menu-item-title' }, t('petBtnLabel')),
+                      h('span', { className: 'wb-menu-item-sub' }, petStatus.running ? '悬浮宠物运行中' : t('petBtnTip')),
+                    ),
+                    petStatus.running ? h('span', { className: 'wb-pet-live-dot', title: '悬浮宠物运行中' }) : null,
+                  ),
                   h(
                     'button',
                     {
@@ -16797,6 +16834,7 @@ function useScrollMemo(bucket, selector, ready) {
             !needsWorkspaceSetup && tab === 'pet'
               ? (() => {
                 const models2d = Array.isArray(petStatus.models2d) ? petStatus.models2d : []
+                const models3d = Array.isArray(petStatus.models) ? petStatus.models : []
                 const byRole = (petStatus.modelsByRole && typeof petStatus.modelsByRole === 'object') ? petStatus.modelsByRole : {}
                 const namesByRole = (petStatus.modelNamesByRole && typeof petStatus.modelNamesByRole === 'object') ? petStatus.modelNamesByRole : {}
                 const defaultsByRole = (petStatus.defaultModelsByRole && typeof petStatus.defaultModelsByRole === 'object')
@@ -16825,7 +16863,7 @@ function useScrollMemo(bucket, selector, ready) {
                           h('h2', { className: 'wb-pet-hero-title' }, '悬浮宠物主页'),
                           h('span', { className: 'wb-pet-state-pill', 'data-running': petStatus.running ? 'true' : 'false' }, petStatus.running ? '运行中' : '已关闭'),
                         ),
-                        h('p', { className: 'wb-pet-hero-sub' }, '内置 2D 桌面悬浮宠物（随插件一体打包，不写入工作台素材库）：素材助手默认大肥鱼，写作助手默认哈Gemi。'),
+                        h('p', { className: 'wb-pet-hero-sub' }, '内置 2D 桌面悬浮宠物 + 独立 3D 模型库（不内置 3D 模型、不自动读取素材区，仅展示手动导入的 3D 模型，插件更新不丢失）。'),
                       ),
                       h(
                         'div',
@@ -16897,69 +16935,141 @@ function useScrollMemo(bucket, selector, ready) {
                       { className: 'wb-pet-lib-bar' },
                       h(
                         'div',
-                        { className: 'wb-pet-tabs' },
+                        { className: 'wb-pet-tabs', role: 'tablist' },
                         h(
-                          'span',
-                          { className: 'wb-pet-tab is-active' },
+                          'button',
+                          {
+                            type: 'button',
+                            role: 'tab',
+                            'aria-selected': petLibTab === '2d' ? 'true' : 'false',
+                            className: 'wb-pet-tab' + (petLibTab === '2d' ? ' is-active' : ''),
+                            onClick: () => setPetLibTab('2d'),
+                          },
                           h(BoardIcon, { name: 'layers', className: 'wb-ic-xs' }),
                           h('span', null, '2D 模型库'),
                           h('span', { className: 'wb-pet-tab-n' }, String(models2d.length)),
                         ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            role: 'tab',
+                            'aria-selected': petLibTab === '3d' ? 'true' : 'false',
+                            className: 'wb-pet-tab' + (petLibTab === '3d' ? ' is-active' : ''),
+                            onClick: () => setPetLibTab('3d'),
+                          },
+                          h(BoardIcon, { name: 'box', className: 'wb-ic-xs' }),
+                          h('span', null, '3D 模型库'),
+                          h('span', { className: 'wb-pet-tab-n' }, String(models3d.length)),
+                        ),
                       ),
-                      h(
-                        'div',
-                        { className: 'wb-pet-credits' },
-                        h('span', null, '素材致谢：大肥鱼源自 '),
-                        h('a', { className: 'wb-pet-credit-link', href: 'https://github.com/PC2005-cloud/dsh-pet', target: '_blank', rel: 'noreferrer' }, 'PC2005-cloud/dsh-pet'),
-                        h('span', null, '（作者 PC2005-cloud） · 哈Gemi 源自 '),
-                        h('a', { className: 'wb-pet-credit-link', href: 'https://github.com/LYW199911/DesktopGeminiGirl', target: '_blank', rel: 'noreferrer' }, 'LYW199911/DesktopGeminiGirl'),
-                        h('span', null, '（作者 LYW199911）'),
-                      ),
-                    ),
-                    h(
-                      'div',
-                      { className: 'wb-pet-grid' },
-                      models2d.map((m) => {
-                        const mid = m.id || m.path || m.name
-                        const isUsing = currentRoleModelId === mid
-                        const prevUrl = m.previewPath
-                          ? (VAULT_API + '/pet-2d-file?path=' + encodeURIComponent(m.previewPath))
-                          : ''
-                        const roleBadge = m.defaultRole === 'vault'
-                          ? '素材助手默认'
-                          : (m.defaultRole === 'write' ? '写作助手默认' : '内置 2D 预设')
-                        return h(
-                          'div',
-                          { key: mid, className: 'wb-pet-card' + (isUsing ? ' is-active' : '') },
-                          h('div', { className: 'wb-pet-card-thumb is-2d' },
-                            prevUrl
-                              ? h('img', {
-                                src: prevUrl,
-                                alt: m.name,
-                                loading: 'lazy',
-                                onError: (e) => { e.currentTarget.style.display = 'none' },
-                              })
-                              : h(BoardIcon, { name: 'layers', className: 'wb-ic-lg' }),
-                            h('span', { className: 'wb-pet-card-ext' }, roleBadge),
-                          ),
-                          h('div', { className: 'wb-pet-card-body' },
-                            h('div', { className: 'wb-pet-card-name', title: m.name }, m.name),
-                            h(
-                              'div',
-                              { className: 'wb-pet-card-path', title: m.creditRepo || m.path },
-                              m.creditRepo
-                                ? ('上游项目：' + m.creditRepo + ' · 作者 ' + m.creditAuthor)
-                                : '插件内置 2D 预设',
-                            ),
-                          ),
-                          h('div', { className: 'wb-pet-card-foot' },
-                            isUsing
-                              ? h('span', { className: 'wb-pet-using-tag' }, '当前使用中')
-                              : h('button', { type: 'button', className: 'wb-pet-use-btn', disabled: petBusy, onClick: () => void selectPetSkinById(mid) }, '设为皮肤'),
-                          ),
+                      petLibTab === '3d'
+                        ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'wb-pet-btn',
+                            disabled: petBusy,
+                            title: '默认打开素材区「3D模型」分组，导入后独立保存，插件更新不丢失',
+                            onClick: () => void importPetModel('3d-library'),
+                          },
+                          '+ 导入 3D 模型',
                         )
-                      }),
+                        : null,
                     ),
+                    petLibTab === '2d'
+                      ? h(
+                        'div',
+                        { className: 'wb-pet-grid' },
+                        models2d.map((m) => {
+                          const mid = m.id || m.path || m.name
+                          const isUsing = currentRoleModelId === mid
+                          const prevUrl = m.previewPath
+                            ? (VAULT_API + '/pet-2d-file?path=' + encodeURIComponent(m.previewPath))
+                            : ''
+                          const roleBadge = m.defaultRole === 'vault'
+                            ? '素材助手默认'
+                            : (m.defaultRole === 'write' ? '写作助手默认' : '内置 2D 预设')
+                          return h(
+                            'div',
+                            { key: mid, className: 'wb-pet-card' + (isUsing ? ' is-active' : '') },
+                            h('div', { className: 'wb-pet-card-thumb is-2d' },
+                              prevUrl
+                                ? h('img', {
+                                  src: prevUrl,
+                                  alt: m.name,
+                                  loading: 'lazy',
+                                  onError: (e) => { e.currentTarget.style.display = 'none' },
+                                })
+                                : h(BoardIcon, { name: 'layers', className: 'wb-ic-lg' }),
+                              h('span', { className: 'wb-pet-card-ext' }, roleBadge),
+                            ),
+                            h('div', { className: 'wb-pet-card-body' },
+                              h('div', { className: 'wb-pet-card-name', title: m.name }, m.name),
+                              h(
+                                'div',
+                                { className: 'wb-pet-card-path', title: m.creditRepo || m.path },
+                                m.creditRepo
+                                  ? ('上游项目：' + m.creditRepo + ' · 作者 ' + m.creditAuthor)
+                                  : '插件内置 2D 预设',
+                              ),
+                            ),
+                            h('div', { className: 'wb-pet-card-foot' },
+                              isUsing
+                                ? h('span', { className: 'wb-pet-using-tag' }, '当前使用中')
+                                : h('button', { type: 'button', className: 'wb-pet-use-btn', disabled: petBusy, onClick: () => void selectPetSkinById(mid) }, '设为皮肤'),
+                            ),
+                          )
+                        }),
+                      )
+                      : (models3d.length === 0
+                        ? h(
+                          'div',
+                          { className: 'wb-pet-empty' },
+                          h('div', null, '3D 模型库暂无模型'),
+                          h('button', { type: 'button', className: 'wb-pet-btn', disabled: petBusy, onClick: () => void importPetModel('3d-library') }, '+ 从素材区导入 3D 模型'),
+                        )
+                        : h(
+                          'div',
+                          { className: 'wb-pet-grid' },
+                          models3d.map((m) => {
+                            const mid = m.id || m.path || m.name
+                            const isUsing = currentRoleModelId === mid
+                            const isCustom3d = m.source === 'custom'
+                            const dispName = String(m.name || '').replace(/\.(glb|gltf|vrm)$/i, '') || m.name
+                            const thumbUrl = VAULT_API + '/model-thumb?path=' + encodeURIComponent(mid)
+                            const metaText = [
+                              m.ext ? m.ext.replace(/^\./, '').toUpperCase() : '3D',
+                              typeof m.size === 'number' && m.size > 0 ? vaultSizeLabel(m.size) : '',
+                              isCustom3d ? '独立存储' : '插件内置',
+                            ].filter(Boolean).join(' · ')
+                            return h(
+                              'div',
+                              { key: mid, className: 'wb-pet-card' + (isUsing ? ' is-active' : '') },
+                              h('div', { className: 'wb-pet-card-thumb' },
+                                h('img', {
+                                  src: thumbUrl,
+                                  alt: dispName,
+                                  loading: 'lazy',
+                                  onError: (e) => { e.currentTarget.style.display = 'none' },
+                                }),
+                                h('span', { className: 'wb-pet-card-ext' }, isCustom3d ? '已导入 3D' : '内置 3D 预设'),
+                              ),
+                              h('div', { className: 'wb-pet-card-body' },
+                                h('div', { className: 'wb-pet-card-name', title: m.name }, dispName),
+                                h('div', { className: 'wb-pet-card-path', title: metaText }, metaText),
+                              ),
+                              h('div', { className: 'wb-pet-card-foot' },
+                                isCustom3d
+                                  ? h('button', { type: 'button', className: 'wb-pet-del-btn', disabled: petBusy, onClick: () => void deletePet3DModel(mid, dispName) }, '删除')
+                                  : null,
+                                isUsing
+                                  ? h('span', { className: 'wb-pet-using-tag' }, '当前使用中')
+                                  : h('button', { type: 'button', className: 'wb-pet-use-btn', disabled: petBusy, onClick: () => void selectPetSkinById(mid) }, '设为皮肤'),
+                              ),
+                            )
+                          }),
+                        )),
                   ),
                 )
               })()
@@ -17821,8 +17931,9 @@ function useScrollMemo(bucket, selector, ready) {
         title: '目录与视图交互',
         items: [
           { keys: ['双击空白处'], label: '返回板块总览 / 取消选中', desc: '在写作区左栏项目树或素材区左栏（笔记 / 文案）目录空白处双击返回；写作区也可点项目下拉中的「总览」' },
-          { keys: ['鼠标右键'], label: '打开节点操作菜单', desc: '在左栏项目、卷、章、文件夹或文件上右键，可执行重命名、移动、复制路径、打开所在文件夹或删除' },
+          { keys: ['鼠标右键'], label: '打开节点操作菜单 / 批量勾选', desc: '在左栏项目、卷、章、文件夹或文件上右键，可执行重命名、移动、复制路径、打开所在文件夹或删除；图片/视频/音频/电子书右键可开启「批量勾选」批量移动或删除' },
           { keys: ['双击文件夹'], label: '展开目标目录', desc: '在「移动到文件夹」弹窗的目录树中双击文件夹可展开或收起子目录' },
+          { keys: ['滚轮缩放'], label: '图片大图悬浮灯箱缩放', desc: '点击素材图片放大预览后，支持滚轮缩放与拖动查看细节，按 Esc 或点背景关闭' },
           { keys: ['Esc'], label: '关闭浮层与弹窗', desc: '关闭右键菜单、新建下拉、目录抽屉、图片大图预览、快照预览或确认弹窗' },
         ],
       },
@@ -17899,6 +18010,77 @@ function useScrollMemo(bucket, selector, ready) {
       const [editSkillDraft, setEditSkillDraft] = useState('')
       const [savingSkill, setSavingSkill] = useState(false)
       const [personaEditing, setPersonaEditing] = useState(false)
+      const DEFAULT_PET_HOTKEYS = { snip: 'Alt+S', voice: 'Alt+V', full: 'Alt+Shift+S' }
+      const [savedHotkeys, setSavedHotkeys] = useState(DEFAULT_PET_HOTKEYS)
+      const [hotkeyDraft, setHotkeyDraft] = useState(DEFAULT_PET_HOTKEYS)
+      const [recordingHotkey, setRecordingHotkey] = useState('')
+      const [hotkeySaving, setHotkeySaving] = useState(false)
+      const [hotkeyError, setHotkeyError] = useState('')
+      useEffect(() => {
+        if (view !== 'shortcuts') return
+        let alive = true
+        vaultApiGet('/pet-hotkeys').then((res) => {
+          if (!alive || !res || !res.hotkeys) return
+          const hk = {
+            snip: typeof res.hotkeys.snip === 'string' ? res.hotkeys.snip : DEFAULT_PET_HOTKEYS.snip,
+            voice: typeof res.hotkeys.voice === 'string' ? res.hotkeys.voice : DEFAULT_PET_HOTKEYS.voice,
+            full: typeof res.hotkeys.full === 'string' ? res.hotkeys.full : DEFAULT_PET_HOTKEYS.full,
+          }
+          setSavedHotkeys(hk)
+          setHotkeyDraft(hk)
+          setHotkeyError('')
+        }).catch(() => {})
+        return () => { alive = false }
+      }, [view])
+      useEffect(() => {
+        if (!recordingHotkey) return undefined
+        const onKeyDown = (ev) => {
+          ev.preventDefault()
+          ev.stopPropagation()
+          const key = ev.key || ''
+          if (key === 'Escape') {
+            setRecordingHotkey('')
+            return
+          }
+          if (['Control', 'Alt', 'Shift', 'Meta'].includes(key)) return
+          if ((key === 'Backspace' || key === 'Delete') && !ev.ctrlKey && !ev.altKey && !ev.shiftKey && !ev.metaKey) {
+            setHotkeyDraft((prev) => ({ ...prev, [recordingHotkey]: '' }))
+            setRecordingHotkey('')
+            setHotkeyError('')
+            return
+          }
+          let mainKey = ''
+          const code = ev.code || ''
+          if (/^Key[A-Z]$/.test(code)) mainKey = code.slice(3)
+          else if (/^Digit[0-9]$/.test(code)) mainKey = code.slice(5)
+          else if (/^F([1-9]|1[0-2])$/.test(code)) mainKey = code
+          else if (code === 'Space') mainKey = 'Space'
+          else if (['Insert', 'Delete', 'Home', 'End', 'PageUp', 'PageDown', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) {
+            mainKey = code.replace(/^Arrow/, '')
+          } else if (key.length === 1 && /^[a-z0-9\-=\[\];',./`\\]$/i.test(key)) {
+            mainKey = key.toUpperCase()
+          }
+          if (!mainKey) {
+            setHotkeyError('暂不支持该按键，请改用字母、数字或 F1~F12 组合键')
+            return
+          }
+          const isFunc = /^F([1-9]|1[0-2])$/.test(mainKey)
+          const mods = []
+          if (ev.ctrlKey) mods.push('Ctrl')
+          if (ev.altKey) mods.push('Alt')
+          if (ev.shiftKey) mods.push('Shift')
+          if (mods.length === 0 && !isFunc) {
+            setHotkeyError('请搭配 Ctrl / Alt / Shift 组合使用，或单独使用 F1~F12')
+            return
+          }
+          const combo = [...mods, mainKey].join('+')
+          setHotkeyDraft((prev) => ({ ...prev, [recordingHotkey]: combo }))
+          setRecordingHotkey('')
+          setHotkeyError('')
+        }
+        window.addEventListener('keydown', onKeyDown, true)
+        return () => window.removeEventListener('keydown', onKeyDown, true)
+      }, [recordingHotkey])
       useEffect(() => {
         if (!inspMenuOpen) return undefined
         const onDown = (ev) => {
@@ -18701,11 +18883,111 @@ function useScrollMemo(bucket, selector, ready) {
         )
       }
 
+      const PET_HOTKEY_ITEMS = [
+        { id: 'snip', label: '框选截图（全局）', desc: '先隐藏悬浮宠物并弹出框选遮罩，截完自动打开宠物助手并附加截图', def: DEFAULT_PET_HOTKEYS.snip },
+        { id: 'voice', label: '语音输入（全局）', desc: '随时开始 / 结束录音，识别完成后自动打开宠物助手并填入输入框', def: DEFAULT_PET_HOTKEYS.voice },
+        { id: 'full', label: '全屏截图·隐藏助手（全局）', desc: '先隐藏悬浮宠物与窗口再截取整屏，自动打开宠物助手并附加截图', def: DEFAULT_PET_HOTKEYS.full },
+      ]
+      const hotkeysDirty = PET_HOTKEY_ITEMS.some((it) => (hotkeyDraft[it.id] || '') !== (savedHotkeys[it.id] || ''))
+      const hotkeysIsDefault = PET_HOTKEY_ITEMS.every((it) => (hotkeyDraft[it.id] || '') === it.def)
+      const saveCustomHotkeys = async () => {
+        if (hotkeySaving || !hotkeysDirty) return
+        setHotkeySaving(true)
+        setHotkeyError('')
+        try {
+          const res = await vaultApiPost('/pet-hotkeys', { hotkeys: hotkeyDraft })
+          const saved = (res && res.hotkeys) ? res.hotkeys : hotkeyDraft
+          setSavedHotkeys(saved)
+          setHotkeyDraft(saved)
+          setRecordingHotkey('')
+          if (typeof props.flash === 'function') props.flash('快捷键已保存，悬浮宠物将自动同步生效')
+        } catch (err) {
+          setHotkeyError(messageOf(err))
+        } finally {
+          setHotkeySaving(false)
+        }
+      }
+      const resetCustomHotkeysDraft = () => {
+        setRecordingHotkey('')
+        setHotkeyError('')
+        setHotkeyDraft({ ...DEFAULT_PET_HOTKEYS })
+      }
+
       const renderShortcutsPanel = () => h('div', { className: 'wbg-shortcuts' },
         h('div', { className: 'wbg-shortcuts-head' },
           h('div', { className: 'wbg-cpanel-hl' },
-            h('strong', { className: 'wbg-cpanel-title' }, '工作台快捷键与交互速查'),
-            h('span', { className: 'wbg-cpanel-stat' }, '只读参考 · 共 ' + WORKBENCH_SHORTCUT_GROUPS.reduce((sum, g) => sum + g.items.length, 0) + ' 项'),
+            h('strong', { className: 'wbg-cpanel-title' }, '工作台快捷键与交互设置'),
+            h('span', { className: 'wbg-cpanel-stat' }, '可自定义全局热键 ' + PET_HOTKEY_ITEMS.length + ' 项 · 交互速查 ' + WORKBENCH_SHORTCUT_GROUPS.reduce((sum, g) => sum + g.items.length, 0) + ' 项'),
+          ),
+        ),
+        h('section', { className: 'wbg-shortcut-card wbg-shortcut-card-custom' },
+          h('div', { className: 'wbg-shortcut-card-h wbg-hk-card-h' },
+            h('div', { className: 'wbg-hk-head-l' },
+              h('strong', null, '悬浮宠物全局快捷键（可自定义）'),
+              h('span', { className: 'wbg-cpanel-stat' }, '如与微信 / QQ 等软件冲突，点击下方按键框重新录入后点「保存快捷键」'),
+            ),
+            h('div', { className: 'wbg-hk-actions' },
+              hotkeysDirty ? h('span', { className: 'wbg-hk-dirty' }, '有未保存修改') : null,
+              h('button', {
+                type: 'button',
+                className: 'wbg-hk-btn',
+                disabled: hotkeysIsDefault || hotkeySaving,
+                onClick: resetCustomHotkeysDraft,
+                title: '恢复为默认快捷键（Alt+S / Alt+V / Alt+Shift+S），需点击保存生效',
+              }, '恢复默认'),
+              h('button', {
+                type: 'button',
+                className: 'wbg-hk-btn wbg-hk-btn-primary',
+                disabled: !hotkeysDirty || hotkeySaving,
+                onClick: () => void saveCustomHotkeys(),
+              }, hotkeySaving ? '保存中…' : '保存快捷键'),
+            ),
+          ),
+          hotkeyError ? h('div', { className: 'wbg-hk-err' }, hotkeyError) : null,
+          h('div', { className: 'wbg-shortcut-list' },
+            PET_HOTKEY_ITEMS.map((it) => {
+              const val = hotkeyDraft[it.id] || ''
+              const isRec = recordingHotkey === it.id
+              const parts = val ? val.split('+').filter(Boolean) : []
+              return h('div', { key: it.id, className: 'wbg-shortcut-row' },
+                h('div', { className: 'wbg-shortcut-info' },
+                  h('div', { className: 'wbg-shortcut-label' }, it.label),
+                  h('div', { className: 'wbg-shortcut-desc' }, it.desc),
+                ),
+                h('div', { className: 'wbg-shortcut-keys wbg-hk-ctrl' },
+                  h('button', {
+                    type: 'button',
+                    className: 'wbg-hk-input' + (isRec ? ' is-rec' : ''),
+                    onClick: () => {
+                      setHotkeyError('')
+                      setRecordingHotkey(isRec ? '' : it.id)
+                    },
+                    title: '点击后直接按下新组合键（Esc 取消，Backspace 清空）',
+                  },
+                    isRec
+                      ? h('span', { className: 'wbg-hk-rec-tip' }, '请按下组合键… (Esc 取消)')
+                      : parts.length > 0
+                        ? parts.map((k, ki) => h(Fragment, { key: ki },
+                          ki > 0 ? h('span', { className: 'wbg-kbd-sep' }, '+') : null,
+                          h('kbd', { className: 'wbg-kbd' }, k),
+                        ))
+                        : h('span', { className: 'wbg-hk-empty' }, '未启用（点击录入）'),
+                  ),
+                  val
+                    ? h('button', {
+                      type: 'button',
+                      className: 'wbg-hk-clear',
+                      title: '清空禁用该快捷键',
+                      onClick: () => {
+                        setRecordingHotkey('')
+                        setHotkeyError('')
+                        setHotkeyDraft((prev) => ({ ...prev, [it.id]: '' }))
+                      },
+                    }, '清空')
+                    : null,
+                ),
+              )
+            }),
           ),
         ),
         h('div', { className: 'wbg-shortcuts-grid' },
@@ -31103,6 +31385,25 @@ mark.df-hit[data-active="true"] {
 .wbg-shortcut-keys { flex: none; display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; padding-top: 1px; }
 .wbg-kbd { display: inline-flex; align-items: center; justify-content: center; min-height: 22px; padding: 2px 7px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
 .wbg-kbd-sep { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.wbg-shortcut-card-custom { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 35%, var(--dsw-alias-border-l1)); }
+.wbg-hk-card-h { align-items: center; flex-wrap: wrap; gap: 10px; }
+.wbg-hk-head-l { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wbg-hk-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wbg-hk-dirty { font-size: 11px; font-weight: 600; color: var(--dsw-alias-brand-primary); }
+.wbg-hk-btn { height: 26px; padding: 0 11px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 11.5px; cursor: pointer; transition: background .14s ease, border-color .14s ease, opacity .14s ease; }
+.wbg-hk-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+.wbg-hk-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.wbg-hk-btn-primary { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base)); font-weight: 600; }
+.wbg-hk-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 88%, var(--dsw-alias-label-primary)); }
+.wbg-hk-err { padding: 6px 10px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 42%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-state-error-primary); font-size: 11.5px; }
+.wbg-hk-ctrl { gap: 6px; }
+.wbg-hk-input { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 118px; min-height: 28px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: inherit; font-size: 11.5px; cursor: pointer; transition: border-color .14s ease, box-shadow .14s ease; }
+.wbg-hk-input:hover { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 65%, var(--dsw-alias-border-l2)); }
+.wbg-hk-input.is-rec { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, transparent); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-1)); }
+.wbg-hk-rec-tip { font-size: 11px; color: var(--dsw-alias-brand-primary); font-weight: 600; white-space: nowrap; }
+.wbg-hk-empty { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); white-space: nowrap; }
+.wbg-hk-clear { height: 24px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l1); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; cursor: pointer; }
+.wbg-hk-clear:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
 /* 素材区就地删除确认条 */
 .vp-inline-del { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 5px 8px; margin: 2px 4px 4px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 45%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 10%, var(--dsw-alias-bg-layer-1)); font-size: 11.5px; }
 .vp-inline-del-t { flex: 1 1 auto; min-width: 0; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -37124,7 +37425,13 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-skin="cela
 .wb-pet-card-body { padding: 11px 12px 6px; display: flex; flex-direction: column; gap: 4px; }
 .wb-pet-card-name { font-size: 13px; font-weight: 650; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wb-pet-card-path { font-size: 11px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wb-pet-card-foot { padding: 6px 12px 12px; display: flex; align-items: center; justify-content: flex-end; }
+.wb-pet-card-foot { padding: 6px 12px 12px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.wb-pet-del-btn {
+  margin-right: auto; height: 26px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2); background: transparent;
+  color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; cursor: pointer;
+}
+.wb-pet-del-btn:hover:not(:disabled) { border-color: var(--dsw-alias-state-error-primary, #e5484d); color: var(--dsw-alias-state-error-primary, #e5484d); }
 .wb-pet-using-tag {
   padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
   background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #30a46c) 16%, transparent);

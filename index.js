@@ -83,7 +83,10 @@ import {
   appendStickyNote,
   captureDesktopContext,
   closePet,
+  deleteCustomPet3DModel,
+  getPetHotkeys,
   getPetStatus,
+  importPet3DModel,
   importPetModelToVault,
   launchPet,
   pickLocalPetModel,
@@ -94,6 +97,7 @@ import {
   renderModelThumbnail,
   restorePetIfEnabled,
   saveCustomPetModel,
+  savePetHotkeys,
   saveStickyNote,
   selectPetModel,
   setPetAutoOpen,
@@ -530,6 +534,17 @@ export function apply(ctx) {
                 sendJson(res, 200, await getPetStatus(root || undefined))
                 return
               }
+              if (route === '/pet-hotkeys') {
+                if (req.method === 'GET') {
+                  sendJson(res, 200, await getPetHotkeys())
+                  return
+                }
+                if (req.method === 'POST') {
+                  const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                  sendJson(res, 200, await savePetHotkeys(body && body.hotkeys ? body.hotkeys : body))
+                  return
+                }
+              }
               if (route === '/pet-role' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
                 sendJson(res, 200, await setPetRole({ role: body && body.role, writeProject: body && body.writeProject, root }))
@@ -670,7 +685,18 @@ export function apply(ctx) {
               if (route === '/pet-model-import' && req.method === 'POST') {
                 const raw = await readBody(req, BODY_LIMIT)
                 const body = raw ? JSON.parse(raw) : {}
-                sendJson(res, 200, await importPetModelToVault({ kind: body && body.kind, root }))
+                const kind = body && body.kind
+                if (kind === '3d-library' || kind === '3d') {
+                  sendJson(res, 200, await importPet3DModel({ root }))
+                } else {
+                  sendJson(res, 200, await importPetModelToVault({ kind, root }))
+                }
+                return
+              }
+              if (route === '/pet-model-delete' && req.method === 'POST') {
+                const raw = await readBody(req, BODY_LIMIT)
+                const body = raw ? JSON.parse(raw) : {}
+                sendJson(res, 200, await deleteCustomPet3DModel(body && body.model, root))
                 return
               }
               if (route === '/pet-model-use-vault' && req.method === 'POST') {
@@ -700,7 +726,9 @@ export function apply(ctx) {
               }
               if (route === '/model-thumb' && req.method === 'GET') {
                 const rawPath = String(query.get('path') || '').replaceAll('\\', '/').replace(/^\/+/, '')
-                const rel = rawPath.startsWith('preset/3d/') ? rawPath : assertInLibraryOrScratch(rawPath, '3D模型路径')
+                const rel = (rawPath.startsWith('preset/3d/') || rawPath.startsWith('custom/3d/'))
+                  ? rawPath
+                  : assertInLibraryOrScratch(rawPath, '3D模型路径')
                 const force = query.get('refresh') === '1'
                 const result = await renderModelThumbnail(root, rel, { force })
                 if (!result || !result.supported || !result.buffer) {

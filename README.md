@@ -100,15 +100,13 @@ dsh plugin install dsh-doclib
 
 ---
 
-## License
+## 悬浮宠物内置预设与素材致谢
 
-## 悬浮宠物内置预设与致谢
+插件源码 `pet/presets/2d/` 目录内置 3 套 2D 桌宠预设（详见 `pet/presets/CREDITS.md`）；3D 模型库不内置模型，支持用户按需导入并独立保存：
 
-插件源码 `pet/presets/` 目录内置 2 套 3D 桌宠预设与 2 套 2D 桌宠预设（详见 `pet/presets/CREDITS.md`）：
-
-- **大肥鱼（2D WebM 多动作动画集）**：引用自开源项目 [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)
-- **哈Gemi（2D 精灵表动画集）**：引用自开源项目 [LYW199911/DesktopGeminiGirl](https://github.com/LYW199911/DesktopGeminiGirl)
-- **3D 桌宠预设（2 套 `.glb`）**：工作台自带 3D 桌宠模型
+- **大肥鱼（2D WebM 多动作动画集）**：源自开源项目 [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)（作者：PC2005-cloud）
+- **哈Gemi（2D 精灵表动画集）**：源自开源项目 [LYW199911/DesktopGeminiGirl](https://github.com/LYW199911/DesktopGeminiGirl)（作者：LYW199911）
+- **Claude-4.1 Flash（2D WebM 动作集）**：本项目原创内置橘发狐耳少女（Claude 配色）
 
 ## 配音台与语音播报
 
