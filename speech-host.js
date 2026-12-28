@@ -7,7 +7,7 @@
 //   4. ASR 语音识别：DSH 原生 / 小米 MiMo / 豆包语音（与 TTS 共用同一条渠道密钥，无需重复配置），并向 DSH speechToText 注册；
 //   5. 文本清理与按句切段、长文自动分段拼接导出音频落盘到 素材/音频/（供配音台与素材助手 doclib_tts_dub 工具直接调用）。
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
@@ -668,48 +668,59 @@ export async function readPublicSpeechSettings(webCtx) {
   }
 }
 
-export async function writeSpeechSettings(patch, webCtx) {
-  const cur = await readSpeechSettings()
-  const p = patch && typeof patch === 'object' ? patch : {}
-  const merged = { ...cur, ...p }
+let speechSettingsWriteLock = Promise.resolve()
+function withSpeechSettingsLock(fn) {
+  const next = speechSettingsWriteLock.catch(() => {}).then(() => fn())
+  speechSettingsWriteLock = next.catch(() => {})
+  return next
+}
 
-  if (typeof p.autoPlayReply === 'boolean') {
-    merged.autoPlayReply = p.autoPlayReply
-    merged.autoPlayMain = p.autoPlayReply
-    merged.autoPlayWorkbench = p.autoPlayReply
-  } else if (typeof p.autoPlayMain === 'boolean') {
-    merged.autoPlayReply = p.autoPlayMain
-    merged.autoPlayMain = p.autoPlayMain
-    merged.autoPlayWorkbench = p.autoPlayMain
-  } else if (typeof p.autoPlayWorkbench === 'boolean') {
-    merged.autoPlayReply = p.autoPlayWorkbench
-    merged.autoPlayMain = p.autoPlayWorkbench
-    merged.autoPlayWorkbench = p.autoPlayWorkbench
-  }
+export function writeSpeechSettings(patch, webCtx) {
+  return withSpeechSettingsLock(async () => {
+    const cur = await readSpeechSettings()
+    const p = patch && typeof patch === 'object' ? patch : {}
+    const merged = { ...cur, ...p }
 
-  if (typeof p.soundEnabled === 'boolean') {
-    merged.soundEnabled = p.soundEnabled
-    merged.clickSounds = p.soundEnabled
-  } else if (typeof p.clickSounds === 'boolean') {
-    merged.soundEnabled = p.clickSounds
-    merged.clickSounds = p.clickSounds
-  }
+    if (typeof p.autoPlayReply === 'boolean') {
+      merged.autoPlayReply = p.autoPlayReply
+      merged.autoPlayMain = p.autoPlayReply
+      merged.autoPlayWorkbench = p.autoPlayReply
+    } else if (typeof p.autoPlayMain === 'boolean') {
+      merged.autoPlayReply = p.autoPlayMain
+      merged.autoPlayMain = p.autoPlayMain
+      merged.autoPlayWorkbench = p.autoPlayMain
+    } else if (typeof p.autoPlayWorkbench === 'boolean') {
+      merged.autoPlayReply = p.autoPlayWorkbench
+      merged.autoPlayMain = p.autoPlayWorkbench
+      merged.autoPlayWorkbench = p.autoPlayWorkbench
+    }
 
-  if (p.clearXiaomiKey) merged.xiaomiApiKey = ''
-  else if (typeof p.xiaomiApiKey === 'string' && p.xiaomiApiKey.trim() === '') merged.xiaomiApiKey = cur.xiaomiApiKey
-  if (p.clearDoubaoKey || p.clearDoubaoAsrKey) {
-    merged.doubaoApiKey = ''
-    merged.doubaoAsrApiKey = ''
-  } else if (typeof p.doubaoApiKey === 'string' && p.doubaoApiKey.trim() === '') {
-    merged.doubaoApiKey = cur.doubaoApiKey
-  }
+    if (typeof p.soundEnabled === 'boolean') {
+      merged.soundEnabled = p.soundEnabled
+      merged.clickSounds = p.soundEnabled
+    } else if (typeof p.clickSounds === 'boolean') {
+      merged.soundEnabled = p.clickSounds
+      merged.clickSounds = p.clickSounds
+    }
 
-  const next = normalizeSpeechSettings(merged)
-  const file = settingsFilePath()
-  await mkdir(dirname(file), { recursive: true })
-  await writeFile(file, JSON.stringify(next, null, 2), 'utf8')
-  discoveredCache.at = 0
-  return await readPublicSpeechSettings(webCtx)
+    if (p.clearXiaomiKey) merged.xiaomiApiKey = ''
+    else if (typeof p.xiaomiApiKey === 'string' && p.xiaomiApiKey.trim() === '') merged.xiaomiApiKey = cur.xiaomiApiKey
+    if (p.clearDoubaoKey || p.clearDoubaoAsrKey) {
+      merged.doubaoApiKey = ''
+      merged.doubaoAsrApiKey = ''
+    } else if (typeof p.doubaoApiKey === 'string' && p.doubaoApiKey.trim() === '') {
+      merged.doubaoApiKey = cur.doubaoApiKey
+    }
+
+    const next = normalizeSpeechSettings(merged)
+    const file = settingsFilePath()
+    await mkdir(dirname(file), { recursive: true })
+    const tmp = file + '.' + process.pid + '.' + Date.now() + '.tmp'
+    await writeFile(tmp, JSON.stringify(next, null, 2), 'utf8')
+    await rename(tmp, file)
+    discoveredCache.at = 0
+    return await readPublicSpeechSettings(webCtx)
+  })
 }
 
 export async function saveXiaomiCustomVoice({ id, kind, name, prompt, instruction, audioBase64, mimeType, fileName } = {}, webCtx) {

@@ -14,8 +14,9 @@ import { basename, dirname, extname, isAbsolute, relative, resolve } from 'node:
 import { isEbookName } from './ebook.js'
 import { exportSpeechToVault, readPublicSpeechSettings } from './speech-host.js'
 import { LIBRARY_NAMES, SCRATCH_DIR, ensureLibraries, ensureScratchDirs, insideLibraries, insideScratch, listLibraries, requireInside, requireInsideScratch, scratchAreaOf } from './libraries.js'
-import { isMaterialGroupName } from './material-groups.js'
+import { isAutoProtectedDir, isMaterialGroupName } from './material-groups.js'
 import {
+  assertNotReadOnlyEbook,
   deleteToTrash,
   listSnapshots,
   listTree,
@@ -130,8 +131,8 @@ export function assertWritablePath(root, rawPath, writeAreas, options = {}) {
   if (options.protectMaterialGroups && area === '素材' && parts.length === 2 && isMaterialGroupName(parts[1])) {
     throw new Error(`不能重命名或删除素材库固定分类目录「${rel}」`)
   }
-  if (options.protectMaterialGroups && rel === '素材/图片/插入图片') {
-    throw new Error(`不能重命名、移动或删除插件自动维护的插入图片目录「${rel}」（修改或移动会导致笔记中的配图断链）`)
+  if (options.protectMaterialGroups && isAutoProtectedDir(rel)) {
+    throw new Error(`不能重命名、移动或删除插件自动维护目录「${rel}」`)
   }
   if (options.protectMaterialGroups && area === '写作' && parts.length === 4 && parts[2] === '设定' && ['大纲', '背景', '备忘'].includes(parts[3])) {
     throw new Error(`不能重命名、移动或删除固定设定组「${rel}」`)
@@ -299,7 +300,7 @@ export function createDoclibToolSpecs(options = {}) {
       async execute(args) {
         const root = await resolveActiveRoot(getRootFn)
         const rel = assertWritablePath(root, args.path, writeAreas)
-        if (isEbookName(rel)) throw new Error('电子书是只读格式，不能直接编辑')
+        assertNotReadOnlyEbook(rel)
         if (typeof args.content !== 'string') throw new Error('content 必须是字符串')
         if (args.content.length > TEXT_MAX_BYTES) throw new Error('内容超过 5MB 上限')
 

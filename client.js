@@ -1911,46 +1911,7 @@ window.__ModuleLoader__.load({
         },
       }
       if (typeof ariaLabel === 'string' && ariaLabel !== '') attrs['aria-label'] = ariaLabel
-      const [docSpeaking, setDocSpeaking] = useState(false)
-      const [speechEnabled, setSpeechEnabled] = useState(() => doclibSpeech.getSnapshot().enabled !== false)
-      useEffect(() => doclibSpeech.subscribe((st) => {
-        setDocSpeaking(st.playing && st.ownerId === (props.speechId || 'doc-editor'))
-        setSpeechEnabled(st.enabled !== false)
-      }), [props.speechId])
-      const handleReadDoc = async () => {
-        const ownerId = props.speechId || 'doc-editor'
-        if (docSpeaking) {
-          doclibSpeech.stop()
-          return
-        }
-        if (!(await doclibSpeech.requireEnabled())) return
-        let targetText = ''
-        try {
-          const sel = window.getSelection ? String(window.getSelection() || '').trim() : ''
-          if (sel && editorRef.current && window.getSelection().anchorNode && editorRef.current.contains(window.getSelection().anchorNode)) {
-            targetText = sel
-          }
-        } catch {}
-        if (!targetText) targetText = String(draft || '')
-        if (!targetText.trim()) return
-        void doclibSpeech.speak(targetText, { ownerId, scope: 'full' })
-      }
-      return h(
-        'div',
-        { className: 'wb-md-speech-wrap' },
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'wb-doc-read-pill' + (docSpeaking ? ' is-playing' : '') + (!speechEnabled ? ' is-speech-off' : ''),
-            title: !speechEnabled ? '语音已关闭，请先在「配音台」开启语音' : (docSpeaking ? '停止朗读' : '朗读文档（选中文字则只读选中部分）'),
-            onMouseDown: (e) => e.preventDefault(),
-            onClick: () => { void handleReadDoc() },
-          },
-          docSpeaking ? '⏹ 停止朗读' : (!speechEnabled ? '🔇 语音已关' : '🔊 朗读'),
-        ),
-        h('div', attrs),
-      )
+      return h('div', attrs)
     }
 
     // ── 数据访问 ─────────────────────────────────────────────────────────────
@@ -4071,10 +4032,12 @@ function useScrollMemo(bucket, selector, ready) {
     const AUDIO_FILE_PATTERN = /\.(mp3|wav|flac|aac|m4a|ogg|opus|wma|aiff|ape)$/i
     const MODEL_FILE_PATTERN = /\.(glb|gltf|vrm|fbx|obj|stl|usdz)$/i
     const PET_MODEL_PATTERN = /\.(glb|gltf|vrm)$/i
+    const PDF_FILE_PATTERN = /\.pdf$/i
     const isPlayablePath = (path) => typeof path === 'string' && PLAYABLE_FILE_PATTERN.test(path)
     const isAudioPath = (path) => typeof path === 'string' && AUDIO_FILE_PATTERN.test(path)
     const isModelPath = (path) => typeof path === 'string' && MODEL_FILE_PATTERN.test(path)
     const isPetModelPath = (path) => typeof path === 'string' && PET_MODEL_PATTERN.test(path)
+    const isPdfPath = (path) => typeof path === 'string' && PDF_FILE_PATTERN.test(path)
 
     /** 字节数 → 人话（播放卡片上标一句「12.4 MB」）。拿不到就返回空串，不显示。 */
     function vaultSizeLabel(bytes) {
@@ -4656,7 +4619,8 @@ function useScrollMemo(bucket, selector, ready) {
       docBox.dispatchEvent(new CustomEvent('dsh-toggle-char-gal', { detail: { foldAll: Boolean(foldAll) } }))
     }
 
-    function renderVaultMarkdown(source, resolveImage) {
+    function renderVaultMarkdown(source, resolveImage, opts) {
+      const splitSingleNewline = Boolean(opts && opts.splitSingleNewline)
       const lines = source.split('\n')
       const blocks = []
       let index = 0
@@ -4755,6 +4719,7 @@ function useScrollMemo(bucket, selector, ready) {
         const paragraph = [line]
         index += 1
         while (
+          !splitSingleNewline &&
           index < lines.length &&
           lines[index].trim() !== '' &&
           !/^(#{1,6})\s/.test(lines[index]) &&
@@ -5524,6 +5489,7 @@ function useScrollMemo(bucket, selector, ready) {
      *   mdLineNode 的 imageSrc 认这个前缀，其余相对路径仍按文档目录解析。
      */
     const IMAGE_PASTE_DIR = '素材/图片/插入图片'
+    const EBOOK_NOTES_DIR = '素材/笔记/电子书笔记'
     /* 请求体上限是 2MB（index.js 的 BODY_LIMIT），base64 膨胀 4/3，
        所以压到 1.4MB 以内留出余量。手机原图（3~8MB）走这条都会缩下来。 */
     const IMAGE_PASTE_MAX_BYTES = 1400 * 1024
@@ -6678,6 +6644,71 @@ function useScrollMemo(bucket, selector, ready) {
       })
     }
 
+    /** 电子书卡片封面：epub/mobi/azw3 懒加载提取真实封面，无封面或 txt/pdf 优雅降级为默认书封。 */
+    const EBOOK_COVER_EXT_RE = /\.(epub|mobi|azw3|azw)$/i
+    function BookCoverBox(props) {
+      const { path, title, ext, batchMode, isChecked, relDir } = props
+      const canFetch = typeof path === 'string' && EBOOK_COVER_EXT_RE.test(path)
+      const boxRef = useRef(null)
+      const [inView, setInView] = useState(false)
+      const [loaded, setLoaded] = useState(false)
+      const [failed, setFailed] = useState(false)
+      useEffect(() => {
+        setLoaded(false)
+        setFailed(false)
+      }, [path])
+      useEffect(() => {
+        if (!canFetch || inView) return undefined
+        const el = boxRef.current
+        if (!el || typeof IntersectionObserver !== 'function') { setInView(true); return undefined }
+        const io = new IntersectionObserver((entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            setInView(true)
+            io.disconnect()
+          }
+        }, { rootMargin: '160px' })
+        io.observe(el)
+        return () => io.disconnect()
+      }, [canFetch, inView])
+      const coverSrc = canFetch && inView && !failed
+        ? `${VAULT_API}/ebook-cover?path=${encodeURIComponent(path)}`
+        : ''
+      return h(
+        'div',
+        { ref: boxRef, className: 'vp-book-cover' + (loaded ? ' has-cover' : '') },
+        coverSrc !== ''
+          ? h('img', {
+              className: 'vp-book-cover-img' + (loaded ? ' is-ready' : ''),
+              src: coverSrc,
+              alt: title || '',
+              loading: 'lazy',
+              onLoad: (e) => {
+                if (e.currentTarget && e.currentTarget.naturalWidth > 0) setLoaded(true)
+                else setFailed(true)
+              },
+              onError: () => setFailed(true),
+            })
+          : null,
+        !loaded
+          ? h(
+              'div',
+              { className: 'vp-book-cover-fallback', 'aria-hidden': 'true' },
+              h('span', { className: 'vp-book-spine' }),
+              h('span', { className: 'vp-book-cover-title' }, title),
+            )
+          : null,
+        h(
+          'div',
+          { className: 'vp-book-cover-overlay' },
+          batchMode
+            ? h('span', { className: 'vp-batch-check is-inline' + (isChecked ? ' is-checked' : '') }, isChecked ? h(BoardIcon, { name: 'check', className: 'wb-ic-xs' }) : null)
+            : null,
+          h('span', { className: 'vp-book-ext' }, ext),
+          relDir ? h('span', { className: 'vp-book-dir' }, relDir) : null,
+        ),
+      )
+    }
+
     /** 笔记库面板：左树右编辑，编辑/阅读双模式。 */
     function VaultPage(props) {      const t = props.t
       const ctx = props.ctx
@@ -6892,6 +6923,44 @@ function useScrollMemo(bucket, selector, ready) {
             .concat((Array.isArray(prev) ? prev : []).filter((r) => r && r.path !== entry.path))
             .slice(0, 5)
           try { window.localStorage.setItem('dsh-notes:recentEbooks', JSON.stringify(next)) } catch {}
+          return next
+        })
+      }
+      const removeRecentEbook = (path) => {
+        setRecentEbooks((prev) => {
+          const next = (Array.isArray(prev) ? prev : []).filter((r) => r && r.path !== path)
+          try { window.localStorage.setItem('dsh-notes:recentEbooks', JSON.stringify(next)) } catch {}
+          return next
+        })
+      }
+      const [ebookProgressMap, setEbookProgressMap] = useState(() => {
+        try {
+          const raw = JSON.parse(window.localStorage.getItem('dsh-notes:ebookProgress') || '{}')
+          return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+        } catch { return {} }
+      })
+      const ebookProgressRef = useRef(ebookProgressMap)
+      ebookProgressRef.current = ebookProgressMap
+      const saveEbookProgress = (bookPath, patch) => {
+        if (typeof bookPath !== 'string' || bookPath === '') return
+        setEbookProgressMap((prev) => {
+          const old = prev && prev[bookPath] ? prev[bookPath] : {}
+          const nextItem = {
+            ...old,
+            ...patch,
+            updatedAt: Date.now(),
+          }
+          if (
+            old.chapterIndex === nextItem.chapterIndex &&
+            old.paraIndex === nextItem.paraIndex &&
+            old.percent === nextItem.percent &&
+            Math.abs((old.chapterRatio || 0) - (nextItem.chapterRatio || 0)) < 0.005
+          ) {
+            return prev
+          }
+          const next = { ...(prev || {}), [bookPath]: nextItem }
+          ebookProgressRef.current = next
+          try { window.localStorage.setItem('dsh-notes:ebookProgress', JSON.stringify(next)) } catch {}
           return next
         })
       }
@@ -7340,6 +7409,22 @@ function useScrollMemo(bucket, selector, ready) {
       // ── [t8 章节导航] 当前文件是电子书时解析章节。
       // 只对 txt/mobi/azw3/epub 调 /parse；md 走原来的纯文本阅读，不显示章节入口。
       const pendingHeadingRef = useRef('')
+      const pendingRestorePosRef = useRef(null)
+      const getReadScrollEl = () => {
+        const rootEl = readerRef.current
+        if (!rootEl) return null
+        const inner = rootEl.querySelector('.vp-read')
+        if (inner && inner.scrollHeight > inner.clientHeight + 2) return inner
+        return rootEl
+      }
+      const getReadParaEls = () => {
+        const rootEl = readerRef.current
+        if (!rootEl) return []
+        const inner = rootEl.querySelector('.vp-read')
+        if (!inner) return []
+        return Array.from(inner.querySelectorAll('p, h1, h2, h3, h4, h5, h6, blockquote, li, .v-p, .v-h'))
+      }
+      const preloadedBookRef = useRef(null)
       useEffect(() => {
         let alive = true
         setBook(null)
@@ -7351,16 +7436,42 @@ function useScrollMemo(bucket, selector, ready) {
         setChapterErr('')
         chapterPosRef.current = {}
         pendingHeadingRef.current = ''
+        pendingRestorePosRef.current = null
         if (!doc || !doc.path) return undefined
         const path = doc.path
         const lower = path.toLowerCase()
-        const isEbook = /\.(txt|mobi|azw3|azw|epub)$/i.test(lower)
+        const isEbook = /\.(txt|mobi|azw3|azw|epub)$/i.test(lower) || (doc.isPdfReader === true && isPdfPath(path))
         if (!isEbook) return undefined
+        const applyParsed = (data) => {
+          if (!alive || !data) return
+          const saved = ebookProgressRef.current && ebookProgressRef.current[path]
+          if (data.paged === true && Array.isArray(data.chapters) && data.chapters.length > 0 && saved) {
+            const savedChap = Math.max(0, Math.min(data.chapters.length - 1, Number(saved.chapterIndex) || 0))
+            setChapterIndex(savedChap)
+            pendingRestorePosRef.current = {
+              path,
+              chapterIndex: savedChap,
+              paraIndex: Number(saved.paraIndex) || 0,
+              chapterRatio: Number(saved.chapterRatio) || 0,
+            }
+          } else if (saved) {
+            pendingRestorePosRef.current = {
+              path,
+              chapterIndex: 0,
+              paraIndex: Number(saved.paraIndex) || 0,
+              chapterRatio: Number(saved.chapterRatio) || 0,
+            }
+          }
+          setBook(data)
+        }
+        const preloaded = preloadedBookRef.current
+        if (preloaded && preloaded.path === path && preloaded.data) {
+          preloadedBookRef.current = null
+          applyParsed(preloaded.data)
+          return () => { alive = false }
+        }
         vaultApiGet(`/parse?path=${encodeURIComponent(path)}`)
-          .then((data) => {
-            if (!alive || !data) return
-            setBook(data)
-          })
+          .then(applyParsed)
           .catch((err) => {
             if (alive) setTocError(err && err.message ? err.message : t('tocParseFailed'))
           })
@@ -7368,7 +7479,7 @@ function useScrollMemo(bucket, selector, ready) {
           alive = false
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [doc && doc.path])
+      }, [doc && doc.path, doc && doc.isPdfReader])
 
       /* 文档内查找实现已删（2026-11-23 单模式化）：它遍历 .vp-read 的渲染 DOM，
          而 .vp-read 只存在于阅读态；普通文档不再有阅读态 → 改用浏览器原生 window.find。
@@ -7377,7 +7488,7 @@ function useScrollMemo(bucket, selector, ready) {
 
       /* 分章书：按当前章下标去取正文。book.paged 为真时 chapters 只有章名，
          正文必须一章一章拿 —— 这就是「不卡」的全部机制。 */
-      const pagedBook = book !== null && book.paged === true
+      const pagedBook = book !== null && book.paged === true && doc !== null && (doc.readOnly === true || String(doc.path || '').startsWith('素材/电子书/'))
       useEffect(() => {
         if (!pagedBook || !doc || !doc.path) return undefined
         if (!Array.isArray(book.chapters) || book.chapters.length === 0) return undefined
@@ -7456,20 +7567,125 @@ function useScrollMemo(bucket, selector, ready) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [chapterBody])
 
+      // 打开电子书后，自动恢复到上次读到的章节与段落（精确到段落，回退滚动比例）
+      useEffect(() => {
+        const pending = pendingRestorePosRef.current
+        if (!pending || !doc || doc.path !== pending.path || mode !== 'read') return undefined
+        if (pagedBook) {
+          if (chapterBusy || !chapterBody || chapterIndex !== pending.chapterIndex) return undefined
+        }
+        let raf1 = 0
+        let raf2 = 0
+        raf1 = requestAnimationFrame(() => {
+          raf2 = requestAnimationFrame(() => {
+            const cur = pendingRestorePosRef.current
+            if (!cur || !doc || doc.path !== cur.path) return
+            pendingRestorePosRef.current = null
+            const scrollEl = getReadScrollEl()
+            if (!scrollEl) return
+            const paras = getReadParaEls()
+            if (cur.paraIndex > 0 && cur.paraIndex < paras.length) {
+              const targetEl = paras[cur.paraIndex]
+              const elRect = targetEl.getBoundingClientRect()
+              const boxRect = scrollEl.getBoundingClientRect()
+              const nextTop = scrollEl.scrollTop + (elRect.top - boxRect.top) - 16
+              scrollEl.scrollTop = Math.max(0, nextTop)
+              return
+            }
+            if (cur.chapterRatio > 0) {
+              const maxScroll = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight)
+              scrollEl.scrollTop = Math.round(maxScroll * Math.min(1, Math.max(0, cur.chapterRatio)))
+            }
+          })
+        })
+        return () => {
+          cancelAnimationFrame(raf1)
+          cancelAnimationFrame(raf2)
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [doc && doc.path, mode, pagedBook, chapterBusy, chapterBody, chapterIndex])
+
+      // 实时记忆电子书阅读进度（章 + 段落 + 百分比），防抖落盘 + 离开时立即保存
+      useEffect(() => {
+        if (mode !== 'read' || !doc || !doc.path) return undefined
+        const path = doc.path
+        const isTrackable = /\.(txt|mobi|azw3|azw|epub)$/i.test(path) || path.startsWith('素材/电子书/')
+        if (!isTrackable) return undefined
+        if (pagedBook && (chapterBusy || !chapterBody)) return undefined
+        let timer = null
+        const captureProgress = () => {
+          if (pendingRestorePosRef.current && pendingRestorePosRef.current.path === path) return
+          const scrollEl = getReadScrollEl()
+          if (!scrollEl) return
+          const maxScroll = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight)
+          const scrollTop = Math.max(0, scrollEl.scrollTop)
+          const chapterRatio = maxScroll > 0 ? Math.min(1, scrollTop / maxScroll) : 0
+          let paraIndex = 0
+          if (scrollTop > 8) {
+            const paras = getReadParaEls()
+            const boxTop = scrollEl.getBoundingClientRect().top + 24
+            for (let i = 0; i < paras.length; i += 1) {
+              if (paras[i].getBoundingClientRect().bottom >= boxTop) {
+                paraIndex = i
+                break
+              }
+            }
+          }
+          const totalChapters = pagedBook && Array.isArray(book && book.chapters) ? book.chapters.length : 1
+          const curChap = pagedBook ? chapterIndex : 0
+          const rawPct = totalChapters > 1
+            ? Math.round(((curChap + chapterRatio) / totalChapters) * 100)
+            : Math.round(chapterRatio * 100)
+          const percent = (curChap > 0 || scrollTop > 20) ? Math.max(1, Math.min(100, rawPct)) : Math.min(100, rawPct)
+          saveEbookProgress(path, {
+            chapterIndex: curChap,
+            totalChapters,
+            paraIndex,
+            chapterRatio,
+            percent,
+          })
+        }
+        const onScroll = () => {
+          if (timer) clearTimeout(timer)
+          timer = setTimeout(() => {
+            timer = null
+            captureProgress()
+          }, 350)
+        }
+        const rootEl = readerRef.current
+        const innerEl = rootEl ? rootEl.querySelector('.vp-read') : null
+        if (rootEl) rootEl.addEventListener('scroll', onScroll, { passive: true })
+        if (innerEl && innerEl !== rootEl) innerEl.addEventListener('scroll', onScroll, { passive: true })
+        return () => {
+          if (timer) { clearTimeout(timer); timer = null }
+          captureProgress()
+          if (rootEl) rootEl.removeEventListener('scroll', onScroll)
+          if (innerEl && innerEl !== rootEl) innerEl.removeEventListener('scroll', onScroll)
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [mode, doc && doc.path, pagedBook, book, chapterIndex, chapterBusy, chapterBody])
+
       const gotoChapter = (nextIndex, options) => {
         if (!pagedBook || !Array.isArray(book.chapters)) return
         const total = book.chapters.length
         const clamped = Math.max(0, Math.min(total - 1, nextIndex))
         if (clamped === chapterIndex) return
-        const container = readerRef.current ? readerRef.current.querySelector('.vp-read') : null
+        pendingRestorePosRef.current = null
+        const container = getReadScrollEl()
         if (container) chapterPosRef.current[chapterIndex] = container.scrollTop
         setChapterIndex(clamped)
         setTocActive(book.chapters[clamped].id)
         setTocActiveUid(options && typeof options.uid === 'string' ? options.uid : '')
         if (container) container.scrollTop = 0
-        if (options && options.focus === true && readerRef.current) {
-          const panel = readerRef.current.querySelector('.vp-read')
-          if (panel) panel.scrollTop = 0
+        if (doc && doc.path) {
+          const rawPct = Math.round((clamped / Math.max(1, total)) * 100)
+          saveEbookProgress(doc.path, {
+            chapterIndex: clamped,
+            totalChapters: total,
+            paraIndex: 0,
+            chapterRatio: 0,
+            percent: clamped > 0 ? Math.max(1, rawPct) : 0,
+          })
         }
       }
 
@@ -7486,6 +7702,526 @@ function useScrollMemo(bucket, selector, ready) {
         setEbookSpeaking(Boolean(st.playing && st.ownerId === EBOOK_SPEECH_OWNER))
         setEbookSpeechEnabled(st.enabled !== false)
       }), [])
+
+      // ── PDF「原版 / 阅读版」双模式切换 + 电子书划线与想法（全格式统一） ──
+      const EBOOK_HL_COLORS = [
+        { id: 'yellow', label: '暖黄', hex: '#f5c451' },
+        { id: 'red', label: '珊瑚红', hex: '#f06a6a' },
+        { id: 'blue', label: '晴空蓝', hex: '#5a9ef5' },
+        { id: 'green', label: '翠绿', hex: '#52c48c' },
+        { id: 'purple', label: '薰衣草紫', hex: '#a97cf8' },
+      ]
+      const [ebookHlColor, setEbookHlColor] = useState(() => {
+        try {
+          const saved = localStorage.getItem('dsh-notes:ebookHlColor')
+          if (saved && ['yellow', 'red', 'blue', 'green', 'purple'].includes(saved)) return saved
+        } catch {}
+        return 'yellow'
+      })
+      const pickEbookHlColor = (c) => {
+        if (!['yellow', 'red', 'blue', 'green', 'purple'].includes(c)) return
+        setEbookHlColor(c)
+        try { localStorage.setItem('dsh-notes:ebookHlColor', c) } catch {}
+      }
+      const [pdfReadMode, setPdfReadMode] = useState(false)
+      const [pdfConvertBusy, setPdfConvertBusy] = useState(false)
+      const [pdfConvertErr, setPdfConvertErr] = useState('')
+      const [ebookNotes, setEbookNotes] = useState([])
+      const [ebookNotesTab, setEbookNotesTab] = useState('toc')
+      const [ebookExportBusy, setEbookExportBusy] = useState(false)
+      const [ebookExportRes, setEbookExportRes] = useState(null)
+      const [selToolbar, setSelToolbar] = useState(null)
+      const [noteEditor, setNoteEditor] = useState(null)
+      const [activeMarkPop, setActiveMarkPop] = useState(null)
+      const pendingJumpNoteRef = useRef(null)
+      const isCurrentEbookDoc = Boolean(
+        doc && doc.path && (
+          doc.readOnly === true ||
+          String(doc.path).startsWith('素材/电子书/') ||
+          /\.(epub|mobi|azw3|azw|pdf)$/i.test(String(doc.path))
+        ),
+      )
+
+      const switchPdfToReader = async (file) => {
+        if (!file || !file.path || pdfConvertBusy) return
+        setPdfConvertBusy(true)
+        setPdfConvertErr('')
+        try {
+          const parsed = await vaultApiGet(`/parse?path=${encodeURIComponent(file.path)}`)
+          const chapters = Array.isArray(parsed && parsed.chapters) ? parsed.chapters : []
+          const isPaged = parsed && parsed.paged === true
+          const text = isPaged ? '' : chapters.map((ch) => (Array.isArray(ch.blocks) ? ch.blocks.join('\n') : '')).join('\n\n')
+          // 交给统一解析 effect 消费，避免 doc.path 变更时被 effect 重置清空
+          preloadedBookRef.current = { path: file.path, data: parsed }
+          setDoc({
+            path: file.path,
+            title: vaultTitleOf(file.path),
+            text,
+            mtime: undefined,
+            dirty: false,
+            readOnly: true,
+            paged: isPaged,
+            totalChars: parsed && typeof parsed.totalChars === 'number' ? parsed.totalChars : text.length,
+            isPdfReader: true,
+          })
+          setDraft(text)
+          setPdfReadMode(true)
+        } catch (err) {
+          preloadedBookRef.current = null
+          setPdfConvertErr(messageOf(err))
+        } finally {
+          setPdfConvertBusy(false)
+        }
+      }
+
+      const switchPdfToOriginal = () => {
+        preloadedBookRef.current = null
+        setPdfReadMode(false)
+        setPdfConvertErr('')
+        setSelToolbar(null)
+        setActiveMarkPop(null)
+        setNoteEditor(null)
+        setDoc(null)
+        setBook(null)
+        setChapterBody(null)
+      }
+
+      const ebookNotesRef = useRef([])
+      ebookNotesRef.current = ebookNotes
+      const ebookNotesRevRef = useRef(0)
+      const ebookNotesQueueRef = useRef(Promise.resolve())
+      const ebookNotesPendingRef = useRef(null)
+
+      // 打开电子书（或 PDF 阅读版）时从工作台磁盘加载划线与想法
+      useEffect(() => {
+        setSelToolbar(null)
+        setActiveMarkPop(null)
+        setNoteEditor(null)
+        setEbookExportRes(null)
+        ebookNotesPendingRef.current = null
+        ebookNotesRevRef.current = 0
+        if (!doc || !doc.path || !isCurrentEbookDoc) {
+          setEbookNotes([])
+          ebookNotesRef.current = []
+          setEbookNotesTab('toc')
+          return undefined
+        }
+        let alive = true
+        vaultApiGet(`/ebook-notes?path=${encodeURIComponent(doc.path)}`)
+          .then((data) => {
+            if (!alive) return
+            const items = Array.isArray(data && data.items) ? data.items : []
+            ebookNotesRevRef.current = typeof (data && data.updatedAt) === 'number' ? data.updatedAt : 0
+            ebookNotesRef.current = items
+            setEbookNotes(items)
+          })
+          .catch(() => {
+            if (alive) {
+              ebookNotesRef.current = []
+              setEbookNotes([])
+            }
+          })
+        return () => { alive = false }
+      }, [doc && doc.path, isCurrentEbookDoc])
+
+      const mergeEbookNotesById = (remoteItems, localItems) => {
+        const map = new Map()
+        for (const it of (Array.isArray(remoteItems) ? remoteItems : [])) {
+          if (it && it.id) map.set(it.id, it)
+        }
+        for (const it of (Array.isArray(localItems) ? localItems : [])) {
+          if (!it || !it.id) continue
+          const prev = map.get(it.id)
+          if (!prev || (it.updatedAt || 0) >= (prev.updatedAt || 0)) map.set(it.id, it)
+        }
+        return Array.from(map.values())
+      }
+
+      const persistEbookNotes = (nextOrUpdater) => {
+        const curItems = Array.isArray(ebookNotesRef.current) ? ebookNotesRef.current : []
+        const nextItems = typeof nextOrUpdater === 'function' ? nextOrUpdater(curItems) : nextOrUpdater
+        if (!Array.isArray(nextItems)) return
+        ebookNotesRef.current = nextItems
+        setEbookNotes(nextItems)
+        if (!doc || !doc.path) return
+        const targetPath = doc.path
+        const targetTitle = (book && book.title) || doc.title || ''
+        ebookNotesPendingRef.current = { path: targetPath, bookTitle: targetTitle, items: nextItems }
+        const run = async () => {
+          const payload = ebookNotesPendingRef.current
+          if (!payload || payload.path !== targetPath) return
+          ebookNotesPendingRef.current = null
+          try {
+            const res = await vaultApiPost('/ebook-notes', {
+              path: payload.path,
+              bookTitle: payload.bookTitle,
+              items: payload.items,
+              baseUpdatedAt: ebookNotesRevRef.current || undefined,
+            })
+            if (res && typeof res.updatedAt === 'number') {
+              ebookNotesRevRef.current = res.updatedAt
+            }
+          } catch (err) {
+            // 409 冲突（多窗口并发修改）：拉取服务端最新列表，按 id 合并后重试一次
+            if (err && (err.status === 409 || /冲突/.test(String(err.message || '')))) {
+              try {
+                const latest = await vaultApiGet(`/ebook-notes?path=${encodeURIComponent(payload.path)}`)
+                const merged = mergeEbookNotesById(latest && latest.items, ebookNotesRef.current)
+                const retryRes = await vaultApiPost('/ebook-notes', {
+                  path: payload.path,
+                  bookTitle: payload.bookTitle,
+                  items: merged,
+                  baseUpdatedAt: (latest && latest.updatedAt) || undefined,
+                })
+                if (retryRes && typeof retryRes.updatedAt === 'number') {
+                  ebookNotesRevRef.current = retryRes.updatedAt
+                }
+                ebookNotesRef.current = merged
+                setEbookNotes(merged)
+                return
+              } catch (retryErr) {
+                setError('保存电子书笔记失败：' + messageOf(retryErr))
+                return
+              }
+            }
+            setError('保存电子书笔记失败：' + messageOf(err))
+          }
+        }
+        ebookNotesQueueRef.current = ebookNotesQueueRef.current.catch(() => {}).then(run)
+      }
+
+      const flushEbookNotes = async () => {
+        try {
+          await ebookNotesQueueRef.current
+        } catch {}
+      }
+
+      const currentChapterMeta = () => {
+        if (pagedBook && book && Array.isArray(book.chapters) && book.chapters[chapterIndex]) {
+          const ch = book.chapters[chapterIndex]
+          return {
+            chapterId: ch.id || '',
+            chapterIndex,
+            chapterTitle: ch.title || `第 ${chapterIndex + 1} 章`,
+          }
+        }
+        return {
+          chapterId: '',
+          chapterIndex: 0,
+          chapterTitle: (book && book.title) || (doc && doc.title) || '正文',
+        }
+      }
+
+      const addEbookHighlight = (sel, style, noteText, colorOverride) => {
+        if (!sel || !sel.quote) return
+        const meta = currentChapterMeta()
+        const now = Date.now()
+        const item = {
+          id: 'ebn_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+          style: style || 'marker',
+          color: colorOverride || ebookHlColor || 'yellow',
+          quote: sel.quote,
+          note: typeof noteText === 'string' ? noteText.trim() : '',
+          chapterId: meta.chapterId,
+          chapterIndex: meta.chapterIndex,
+          chapterTitle: meta.chapterTitle,
+          paraIndex: sel.paraIndex || 0,
+          offset: sel.offset || 0,
+          length: sel.quote.length,
+          createdAt: now,
+          updatedAt: now,
+        }
+        persistEbookNotes((prev) => [...prev, item])
+        setSelToolbar(null)
+        try { window.getSelection && window.getSelection().removeAllRanges() } catch {}
+      }
+
+      const updateEbookNote = (id, patch) => {
+        persistEbookNotes((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch, updatedAt: Date.now() } : it)))
+      }
+
+      const deleteEbookNote = (id) => {
+        persistEbookNotes((prev) => prev.filter((it) => it.id !== id))
+        setActiveMarkPop((prev) => (prev && prev.id === id ? null : prev))
+      }
+
+      const exportCurrentEbookNotes = async () => {
+        if (!doc || !doc.path || ebookExportBusy) return
+        if (ebookNotesRef.current.length === 0) {
+          setEbookExportRes({ ok: false, msg: '当前还没有划线或想法可导出' })
+          return
+        }
+        setEbookExportBusy(true)
+        setEbookExportRes(null)
+        try {
+          await flushEbookNotes()
+          const res = await vaultApiPost('/ebook-notes-export', {
+            path: doc.path,
+            bookTitle: (book && book.title) || doc.title || '',
+          })
+          setEbookExportRes({ ok: true, path: res.path, count: res.count, msg: `已导出 ${res.count} 条到「电子书笔记」` })
+          void reloadTree()
+        } catch (err) {
+          setEbookExportRes({ ok: false, msg: messageOf(err) })
+        } finally {
+          setEbookExportBusy(false)
+        }
+      }
+
+      const highlightFlashNoteEl = (noteId) => {
+        const rootEl = readerRef.current
+        if (!rootEl) return false
+        const markEl = rootEl.querySelector(`mark.vp-hl[data-note-id="${noteId}"]`)
+        if (!markEl) return false
+        markEl.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        markEl.classList.add('is-flash')
+        setTimeout(() => { try { markEl.classList.remove('is-flash') } catch {} }, 1200)
+        return true
+      }
+
+      const jumpToEbookNote = (item) => {
+        if (!item) return
+        if (pagedBook && typeof item.chapterIndex === 'number' && item.chapterIndex !== chapterIndex) {
+          pendingJumpNoteRef.current = item
+          gotoChapter(item.chapterIndex)
+          return
+        }
+        if (!highlightFlashNoteEl(item.id)) {
+          const paras = getReadParaEls()
+          if (item.paraIndex >= 0 && item.paraIndex < paras.length) {
+            paras[item.paraIndex].scrollIntoView({ block: 'center', behavior: 'smooth' })
+          }
+        }
+      }
+
+      // 在阅读区 DOM 中将当前章的划线与想法还原渲染为 <mark class="vp-hl ...">
+      useLayoutEffect(() => {
+        if (mode !== 'read' || !isCurrentEbookDoc) return undefined
+        const rootEl = readerRef.current
+        if (!rootEl) return undefined
+        const container = rootEl.querySelector('.vp-read')
+        if (!container) return undefined
+        // 1. 清理旧的 mark 包裹，恢复原始纯文本节点
+        const oldDots = container.querySelectorAll('.vp-hl-dot')
+        for (const d of oldDots) d.remove()
+        const oldMarks = container.querySelectorAll('mark.vp-hl')
+        for (const mk of oldMarks) {
+          const parent = mk.parentNode
+          if (!parent) continue
+          while (mk.firstChild) parent.insertBefore(mk.firstChild, mk)
+          parent.removeChild(mk)
+          parent.normalize()
+        }
+        if (!Array.isArray(ebookNotes) || ebookNotes.length === 0) return undefined
+        const pageNotes = pagedBook
+          ? ebookNotes.filter((it) => it.chapterIndex === chapterIndex)
+          : ebookNotes
+        if (pageNotes.length === 0) return undefined
+        const paras = getReadParaEls()
+        const wrapInPara = (paraEl, noteItem) => {
+          const fullText = paraEl.textContent || ''
+          const quote = noteItem.quote || ''
+          if (!quote || !fullText) return false
+          let start = -1
+          if (noteItem.offset >= 0 && fullText.slice(noteItem.offset, noteItem.offset + quote.length) === quote) {
+            start = noteItem.offset
+          } else {
+            start = fullText.indexOf(quote)
+          }
+          if (start < 0) return false
+          const end = start + quote.length
+          const walker = document.createTreeWalker(paraEl, NodeFilter.SHOW_TEXT)
+          const segs = []
+          let pos = 0
+          let tn
+          while ((tn = walker.nextNode())) {
+            const len = tn.nodeValue ? tn.nodeValue.length : 0
+            if (len > 0) {
+              const segStart = pos
+              const segEnd = pos + len
+              if (segEnd > start && segStart < end) {
+                segs.push({
+                  node: tn,
+                  s: Math.max(0, start - segStart),
+                  e: Math.min(len, end - segStart),
+                })
+              }
+              pos = segEnd
+            }
+          }
+          if (segs.length === 0) return false
+          for (let i = segs.length - 1; i >= 0; i -= 1) {
+            const { node, s, e } = segs[i]
+            const parent = node.parentNode
+            if (!parent || (parent.nodeType === 1 && parent.classList.contains('vp-hl'))) continue
+            const range = document.createRange()
+            range.setStart(node, s)
+            range.setEnd(node, e)
+            const mark = document.createElement('mark')
+            mark.className = 'vp-hl vp-hl-' + (noteItem.style || 'marker') + (noteItem.note ? ' has-note' : '')
+            mark.setAttribute('data-note-id', noteItem.id)
+            mark.setAttribute('data-hl-color', noteItem.color || 'yellow')
+            if (noteItem.note) mark.setAttribute('title', '想法：' + noteItem.note)
+            try {
+              range.surroundContents(mark)
+              if (i === segs.length - 1 && noteItem.note) {
+                const dot = document.createElement('span')
+                dot.className = 'vp-hl-dot'
+                dot.setAttribute('data-note-id', noteItem.id)
+                dot.textContent = '✎'
+                mark.appendChild(dot)
+              }
+            } catch {
+              /* 跨元素忽略 */
+            }
+          }
+          return true
+        }
+        for (const item of pageNotes) {
+          let done = false
+          if (item.paraIndex >= 0 && item.paraIndex < paras.length) {
+            done = wrapInPara(paras[item.paraIndex], item)
+          }
+          if (!done) {
+            for (let i = 0; i < paras.length; i += 1) {
+              if (wrapInPara(paras[i], item)) break
+            }
+          }
+        }
+        if (pendingJumpNoteRef.current) {
+          const target = pendingJumpNoteRef.current
+          if (!pagedBook || target.chapterIndex === chapterIndex) {
+            pendingJumpNoteRef.current = null
+            requestAnimationFrame(() => { highlightFlashNoteEl(target.id) })
+          }
+        }
+        return undefined
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [ebookNotes, mode, isCurrentEbookDoc, doc && doc.path, pagedBook, chapterIndex, chapterBody])
+
+      // 电子书智能首行缩进检测：默认常开，自动识别段落是否已有首行缩进（全角空格/多空格/制表符/内联缩进），避免重复缩进
+      useLayoutEffect(() => {
+        if (mode !== 'read' || !isCurrentEbookDoc) return undefined
+        const rootEl = readerRef.current
+        if (!rootEl) return undefined
+        const container = rootEl.querySelector('.vp-read')
+        if (!container) return undefined
+        const paras = container.querySelectorAll(':scope > p, .v-p')
+        const leadingIndentRe = /^[\u3000\u00a0\t]|^ {2,}/
+        for (const p of paras) {
+          const raw = p.textContent || ''
+          const trimmed = raw.trim()
+          const hasInlineIndent = Boolean(p.style && p.style.textIndent && parseFloat(p.style.textIndent) > 0)
+          const isNonTextBlock = trimmed === '' || (p.querySelector('img, svg, hr, table, pre') !== null && trimmed.length < 40)
+          if (isNonTextBlock || hasInlineIndent || leadingIndentRe.test(raw)) {
+            p.setAttribute('data-has-indent', 'true')
+          } else {
+            p.removeAttribute('data-has-indent')
+          }
+        }
+        return undefined
+      }, [mode, isCurrentEbookDoc, doc && doc.path, pagedBook, chapterIndex, chapterBody, draft])
+
+      // 监听电子书阅读区划词，弹出微信读书式 6 键悬浮条
+      useEffect(() => {
+        if (mode !== 'read' || !isCurrentEbookDoc) {
+          setSelToolbar(null)
+          return undefined
+        }
+        const onMouseUp = (ev) => {
+          if (ev && ev.target && typeof ev.target.closest === 'function') {
+            if (ev.target.closest('.vp-ebook-selbar, .vp-note-modal, .vp-mark-pop')) return
+          }
+          const rootEl = readerRef.current
+          const container = rootEl ? rootEl.querySelector('.vp-read') : null
+          if (!container) return
+          const sel = window.getSelection ? window.getSelection() : null
+          if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+            setSelToolbar(null)
+            return
+          }
+          const range = sel.getRangeAt(0)
+          if (!container.contains(range.commonAncestorContainer)) {
+            setSelToolbar(null)
+            return
+          }
+          // 计算所在段落序号与段内偏移；若跨段选择，自动截断到起始段末尾以保证划线可准确还原
+          const paras = getReadParaEls()
+          const findParaOf = (node) => {
+            let cur = node
+            while (cur && cur !== container) {
+              if (cur.nodeType === 1 && paras.includes(cur)) return cur
+              cur = cur.parentNode
+            }
+            return null
+          }
+          const paraEl = findParaOf(range.startContainer)
+          const endParaEl = findParaOf(range.endContainer)
+          const effectiveRange = range.cloneRange()
+          if (paraEl && endParaEl && endParaEl !== paraEl) {
+            try {
+              effectiveRange.setEnd(paraEl, paraEl.childNodes.length)
+            } catch {}
+          }
+          const rawSelected = String(effectiveRange.toString() || '')
+          const text = rawSelected.trim()
+          if (text.length === 0) {
+            setSelToolbar(null)
+            return
+          }
+          const rect = effectiveRange.getBoundingClientRect()
+          if (!rect || (rect.width === 0 && rect.height === 0)) return
+          let paraIndex = 0
+          let offset = 0
+          if (paraEl) {
+            paraIndex = paras.indexOf(paraEl)
+            const leadWs = rawSelected.length - rawSelected.trimStart().length
+            try {
+              const pre = document.createRange()
+              pre.selectNodeContents(paraEl)
+              pre.setEnd(effectiveRange.startContainer, effectiveRange.startOffset)
+              offset = pre.toString().length + leadWs
+            } catch {
+              offset = Math.max(0, (paraEl.textContent || '').indexOf(text))
+            }
+          }
+          const cx = Math.max(170, Math.min(window.innerWidth - 170, rect.left + rect.width / 2))
+          const cy = Math.max(104, rect.top - 10)
+          setActiveMarkPop(null)
+          setSelToolbar({ x: cx, y: cy, quote: text, paraIndex, offset, length: text.length })
+        }
+        const onMouseDown = (ev) => {
+          if (ev && ev.target && typeof ev.target.closest === 'function') {
+            if (ev.target.closest('.vp-ebook-selbar, .vp-note-modal, .vp-mark-pop')) return
+          }
+          setSelToolbar(null)
+          setActiveMarkPop(null)
+        }
+        const onClick = (ev) => {
+          const target = ev && ev.target
+          if (!target || typeof target.closest !== 'function') return
+          const markEl = target.closest('mark.vp-hl, .vp-hl-dot')
+          if (!markEl) return
+          const sel = window.getSelection ? window.getSelection() : null
+          if (sel && !sel.isCollapsed && String(sel.toString() || '').trim() !== '') return
+          const noteId = markEl.getAttribute('data-note-id')
+          if (!noteId) return
+          const rect = markEl.getBoundingClientRect()
+          const cx = Math.max(150, Math.min(window.innerWidth - 150, rect.left + rect.width / 2))
+          const cy = Math.max(100, rect.top - 10)
+          setSelToolbar(null)
+          setActiveMarkPop({ id: noteId, x: cx, y: cy })
+        }
+        document.addEventListener('mouseup', onMouseUp)
+        document.addEventListener('mousedown', onMouseDown)
+        document.addEventListener('click', onClick)
+        return () => {
+          document.removeEventListener('mouseup', onMouseUp)
+          document.removeEventListener('mousedown', onMouseDown)
+          document.removeEventListener('click', onClick)
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [mode, isCurrentEbookDoc, doc && doc.path, pagedBook, chapterIndex])
 
       const extractEbookReadText = () => {
         if (pagedBook && chapterBody && Array.isArray(chapterBody.chapters)) {
@@ -7844,6 +8580,15 @@ function useScrollMemo(bucket, selector, ready) {
           setModelPetMsg('')
           return
         }
+        setPdfReadMode(false)
+        setPdfConvertErr('')
+        if (isPdfPath(entry.path)) {
+          setDoc(null)
+          setDraft('')
+          rememberRecent(entry.path, entry.name)
+          rememberRecentEbook(entry)
+          return
+        }
         try {
           const data = await vaultApiGet(`/file?path=${encodeURIComponent(entry.path)}`)
           if (seq !== openSeqRef.current) return
@@ -7901,45 +8646,62 @@ function useScrollMemo(bucket, selector, ready) {
 
       const vaultDraftRef = useRef(draft)
       vaultDraftRef.current = draft
+      const vaultDocRef = useRef(doc)
+      vaultDocRef.current = doc
       const vaultDocPathRef = useRef('')
       vaultDocPathRef.current = doc ? doc.path : ''
+      const saveInFlightRef = useRef(false)
+      const savePendingRef = useRef(false)
       const vpSplitCleanupRef = useRef(null)
       useEffect(() => () => { if (vpSplitCleanupRef.current) vpSplitCleanupRef.current() }, [])
       const saveDoc = async (silent = true) => {
-        if (!doc) return
-        const targetPath = doc.path
-        const savingText = draft
+        const curDoc = vaultDocRef.current
+        if (!curDoc || curDoc.readOnly) return
+        if (saveInFlightRef.current) {
+          savePendingRef.current = true
+          return
+        }
+        saveInFlightRef.current = true
+        savePendingRef.current = false
+        const targetPath = curDoc.path
+        const savingText = vaultDraftRef.current
+        const expectedMtime = curDoc.mtime
         if (!silent) setSaveState('saving')
         setError('')
+        let shouldFollowUp = false
         try {
-          const saved = await vaultApiPost('/file', { path: targetPath, content: savingText, expectedMtime: doc.mtime }, 'PUT')
-          const stillLatest = vaultDraftRef.current === savingText
-          setDoc((prev) => (prev && prev.path === targetPath ? { ...prev, text: savingText, mtime: saved && saved.mtime, dirty: !stillLatest } : prev))
+          const saved = await vaultApiPost('/file', { path: targetPath, content: savingText, expectedMtime }, 'PUT')
+          const nextMtime = saved && saved.mtime !== undefined ? saved.mtime : expectedMtime
+          const stillLatest = vaultDocPathRef.current === targetPath && vaultDraftRef.current === savingText
+          if (vaultDocRef.current && vaultDocRef.current.path === targetPath) {
+            vaultDocRef.current = { ...vaultDocRef.current, text: savingText, mtime: nextMtime, dirty: !stillLatest }
+          }
+          setDoc((prev) => (prev && prev.path === targetPath ? { ...prev, text: savingText, mtime: nextMtime, dirty: !stillLatest } : prev))
           if (stillLatest) setSaveState('saved')
+          shouldFollowUp = vaultDocPathRef.current === targetPath && (savePendingRef.current || !stillLatest)
         } catch (err) {
           const text = messageOf(err)
           if (text.includes('外部程序修改')) {
             flashMessage(t('vaultConflict'))
-            try {
-              const fresh = await vaultApiGet(`/file?path=${encodeURIComponent(targetPath)}`)
-              const freshText = typeof (fresh && fresh.text) === 'string' ? fresh.text : ''
-              setDoc((prev) => (prev && prev.path === targetPath ? { ...prev, text: freshText, mtime: fresh && fresh.mtime, dirty: false } : prev))
-              if (vaultDocPathRef.current === targetPath) setDraft(freshText)
-              setSaveState('idle')
-            } catch (reloadErr) {
-              setSaveState('error')
-              setError(messageOf(reloadErr))
-            }
+            setSaveState('error')
+            setError('文件已被外部程序修改，已保留你当前的本地编辑内容（未覆盖草稿）；请手动核对或重新打开文件查看磁盘版本。')
           } else {
             setSaveState('error')
             setError(text)
           }
+        } finally {
+          saveInFlightRef.current = false
+        }
+        if (shouldFollowUp) {
+          savePendingRef.current = false
+          void saveDoc(true)
         }
       }
 
       /* 离开时立即落盘：还没写盘的内容比盘上的新就先写一次 */
       useFlushOnLeave(() => {
-        if (!doc || doc.text === draft) return
+        const curDoc = vaultDocRef.current
+        if (!curDoc || curDoc.readOnly || curDoc.text === vaultDraftRef.current) return
         void saveDoc()
       })
 
@@ -8010,9 +8772,9 @@ function useScrollMemo(bucket, selector, ready) {
          doc.readOnly === true；普通文档恒为编辑态，不再渲染这套 Markdown 块
          （2026-11-23 单模式化，大王定案「只保留电子书的阅读态」）。 */
       const blocks = useMemo(
-        () => (mode === 'read' && doc ? renderVaultMarkdown(doc.text, resolveImage) : null),
+        () => (mode === 'read' && doc ? renderVaultMarkdown(doc.text, resolveImage, { splitSingleNewline: isCurrentEbookDoc }) : null),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [mode, doc, imageTick, selected],
+        [mode, doc, imageTick, selected, isCurrentEbookDoc],
       )
 
       // ── [章节导航] 电子书按章渲染 + 目录页可点击跳转 ──────────────────────
@@ -8095,8 +8857,8 @@ function useScrollMemo(bucket, selector, ready) {
             })
             continue
           }
-          // ── 普通章节：常规渲染 ──
-          const nodes = renderVaultMarkdown(chapter.blocks.join('\n'), resolveImage)
+          // ── 普通章节：常规渲染（电子书单换行即独立成段，避免整章合并成同一个 <p> 导致首行缩进只生效在章首） ──
+          const nodes = renderVaultMarkdown(chapter.blocks.join('\n'), resolveImage, { splitSingleNewline: true })
           if (!Array.isArray(nodes)) continue
           nodes.forEach((node, i) => {
             if (!node || typeof node !== 'object') {
@@ -8146,8 +8908,9 @@ function useScrollMemo(bucket, selector, ready) {
         const parts = path.split('/')
         return parts.length === 2 && parts[0] === MATERIAL_ROOT && MATERIAL_GROUPS.includes(parts[1])
       }
-      /** 判断某个路径是不是插件自动维护的「插入图片」目录。 */
-      const isInsertedImageDirPath = (path) => typeof path === 'string' && path === IMAGE_PASTE_DIR
+      /** 判断某个路径是不是插件自动维护的「插入图片」或「电子书笔记」固定目录。 */
+      const isInsertedImageDirPath = (path) => typeof path === 'string' && (path === IMAGE_PASTE_DIR || path === EBOOK_NOTES_DIR)
+      const isEbookNotesDirPath = (path) => typeof path === 'string' && path === EBOOK_NOTES_DIR
 
       /** 某个目录下已用的名字（给新建项取不撞车的默认名）。dirPath 为空时取顶层。 */
       const namesInDir = (dirPath) => {
@@ -8193,7 +8956,10 @@ function useScrollMemo(bucket, selector, ready) {
          * 没传才回落到 pickedDir（老行为：跟着选中走）。 */
         const wanted = typeof targetDir === 'string' && targetDir !== '' ? targetDir : ''
         const dir = wanted !== '' ? wanted : (isDir ? MATERIAL_ROOT : pickedDir)
-        const nameDir = dir === '' ? MATERIAL_ROOT : dir
+        const ebookRoot = `${MATERIAL_ROOT}/电子书`
+        const rawDir = dir === '' ? MATERIAL_ROOT : dir
+        /* 电子书仅允许一级分组，禁止在电子书分组下继续建子分组 */
+        const nameDir = isDir && rawDir.startsWith(ebookRoot + '/') ? ebookRoot : rawDir
         /* 落点目录展开，否则那行命名框在收起的目录里看不见 */
         if (nameDir !== '') setExpanded((prev) => ({ ...prev, [nameDir]: true }))
         setConfirmDelete(false)
@@ -8289,8 +9055,8 @@ function useScrollMemo(bucket, selector, ready) {
 
       const deleteSelected = async (explicitTarget) => {
         const target = explicitTarget || deleteTarget || selected
-        /* 固定库与素材库固定分类都不可删除 */
-        if (target && (isFixedLib(target.path) || isMaterialGroupPath(target.path))) { setConfirmDelete(false); setDeleteTarget(null); setError(t('vaultLibFixed')); return }
+        /* 固定库、素材库固定分类与插件自动维护目录（插入图片 / 电子书笔记）均不可删除 */
+        if (target && (isFixedLib(target.path) || isMaterialGroupPath(target.path) || isInsertedImageDirPath(target.path))) { setConfirmDelete(false); setDeleteTarget(null); setError(t('vaultLibFixed')); return }
         if (!target) return
         try {
           const removedPath = target.path
@@ -8334,7 +9100,7 @@ function useScrollMemo(bucket, selector, ready) {
       const startRename = (node) => {
         const target = node || selected
         if (!target) return
-        if (isFixedLib(target.path) || isMaterialGroupPath(target.path)) {
+        if (isFixedLib(target.path) || isMaterialGroupPath(target.path) || isInsertedImageDirPath(target.path)) {
           setError(t('vaultLibFixed'))
           return
         }
@@ -8348,7 +9114,7 @@ function useScrollMemo(bucket, selector, ready) {
       const commitRename = async () => {
         /* 三个固定库不可改名 —— 它们的位置被整套数据模型依赖 */
         const target = renameTargetRef.current || selected
-        if (target && isFixedLib(target.path)) { setRenaming(false); return }
+        if (target && (isFixedLib(target.path) || isMaterialGroupPath(target.path) || isInsertedImageDirPath(target.path))) { setRenaming(false); return }
         if (!target) return
         if (renameGuard.current.done) return
         renameGuard.current.done = true
@@ -9292,9 +10058,10 @@ function useScrollMemo(bucket, selector, ready) {
       const isPlayable = openedFile !== null && openedFile.type !== 'dir' && isPlayablePath(openedFile.path)
       /* 3D 模型：中栏只展示静态正面预览图（不在工作台加载 3D 引擎），支持一键设为桌面宠物 */
       const isModel = openedFile !== null && openedFile.type !== 'dir' && isModelPath(openedFile.path)
+      const isPdf = openedFile !== null && openedFile.type !== 'dir' && isPdfPath(openedFile.path)
       // 电子书（mobi/azw3）是二进制只读格式：能看、能划线，但不能编辑写回。
       const isReadOnlyDoc = doc !== null && doc.readOnly === true
-      const canEdit = openedFile !== null && !isImage && !isModel && doc !== null && !isReadOnlyDoc
+      const canEdit = openedFile !== null && !isImage && !isModel && !isPdf && doc !== null && !isReadOnlyDoc
 
       /**
        * 阅读设置四件套：字号 / 字体 / 行距 / 底色。
@@ -9386,6 +10153,23 @@ function useScrollMemo(bucket, selector, ready) {
             readerFontDirty.current = true
             setReaderLine(readerLineOf(id))
           }),
+          mode === 'edit' && doc && doc.readOnly !== true
+            ? h(
+                'button',
+                {
+                  key: 'auto-format',
+                  type: 'button',
+                  className: 'vpb-pill vpb-ib',
+                  title: t('editorAutoFormatTip'),
+                  'aria-label': t('editorAutoFormatAria'),
+                  onClick: () => {
+                    setDraft((prev) => autoFormatMarkdown(prev))
+                    setDoc((prev) => (prev ? { ...prev, dirty: true } : prev))
+                  },
+                },
+                '排版',
+              )
+            : null,
           renderDrop('bg', t('readerBg'), t('readerBg'), bgItems, readerBg, (id) => {
             readerDirty.current = true
             setReaderBg(readerBgOf(id))
@@ -9476,22 +10260,6 @@ function useScrollMemo(bucket, selector, ready) {
                     },
                   },
                   h(BoardIcon, { name: 'image', className: 'wb-ic' }),
-                )
-              : null,
-            mode === 'edit' && doc && doc.readOnly !== true
-              ? h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'vpb-pill vpb-ib vpb-ib-icon',
-                    title: t('editorAutoFormatTip'),
-                    'aria-label': t('editorAutoFormatAria'),
-                    onClick: () => {
-                      setDraft((prev) => autoFormatMarkdown(prev))
-                      setDoc((prev) => (prev ? { ...prev, dirty: true } : prev))
-                    },
-                  },
-                  h(BoardIcon, { name: 'sparkles', className: 'wb-ic' }),
                 )
               : null,
           ),
@@ -9870,47 +10638,49 @@ function useScrollMemo(bucket, selector, ready) {
                     }, h(BoardIcon, { name: 'x', className: 'wb-ic-xs' }))
                   : null,
               ),
-              h(
-                'div',
-                {
-                  className: 'vp-board-addwrap',
-                  onMouseDown: (event) => event.stopPropagation(),
-                },
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'vp-board-act vp-board-add',
-                    'data-open': mediaAddMenuOpen ? 'true' : 'false',
-                    title: t('vaultNewDir'),
-                    'aria-label': t('vaultNewDir'),
-                    'aria-haspopup': 'menu',
-                    'aria-expanded': mediaAddMenuOpen ? 'true' : 'false',
-                    onClick: () => setMediaAddMenuOpen((open) => !open),
-                  },
-                  h(BoardIcon, { name: 'plus', className: 'wb-ic' }),
-                ),
-                mediaAddMenuOpen
-                  ? h(
-                      'div',
-                      { className: 'vp-newdrop vp-board-adddrop', role: 'menu' },
-                      h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'vp-newdrop-item',
-                          role: 'menuitem',
-                          onClick: () => {
-                            setMediaAddMenuOpen(false)
-                            askCreate('dir', effectiveMediaSubDir === '' ? activeGroupPath : (activeGroupPath + '/' + effectiveMediaSubDir))
-                          },
-                        },
-                        h('span', { className: 'vp-newdrop-ic' }, h(BoardIcon, { name: 'folder', className: 'wb-ic' })),
-                        h('span', { className: 'vp-newdrop-t' }, t('vaultNewDir')),
-                      ),
-                    )
-                  : null,
-              ),
+              isBookBoard
+                ? null
+                : h(
+                    'div',
+                    {
+                      className: 'vp-board-addwrap',
+                      onMouseDown: (event) => event.stopPropagation(),
+                    },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'vp-board-act vp-board-add',
+                        'data-open': mediaAddMenuOpen ? 'true' : 'false',
+                        title: t('vaultNewDir'),
+                        'aria-label': t('vaultNewDir'),
+                        'aria-haspopup': 'menu',
+                        'aria-expanded': mediaAddMenuOpen ? 'true' : 'false',
+                        onClick: () => setMediaAddMenuOpen((open) => !open),
+                      },
+                      h(BoardIcon, { name: 'plus', className: 'wb-ic' }),
+                    ),
+                    mediaAddMenuOpen
+                      ? h(
+                          'div',
+                          { className: 'vp-newdrop vp-board-adddrop', role: 'menu' },
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'vp-newdrop-item',
+                              role: 'menuitem',
+                              onClick: () => {
+                                setMediaAddMenuOpen(false)
+                                askCreate('dir', effectiveMediaSubDir === '' ? activeGroupPath : (activeGroupPath + '/' + effectiveMediaSubDir))
+                              },
+                            },
+                            h('span', { className: 'vp-newdrop-ic' }, h(BoardIcon, { name: 'folder', className: 'wb-ic' })),
+                            h('span', { className: 'vp-newdrop-t' }, t('vaultNewDir')),
+                          ),
+                        )
+                      : null,
+                  ),
             ),
           ),
           (isImgBoard || isBookBoard || isAudioBoard || activeGroup === '视频') && batchMode
@@ -10013,15 +10783,7 @@ function useScrollMemo(bucket, selector, ready) {
             : null,
           isBookBoard
             ? (() => {
-                const extMap = {}
-                for (const f of showFiles) {
-                  const rawExt = String(f && f.name || '').split('.').pop()
-                  const ext = rawExt && rawExt !== f.name ? rawExt.toUpperCase() : '其他'
-                  extMap[ext] = (extMap[ext] || 0) + 1
-                }
-                const topExts = Object.entries(extMap)
-                  .sort((a, b) => b[1] - a[1])
-                  .slice(0, 4)
+                const supportedExts = ['TXT', 'EPUB', 'MOBI', 'AZW3', 'PDF']
                 const dirCount = activeBoardData.dirs.length
                 const allBookMap = new Map((activeBoardData.files || []).map((bf) => [bf.path, bf]))
                 const validRecentBooks = recentEbooks
@@ -10077,20 +10839,18 @@ function useScrollMemo(bucket, selector, ready) {
                           )
                         : null,
                     ),
-                    topExts.length > 0
-                      ? h(
-                          'div',
-                          { className: 'vp-ebook-stats-tags' },
-                          topExts.map(([ext, n]) =>
-                            h(
-                              'span',
-                              { key: ext, className: 'vp-ebook-fmt-tag' },
-                              h('span', { className: 'vp-ebook-fmt-k' }, ext),
-                              h('span', { className: 'vp-ebook-fmt-v' }, String(n)),
-                            ),
-                          ),
-                        )
-                      : null,
+                    h(
+                      'div',
+                      { className: 'vp-ebook-stats-tags' },
+                      h('span', { className: 'vp-ebook-fmt-label' }, '支持格式'),
+                      supportedExts.map((ext) =>
+                        h(
+                          'span',
+                          { key: ext, className: 'vp-ebook-fmt-tag' },
+                          h('span', { className: 'vp-ebook-fmt-k' }, ext),
+                        ),
+                      ),
+                    ),
                   ),
                   h(
                     'div',
@@ -10102,16 +10862,29 @@ function useScrollMemo(bucket, selector, ready) {
                           { className: 'vp-ebook-recent-list' },
                           validRecentBooks.map((bk) =>
                             h(
-                              'button',
+                              'div',
                               {
                                 key: bk.path,
-                                type: 'button',
                                 className: 'vp-ebook-recent-chip',
                                 title: bk.path,
+                                role: 'button',
+                                tabIndex: 0,
                                 onClick: () => void openFile(bk),
+                                onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void openFile(bk) } },
                               },
                               h('span', { className: 'vp-ebook-recent-ext' }, extLabelOf(bk.name)),
                               h('span', { className: 'vp-ebook-recent-name' }, stripExtOf(bk.name)),
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'vp-ebook-recent-rm',
+                                  title: '从最近打开移除',
+                                  'aria-label': '从最近打开移除',
+                                  onClick: (e) => { e.stopPropagation(); removeRecentEbook(bk.path) },
+                                },
+                                '×',
+                              ),
                             ),
                           ),
                         )
@@ -10308,6 +11081,9 @@ function useScrollMemo(bucket, selector, ready) {
                       { className: 'vp-bookshelf' },
                       showFiles.map((file) => {
                         const isChecked = batchMode && batchSelected.includes(file.path)
+                        const prog = ebookProgressMap && ebookProgressMap[file.path]
+                        const progPct = prog && typeof prog.percent === 'number' ? prog.percent : 0
+                        const bookTitle = stripExtOf(file.name)
                         return h(
                           'div',
                           {
@@ -10329,18 +11105,40 @@ function useScrollMemo(bucket, selector, ready) {
                               }
                             },
                           },
-                          h('div', { className: 'vp-book-top' },
-                            batchMode
-                              ? h('span', { className: 'vp-batch-check is-inline' + (isChecked ? ' is-checked' : '') }, isChecked ? h(BoardIcon, { name: 'check', className: 'wb-ic-xs' }) : null)
-                              : null,
-                            h('span', { className: 'vp-book-ext' }, extLabelOf(file.name)),
-                            mediaKeyword !== '' && file.relDir ? h('span', { className: 'vp-book-dir' }, file.relDir) : null,
+                          h(BookCoverBox, {
+                            path: file.path,
+                            title: bookTitle,
+                            ext: extLabelOf(file.name),
+                            batchMode,
+                            isChecked,
+                            relDir: mediaKeyword !== '' ? file.relDir : '',
+                          }),
+                          h(
+                            'div',
+                            { className: 'vp-book-body' },
+                            h('div', { className: 'vp-book-title', title: bookTitle }, bookTitle),
+                            h('div', { className: 'vp-book-foot' },
+                              h('span', { className: 'vp-book-size' }, vaultSizeLabel(file.size) || '电子书'),
+                              h(
+                                'span',
+                                { className: 'vp-book-foot-r' },
+                                progPct > 0
+                                  ? h(
+                                      'span',
+                                      {
+                                        className: 'vp-book-prog',
+                                        title: prog.totalChapters > 1 ? `上次读到第 ${prog.chapterIndex + 1} / ${prog.totalChapters} 章（${progPct}%）` : `上次读到 ${progPct}%`,
+                                      },
+                                      `${progPct}%`,
+                                    )
+                                  : null,
+                                h('span', { className: 'vp-book-go' }, batchMode ? (isChecked ? '已选' : '点选') : '阅读 ›'),
+                              ),
+                            ),
                           ),
-                          h('div', { className: 'vp-book-title' }, stripExtOf(file.name)),
-                          h('div', { className: 'vp-book-foot' },
-                            h('span', null, vaultSizeLabel(file.size) || '电子书'),
-                            h('span', { className: 'vp-book-go' }, batchMode ? (isChecked ? '已选' : '点选') : '阅读 ›'),
-                          ),
+                          progPct > 0
+                            ? h('div', { className: 'vp-book-progbar', 'aria-hidden': 'true' }, h('span', { style: { width: `${Math.min(100, progPct)}%` } }))
+                            : null,
                         )
                       }),
                     )
@@ -10379,6 +11177,7 @@ function useScrollMemo(bucket, selector, ready) {
                                   onClick: (event) => {
                                     event.stopPropagation()
                                     setAudioPlayErr('')
+                                    setInlineVideoPath('')
                                     setInlineAudioFile((prev) => (prev && prev.path === file.path ? null : file))
                                   },
                                 },
@@ -10475,7 +11274,7 @@ function useScrollMemo(bucket, selector, ready) {
                                   toggleBatchPath(file.path)
                                   return
                                 }
-                                if (!isVideoPlaying) setInlineVideoPath(file.path)
+                                if (!isVideoPlaying) { setInlineAudioFile(null); setInlineVideoPath(file.path) }
                               },
                             },
                             batchMode
@@ -10514,10 +11313,26 @@ function useScrollMemo(bucket, selector, ready) {
                                   null,
                                   h('video', {
                                     className: 'vp-vcard-thumb',
-                                    src: buildImage(file.path) + '#t=0.1',
                                     preload: 'metadata',
                                     muted: true,
                                     playsInline: true,
+                                    ref: (el) => {
+                                      if (!el) return
+                                      const targetSrc = buildImage(file.path) + '#t=0.1'
+                                      if (el.dataset.lazySrc === targetSrc) return
+                                      el.dataset.lazySrc = targetSrc
+                                      if (el._lazyObs) { el._lazyObs.disconnect(); el._lazyObs = null }
+                                      if (typeof IntersectionObserver !== 'function') { el.src = targetSrc; return }
+                                      const obs = new IntersectionObserver((entries) => {
+                                        if (entries.some((ent) => ent.isIntersecting)) {
+                                          el.src = targetSrc
+                                          obs.disconnect()
+                                          el._lazyObs = null
+                                        }
+                                      }, { rootMargin: '180px 0px' })
+                                      el._lazyObs = obs
+                                      obs.observe(el)
+                                    },
                                   }),
                                   h('span', { className: 'vp-vcard-ext' }, extLabelOf(file.name)),
                                   h(
@@ -10528,6 +11343,7 @@ function useScrollMemo(bucket, selector, ready) {
                                       title: '小窗快捷播放',
                                       onClick: (e) => {
                                         e.stopPropagation()
+                                        setInlineAudioFile(null)
                                         setInlineVideoPath(file.path)
                                       },
                                     },
@@ -10597,6 +11413,7 @@ function useScrollMemo(bucket, selector, ready) {
 
       const wrapMediaBackBar = (bodyNode) => {
         if (!isMediaBoard || !openedBelongsToGroup) return bodyNode
+        const isEbookDetail = activeGroup === '电子书'
         const list = visibleBoardFiles.length > 0 ? visibleBoardFiles : (filteredBoardFiles.length > 0 ? filteredBoardFiles : activeBoardData.files)
         const curIdx = list.findIndex((f) => f && openedFile && f.path === openedFile.path)
         const hasPrev = curIdx > 0
@@ -10618,8 +11435,8 @@ function useScrollMemo(bucket, selector, ready) {
             ),
             h('span', { className: 'vp-board-backname', title: openedFile ? openedFile.path : '' }, openedFile ? openedFile.name : ''),
             h('span', { className: 'dn-spacer' }),
-            curIdx >= 0 ? h('span', { className: 'vp-board-backidx' }, `${curIdx + 1} / ${list.length}`) : null,
-            list.length > 1
+            !isEbookDetail && curIdx >= 0 ? h('span', { className: 'vp-board-backidx' }, `${curIdx + 1} / ${list.length}`) : null,
+            !isEbookDetail && list.length > 1
               ? h(
                   'div',
                   { className: 'vp-board-backnav' },
@@ -10681,7 +11498,7 @@ function useScrollMemo(bucket, selector, ready) {
           const dirStatDesc = isCopyGroup ? '文案分组内的子文件夹' : '笔记分组内的子文件夹'
           const emptyLastDesc = isCopyGroup ? '从左侧选择或新建文案' : '从左侧选择或新建笔记'
           const recentLabel = isCopyGroup ? '最近打开文案' : '最近打开笔记'
-          const createTargetRoot = activeGroupPath || MATERIAL_ROOT
+          const createTargetRoot = createDirInGroup(activeGroupPath || MATERIAL_ROOT)
           return h(
             'div',
             { className: 'vp-empty vp-launchpad', 'data-group': activeGroup },
@@ -10905,6 +11722,55 @@ function useScrollMemo(bucket, selector, ready) {
             ),
           )
         }
+        if (isPdf && !pdfReadMode) {
+          const sizeText = vaultSizeLabel(openedFile.size)
+          return wrapMediaBackBar(
+            h(
+              'div',
+              { className: 'vp-pdf-wrap' },
+              h(
+                'div',
+                { className: 'vp-pdf-bar' },
+                h('span', { className: 'vp-pdf-meta' }, ['原版 PDF', sizeText].filter(Boolean).join(' · ')),
+                h(
+                  'div',
+                  { className: 'vp-pdf-bar-acts' },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'vp-board-act is-primary',
+                      disabled: pdfConvertBusy,
+                      title: '提取 PDF 文字并切换到排版阅读版（支持调字号、分章、划词做笔记）',
+                      onClick: () => void switchPdfToReader(openedFile),
+                    },
+                    h(BoardIcon, { name: 'book', className: 'wb-ic-xs' }),
+                    h('span', null, pdfConvertBusy ? '转换阅读版中…' : '切换到阅读版（可做笔记）'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'vp-board-act',
+                      onClick: () => void openMediaExternally(openedFile),
+                    },
+                    h(BoardIcon, { name: 'file', className: 'wb-ic-xs' }),
+                    h('span', null, '用系统应用打开'),
+                  ),
+                ),
+              ),
+              pdfConvertErr !== ''
+                ? h('div', { className: 'vp-pdf-err' }, pdfConvertErr)
+                : null,
+              h('iframe', {
+                key: openedFile.path,
+                className: 'vp-pdf-frame',
+                src: buildImage(openedFile.path),
+                title: openedFile.name || 'PDF',
+              }),
+            ),
+          )
+        }
         if (!doc) return wrapMediaBackBar(h('div', { className: 'vp-pad vp-hint' }, error !== '' ? error : t('vaultUnsupported')))
         const renamingDocTitle = renaming && renameTargetRef.current !== null && renameTargetRef.current.path === openedFile.path && renameTargetRef.current.type !== 'dir'
         return wrapMediaBackBar(h(
@@ -10945,6 +11811,19 @@ function useScrollMemo(bucket, selector, ready) {
             /* 改名入口同文件夹分支：阅读模式纯文本，编辑模式点标题原地改 */
             h('span', { className: 'dn-spacer' }),
 
+            isPdf && pdfReadMode
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'vp-board-act vp-pdf-switch-back',
+                    title: '切回原版 PDF 视图',
+                    onClick: () => switchPdfToOriginal(),
+                  },
+                  h(BoardIcon, { name: 'file', className: 'wb-ic-xs' }),
+                  h('span', null, '切回原版 PDF'),
+                )
+              : null,
             /* 复制路径按钮已删（2026-11-22）：入口挪进左栏右键菜单，文件夹也能复制 */
             /* 只读文件标一下（2026-11-23 大王要求）：普通文档恒为编辑态、不标；电子书这类只读的才标 */
             doc !== null && doc.readOnly === true ? h(ReadOnlyBadge, { t }) : null,
@@ -10977,24 +11856,10 @@ function useScrollMemo(bucket, selector, ready) {
                 Fragment,
                 null,
                 h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'wb-doc-read-pill wb-ebook-read-pill' + (ebookSpeaking ? ' is-playing' : '') + (!ebookSpeechEnabled ? ' is-speech-off' : ''),
-                    disabled: pagedBook && chapterBusy,
-                    title: !ebookSpeechEnabled
-                      ? '语音已关闭，请先在「配音台」开启语音'
-                      : (ebookSpeaking ? '停止朗读（同时取消自动翻章连播）' : '朗读本章（选中文字只读选中部分；整章朗读完自动翻下一章）'),
-                    onMouseDown: (e) => e.preventDefault(),
-                    onClick: () => { void handleToggleEbookSpeech() },
-                  },
-                  h(BoardIcon, { name: ebookSpeaking ? 'square' : 'mic', className: 'wb-ic-xs' }),
-                  h('span', null, ebookSpeaking ? '停止朗读' : (!ebookSpeechEnabled ? '语音已关' : (pagedBook ? '朗读本章' : '朗读'))),
-                ),
-                h(
                   'div',
                   {
                     className: 'vp-read',
+                    'data-ebook-indent': mode === 'read' && isCurrentEbookDoc ? 'true' : 'false',
                   },
                   pagedBook && chapterErr !== ''
                     ? h('div', { className: 'vp-chapnote', 'data-state': 'error' }, chapterErr)
@@ -11057,7 +11922,373 @@ function useScrollMemo(bucket, selector, ready) {
               activeId: tocActive,
               activeUid: tocActiveUid,
               onPick: (item) => jumpToOutline(item),
+              notesCount: isCurrentEbookDoc ? ebookNotes.length : 0,
+              activeTab: ebookNotesTab,
+              onTabChange: (tab) => setEbookNotesTab(tab),
+              notesPanel: isCurrentEbookDoc
+                ? h(
+                    'div',
+                    { className: 'vp-ebn-panel' },
+                    h(
+                      'div',
+                      { className: 'vp-ebn-bar' },
+                      h('span', { className: 'vp-ebn-count' }, `共 ${ebookNotes.length} 条标注`),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'vp-ebn-export-btn',
+                          disabled: ebookExportBusy || ebookNotes.length === 0,
+                          title: '导出原文与想法到「笔记 / 电子书笔记」分组',
+                          onClick: () => void exportCurrentEbookNotes(),
+                        },
+                        h(BoardIcon, { name: 'file', className: 'wb-ic-xs' }),
+                        h('span', null, ebookExportBusy ? '导出中…' : '导出笔记'),
+                      ),
+                    ),
+                    ebookExportRes
+                      ? h(
+                          'div',
+                          { className: 'vp-ebn-tip' + (ebookExportRes.ok ? ' is-ok' : ' is-err') },
+                          h('span', null, ebookExportRes.msg),
+                          ebookExportRes.ok && ebookExportRes.path
+                            ? h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'vp-ebn-open-btn',
+                                  onClick: () => {
+                                    setTocOpen(false)
+                                    setActiveGroup('笔记')
+                                    void openFile({ path: ebookExportRes.path, name: ebookExportRes.path.split('/').pop(), type: 'file' })
+                                  },
+                                },
+                                '查看笔记 ›',
+                              )
+                            : null,
+                        )
+                      : null,
+                    ebookNotes.length === 0
+                      ? h('div', { className: 'vp-ebn-empty' }, '在正文里选中任意句子，即可用马克笔、波浪线、直线标注或写想法。')
+                      : h(
+                          'div',
+                          { className: 'vp-ebn-list' },
+                          ebookNotes.slice().sort((a, b) => {
+                            if (a.chapterIndex !== b.chapterIndex) return a.chapterIndex - b.chapterIndex
+                            if (a.paraIndex !== b.paraIndex) return a.paraIndex - b.paraIndex
+                            return (a.offset || 0) - (b.offset || 0)
+                          }).map((item) => {
+                            const styleTag = item.style === 'wavy' ? '波浪线' : (item.style === 'line' ? '直线' : (item.style === 'note' ? '想法' : '马克笔'))
+                            const itemColor = item.color || 'yellow'
+                            return h(
+                              'div',
+                              {
+                                key: item.id,
+                                className: 'vp-ebn-item is-' + (item.style || 'marker'),
+                                'data-hl-color': itemColor,
+                                onClick: () => jumpToEbookNote(item),
+                              },
+                              h(
+                                'div',
+                                { className: 'vp-ebn-item-top' },
+                                h('span', { className: 'vp-ebn-chap', title: item.chapterTitle || '' }, item.chapterTitle || `第 ${(item.chapterIndex || 0) + 1} 章`),
+                                h('span', { className: 'vp-ebn-tag is-' + (item.style || 'marker'), 'data-hl-color': itemColor }, styleTag),
+                                h('span', { className: 'dn-spacer' }),
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'vp-ebn-mini-act',
+                                    title: '编辑想法',
+                                    onClick: (e) => {
+                                      e.stopPropagation()
+                                      setNoteEditor({ mode: 'edit', id: item.id, style: item.style || 'note', quote: item.quote, note: item.note || '' })
+                                    },
+                                  },
+                                  '✎',
+                                ),
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'vp-ebn-mini-act is-del',
+                                    title: '删除这条标注',
+                                    onClick: (e) => {
+                                      e.stopPropagation()
+                                      deleteEbookNote(item.id)
+                                    },
+                                  },
+                                  '×',
+                                ),
+                              ),
+                              h('div', { className: 'vp-ebn-quote' }, item.quote),
+                              item.note
+                                ? h('div', { className: 'vp-ebn-note' }, item.note)
+                                : null,
+                            )
+                          }),
+                        ),
+                  )
+                : null,
             }),
+            selToolbar && mode === 'read' && isCurrentEbookDoc
+              ? h(
+                  'div',
+                  {
+                    className: 'vp-ebook-selbar',
+                    'data-hl-color': ebookHlColor,
+                    style: { left: selToolbar.x + 'px', top: selToolbar.y + 'px' },
+                    onMouseDown: (e) => e.preventDefault(),
+                  },
+                  h(
+                    'div',
+                    { className: 'vp-selbar-row' },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'vp-selbar-btn',
+                        onClick: () => {
+                          try { void navigator.clipboard.writeText(selToolbar.quote) } catch {}
+                          setMessage('已复制选中文字')
+                          setSelToolbar(null)
+                        },
+                      },
+                      h('span', { className: 'vp-selbar-ic' }, h(BoardIcon, { name: 'copy', className: 'wb-ic-xs' })),
+                      h('span', { className: 'vp-selbar-txt' }, '复制'),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'vp-selbar-btn',
+                        onClick: () => addEbookHighlight(selToolbar, 'marker', ''),
+                      },
+                      h('span', { className: 'vp-selbar-ic is-marker', 'data-hl-color': ebookHlColor }, 'A'),
+                      h('span', { className: 'vp-selbar-txt' }, '马克笔'),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'vp-selbar-btn',
+                        onClick: () => addEbookHighlight(selToolbar, 'wavy', ''),
+                      },
+                      h('span', { className: 'vp-selbar-ic is-wavy', 'data-hl-color': ebookHlColor }, 'A'),
+                      h('span', { className: 'vp-selbar-txt' }, '波浪线'),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'vp-selbar-btn',
+                        onClick: () => addEbookHighlight(selToolbar, 'line', ''),
+                      },
+                      h('span', { className: 'vp-selbar-ic is-line', 'data-hl-color': ebookHlColor }, 'A'),
+                      h('span', { className: 'vp-selbar-txt' }, '直线'),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'vp-selbar-btn',
+                        onClick: () => {
+                          setNoteEditor({
+                            mode: 'new',
+                            style: 'note',
+                            quote: selToolbar.quote,
+                            note: '',
+                            paraIndex: selToolbar.paraIndex,
+                            offset: selToolbar.offset,
+                            length: selToolbar.length,
+                          })
+                          setSelToolbar(null)
+                        },
+                      },
+                      h('span', { className: 'vp-selbar-ic' }, '✎'),
+                      h('span', { className: 'vp-selbar-txt' }, '写想法'),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'vp-selbar-btn',
+                        onClick: () => {
+                          window.dispatchEvent(new CustomEvent('dsh-notes:ai-ask-quote', {
+                            detail: {
+                              boardKey: 'vault',
+                              quote: selToolbar.quote,
+                              prompt: '请联系上下文解释这句话',
+                            },
+                          }))
+                          setSelToolbar(null)
+                          try { window.getSelection && window.getSelection().removeAllRanges() } catch {}
+                        },
+                      },
+                      h('span', { className: 'vp-selbar-ic' }, h(BoardIcon, { name: 'search', className: 'wb-ic-xs' })),
+                      h('span', { className: 'vp-selbar-txt' }, 'AI问书'),
+                    ),
+                  ),
+                  h(
+                    'div',
+                    { className: 'vp-hl-colors vp-selbar-colors' },
+                    EBOOK_HL_COLORS.map((c) => h(
+                      'button',
+                      {
+                        key: c.id,
+                        type: 'button',
+                        className: 'vp-hl-swatch' + (ebookHlColor === c.id ? ' is-active' : ''),
+                        style: { '--swatch-hex': c.hex },
+                        title: '划线颜色：' + c.label,
+                        'aria-label': c.label,
+                        onClick: () => pickEbookHlColor(c.id),
+                      },
+                    )),
+                  ),
+                )
+              : null,
+            activeMarkPop && (() => {
+              const found = ebookNotes.find((it) => it.id === activeMarkPop.id)
+              if (!found) return null
+              const curColor = found.color || 'yellow'
+              return h(
+                'div',
+                {
+                  className: 'vp-mark-pop',
+                  style: { left: activeMarkPop.x + 'px', top: activeMarkPop.y + 'px' },
+                  onMouseDown: (e) => e.stopPropagation(),
+                },
+                found.note
+                  ? h('div', { className: 'vp-mark-pop-note' }, found.note)
+                  : null,
+                h(
+                  'div',
+                  { className: 'vp-hl-colors vp-mark-pop-colors' },
+                  EBOOK_HL_COLORS.map((c) => h(
+                    'button',
+                    {
+                      key: c.id,
+                      type: 'button',
+                      className: 'vp-hl-swatch' + (curColor === c.id ? ' is-active' : ''),
+                      style: { '--swatch-hex': c.hex },
+                      title: '切换为' + c.label,
+                      'aria-label': c.label,
+                      onClick: () => {
+                        pickEbookHlColor(c.id)
+                        updateEbookNote(found.id, { color: c.id })
+                      },
+                    },
+                  )),
+                ),
+                h(
+                  'div',
+                  { className: 'vp-mark-pop-acts' },
+                  ['marker', 'wavy', 'line'].map((st) => h(
+                    'button',
+                    {
+                      key: st,
+                      type: 'button',
+                      className: 'vp-mark-pop-btn' + (found.style === st ? ' is-active' : ''),
+                      onClick: () => {
+                        updateEbookNote(found.id, { style: st })
+                      },
+                    },
+                    st === 'marker' ? '马克笔' : (st === 'wavy' ? '波浪线' : '直线'),
+                  )),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'vp-mark-pop-btn',
+                      onClick: () => {
+                        setNoteEditor({ mode: 'edit', id: found.id, style: found.style || 'note', quote: found.quote, note: found.note || '' })
+                        setActiveMarkPop(null)
+                      },
+                    },
+                    found.note ? '改想法' : '写想法',
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'vp-mark-pop-btn',
+                      onClick: () => {
+                        window.dispatchEvent(new CustomEvent('dsh-notes:ai-ask-quote', {
+                          detail: { boardKey: 'vault', quote: found.quote, prompt: '请联系上下文解释这句话' },
+                        }))
+                        setActiveMarkPop(null)
+                      },
+                    },
+                    'AI问书',
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'vp-mark-pop-btn is-del',
+                      onClick: () => deleteEbookNote(found.id),
+                    },
+                    '删除',
+                  ),
+                ),
+              )
+            })(),
+            noteEditor
+              ? h(
+                  'div',
+                  {
+                    className: 'vp-note-modal-mask',
+                    onMouseDown: (e) => { if (e.target === e.currentTarget) setNoteEditor(null) },
+                  },
+                  h(
+                    'div',
+                    { className: 'vp-note-modal', onMouseDown: (e) => e.stopPropagation() },
+                    h('div', { className: 'vp-note-modal-hd' }, noteEditor.mode === 'edit' ? '编辑想法' : '写想法'),
+                    h('div', { className: 'vp-note-modal-quote' }, noteEditor.quote),
+                    h('textarea', {
+                      className: 'vp-note-modal-input',
+                      autoFocus: true,
+                      rows: 4,
+                      placeholder: '写下你对这句话的思考、批注或灵感…',
+                      value: noteEditor.note,
+                      onChange: (e) => setNoteEditor((prev) => (prev ? { ...prev, note: e.target.value } : prev)),
+                      onKeyDown: (e) => {
+                        if (e.key === 'Escape') { e.preventDefault(); setNoteEditor(null) }
+                        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                          e.preventDefault()
+                          if (noteEditor.mode === 'edit') {
+                            updateEbookNote(noteEditor.id, { note: noteEditor.note.trim() })
+                          } else {
+                            addEbookHighlight(noteEditor, noteEditor.style || 'note', noteEditor.note)
+                          }
+                          setNoteEditor(null)
+                        }
+                      },
+                    }),
+                    h(
+                      'div',
+                      { className: 'vp-note-modal-ft' },
+                      h('button', { type: 'button', className: 'vp-lp-btn', onClick: () => setNoteEditor(null) }, '取消'),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'vp-lp-btn is-primary',
+                          onClick: () => {
+                            if (noteEditor.mode === 'edit') {
+                              updateEbookNote(noteEditor.id, { note: noteEditor.note.trim() })
+                            } else {
+                              addEbookHighlight(noteEditor, noteEditor.style || 'note', noteEditor.note)
+                            }
+                            setNoteEditor(null)
+                          },
+                        },
+                        '保存想法',
+                      ),
+                    ),
+                  ),
+                )
+              : null,
           ),
         ))
       })()
@@ -11684,8 +12915,7 @@ function useScrollMemo(bucket, selector, ready) {
                     'aria-expanded': isEbookSplit ? undefined : (searchAddMenuOpen ? 'true' : 'false'),
                     onClick: () => {
                       if (isEbookSplit) {
-                        const target = effectiveMediaSubDir ? `${activeGroupPath}/${effectiveMediaSubDir}` : activeGroupPath
-                        askCreate('dir', target)
+                        askCreate('dir', activeGroupPath)
                       } else {
                         setSearchAddMenuOpen((open) => !open)
                       }
@@ -11834,7 +13064,14 @@ function useScrollMemo(bucket, selector, ready) {
             ),
             h(
               'div',
-              { className: 'vp-treelist', onDoubleClick: (event) => { if (event.target === event.currentTarget && (selected !== null || openedFile !== null)) clearVaultPick() } },
+              {
+                className: 'vp-treelist',
+                onDoubleClick: (event) => {
+                  if (event.target !== event.currentTarget) return
+                  setExpanded({})
+                  if (selected !== null || openedFile !== null) clearVaultPick()
+                },
+              },
               isEbookSplit
                 ? (() => {
                     const renderEbookDirNodes = (nodes, parentRel, depth) => {
@@ -11962,9 +13199,13 @@ function useScrollMemo(bucket, selector, ready) {
                       }
                       const out = []
                       if (hasPendingHere) out.push(createRow(0))
-                      /* 文件夹/分组永远排在单文件上方，绝不让单文件排在分组之上 */
+                      /* 文件夹/分组永远排在单文件上方，且「电子书笔记」固定置顶在第一位 */
                       const combined = [...noteChildren, ...rest]
-                      const dirNodes = combined.filter((n) => n && n.type === 'dir')
+                      const dirNodes = combined.filter((n) => n && n.type === 'dir').sort((a, b) => {
+                        const aPin = isEbookNotesDirPath(a.path) ? 0 : 1
+                        const bPin = isEbookNotesDirPath(b.path) ? 0 : 1
+                        return aPin - bPin
+                      })
                       const fileNodes = combined.filter((n) => n && n.type !== 'dir')
                       for (const child of dirNodes) out.push(treeNode(child, 0))
                       for (const child of fileNodes) out.push(treeNode(child, 0))
@@ -12121,6 +13362,49 @@ function useScrollMemo(bucket, selector, ready) {
                   h(
                     'div',
                     { className: 'vp-docfoot-acts' },
+                    doc
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'vpb-pill vpb-ib vp-foot-read-btn' + (ebookSpeaking ? ' is-playing' : '') + (!ebookSpeechEnabled ? ' is-speech-off' : ''),
+                            disabled: mode === 'read' && pagedBook && chapterBusy,
+                            title: !ebookSpeechEnabled
+                              ? '语音已关闭，请先在「配音台」开启语音'
+                              : (ebookSpeaking
+                                  ? (mode === 'read' && pagedBook ? '停止朗读（同时取消自动翻章连播）' : '停止朗读')
+                                  : (mode === 'read' && pagedBook ? '朗读本章（选中文字只读选中部分；整章朗读完自动翻下一章）' : '朗读文档（选中文字则只读选中部分）')),
+                            onMouseDown: (e) => e.preventDefault(),
+                            onClick: () => {
+                              if (mode === 'read') {
+                                void handleToggleEbookSpeech()
+                                return
+                              }
+                              void (async () => {
+                                if (ebookSpeaking) {
+                                  ebookAutoReadRef.current = false
+                                  doclibSpeech.stop()
+                                  return
+                                }
+                                if (!(await doclibSpeech.requireEnabled())) return
+                                let targetText = ''
+                                try {
+                                  const sel = window.getSelection ? String(window.getSelection() || '').trim() : ''
+                                  if (sel && editorRef.current && window.getSelection().anchorNode && editorRef.current.contains(window.getSelection().anchorNode)) {
+                                    targetText = sel
+                                  }
+                                } catch {}
+                                if (!targetText) targetText = String(draft || (doc && doc.text) || '')
+                                if (!targetText.trim()) return
+                                ebookAutoReadRef.current = false
+                                void doclibSpeech.speak(targetText, { ownerId: EBOOK_SPEECH_OWNER, scope: 'full' })
+                              })()
+                            },
+                          },
+                          h(BoardIcon, { name: ebookSpeaking ? 'square' : 'mic', className: 'wb-ic-xs' }),
+                          h('span', null, ebookSpeaking ? '停止朗读' : (!ebookSpeechEnabled ? '语音已关' : (mode === 'read' && pagedBook ? '朗读本章' : '朗读'))),
+                        )
+                      : null,
                     h(
                       'button',
                       {
@@ -15384,11 +16668,56 @@ function useScrollMemo(bucket, selector, ready) {
         const t = props.t
         const hasDoc = props.hasDoc === true
         const docPath = typeof props.docPath === 'string' ? props.docPath : ''
+        const speechOwnerId = 'foot-doc:' + (docPath || 'editor')
         const [open, setOpen] = useState(false)
         const [snaps, setSnaps] = useState([])
         const [snapError, setSnapError] = useState('')
         const [snapPreview, setSnapPreview] = useState(null)
+        const [speaking, setSpeaking] = useState(() => {
+          const st = doclibSpeech.getSnapshot()
+          return Boolean(st.playing && st.ownerId === speechOwnerId)
+        })
+        const [speechEnabled, setSpeechEnabled] = useState(() => doclibSpeech.getSnapshot().enabled !== false)
         const wrapRef = useRef(null)
+
+        useEffect(() => doclibSpeech.subscribe((st) => {
+          setSpeaking(Boolean(st.playing && st.ownerId === speechOwnerId))
+          setSpeechEnabled(st.enabled !== false)
+        }), [speechOwnerId])
+
+        const stripMarkdownForSpeech = (md) => String(md || '')
+          .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+          .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+          .replace(/```[\s\S]*?```/g, '')
+          .replace(/`([^`]+)`/g, '$1')
+          .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+          .replace(/^\s{0,3}>\s?/gm, '')
+          .replace(/(\*\*|__)(.*?)\1/g, '$2')
+          .replace(/(\*|_)(.*?)\1/g, '$2')
+          .replace(/~~(.*?)~~/g, '$1')
+          .trim()
+
+        const handleToggleRead = async () => {
+          if (speaking) {
+            doclibSpeech.stop()
+            return
+          }
+          if (!(await doclibSpeech.requireEnabled())) return
+          let targetText = ''
+          try {
+            const selObj = window.getSelection ? window.getSelection() : null
+            const anchor = selObj && selObj.anchorNode
+            const anchorEl = anchor ? (anchor.nodeType === 1 ? anchor : anchor.parentElement) : null
+            const inEditor = Boolean(anchorEl && typeof anchorEl.closest === 'function' && anchorEl.closest('.vp-read, .vp-editor-surface, .cb-editor-surface, .wbg-editor-surface, .cb-read'))
+            if (inEditor) {
+              const sel = String(selObj || '').trim()
+              if (sel) targetText = sel
+            }
+          } catch {}
+          if (!targetText) targetText = stripMarkdownForSpeech(typeof props.currentContent === 'string' ? props.currentContent : '')
+          if (!targetText.trim()) return
+          void doclibSpeech.speak(targetText, { ownerId: speechOwnerId, scope: 'full' })
+        }
 
         useEffect(() => {
           setOpen(false)
@@ -15465,6 +16794,20 @@ function useScrollMemo(bucket, selector, ready) {
         return h(
           'div',
           { ref: wrapRef, className: props.className || 'wbg-foot-acts' },
+          hasDoc
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'vpb-pill vpb-ib vp-foot-read-btn' + (speaking ? ' is-playing' : '') + (!speechEnabled ? ' is-speech-off' : ''),
+                  title: !speechEnabled ? '语音已关闭，请先在「配音台」开启语音' : (speaking ? '停止朗读' : '朗读文档（选中文字则只读选中部分）'),
+                  onMouseDown: (e) => e.preventDefault(),
+                  onClick: () => { void handleToggleRead() },
+                },
+                h(BoardIcon, { name: speaking ? 'square' : 'mic', className: 'wb-ic-xs' }),
+                h('span', null, speaking ? '停止朗读' : (!speechEnabled ? '语音已关' : '朗读')),
+              )
+            : null,
           h(
             'button',
             {
@@ -15762,6 +17105,20 @@ function useScrollMemo(bucket, selector, ready) {
                 readerDirtyFlag.current = true
                 setLine(readerLineOf(id))
               }),
+              typeof props.onAutoFormat === 'function'
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'vpb-pill vpb-ib',
+                      disabled: !hasDoc,
+                      title: t('editorAutoFormatTip'),
+                      'aria-label': t('editorAutoFormatAria'),
+                      onClick: () => props.onAutoFormat(),
+                    },
+                    '排版',
+                  )
+                : null,
               drop('bg', t('readerBg'), t('readerBg'), bgItems, bg, (id) => {
                 readerDirtyFlag.current = true
                 setBg(readerBgOf(id))
@@ -15801,20 +17158,6 @@ function useScrollMemo(bucket, selector, ready) {
                       onClick: () => props.onInsertImage(),
                     },
                     h(BoardIcon, { name: 'image', className: 'wb-ic' }),
-                  )
-                : null,
-              typeof props.onAutoFormat === 'function'
-                ? h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'vpb-pill vpb-ib vpb-ib-icon',
-                      disabled: !hasDoc,
-                      title: t('editorAutoFormatTip'),
-                      'aria-label': t('editorAutoFormatAria'),
-                      onClick: () => props.onAutoFormat(),
-                    },
-                    h(BoardIcon, { name: 'sparkles', className: 'wb-ic' }),
                   )
                 : null,
             ),
@@ -17900,25 +19243,67 @@ function useScrollMemo(bucket, selector, ready) {
         }
       }, [open, onClose])
       if (!open) return null
+      const hasNotesTab = props.notesPanel !== undefined && props.notesPanel !== null
+      const activeTab = hasNotesTab && props.activeTab === 'notes' ? 'notes' : 'toc'
+      const notesCount = typeof props.notesCount === 'number' ? props.notesCount : 0
       return h(
         'div',
         {
-          className: 'wb-outline-drawer',
+          className: 'wb-outline-drawer' + (hasNotesTab ? ' has-tabs' : ''),
           role: 'region',
           'aria-label': typeof props.t === 'function' ? props.t(props.titleKey || 'tocPanel') : '目录',
         },
-        h(BoardOutline, {
-          t: props.t,
-          titleKey: props.titleKey || 'tocPanel',
-          emptyKey: props.emptyKey,
-          items: props.items,
-          activeId: props.activeId || '',
-          activeUid: props.activeUid || '',
-          folded: false,
-          closeIcon: true,
-          onToggle: () => { if (typeof onClose === 'function') onClose() },
-          onPick: props.onPick,
-        }),
+        hasNotesTab
+          ? h(
+              'div',
+              { className: 'wb-drawer-tabs' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'wb-drawer-tab' + (activeTab === 'toc' ? ' is-active' : ''),
+                  onClick: () => { if (typeof props.onTabChange === 'function') props.onTabChange('toc') },
+                },
+                '目录',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'wb-drawer-tab' + (activeTab === 'notes' ? ' is-active' : ''),
+                  onClick: () => { if (typeof props.onTabChange === 'function') props.onTabChange('notes') },
+                },
+                '笔记',
+                notesCount > 0 ? h('span', { className: 'wb-drawer-tab-n' }, String(notesCount)) : null,
+              ),
+              h('span', { className: 'dn-spacer' }),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'cb-fold',
+                  title: '关闭',
+                  'aria-label': '关闭',
+                  onClick: () => { if (typeof onClose === 'function') onClose() },
+                },
+                h(BoardIcon, { name: 'x', className: 'wb-ic-xs' }),
+              ),
+            )
+          : null,
+        activeTab === 'notes'
+          ? props.notesPanel
+          : h(BoardOutline, {
+              t: props.t,
+              titleKey: props.titleKey || 'tocPanel',
+              emptyKey: props.emptyKey,
+              items: props.items,
+              activeId: props.activeId || '',
+              activeUid: props.activeUid || '',
+              folded: false,
+              closeIcon: !hasNotesTab,
+              onToggle: () => { if (typeof onClose === 'function') onClose() },
+              onPick: props.onPick,
+            }),
       )
     }
 
@@ -18167,7 +19552,6 @@ function useScrollMemo(bucket, selector, ready) {
       const [expertSaving, setExpertSaving] = useState(false)
       const [previewSkill, setPreviewSkill] = useState(null)
       const [globalOpen, setGlobalOpen] = useState(false)
-      const [globalQuery, setGlobalQuery] = useState('')
       const [globalPreview, setGlobalPreview] = useState(null)
       const [globalBusy, setGlobalBusy] = useState(false)
       const [localSkillPath, setLocalSkillPath] = useState('')
@@ -18365,32 +19749,6 @@ function useScrollMemo(bucket, selector, ready) {
             ? cur.skills.filter((s) => s !== skillName)
             : [...(cur.skills || []), skillName]
           setExpertDraft({ ...cur, skills: nextSkills })
-        }
-        const doImportGlobal = async (gs) => {
-          if (!gs || globalBusy) return
-          setGlobalBusy(true)
-          try {
-            const res = await vaultApiPost('/studio-experts-import', { board: boardKey, skill: { name: gs.name, description: gs.description, path: gs.path, workshopGroup: gs.workshopGroup } })
-            if (res && Array.isArray(res.experts)) {
-              setExpertsData({
-                experts: res.experts,
-                availableSkills: Array.isArray(res.availableSkills) ? res.availableSkills : avail,
-                globalSkills: Array.isArray(res.globalSkills) ? res.globalSkills : globalList,
-                availableTools: Array.isArray(res.availableTools) ? res.availableTools : availTools,
-                defaultTools: Array.isArray(res.defaultTools) ? res.defaultTools : (expertsData.defaultTools || []),
-                restartPending: res.restartPending === true,
-              })
-            }
-            if (cur && !(cur.skills || []).includes(gs.name)) {
-              setExpertDraft({ ...cur, skills: [...(cur.skills || []), gs.name] })
-            }
-            void loadDiskSkills()
-            if (typeof props.flash === 'function') props.flash('已复制到本区「扩展技能」并勾选「' + gs.name + '」，点击「保存配置」生效')
-          } catch (err) {
-            if (typeof props.flash === 'function') props.flash('导入失败：' + messageOf(err))
-          } finally {
-            setGlobalBusy(false)
-          }
         }
         const doPickLocalSkill = async () => {
           if (localPicking) return
@@ -19410,6 +20768,33 @@ function useScrollMemo(bucket, selector, ready) {
         useEffect(() => {
           setWaitingInput(false)
         }, [sessionId])
+
+        /* 接收电子书阅读区的「AI 问书」引用：仅将引用与提示语预填到输入框，不自动发送。 */
+        useEffect(() => {
+          const onAskQuote = (ev) => {
+            const detail = ev && ev.detail
+            if (!detail || typeof detail.quote !== 'string' || detail.quote.trim() === '') return
+            const targetBoard = typeof detail.boardKey === 'string' && detail.boardKey !== '' ? detail.boardKey : 'vault'
+            if (targetBoard !== boardKey) return
+            const quoted = detail.quote.trim().split(/\r?\n/).map((line) => '> ' + line).join('\n')
+            const prompt = typeof detail.prompt === 'string' && detail.prompt.trim() !== ''
+              ? detail.prompt.trim()
+              : '请联系上下文解释这句话'
+            setDraft(`${quoted}\n\n${prompt}`)
+            requestAnimationFrame(() => {
+              try {
+                const ta = document.querySelector('.cb-aside textarea.cb-in, .cb-input textarea')
+                if (ta && typeof ta.focus === 'function') {
+                  ta.focus()
+                  const len = ta.value.length
+                  ta.setSelectionRange(len, len)
+                }
+              } catch {}
+            })
+          }
+          window.addEventListener('dsh-notes:ai-ask-quote', onAskQuote)
+          return () => window.removeEventListener('dsh-notes:ai-ask-quote', onAskQuote)
+        }, [boardKey])
 
         /** 解析助手回复末尾的 :::choices ... ::: 选项块，拆成正文与可点击选项数组。 */
         const parseAssistantChoices = (rawText) => {
@@ -29940,16 +31325,30 @@ mark.df-hit[data-active="true"] {
 .vp-gal-info { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
 .vp-gal-name { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vp-gal-meta { font-size: 10.5px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 电子书书架网格 */
-.vp-bookshelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(182px, 1fr)); gap: 13px; }
-.vp-book-card { display: flex; flex-direction: column; justify-content: space-between; min-height: 132px; padding: 13px 15px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); border-left: 4px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); background: linear-gradient(160deg, var(--dsw-alias-bg-layer-1), color-mix(in srgb, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)) 3.5%, var(--dsw-alias-bg-layer-1))); box-shadow: 0 1px 4px rgba(0, 0, 0, .04); cursor: pointer; transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
-.vp-book-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent); box-shadow: 0 10px 24px rgba(0, 0, 0, .1); }
-.vp-book-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.vp-book-ext { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 7px; border-radius: 6px; background: color-mix(in srgb, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)) 14%, transparent); color: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); }
-.vp-book-dir { font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vp-book-title { margin: 10px 0 12px; font-size: 13.5px; font-weight: 650; line-height: 1.45; color: var(--dsw-alias-label-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.vp-book-foot { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+/* 电子书书架网格（含封面图与阅读进度） */
+.vp-bookshelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 14px; }
+.vp-book-card { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 2px 8px rgba(0, 0, 0, .05); cursor: pointer; transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
+.vp-book-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent); box-shadow: 0 10px 24px rgba(0, 0, 0, .14); }
+.vp-book-cover { position: relative; width: 100%; height: 156px; overflow: hidden; background: linear-gradient(155deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, var(--dsw-alias-bg-layer-2)), var(--dsw-alias-bg-layer-2)); border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 70%, transparent); }
+.vp-book-cover.has-cover { background: var(--dsw-alias-bg-layer-3, #14161a); }
+.vp-book-cover-img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .22s ease, transform .28s ease; }
+.vp-book-cover-img.is-ready { opacity: 1; }
+.vp-book-card:hover .vp-book-cover-img.is-ready { transform: scale(1.03); }
+.vp-book-cover-fallback { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 30px 16px 14px 20px; box-sizing: border-box; text-align: center; }
+.vp-book-spine { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: linear-gradient(90deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent), color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent)); border-right: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 55%, transparent); }
+.vp-book-cover-title { font-size: 13px; font-weight: 650; line-height: 1.45; color: var(--dsw-alias-label-secondary); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.vp-book-cover-overlay { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; align-items: center; gap: 6px; pointer-events: none; }
+.vp-book-ext { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 7px; border-radius: 6px; background: rgba(16, 18, 24, .72); backdrop-filter: blur(6px); color: rgba(244, 246, 250, 0.96); }
+.vp-book-dir { max-width: 110px; font-size: 10.5px; padding: 2px 6px; border-radius: 6px; background: rgba(16, 18, 24, .62); color: rgba(255, 255, 255, .86); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-book-body { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-between; padding: 10px 12px 11px; gap: 8px; }
+.vp-book-title { margin: 0; font-size: 13px; font-weight: 650; line-height: 1.4; color: var(--dsw-alias-label-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vp-book-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.vp-book-size { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-book-foot-r { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.vp-book-prog { font-size: 10.5px; font-weight: 650; font-variant-numeric: tabular-nums; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); color: var(--dsw-alias-brand-primary); }
 .vp-book-go { color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.vp-book-progbar { position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px; background: color-mix(in srgb, var(--dsw-alias-border-l2) 35%, transparent); pointer-events: none; }
+.vp-book-progbar > span { display: block; height: 100%; background: var(--dsw-alias-brand-primary); transition: width .2s ease; }
 /* 视频 / 音频卡片网格与卡片内快捷播放 */
 .vp-media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 13px; }
 .vp-media-grid.is-audio { grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); }
@@ -37628,19 +39027,8 @@ html.dark .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-lev
 }
 .wbg-skedit-ta:focus { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); }
 
-/* ── 文档朗读悬浮按钮 + 配音台重构样式（统一主题毛玻璃 & 滑动开关 & 三方对比 & 独立设置弹窗） ── */
+/* ── 配音台重构样式（统一主题毛玻璃 & 滑动开关 & 三方对比 & 独立设置弹窗） ── */
 .wb-md-speech-wrap { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
-.wb-doc-read-pill {
-  position: sticky; top: 8px; align-self: flex-end; margin: 0 12px -28px 0; z-index: 6;
-  height: 26px; padding: 0 10px; border-radius: 999px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 88%, transparent);
-  backdrop-filter: blur(10px); color: var(--dsw-alias-label-secondary);
-  font-size: 11.5px; cursor: pointer; opacity: 0.72; transition: opacity .15s, border-color .15s, color .15s;
-}
-.wb-doc-read-pill:hover, .wb-doc-read-pill.is-playing {
-  opacity: 1; border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary);
-}
 .wb-speech-page {
   flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 20px 24px 36px; box-sizing: border-box;
   background-image:
@@ -37762,7 +39150,6 @@ html.dark .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-lev
 .wb-sp-model-panel { display: flex; flex-direction: column; gap: 11px; padding-top: 2px; }
 .wb-sp-model-controls { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
 .wb-sp-unready-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.wb-doc-read-pill.is-speech-off,
 .cb-msg-act.is-speech-off,
 .cb-voice-btn.is-speech-off {
   opacity: 0.48 !important;
@@ -37846,6 +39233,10 @@ html.dark .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-lev
   background: color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 55%, transparent);
 }
 .vp-ebook-stats-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.vp-ebook-fmt-label {
+  font-size: 11.5px; font-weight: 600; color: var(--dsw-alias-label-secondary);
+  margin-right: 2px; white-space: nowrap;
+}
 .vp-ebook-fmt-tag {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 9px; border-radius: 999px; font-size: 11px;
@@ -37855,6 +39246,424 @@ html.dark .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-lev
 }
 .vp-ebook-fmt-k { color: var(--dsw-alias-label-secondary); font-weight: 600; letter-spacing: 0.03em; }
 .vp-ebook-fmt-v { color: var(--ms-on-surface, var(--dsw-alias-label-primary)); font-weight: 600; }
+.vp-pdf-wrap {
+  flex: 1 1 0; min-height: 0; width: 100%; height: 100%;
+  display: flex; flex-direction: column;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.vp-pdf-bar {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 6px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 50%, transparent);
+  background: color-mix(in srgb, var(--ms-surf-high, var(--dsw-alias-bg-layer-2)) 60%, transparent);
+}
+.vp-pdf-meta { font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.vp-pdf-frame { flex: 1 1 0; width: 100%; height: 100%; min-height: 0; border: 0; display: block; background: var(--dsw-alias-bg-layer-2, #1c1d20); }
+.vp-pdf-bar-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vp-pdf-err {
+  flex: none; padding: 8px 14px; font-size: 12px;
+  color: var(--dsw-alias-state-error-primary, #e05a5a);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e05a5a) 10%, var(--dsw-alias-bg-layer-2));
+  border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #e05a5a) 28%, transparent);
+}
+.vp-pdf-switch-back { margin-right: 6px; }
+/* ── 电子书微信读书式划词浮窗 & 划线高亮 & 想法弹窗 & 右侧抽屉笔记标签页 ── */
+/* 五色划线色板变量 */
+[data-hl-color="yellow"] { --hl-bg: rgba(245, 196, 81, 0.34); --hl-line: rgba(242, 182, 54, 0.94); --hl-tag-bg: rgba(245, 196, 81, 0.22); --hl-tag-fg: rgb(212, 155, 36); }
+[data-hl-color="red"]    { --hl-bg: rgba(240, 106, 106, 0.30); --hl-line: rgba(235, 92, 92, 0.94); --hl-tag-bg: rgba(240, 106, 106, 0.20); --hl-tag-fg: rgb(224, 90, 90); }
+[data-hl-color="blue"]   { --hl-bg: rgba(90, 158, 245, 0.30); --hl-line: rgba(82, 152, 245, 0.94); --hl-tag-bg: rgba(90, 158, 245, 0.20); --hl-tag-fg: rgb(75, 142, 230); }
+[data-hl-color="green"]  { --hl-bg: rgba(82, 196, 140, 0.30); --hl-line: rgba(66, 184, 126, 0.94); --hl-tag-bg: rgba(82, 196, 140, 0.20); --hl-tag-fg: rgb(56, 168, 112); }
+[data-hl-color="purple"] { --hl-bg: rgba(169, 124, 248, 0.30); --hl-line: rgba(160, 114, 242, 0.94); --hl-tag-bg: rgba(169, 124, 248, 0.20); --hl-tag-fg: rgb(147, 100, 232); }
+/* 电子书智能首行缩进（已有缩进或非正文块由 data-has-indent="true" 自动跳过） */
+.vp-read[data-ebook-indent="true"] > p:not([data-has-indent="true"]),
+.vp-read[data-ebook-indent="true"] .v-p:not([data-has-indent="true"]) {
+  text-indent: 2em;
+}
+.vp-ebook-selbar {
+  position: fixed;
+  z-index: 2147483000;
+  transform: translate(-50%, -100%);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px 7px;
+  border-radius: 12px;
+  background: rgba(34, 36, 40, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px);
+  user-select: none;
+}
+.vp-selbar-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.vp-hl-colors {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.vp-selbar-colors {
+  width: 100%;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+.vp-mark-pop-colors {
+  justify-content: flex-start;
+  padding-bottom: 2px;
+}
+.vp-hl-swatch {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background: var(--swatch-hex, #f5c451);
+  cursor: pointer;
+  transition: transform .14s ease, box-shadow .14s ease, border-color .14s ease;
+}
+.vp-hl-swatch:hover { transform: scale(1.14); }
+.vp-hl-swatch.is-active {
+  border-color: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
+  transform: scale(1.1);
+}
+.vp-ebook-selbar::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  border-width: 6px 6px 0 6px;
+  border-style: solid;
+  border-color: rgba(34, 36, 40, 0.96) transparent transparent transparent;
+}
+.vp-selbar-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 48px;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(241, 243, 245, 0.96);
+  font: inherit;
+  cursor: pointer;
+  transition: background .14s ease, color .14s ease;
+}
+.vp-selbar-btn:hover { background: rgba(255, 255, 255, 0.11); }
+.vp-selbar-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+.vp-selbar-ic.is-marker {
+  border-radius: 4px;
+  background: var(--hl-bg, rgba(245, 196, 81, 0.42));
+  color: rgba(255, 255, 255, 0.96);
+}
+.vp-selbar-ic.is-wavy {
+  text-decoration: underline wavy var(--hl-line, #f4b740) 1.6px;
+  text-underline-offset: 3px;
+}
+.vp-selbar-ic.is-line {
+  text-decoration: underline solid var(--hl-line, #6ea8fe) 1.8px;
+  text-underline-offset: 3px;
+}
+.vp-selbar-txt { font-size: 10.5px; white-space: nowrap; color: rgba(241, 243, 245, 0.92); }
+/* 正文划线样式 */
+mark.vp-hl {
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background .18s ease, box-shadow .18s ease;
+}
+mark.vp-hl-marker {
+  background: var(--hl-bg, rgba(245, 196, 81, 0.34));
+  padding: 0 1px;
+}
+mark.vp-hl-wavy {
+  text-decoration: underline wavy var(--hl-line, rgba(242, 182, 54, 0.94)) 1.8px;
+  text-underline-offset: 4px;
+}
+mark.vp-hl-line {
+  text-decoration: underline solid var(--hl-line, rgba(242, 182, 54, 0.94)) 1.8px;
+  text-underline-offset: 4px;
+}
+mark.vp-hl-note {
+  background: var(--hl-bg, rgba(245, 196, 81, 0.24));
+  border-bottom: 1.5px dashed var(--hl-line, rgba(242, 182, 54, 0.88));
+}
+mark.vp-hl.is-flash {
+  background: rgba(245, 196, 81, 0.62) !important;
+  box-shadow: 0 0 0 3px rgba(245, 196, 81, 0.32);
+}
+.vp-hl-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 3px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.4;
+  vertical-align: middle;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, transparent);
+  color: var(--dsw-alias-brand-primary);
+  cursor: pointer;
+}
+/* 点击已有划线弹出的快捷操作浮层 */
+.vp-mark-pop {
+  position: fixed;
+  z-index: 2147483001;
+  transform: translate(-50%, -100%);
+  max-width: 340px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(28, 30, 35, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  color: rgba(241, 243, 245, 0.96);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vp-mark-pop-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(241, 243, 245, 0.92);
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.vp-mark-pop-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.vp-mark-pop-btn {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: rgba(238, 241, 245, 0.96);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.vp-mark-pop-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.vp-mark-pop-btn.is-active { border-color: var(--hl-line, rgba(244, 183, 64, 0.95)); color: var(--hl-line, rgba(244, 183, 64, 0.95)); }
+.vp-mark-pop-btn.is-del { color: rgba(255, 135, 135, 0.96); border-color: rgba(255, 135, 135, 0.3); }
+/* 写想法弹窗 */
+.vp-note-modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483002;
+  background: rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.vp-note-modal {
+  width: min(460px, 100%);
+  border-radius: 12px;
+  padding: 16px 18px;
+  background: var(--dsw-alias-bg-layer-1);
+  border: 1px solid var(--dsw-alias-border-l2);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.vp-note-modal-hd { font-size: 14px; font-weight: 650; color: var(--dsw-alias-label-primary); }
+.vp-note-modal-quote {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--dsw-alias-label-secondary);
+  padding: 8px 10px;
+  border-left: 3px solid var(--dsw-alias-brand-primary);
+  border-radius: 0 8px 8px 0;
+  background: var(--dsw-alias-bg-layer-2);
+  max-height: 96px;
+  overflow-y: auto;
+}
+.vp-note-modal-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  resize: vertical;
+  outline: none;
+}
+.vp-note-modal-input:focus { border-color: var(--dsw-alias-brand-primary); }
+.vp-note-modal-ft { display: flex; justify-content: flex-end; gap: 8px; }
+/* 右侧抽屉「目录 | 笔记」双标签页 */
+.wb-drawer-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 55%, transparent);
+}
+.wb-drawer-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wb-drawer-tab:hover { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
+.wb-drawer-tab.is-active {
+  color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent);
+}
+.wb-drawer-tab-n {
+  font-size: 10.5px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent);
+}
+.vp-ebn-panel {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  gap: 8px;
+  overflow: hidden;
+}
+.vp-ebn-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; }
+.vp-ebn-count { font-size: 11.5px; color: var(--dsw-alias-label-secondary); }
+.vp-ebn-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+  color: var(--dsw-alias-brand-primary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vp-ebn-export-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.vp-ebn-tip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+.vp-ebn-tip.is-ok { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); color: var(--dsw-alias-label-primary); }
+.vp-ebn-tip.is-err { background: rgba(224, 90, 90, 0.14); color: var(--dsw-alias-state-error-primary, #e05a5a); }
+.vp-ebn-open-btn {
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-brand-primary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.vp-ebn-empty {
+  padding: 24px 10px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--dsw-alias-label-secondary);
+}
+.vp-ebn-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+.vp-ebn-item {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-left: 3px solid var(--hl-line, var(--dsw-alias-brand-primary));
+  background: var(--dsw-alias-bg-layer-2);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color .14s ease, transform .14s ease;
+}
+.vp-ebn-item:hover { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 50%, transparent); transform: translateY(-1px); }
+.vp-ebn-item-top { display: flex; align-items: center; gap: 6px; }
+.vp-ebn-chap { font-size: 11px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 135px; }
+.vp-ebn-tag { font-size: 10px; padding: 1px 6px; border-radius: 999px; font-weight: 600; flex: none; background: var(--hl-tag-bg, rgba(245, 196, 81, 0.22)); color: var(--hl-tag-fg, #d49b24); }
+.vp-ebn-tag.is-note { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent); color: var(--dsw-alias-brand-primary); }
+.vp-ebn-mini-act {
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.vp-ebn-mini-act:hover { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); }
+.vp-ebn-mini-act.is-del:hover { color: var(--dsw-alias-state-error-primary, #e05a5a); }
+.vp-ebn-quote {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-primary);
+  padding-left: 8px;
+  border-left: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.vp-ebn-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-layer-1);
+  padding: 6px 8px;
+  border-radius: 7px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 .vp-ebook-recent {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
   padding-top: 10px;
@@ -37885,6 +39694,15 @@ html.dark .wb-root[data-skin="moshu"] .vp-tree-row[data-kind="dir"][data-sub-lev
   color: var(--ms-primary, var(--dsw-alias-brand-primary));
 }
 .vp-ebook-recent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-ebook-recent-rm {
+  flex: none; width: 16px; height: 16px; padding: 0; margin-left: 1px;
+  border: 0; border-radius: 4px; background: transparent;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  font: inherit; font-size: 13px; line-height: 1; cursor: pointer;
+  opacity: 0; transition: opacity .12s ease, background .12s ease, color .12s ease;
+}
+.vp-ebook-recent-chip:hover .vp-ebook-recent-rm, .vp-ebook-recent-rm:focus-visible { opacity: 1; }
+.vp-ebook-recent-rm:hover { background: rgba(255, 255, 255, .12); color: var(--dsw-alias-label-primary); }
 .vp-ebook-recent-empty { font-size: 11.5px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
 .wb-sp-sfx-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 9px;
@@ -39522,15 +41340,15 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.28));
   background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1));
   color: var(--dsw-alias-label-primary);
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   transition: transform .15s cubic-bezier(.2, .8, .2, 1), background .15s ease, border-color .15s ease, box-shadow .15s ease;
@@ -39538,7 +41356,7 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
 .wb-fs-dock-btn:hover {
   transform: translateY(-1px) scale(1.03);
   border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 58%, var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.3)));
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 .wb-fs-dock-btn:active {
   transform: translateY(0) scale(0.98);
@@ -39546,27 +41364,27 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
 .wb-fs-dock-btn[data-active="true"] {
   border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 72%, transparent);
   background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent), 0 6px 18px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent), 0 6px 16px rgba(0, 0, 0, 0.22);
 }
 .wb-fs-dock-ic {
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
   object-fit: cover;
   display: block;
   flex: none;
 }
 .wb-fs-media-pill {
   position: fixed;
-  left: 56px;
+  left: 48px;
   bottom: 64px;
   z-index: 870;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 8px 0 11px;
-  border-radius: 10px;
+  gap: 7px;
+  height: 30px;
+  padding: 0 7px 0 10px;
+  border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.28)));
   background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1));
   color: var(--dsw-alias-label-primary);
@@ -39707,15 +41525,21 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
   font-size: 11.5px;
   color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
 }
-.wb-ebook-read-pill {
-  position: sticky;
-  top: 10px;
-  float: right;
-  margin: 10px 14px -38px 0;
-  z-index: 6;
+.vp-foot-read-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.vp-foot-read-btn.is-playing {
+  border-color: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
+}
+.vp-foot-read-btn.is-speech-off {
+  opacity: 0.58;
 }
 .wb-seek-tip {
   position: fixed;

@@ -9,9 +9,9 @@
 //   4. 3D 模型支持自由换皮（.vrm / .glb），用户自定义模型存在 $DSH_HOME/dsh-notes/pet-models/，
 //      插件升级不丢。
 import { spawn } from 'node:child_process'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
-import { copyFile, cp, mkdir, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises'
+import { copyFile, cp, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dataDir } from './store.js'
@@ -74,13 +74,22 @@ function sendPetJson(res, status, obj) {
   res.end(body)
 }
 
+function safeTokenMatch(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length === 0 || a.length !== b.length) return false
+  try { return timingSafeEqual(Buffer.from(a), Buffer.from(b)) }
+  catch { return false }
+}
+
 function hasValidPetAuth(req, url) {
   const qTok = url.searchParams.get('token')
-  if (qTok && qTok === petServerToken) return true
+  if (qTok && safeTokenMatch(qTok, petServerToken)) return true
   const hTok = req.headers['x-pet-token']
-  if (typeof hTok === 'string' && hTok === petServerToken) return true
+  if (typeof hTok === 'string' && safeTokenMatch(hTok, petServerToken)) return true
   const cookie = typeof req.headers.cookie === 'string' ? req.headers.cookie : ''
-  return cookie.split(';').some((part) => part.trim() === `dsh_pet_tok=${petServerToken}`)
+  return cookie.split(';').some((part) => {
+    const trimmed = part.trim()
+    return trimmed.startsWith('dsh_pet_tok=') && safeTokenMatch(trimmed.slice(12), petServerToken)
+  })
 }
 
 async function ensurePetServer(webCtx) {
@@ -454,9 +463,19 @@ async function readPetConfig() {
   }
 }
 
+let petCfgWriteQueue = Promise.resolve()
+
 async function writePetConfig(next) {
-  await mkdir(dataDir(), { recursive: true })
-  await writeFile(petConfigPath(), JSON.stringify(next, null, 2), 'utf8')
+  const run = async () => {
+    await mkdir(dataDir(), { recursive: true })
+    const target = petConfigPath()
+    const tmp = target + '.' + process.pid + '.' + Date.now() + '.tmp'
+    await writeFile(tmp, JSON.stringify(next, null, 2), 'utf8')
+    await rename(tmp, target)
+  }
+  const p = petCfgWriteQueue.catch(() => {}).then(run)
+  petCfgWriteQueue = p
+  return p
 }
 
 /** 持久化桌面宠物的开关状态（true=下次重启 DSH 自动拉起，false=保持关闭）。 */

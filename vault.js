@@ -14,8 +14,9 @@ import { statSync } from 'node:fs'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { dataDir } from './store.js'
 import { isEbookName, isLockedName, readEbookAsText } from './ebook.js'
+import { isAutoProtectedDir } from './material-groups.js'
 import { spawn } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 
 const VAULT_META_NAME = 'vault.json'
 const TRASH_DIR_NAME = '.trash'
@@ -92,6 +93,7 @@ const MIME = {
   '.ape': 'audio/x-ape',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
+  '.pdf': 'application/pdf',
 }
 
 function isObject(value) {
@@ -382,6 +384,27 @@ export function isInEbookSection(rel) {
   return EBOOK_SECTION.test(String(rel || '').replace(/\\/g, '/'))
 }
 
+/** 统一拦截电子书只读区与只读格式，防止任何写入入口破坏电子书。 */
+export function assertNotReadOnlyEbook(rel) {
+  if (isLockedName(rel) || isInEbookSection(rel)) {
+    throw new Error('电子书分区及只读格式不能直接编辑或覆盖')
+  }
+}
+
+const fileWriteLocks = new Map()
+
+/** 按文件绝对路径串行化写入，避免并发保存/覆盖产生 CAS 竞态。 */
+function withFileLock(key, fn) {
+  const k = String(key || '').toLowerCase()
+  const prev = fileWriteLocks.get(k) || Promise.resolve()
+  const next = prev.catch(() => {}).then(fn)
+  const tail = next.then(() => {}, () => {}).finally(() => {
+    if (fileWriteLocks.get(k) === tail) fileWriteLocks.delete(k)
+  })
+  fileWriteLocks.set(k, tail)
+  return next
+}
+
 /**
  * 读文本文件内容（带 mtime 供冲突检测）。
  *
@@ -455,56 +478,59 @@ export async function resolveMediaFile(root, rel) {
 export async function writeText(root, rel, content, expectedMtime) {
   const absolute = safeResolve(root, rel)
   if (absolute === resolve(root)) throw new Error('不能覆盖根目录')
-  // 电子书是二进制只读格式：前端已禁用编辑入口，这里再兜一道，
-  // 防止任何绕过 UI 的写入把 mobi/azw3 写成一段 UTF-8 文本、彻底毁掉原书。
-  if (isLockedName(rel)) throw new Error('电子书是只读格式，不能直接编辑')
+  assertNotReadOnlyEbook(rel)
   if (typeof content !== 'string') throw new Error('内容必须是文本')
   if (content.length > TEXT_MAX_BYTES) throw new Error('内容超过 5MB 上限')
-  if (typeof expectedMtime === 'number') {
-    try {
-      const info = await stat(absolute)
-      if (info.mtimeMs !== expectedMtime) {
-        const error = new Error('文件已被外部程序修改')
-        error.code = 'conflict'
-        error.mtime = info.mtimeMs
-        throw error
+  return withFileLock(absolute, async () => {
+    if (typeof expectedMtime === 'number') {
+      try {
+        const info = await stat(absolute)
+        if (info.mtimeMs !== expectedMtime) {
+          const error = new Error('文件已被外部程序修改')
+          error.code = 'conflict'
+          error.mtime = info.mtimeMs
+          throw error
+        }
+      } catch (error) {
+        if (error.code === 'conflict') throw error
+        /* 文件不存在则直接创建 */
       }
-    } catch (error) {
-      if (error.code === 'conflict') throw error
-      /* 文件不存在则直接创建 */
     }
-  }
-  /*
-   * 没有改动就不存（2026-11-19 大王要求）：
-   * 内容与盘上一模一样时直接返回，既不拍快照也不写盘 ——
-   * 否则「打开看一眼再关掉」「误触保存」都会留下没意义的历史版本。
-   * 读不到就当有改动，按正常流程走，绝不因为判断失败而丢写入。
-   */
-  try {
-    const current = await readFile(absolute, "utf8")
-    if (current === content) {
-      const info = await stat(absolute)
-      return { mtime: info.mtimeMs, size: info.size, unchanged: true }
+    /*
+     * 没有改动就不存（2026-11-19 大王要求）：
+     * 内容与盘上一模一样时直接返回，既不拍快照也不写盘 ——
+     * 否则「打开看一眼再关掉」「误触保存」都会留下没意义的历史版本。
+     * 读不到就当有改动，按正常流程走，绝不因为判断失败而丢写入。
+     */
+    try {
+      const current = await readFile(absolute, 'utf8')
+      if (current === content) {
+        const info = await stat(absolute)
+        return { mtime: info.mtimeMs, size: info.size, unchanged: true }
+      }
+    } catch {
+      /* 文件还不存在 / 读失败：当作有改动 */
     }
-  } catch {
-    /* 文件还不存在 / 读失败：当作有改动 */
-  }
-  await autoSnapshot(absolute, root, rel)
-  await atomicWrite(absolute, content)
-  const info = await stat(absolute)
-  return { mtime: info.mtimeMs, size: info.size }
+    await autoSnapshot(absolute, root, rel)
+    await atomicWrite(absolute, content)
+    const info = await stat(absolute)
+    return { mtime: info.mtimeMs, size: info.size }
+  })
 }
 
 /** 写二进制（粘贴保存图片等），dataBase64 为 base64 字符串。 */
 export async function writeBinary(root, rel, dataBase64) {
   const absolute = safeResolve(root, rel)
   if (absolute === resolve(root)) throw new Error('不能覆盖根目录')
+  assertNotReadOnlyEbook(rel)
   if (typeof dataBase64 !== 'string' || dataBase64 === '') throw new Error('缺少文件内容')
   const buffer = Buffer.from(dataBase64, 'base64')
   if (buffer.length > BINARY_MAX_BYTES) throw new Error('文件超过 20MB 上限')
-  await atomicWrite(absolute, buffer)
-  const info = await stat(absolute)
-  return { mtime: info.mtimeMs, size: info.size }
+  return withFileLock(absolute, async () => {
+    await atomicWrite(absolute, buffer)
+    const info = await stat(absolute)
+    return { mtime: info.mtimeMs, size: info.size }
+  })
 }
 
 /** 新建文件夹（父级不存在会一并创建）。 */
@@ -592,6 +618,8 @@ async function forgetTrashOrigin(root, trashName) {
 
 /** 删除 = 移入根目录 .trash\，文件名前加时间戳，绝不直接 unlink。 */
 export async function deleteToTrash(root, rel) {
+  const normRel = String(rel || '').replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
+  if (isAutoProtectedDir(normRel)) throw new Error(`不能删除插件自动维护目录「${normRel}」`)
   const absolute = safeResolve(root, rel)
   if (absolute === resolve(root)) throw new Error('不能删除根目录')
   const info = await stat(absolute)
@@ -613,7 +641,7 @@ export async function deleteToTrash(root, rel) {
   /* 记下原来的相对路径，恢复时才能回到原位而不是一律跑回库根 */
   await rememberTrashOrigin(root, basename(target), rel.replaceAll('\\', '/').replace(/^\/+|\/+$/g, ''))
   // 顺手清掉因此空掉的父文件夹（保护两大固定库、素材六固定分类、插件自动维护的插入图片目录与写作项目固定骨架目录）
-  const PROTECTED_DIRS = new Set(['素材', '写作', '素材/笔记', '素材/文案', '素材/电子书', '素材/图片', '素材/图片/插入图片', '素材/视频', '素材/音频'])
+  const PROTECTED_DIRS = new Set(['素材', '写作', '素材/笔记', '素材/笔记/电子书笔记', '素材/文案', '素材/电子书', '素材/图片', '素材/图片/插入图片', '素材/视频', '素材/音频'])
   let parent = dirname(absolute)
   const rootAbsolute = resolve(root)
   while (parent.startsWith(rootAbsolute + sep) && parent !== rootAbsolute) {
@@ -637,6 +665,8 @@ export async function deleteToTrash(root, rel) {
 
 /** 重命名（同目录内）。 */
 export async function renameEntry(root, rel, newName) {
+  const normRel = String(rel || '').replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
+  if (isAutoProtectedDir(normRel)) throw new Error(`不能重命名插件自动维护目录「${normRel}」`)
   const name = typeof newName === 'string' ? newName.trim() : ''
   if (name === '') throw new Error('名称不能为空')
   if (name.startsWith('.')) throw new Error('名称不能以点开头')
@@ -653,7 +683,9 @@ export async function renameEntry(root, rel, newName) {
     }
   }
   await rename(absolute, target)
-  return { path: relOf(root, target) }
+  const nextRel = relOf(root, target)
+  await migrateEbookNotesOnPathChange(root, normRel, nextRel)
+  return { path: nextRel }
 }
 
 // ── 快照（手动拍照 / 历史 / 恢复） ─────────────────────────────────────────
@@ -756,22 +788,25 @@ export async function readSnapshot(root, name) {
 
 /** 用某份快照覆盖当前文件（仅在当前内容非空、且与目标快照及已有快照均不同时才先留一份备份）。 */
 export async function restoreSnapshot(root, rel, name) {
+  assertNotReadOnlyEbook(rel)
   const content = await readSnapshot(root, name)
   const absolute = safeResolve(root, rel)
-  const targetBuf = Buffer.from(content, 'utf8')
-  let needBackup = false
-  try {
-    const curBuf = await readFile(absolute)
-    if (!isBlankSnapshotBuffer(curBuf) && Buffer.compare(curBuf, targetBuf) !== 0) {
-      needBackup = true
+  return withFileLock(absolute, async () => {
+    const targetBuf = Buffer.from(content, 'utf8')
+    let needBackup = false
+    try {
+      const curBuf = await readFile(absolute)
+      if (!isBlankSnapshotBuffer(curBuf) && Buffer.compare(curBuf, targetBuf) !== 0) {
+        needBackup = true
+      }
+    } catch {}
+    if (needBackup) {
+      await snapshotFile(root, rel, { dedupeAll: true })
     }
-  } catch {}
-  if (needBackup) {
-    await snapshotFile(root, rel, { dedupeAll: true })
-  }
-  await atomicWrite(absolute, content)
-  const info = await stat(absolute)
-  return { mtime: info.mtimeMs, size: info.size }
+    await atomicWrite(absolute, content)
+    const info = await stat(absolute)
+    return { mtime: info.mtimeMs, size: info.size }
+  })
 }
 
 // ── 在系统资源管理器里打开目录 ─────────────────────────────────────────────
@@ -822,6 +857,8 @@ export function openInExplorer(root, rel) {
 
 /** 把条目移动到库内另一个目录（或改名）。targetDir 是目录相对路径。 */
 export async function moveEntry(root, rel, targetDir) {
+  const normRel = String(rel || '').replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
+  if (isAutoProtectedDir(normRel)) throw new Error(`不能移动插件自动维护目录「${normRel}」`)
   const source = safeResolve(root, rel)
   if (source === resolve(root)) throw new Error('不能移动根目录')
   const dir = safeResolve(root, typeof targetDir === 'string' ? targetDir : '')
@@ -837,7 +874,9 @@ export async function moveEntry(root, rel, targetDir) {
     if (!(error && error.code === 'ENOENT')) throw error
   }
   await rename(source, target)
-  return { path: relOf(root, target) }
+  const nextRel = relOf(root, target)
+  await migrateEbookNotesOnPathChange(root, normRel, nextRel)
+  return { path: nextRel }
 }
 
 /*
@@ -1299,4 +1338,200 @@ export async function pasteImageFromClipboard(root) {
     return { path: `素材/图片/插入图片/${outName}`, name: outName }
   }
   return { empty: true }
+}
+
+// ── 电子书划线与想法持久化（落盘在 <库根>/.ebook-notes/，与原书解耦） ──────────
+
+const EBOOK_NOTES_DIR = '.ebook-notes'
+
+function normBookKey(bookRel) {
+  return String(bookRel || '').replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
+}
+
+function ebookNotesFileOf(root, bookRel) {
+  const key = normBookKey(bookRel)
+  const hash = createHash('sha1').update(key).digest('hex')
+  return join(resolve(root), EBOOK_NOTES_DIR, hash + '.json')
+}
+
+function sanitizeEbookNoteItems(items) {
+  if (!Array.isArray(items)) return []
+  const validStyles = new Set(['marker', 'wavy', 'line', 'note'])
+  const validColors = new Set(['yellow', 'red', 'blue', 'green', 'purple'])
+  const out = []
+  for (const it of items) {
+    if (!it || typeof it !== 'object') continue
+    const id = typeof it.id === 'string' && it.id.trim() !== '' ? it.id.trim() : ''
+    const quote = typeof it.quote === 'string' ? it.quote.trim() : ''
+    if (!id || !quote) continue
+    const style = validStyles.has(it.style) ? it.style : 'marker'
+    const color = validColors.has(it.color) ? it.color : 'yellow'
+    out.push({
+      id,
+      style,
+      color,
+      quote: quote.slice(0, 4000),
+      note: typeof it.note === 'string' ? it.note.slice(0, 8000) : '',
+      chapterId: typeof it.chapterId === 'string' ? it.chapterId : '',
+      chapterIndex: Number.isInteger(it.chapterIndex) && it.chapterIndex >= 0 ? it.chapterIndex : 0,
+      chapterTitle: typeof it.chapterTitle === 'string' ? it.chapterTitle.slice(0, 200) : '',
+      paraIndex: Number.isInteger(it.paraIndex) && it.paraIndex >= 0 ? it.paraIndex : 0,
+      offset: Number.isInteger(it.offset) && it.offset >= 0 ? it.offset : 0,
+      length: Number.isInteger(it.length) && it.length > 0 ? it.length : quote.length,
+      createdAt: typeof it.createdAt === 'number' ? it.createdAt : Date.now(),
+      updatedAt: typeof it.updatedAt === 'number' ? it.updatedAt : Date.now(),
+    })
+  }
+  return out
+}
+
+export async function readEbookNotes(root, bookRel) {
+  const key = normBookKey(bookRel)
+  if (!key) return { bookPath: '', bookTitle: '', updatedAt: 0, items: [] }
+  const file = ebookNotesFileOf(root, key)
+  try {
+    const raw = JSON.parse(await readFile(file, 'utf8'))
+    return {
+      bookPath: typeof raw.bookPath === 'string' ? raw.bookPath : key,
+      bookTitle: typeof raw.bookTitle === 'string' ? raw.bookTitle : '',
+      updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : 0,
+      items: sanitizeEbookNoteItems(raw.items),
+    }
+  } catch {
+    return { bookPath: key, bookTitle: '', updatedAt: 0, items: [] }
+  }
+}
+
+/** 电子书改名或移动后，自动同步迁移其 .ebook-notes/ 记录（失败不影响主操作）。 */
+async function migrateEbookNotesOnPathChange(root, oldRel, newRel) {
+  const oldKey = normBookKey(oldRel)
+  const newKey = normBookKey(newRel)
+  if (!oldKey || !newKey || oldKey === newKey) return
+  const oldFile = ebookNotesFileOf(root, oldKey)
+  const newFile = ebookNotesFileOf(root, newKey)
+  if (oldFile === newFile) return
+  try {
+    const raw = JSON.parse(await readFile(oldFile, 'utf8'))
+    await mkdir(dirname(newFile), { recursive: true })
+    const migrated = {
+      ...raw,
+      bookPath: newKey,
+      updatedAt: Math.max(Date.now(), (typeof raw.updatedAt === 'number' ? raw.updatedAt : 0) + 1),
+    }
+    const tmp = newFile + '.' + randomBytes(4).toString('hex') + '.tmp'
+    await writeFile(tmp, JSON.stringify(migrated, null, 2), 'utf8')
+    await rename(tmp, newFile)
+    await unlink(oldFile).catch(() => {})
+  } catch {
+    /* 没有对应电子书笔记时静默跳过 */
+  }
+}
+
+export async function writeEbookNotes(root, bookRel, payload) {
+  const key = normBookKey(bookRel)
+  if (!key) throw new Error('缺少电子书路径')
+  const file = ebookNotesFileOf(root, key)
+  await mkdir(dirname(file), { recursive: true })
+  const items = sanitizeEbookNoteItems(payload && payload.items)
+  const baseUpdatedAt = typeof (payload && payload.baseUpdatedAt) === 'number' && payload.baseUpdatedAt > 0
+    ? payload.baseUpdatedAt
+    : 0
+  return withFileLock(file, async () => {
+    let curUpdatedAt = 0
+    try {
+      const existing = JSON.parse(await readFile(file, 'utf8'))
+      if (existing && typeof existing.updatedAt === 'number') curUpdatedAt = existing.updatedAt
+    } catch {
+      /* 尚无历史笔记 */
+    }
+    if (baseUpdatedAt > 0 && curUpdatedAt > baseUpdatedAt) {
+      const conflict = new Error('电子书笔记已在其他窗口更新，请合并后重试')
+      conflict.statusCode = 409
+      throw conflict
+    }
+    const data = {
+      bookPath: key,
+      bookTitle: typeof (payload && payload.bookTitle) === 'string' ? payload.bookTitle.slice(0, 200) : '',
+      updatedAt: Math.max(Date.now(), curUpdatedAt + 1),
+      items,
+    }
+    const tmp = file + '.' + randomBytes(4).toString('hex') + '.tmp'
+    await writeFile(tmp, JSON.stringify(data, null, 2), 'utf8')
+    await rename(tmp, file)
+    return data
+  })
+}
+
+export async function exportEbookNotesToMarkdown(root, bookRel, bookTitleInput) {
+  const key = normBookKey(bookRel)
+  if (!key) throw new Error('缺少电子书路径')
+  const saved = await readEbookNotes(root, key)
+  const items = Array.isArray(saved.items) ? saved.items : []
+  if (items.length === 0) throw new Error('这本书还没有划线或笔记可导出')
+  const rawTitle = (typeof bookTitleInput === 'string' && bookTitleInput.trim() !== ''
+    ? bookTitleInput.trim()
+    : (saved.bookTitle || basename(key).replace(/\.[^.]+$/, '') || '未命名电子书'))
+  const safeTitle = rawTitle.replace(/[\\/:*?"<>|]/g, '_').trim() || '电子书'
+  const outDirRel = '素材/笔记/电子书笔记'
+  const outDirAbs = join(resolve(root), '素材', '笔记', '电子书笔记')
+  await mkdir(outDirAbs, { recursive: true })
+  const outName = `${safeTitle}-读书笔记.md`
+  const outRel = `${outDirRel}/${outName}`
+  const outAbs = join(outDirAbs, outName)
+  const styleName = { marker: '马克笔', wavy: '波浪线', line: '直线', note: '想法' }
+  const now = new Date()
+  const pad = (v) => String(v).padStart(2, '0')
+  const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`
+  const sorted = items.slice().sort((a, b) => {
+    if (a.chapterIndex !== b.chapterIndex) return a.chapterIndex - b.chapterIndex
+    if (a.paraIndex !== b.paraIndex) return a.paraIndex - b.paraIndex
+    if (a.offset !== b.offset) return a.offset - b.offset
+    return (a.createdAt || 0) - (b.createdAt || 0)
+  })
+  const groups = new Map()
+  for (const it of sorted) {
+    const chapTitle = it.chapterTitle || (it.chapterIndex > 0 ? `第 ${it.chapterIndex + 1} 章` : '正文摘录')
+    const gKey = `${it.chapterIndex}::${chapTitle}`
+    if (!groups.has(gKey)) groups.set(gKey, { title: chapTitle, list: [] })
+    groups.get(gKey).list.push(it)
+  }
+  const lines = [
+    `# ${rawTitle} · 读书笔记`,
+    '',
+    `- 来源电子书：\`${key}\``,
+    `- 导出时间：${stamp}`,
+    `- 共计标注：${sorted.length} 条`,
+    '',
+  ]
+  for (const { title: chapTitle, list } of groups.values()) {
+    lines.push(`## ${chapTitle}`, '')
+    for (const it of list) {
+      const tag = styleName[it.style] || '划线'
+      const quoteLines = String(it.quote || '').split(/\r?\n/).map((l) => `> ${l}`)
+      lines.push(...quoteLines)
+      if (it.note && it.note.trim() !== '') {
+        lines.push('', `**想法（${tag}）**：${it.note.trim()}`)
+      } else {
+        lines.push('', `*标注：${tag}*`)
+      }
+      lines.push('')
+    }
+  }
+  const content = lines.join('\n')
+  let overwritten = false
+  try {
+    const existingInfo = await stat(outAbs)
+    if (existingInfo.isFile() && existingInfo.size > 0) {
+      overwritten = true
+      await snapshotFile(root, outRel, { dedupeLatest: true }).catch(() => {})
+    }
+  } catch {
+    /* 首次导出 */
+  }
+  await withFileLock(outAbs, async () => {
+    const tmp = outAbs + '.' + randomBytes(4).toString('hex') + '.tmp'
+    await writeFile(tmp, content, 'utf8')
+    await rename(tmp, outAbs)
+  })
+  return { ok: true, path: outRel, count: sorted.length, overwritten }
 }

@@ -50,8 +50,9 @@ $files = @(
   'client.js', 'index.js', 'vault.js', 'package.json',
   'reader-settings.js', 'ebook.js', 'store.js',
   'studio-binding.js', 'copy-desk.js', 'write-desk.js', 'libraries.js', 'ai-edit.js', 'history.js', 'studio-session.js', 'skills-list.js',
-  'material-groups.js', 'tools.js', 'tools-core.js', 'write-experts.js',
-  'cordis.patch.yml', 'icon.svg', 'icon-vault.svg', 'README.md', '架构说明_文案台与写作台.md', 'LICENSE'
+  'material-groups.js', 'tools.js', 'tools-core.js', 'write-experts.js', 'factory-personas.json',
+  'pet-host.js', 'speech-host.js', 'win-dialog-process.js',
+  'cordis.patch.yml', 'icon.svg', 'icon-vault.svg', 'icon.png', 'README.md', '架构说明_文案台与写作台.md', 'LICENSE'
 )
 
 $copied = 0
@@ -81,16 +82,18 @@ if (Test-Path -LiteralPath $instLocale) {
   Write-Host '  locale\ 已同步' -ForegroundColor Yellow
 }
 
-# skills：递归同步插件内置专属技能包（先清空目标避免残留旧文件）
-$instSkills = Join-Path $Inst 'skills'
-$srcSkills = Join-Path $Src 'skills'
-if (Test-Path -LiteralPath $instSkills) {
-  if (Test-Path -LiteralPath $srcSkills) { Remove-Item -LiteralPath $srcSkills -Recurse -Force }
-  Copy-Item -LiteralPath $instSkills -Destination $srcSkills -Recurse -Force
-  Write-Host '  skills\ 已同步' -ForegroundColor Yellow
+# skills / pet / speech：递归同步插件内置资源目录（先清空目标避免残留旧文件）
+foreach ($dirName in @('skills', 'pet', 'speech')) {
+  $instSub = Join-Path $Inst $dirName
+  $srcSub = Join-Path $Src $dirName
+  if (Test-Path -LiteralPath $instSub) {
+    if (Test-Path -LiteralPath $srcSub) { Remove-Item -LiteralPath $srcSub -Recurse -Force }
+    Copy-Item -LiteralPath $instSub -Destination $srcSub -Recurse -Force
+    Write-Host "  $dirName\ 已同步" -ForegroundColor Yellow
+  }
 }
 
-Write-Host "  共 $copied 个文件 + locale\ + skills\" -ForegroundColor Green
+Write-Host "  共 $copied 个文件 + locale\ + skills\ + pet\ + speech\" -ForegroundColor Green
 Write-Host ''
 
 # 逐字节核对

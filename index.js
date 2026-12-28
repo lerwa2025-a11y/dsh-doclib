@@ -13,7 +13,7 @@ import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { mergeSettings, readSettings } from './reader-settings.js'
 import { cleanTempFiles } from './store.js'
 import { runPowerShellDialog } from './win-dialog-process.js'
-import { parseBook, readEbookAsText, readEbookChapter, isEbookName, ebookAssetPath } from './ebook.js'
+import { parseBook, readEbookAsText, readEbookChapter, isEbookName, ebookAssetPath, extractEbookCover } from './ebook.js'
 import { clearBinding, getBinding, pruneBindingsTo, setBinding, unbindSessionEverywhere } from './studio-binding.js'
 import { copyStatuses, listCopyDocs } from './copy-desk.js'
 import {
@@ -53,12 +53,15 @@ import {
   pasteImageFromClipboard,
   emptyTrashDir,
   getRoot,
+  exportEbookNotesToMarkdown,
   listSnapshots,
   listTrash,
   listTree,
   makeDir,
   mimeOf,
   moveEntry,
+  readEbookNotes,
+  writeEbookNotes,
   newFile,
   openInExplorer,
   openWithSystem,
@@ -119,11 +122,11 @@ import {
 } from './speech-host.js'
 
 /*
- * 请求体上限（2026-12-14 统一）：库内文本单文件上限是 5MB（见 vault.js 的 TEXT_MAX_BYTES，
- * 按字符数算），文本存成 JSON 字符串后引号/换行等转义还会再撑大一些，所以这里给到 16MB ——
- * 保证「能打开的文本就存得回去」，不再出现 2MB 的请求体上限卡住 2–5MB 文本的情况。
+ * 请求体上限（2026-12-29 对齐）：二进制写入上限是 20MB（见 vault.js 的 BINARY_MAX_BYTES），
+ * 经过 base64 编码后约 26.7MB，加上 JSON 包装给到 28MB；同时文本单文件上限 5MB
+ * （TEXT_MAX_BYTES）也会在 readBody 之后按业务规则校验。
  */
-const BODY_LIMIT = 16 * 1024 * 1024
+const BODY_LIMIT = 28 * 1024 * 1024
 const VAULT_PREFIX = '/dsh-notes/vault'
 
 function sendJson(res, status, value) {
@@ -1401,7 +1404,17 @@ export function apply(ctx) {
                 return
               }
 
-              if (route === '/studio-experts' || route === '/studio-experts-delete' || route === '/studio-experts-import' || route === '/studio-experts-pick-local' || route === '/studio-experts-scan-local' || route === '/studio-experts-import-local' || route === '/studio-experts-unimport' || route === '/studio-board-reset') {
+              if (route === '/studio-experts-pick-local' && req.method === 'POST') {
+                sendJson(res, 200, await pickLocalSkillFolder())
+                return
+              }
+              if (route === '/studio-experts-scan-local' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, await inspectLocalSkillPath(body && body.path))
+                return
+              }
+
+              if (route === '/studio-experts' || route === '/studio-experts-delete' || route === '/studio-experts-import' || route === '/studio-experts-import-local' || route === '/studio-experts-unimport' || route === '/studio-board-reset') {
                 const body = req.method === 'POST' ? JSON.parse(await readBody(req, BODY_LIMIT)) : null
                 const board = (body && typeof body.board === 'string' && body.board) || query.get('board') || 'write'
                 let workshopSkills = []
@@ -1431,14 +1444,6 @@ export function apply(ctx) {
                 }
                 if (route === '/studio-experts-import' && req.method === 'POST') {
                   sendJson(res, 200, await importGlobalSkill(board, body && body.skill, workshopSkills))
-                  return
-                }
-                if (route === '/studio-experts-pick-local' && req.method === 'POST') {
-                  sendJson(res, 200, await pickLocalSkillFolder())
-                  return
-                }
-                if (route === '/studio-experts-scan-local' && req.method === 'POST') {
-                  sendJson(res, 200, await inspectLocalSkillPath(body && body.path))
                   return
                 }
                 if (route === '/studio-experts-import-local' && req.method === 'POST') {
@@ -1703,6 +1708,9 @@ export function apply(ctx) {
                 if (srcRel === '素材/图片/插入图片') {
                   throw new Error(`不能移动插入图片目录「${srcRel}」`)
                 }
+                if (srcRel === '素材/笔记/电子书笔记') {
+                  throw new Error(`不能移动固定目录「${srcRel}」`)
+                }
                 if (srcParts[0] === '写作' && srcParts.length === 4 && srcParts[2] === '设定' && ['大纲', '背景', '备忘'].includes(srcParts[3])) {
                   throw new Error(`不能移动固定设定组「${srcRel}」`)
                 }
@@ -1789,7 +1797,7 @@ export function apply(ctx) {
               if (route === '/parse' && req.method === 'GET') {
                 const rel = assertInLibraryOrScratch(query.get('path') || '', '读取路径')
                 const absolute = safeResolve(root, rel)
-                if (!isEbookName(rel) && !/\.txt$/i.test(rel) && !/\.md$/i.test(rel)) {
+                if (!isEbookName(rel) && !/\.(txt|md|pdf)$/i.test(rel)) {
                   sendJson(res, 400, { error: '这个文件不是支持的电子书格式' })
                   return
                 }
@@ -1836,6 +1844,44 @@ export function apply(ctx) {
                   'cache-control': 'no-store',
                 })
                 res.end(data)
+                return
+              }
+              // 电子书封面图：从 epub/mobi/azw3 中轻量提取并磁盘缓存；无封面返回 204。
+              if (route === '/ebook-cover' && req.method === 'GET') {
+                const rel = assertInLibraryOrScratch(query.get('path') || '', '读取路径')
+                const absolute = safeResolve(root, rel)
+                const cover = await extractEbookCover(absolute)
+                if (!cover || !cover.data) {
+                  res.writeHead(204, { 'cache-control': 'private, max-age=3600' })
+                  res.end()
+                  return
+                }
+                res.writeHead(200, {
+                  'content-type': cover.mime || 'image/jpeg',
+                  'content-length': cover.data.length,
+                  'cache-control': 'private, max-age=86400',
+                })
+                res.end(cover.data)
+                return
+              }
+              // 电子书划线与想法：读写库内 .ebook-notes/ 及导出到 素材/笔记/电子书笔记/
+              if (route === '/ebook-notes' && req.method === 'GET') {
+                const rel = assertInLibraryOrScratch(query.get('path') || '', '读取路径')
+                sendJson(res, 200, await readEbookNotes(root, rel))
+                return
+              }
+              if (route === '/ebook-notes' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                const rel = assertInLibraryOrScratch(body && body.path || '', '保存路径')
+                sendJson(res, 200, await writeEbookNotes(root, rel, body))
+                return
+              }
+              if (route === '/ebook-notes-export' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                const rel = assertInLibraryOrScratch(body && body.path || '', '导出路径')
+                const result = await exportEbookNotesToMarkdown(root, rel, body && body.bookTitle)
+                vaultRev += 1
+                sendJson(res, 200, result)
                 return
               }
 
@@ -1902,7 +1948,12 @@ export function apply(ctx) {
       try {
         vaultWatcher = watch(dir, { recursive: true }, (_ev, fname) => {
           const s = typeof fname === 'string' ? fname.replace(/\\/g, '/') : ''
-          if (s.includes('/.git/') || s.startsWith('.git/') || s.endsWith('.tmp')) return
+          if (
+            s.includes('/.git/') || s.startsWith('.git/') ||
+            s.includes('/.snapshots/') || s.startsWith('.snapshots/') ||
+            s.includes('/.ebook-notes/') || s.startsWith('.ebook-notes/') ||
+            s.endsWith('.tmp')
+          ) return
           bumpVaultRev()
         })
         vaultWatcher.on('error', () => {

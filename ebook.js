@@ -16,7 +16,7 @@
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join, posix } from 'node:path'
 import { createHash } from 'node:crypto'
-import { inflateRawSync } from 'node:zlib'
+import { inflateRawSync, inflateSync } from 'node:zlib'
 import { dataDir } from './store.js'
 
 /** 能解析的电子书扩展名（mobi/azw3/epub）。 */
@@ -37,6 +37,7 @@ const PAGED_CHARS = 200 * 1000
 const PARSE_CACHE_CHAR_BUDGET = 24 * 1000 * 1000
 const SAMPLE_BYTES = 256 * 1024
 const CACHE_KEEP = 6
+const COVER_CACHE_KEEP = 120
 const PARSE_CACHE_KEEP = 4
 
 export function extOfName(name) {
@@ -426,6 +427,14 @@ function cacheRoot() {
   return join(dataDir(), 'ebook-cache')
 }
 
+function coverCacheRoot() {
+  return join(dataDir(), 'ebook-covers')
+}
+
+function coverDirOf(absolute) {
+  return join(coverCacheRoot(), createHash('sha256').update(absolute).digest('hex').slice(0, 24))
+}
+
 /** 解析器工作目录（会写内嵌资源）。注意：解析结束后 book.destroy() 会清空它。 */
 function workDirOf(absolute) {
   return join(cacheRoot(), createHash('sha256').update(absolute).digest('hex').slice(0, 24))
@@ -479,32 +488,81 @@ async function copyAssets(fromDir, toDir) {
 /** 图片资源缓存目录：库会把内嵌图写到磁盘，必须圈在插件数据目录里，绝不污染 cwd。 */
 async function ensureCacheDir(absolute) {
   const dir = workDirOf(absolute)
+  const protect = new Set([basename(dir), basename(assetDirOf(absolute))])
   await mkdir(dir, { recursive: true })
-  void pruneCache()
+  void pruneCache(protect)
   return dir
 }
 
-/** 只留最近 CACHE_KEEP 本书的资源目录，防止磁盘无限长。失败无所谓。 */
-async function pruneCache() {
-  try {
-    const root = cacheRoot()
-    const names = await readdir(root)
-    if (names.length <= CACHE_KEEP) return
-    const stamped = []
-    for (const name of names) {
-      try {
-        stamped.push({ name, mtime: (await stat(join(root, name))).mtimeMs })
-      } catch {
-        /* 忽略 */
+let pruneCacheChain = Promise.resolve()
+const activeCacheDirs = new Set()
+
+/** 只留最近 CACHE_KEEP 本书的资源目录，防止磁盘无限长。串行化并保护当前活跃目录。 */
+function pruneCache(protectNames) {
+  if (protectNames) {
+    for (const n of protectNames) activeCacheDirs.add(n)
+  }
+  const next = pruneCacheChain.catch(() => {}).then(async () => {
+    try {
+      const root = cacheRoot()
+      const names = await readdir(root)
+      if (names.length <= CACHE_KEEP) return
+      const stamped = []
+      for (const name of names) {
+        if (activeCacheDirs.has(name)) continue
+        try {
+          stamped.push({ name, mtime: (await stat(join(root, name))).mtimeMs })
+        } catch {
+          /* 忽略 */
+        }
+      }
+      const keepSlots = Math.max(0, CACHE_KEEP - activeCacheDirs.size)
+      if (stamped.length <= keepSlots) return
+      stamped.sort((left, right) => left.mtime - right.mtime)
+      for (const old of stamped.slice(0, Math.max(0, stamped.length - keepSlots))) {
+        await rm(join(root, old.name), { recursive: true, force: true })
+      }
+    } catch {
+      /* 清理失败不影响正事 */
+    } finally {
+      if (protectNames) {
+        for (const n of protectNames) activeCacheDirs.delete(n)
       }
     }
-    stamped.sort((left, right) => left.mtime - right.mtime)
-    for (const old of stamped.slice(0, Math.max(0, stamped.length - CACHE_KEEP))) {
-      await rm(join(root, old.name), { recursive: true, force: true })
+  })
+  pruneCacheChain = next
+  return next
+}
+
+let pruneCoverChain = Promise.resolve()
+
+/** 封面缓存独立于解析资源池，容量更大（COVER_CACHE_KEEP），串行化清理。 */
+function pruneCoverCache(protectName) {
+  const next = pruneCoverChain.catch(() => {}).then(async () => {
+    try {
+      const root = coverCacheRoot()
+      const names = await readdir(root)
+      if (names.length <= COVER_CACHE_KEEP) return
+      const stamped = []
+      for (const name of names) {
+        if (name === protectName) continue
+        try {
+          stamped.push({ name, mtime: (await stat(join(root, name))).mtimeMs })
+        } catch {
+          /* 忽略 */
+        }
+      }
+      if (stamped.length <= COVER_CACHE_KEEP - 1) return
+      stamped.sort((left, right) => left.mtime - right.mtime)
+      for (const old of stamped.slice(0, Math.max(0, stamped.length - (COVER_CACHE_KEEP - 1)))) {
+        await rm(join(root, old.name), { recursive: true, force: true })
+      }
+    } catch {
+      /* 清理失败不影响正事 */
     }
-  } catch {
-    /* 清理失败不影响正事 */
-  }
+  })
+  pruneCoverChain = next
+  return next
 }
 
 function safeIdPart(value, index) {
@@ -1120,7 +1178,7 @@ function rememberParsed(key, parsed) {
   if (at >= 0) parseCache.splice(at, 1)
   parseCache.push({ key, chars: parsed.totalChars || 0, value: parsed })
   let total = parseCache.reduce((sum, entry) => sum + entry.chars, 0)
-  while (parseCache.length > PARSE_CACHE_KEEP && total > PARSE_CACHE_CHAR_BUDGET) {
+  while (parseCache.length > PARSE_CACHE_KEEP || (parseCache.length > 1 && total > PARSE_CACHE_CHAR_BUDGET)) {
     const dropped = parseCache.shift()
     total -= dropped.chars
   }
@@ -1188,6 +1246,9 @@ export async function parseBookFull(absolute, relPath) {
   } else if (ext === '.epub') {
     if (info.size > EBOOK_MAX_BYTES) throw new Error('这本电子书超过 20MB，暂不支持打开')
     parsed = await parseEpub(absolute, relPath, title)
+  } else if (ext === '.pdf') {
+    if (info.size > EBOOK_MAX_BYTES * 3) throw new Error('这个 PDF 文件超过 60MB，暂不支持在页面内转换为阅读版')
+    parsed = await parsePdf(absolute, relPath, title)
   } else if (ext === '.md' || ext === '.markdown' || ext === '.txt') {
     if (info.size > EBOOK_MAX_BYTES) throw new Error('文件超过 20MB，暂不支持打开')
     const buffer = await readFile(absolute)
@@ -1207,12 +1268,16 @@ export async function parseBookFull(absolute, relPath) {
       errors: [],
     }
   } else {
-    throw new Error('暂不支持这个格式，当前只支持 txt、md、mobi、azw3、epub')
+    throw new Error('暂不支持这个格式，当前只支持 txt、md、mobi、azw3、epub、pdf')
   }
 
   parsed.relPath = relPath
   parsed.toc = parsed.toc && parsed.toc.length > 0 ? parsed.toc : buildToc(parsed.chapters)
-  parsed.paged = (parsed.totalChars || 0) > PAGED_CHARS
+  // 仅在「素材/电子书」板块（或二进制电子书/PDF格式）启用分章翻页；
+  // 只要解析出 2 个及以上章节，无论总字数多少都按章翻页。其他板块（笔记/文案等）保持不翻页。
+  const inEbookSection = /^素材\/电子书(\/|$)/i.test(String(relPath || '').replace(/\\/g, '/'))
+  const allowPaged = inEbookSection || isEbookName(absolute) || ext === '.pdf'
+  parsed.paged = allowPaged && ((Array.isArray(parsed.chapters) && parsed.chapters.length > 1) || (parsed.totalChars || 0) > PAGED_CHARS)
 
   // 大书也必须进缓存：否则每翻一章都要重读十几 MB、重切两千多章。
   rememberParsed(key, parsed)
@@ -1261,25 +1326,38 @@ export async function readEbookAsText(absolute, info, relPath, options) {
   const size = info ? info.size : (await stat(absolute)).size
   if (size > EBOOK_MAX_BYTES) throw new Error('这本电子书超过 20MB，暂不支持打开')
   if (!isEbookName(absolute)) {
-    const buffer = await readFile(absolute)
-    const { text, encoding } = decodeText(buffer)
-    // 只有「电子书分区」这种明确只读的场景才允许分章；
-    // 分区外的 txt 是可编辑的，必须整篇返回。
-    const paged = options && options.paged === true && text.length > PAGED_CHARS
+    // 分区外的 txt（可编辑）必须整篇返回，永不分章。
+    if (!(options && options.paged === true)) {
+      const buffer = await readFile(absolute)
+      const { text, encoding } = decodeText(buffer)
+      return {
+        text,
+        encoding,
+        size,
+        mtime: info ? info.mtimeMs : undefined,
+        kind: 'txt',
+        paged: false,
+        totalChars: text.length,
+      }
+    }
+    // 电子书分区里的 txt：复用 parseBookFull，只要切出多章就走分章阅读。
+    const rel = typeof relPath === 'string' && relPath !== '' ? relPath.replace(/\\/g, '/') : basename(absolute)
+    const parsed = await parseBookFull(absolute, rel)
+    const paged = parsed.paged === true
+    const text = paged ? '' : parsed.chapters.map((chapter) => chapter.blocks.join('\n')).join('\n\n')
     return {
-      // paged 的正文不在这里给：前端拿章节接口取，一次一章
-      text: paged ? '' : text,
-      encoding,
+      text,
+      encoding: parsed.encoding || 'utf-8',
       size,
       mtime: info ? info.mtimeMs : undefined,
       kind: 'txt',
       paged,
-      totalChars: text.length,
+      totalChars: parsed.totalChars,
     }
   }
   const rel = typeof relPath === 'string' && relPath !== '' ? relPath.replace(/\\/g, '/') : basename(absolute)
   const parsed = await parseBookFull(absolute, rel)
-  // mobi/azw3 恒为只读，分章不需要额外许可；txt 只有明确要求（电子书分区）才分章
+  // mobi/azw3/epub 恒为只读，分章不需要额外许可；txt 只有明确要求（电子书分区）才分章
   const paged = isEbookName(absolute) ? parsed.paged === true : (options && options.paged === true && parsed.paged === true)
   const text = paged ? '' : parsed.chapters.map((chapter) => chapter.blocks.join('\n')).join('\n\n')
   return {
@@ -1299,6 +1377,469 @@ export function ebookAssetPath(absolute, name) {
   if (clean === '' || clean.includes('/') || clean.includes('..') || clean.startsWith('.')) return null
   // 指向独立资源目录（不是解析器工作目录）—— 后者已被 destroy 清空。
   return join(assetDirOf(absolute), basename(clean))
+}
+
+function coverMimeOf(extOrPath) {
+  const e = String(extOrPath || '').toLowerCase()
+  if (e.endsWith('.png')) return 'image/png'
+  if (e.endsWith('.webp')) return 'image/webp'
+  if (e.endsWith('.gif')) return 'image/gif'
+  if (e.endsWith('.svg')) return 'image/svg+xml'
+  if (e.endsWith('.bmp')) return 'image/bmp'
+  return 'image/jpeg'
+}
+
+function coverExtFromMime(mime, fallbackPath) {
+  const m = String(mime || '').toLowerCase()
+  if (m.includes('png')) return '.png'
+  if (m.includes('webp')) return '.webp'
+  if (m.includes('gif')) return '.gif'
+  if (m.includes('svg')) return '.svg'
+  if (m.includes('bmp')) return '.bmp'
+  if (m.includes('jpeg') || m.includes('jpg')) return '.jpg'
+  const ext = extname(String(fallbackPath || '')).toLowerCase()
+  if (/\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(ext)) return ext
+  return '.jpg'
+}
+
+/** 轻量提取 EPUB 封面（只解 OPF 与单张封面图，不解析整本正文）。 */
+async function extractEpubCoverData(absolute) {
+  const buf = await readFile(absolute)
+  const { map, readEntry } = openZipEntries(buf)
+  const findEntry = (p) => {
+    if (!p) return null
+    if (map.has(p)) return map.get(p)
+    const lower = p.toLowerCase()
+    for (const [k, v] of map) { if (k.toLowerCase() === lower) return v }
+    return null
+  }
+  const containerEntry = findEntry('META-INF/container.xml')
+  const containerBuf = containerEntry ? readEntry(containerEntry) : null
+  if (containerBuf) {
+    const rootfileMatch = /<rootfile\b[^>]*full-path\s*=\s*["']([^"']+)["']/i.exec(containerBuf.toString('utf8'))
+    if (rootfileMatch) {
+      const opfPath = decodeEntities(rootfileMatch[1]).replace(/^\/+/, '')
+      const opfEntry = findEntry(opfPath)
+      const opfBuf = opfEntry ? readEntry(opfEntry) : null
+      if (opfBuf) {
+        const opfXml = opfBuf.toString('utf8')
+        const opfDir = posix.dirname(opfPath)
+        const manifest = new Map()
+        const itemRe = /<item\b[^>]*>/gi
+        let m
+        while ((m = itemRe.exec(opfXml)) !== null) {
+          const attrs = parseXmlAttrs(m[0])
+          if (attrs.id && attrs.href) {
+            manifest.set(attrs.id, {
+              id: attrs.id,
+              path: resolveZipPath(opfDir, attrs.href),
+              mediaType: attrs['media-type'] || '',
+              properties: attrs.properties || '',
+            })
+          }
+        }
+        let target = null
+        // 1. EPUB3 标准：properties="cover-image"
+        for (const it of manifest.values()) {
+          if (it.properties.split(/\s+/).includes('cover-image')) { target = it; break }
+        }
+        // 2. EPUB2 标准：<meta name="cover" content="item-id"/>
+        if (!target) {
+          const metaRe = /<meta\b[^>]*>/gi
+          while ((m = metaRe.exec(opfXml)) !== null) {
+            const attrs = parseXmlAttrs(m[0])
+            if (String(attrs.name || '').toLowerCase() === 'cover' && attrs.content) {
+              const found = manifest.get(attrs.content)
+              if (found && /^image\//i.test(found.mediaType)) { target = found; break }
+            }
+          }
+        }
+        // 3. 常见启发式：manifest 中 id 或文件名包含 cover 的图片
+        if (!target) {
+          for (const it of manifest.values()) {
+            if (/^image\//i.test(it.mediaType) && /cover/i.test(it.id + ' ' + it.path)) {
+              target = it
+              break
+            }
+          }
+        }
+        if (target) {
+          const entry = findEntry(target.path)
+          const data = entry ? readEntry(entry) : null
+          if (data && data.length > 0) {
+            const mime = /^image\//i.test(target.mediaType) ? target.mediaType : coverMimeOf(target.path)
+            return { data, mime, ext: coverExtFromMime(mime, target.path) }
+          }
+        }
+      }
+    }
+  }
+  // 4. 兜底：直接在 ZIP 里找路径含 cover 的图片文件
+  for (const [k, entry] of map) {
+    if (/cover/i.test(k) && /\.(jpe?g|png|webp|gif)$/i.test(k)) {
+      const data = readEntry(entry)
+      if (data && data.length > 0) {
+        const mime = coverMimeOf(k)
+        return { data, mime, ext: coverExtFromMime(mime, k) }
+      }
+    }
+  }
+  return null
+}
+
+/** 提取 MOBI / AZW3 封面图（不遍历章节，只取封面）。 */
+async function extractMobiCoverData(absolute, coverDir) {
+  const mod = await loadParser()
+  const lower = absolute.toLowerCase()
+  const isKf8 = lower.endsWith('.azw3') || lower.endsWith('.azw')
+  const tmpDir = join(coverDir, '_cover_tmp')
+  await mkdir(tmpDir, { recursive: true })
+  const book = isKf8
+    ? await mod.initKf8File(absolute, { resourceSaveDir: tmpDir })
+    : await mod.initMobiFile(absolute, { resourceSaveDir: tmpDir })
+  try {
+    const coverPath = typeof book.getCoverImage === 'function' ? book.getCoverImage() : ''
+    if (typeof coverPath !== 'string' || coverPath === '') return null
+    const data = await readFile(coverPath)
+    if (!data || data.length === 0) return null
+    const mime = coverMimeOf(coverPath)
+    return { data, mime, ext: coverExtFromMime(mime, coverPath) }
+  } catch {
+    return null
+  } finally {
+    try { book.destroy() } catch { /* 忽略 */ }
+    await rm(tmpDir, { recursive: true, force: true }).catch(() => {})
+  }
+}
+
+/**
+ * 提取电子书封面并持久化缓存到独立封面目录（ebook-covers/，不与解析资源池共用 LRU）；
+ * 支持 .epub / .mobi / .azw3 / .azw；无封面返回 null（同样缓存结果避免反复解析）。
+ */
+export async function extractEbookCover(absolute) {
+  if (!isEbookName(absolute)) return null
+  let info
+  try {
+    info = await stat(absolute)
+  } catch {
+    return null
+  }
+  if (!info.isFile() || info.size > EBOOK_MAX_BYTES) return null
+  const dir = coverDirOf(absolute)
+  const metaFile = join(dir, 'cover.meta.json')
+  const cacheKey = `${info.mtimeMs}:${info.size}`
+  try {
+    const rawMeta = JSON.parse(await readFile(metaFile, 'utf8'))
+    if (rawMeta && rawMeta.key === cacheKey) {
+      if (!rawMeta.file) return null
+      const cached = await readFile(join(dir, basename(rawMeta.file)))
+      if (cached && cached.length > 0) {
+        return { data: cached, mime: rawMeta.mime || coverMimeOf(rawMeta.file) }
+      }
+    }
+  } catch {
+    /* 缓存未命中 */
+  }
+  await mkdir(dir, { recursive: true })
+  void pruneCoverCache(basename(dir))
+  let extracted = null
+  try {
+    if (absolute.toLowerCase().endsWith('.epub')) {
+      extracted = await extractEpubCoverData(absolute)
+    } else {
+      extracted = await extractMobiCoverData(absolute, dir)
+    }
+  } catch {
+    extracted = null
+  }
+  if (!extracted || !extracted.data || extracted.data.length === 0) {
+    try { await writeFile(metaFile, JSON.stringify({ key: cacheKey, file: '', mime: '' })) } catch { /* 忽略 */ }
+    return null
+  }
+  const coverName = 'cover' + (extracted.ext || '.jpg')
+  try {
+    await writeFile(join(dir, coverName), extracted.data)
+    await writeFile(metaFile, JSON.stringify({ key: cacheKey, file: coverName, mime: extracted.mime }))
+  } catch {
+    /* 写缓存失败不影响当次返回 */
+  }
+  return { data: extracted.data, mime: extracted.mime }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 六、PDF 文本提取（优先可选 pdfjs-dist，内置零依赖纯 Node 流解压 + ToUnicode CMap）
+// ─────────────────────────────────────────────────────────────────────────────
+
+function hexToUtf16(hex) {
+  const clean = String(hex || '').replace(/\s+/g, '')
+  if (clean.length === 0) return ''
+  if (clean.length === 2) {
+    const code = Number.parseInt(clean, 16)
+    return Number.isNaN(code) ? '' : String.fromCharCode(code)
+  }
+  let out = ''
+  for (let i = 0; i + 3 < clean.length; i += 4) {
+    const code = Number.parseInt(clean.slice(i, i + 4), 16)
+    if (!Number.isNaN(code) && code > 0) out += String.fromCharCode(code)
+  }
+  return out
+}
+
+function parseCMapTable(cmapText, map) {
+  const bfcharRe = /beginbfchar([\s\S]*?)endbfchar/g
+  let m
+  while ((m = bfcharRe.exec(cmapText)) !== null) {
+    const pairRe = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g
+    let p
+    while ((p = pairRe.exec(m[1])) !== null) {
+      const dst = hexToUtf16(p[2])
+      if (dst) map.set(p[1].toUpperCase(), dst)
+    }
+  }
+  const bfrangeRe = /beginbfrange([\s\S]*?)endbfrange/g
+  while ((m = bfrangeRe.exec(cmapText)) !== null) {
+    const lineRe = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(?:<([0-9a-fA-F]+)>|\[([^\]]+)\])/g
+    let r
+    while ((r = lineRe.exec(m[1])) !== null) {
+      const start = Number.parseInt(r[1], 16)
+      const end = Number.parseInt(r[2], 16)
+      const padLen = r[1].length
+      if (Number.isNaN(start) || Number.isNaN(end) || end - start > 4096) continue
+      if (r[3]) {
+        let dstStart = Number.parseInt(r[3], 16)
+        for (let code = start; code <= end; code += 1, dstStart += 1) {
+          const k = code.toString(16).toUpperCase().padStart(padLen, '0')
+          map.set(k, String.fromCharCode(dstStart))
+        }
+      } else if (r[4]) {
+        const arr = r[4].match(/<[0-9a-fA-F]+>/g) || []
+        for (let i = 0; i < arr.length && start + i <= end; i += 1) {
+          const k = (start + i).toString(16).toUpperCase().padStart(padLen, '0')
+          const dst = hexToUtf16(arr[i].slice(1, -1))
+          if (dst) map.set(k, dst)
+        }
+      }
+    }
+  }
+}
+
+function decodePdfLiteral(raw) {
+  let out = ''
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i]
+    if (ch !== '\\') { out += ch; continue }
+    i += 1
+    if (i >= raw.length) break
+    const n = raw[i]
+    if (n === 'n') out += '\n'
+    else if (n === 'r') out += '\r'
+    else if (n === 't') out += '\t'
+    else if (n === 'b') out += '\b'
+    else if (n === 'f') out += '\f'
+    else if (n === '(' || n === ')' || n === '\\') out += n
+    else if (n === '\r' || n === '\n') {
+      if (n === '\r' && raw[i + 1] === '\n') i += 1
+    } else if (n >= '0' && n <= '7') {
+      let oct = n
+      if (raw[i + 1] >= '0' && raw[i + 1] <= '7') { oct += raw[++i] }
+      if (raw[i + 1] >= '0' && raw[i + 1] <= '7') { oct += raw[++i] }
+      out += String.fromCharCode(Number.parseInt(oct, 8))
+    } else {
+      out += n
+    }
+  }
+  return out
+}
+
+function decodePdfHex(hex, cmap) {
+  const clean = String(hex || '').replace(/\s+/g, '').toUpperCase()
+  if (clean.length === 0) return ''
+  if (clean.startsWith('FEFF')) return hexToUtf16(clean.slice(4))
+  if (cmap && cmap.size > 0) {
+    let out = ''
+    let matched = 0
+    for (let i = 0; i + 3 < clean.length; i += 4) {
+      const k4 = clean.slice(i, i + 4)
+      if (cmap.has(k4)) { out += cmap.get(k4); matched += 1 }
+      else {
+        const k2a = k4.slice(0, 2)
+        const k2b = k4.slice(2, 4)
+        if (cmap.has(k2a)) { out += cmap.get(k2a); matched += 1 }
+        if (cmap.has(k2b)) { out += cmap.get(k2b); matched += 1 }
+      }
+    }
+    if (matched > 0) return out
+    let out2 = ''
+    for (let i = 0; i + 1 < clean.length; i += 2) {
+      const k2 = clean.slice(i, i + 2)
+      if (cmap.has(k2)) out2 += cmap.get(k2)
+    }
+    if (out2 !== '') return out2
+  }
+  if (clean.length % 4 === 0) {
+    let asciiScore = 0
+    let cjkScore = 0
+    let utf16 = ''
+    for (let i = 0; i < clean.length; i += 4) {
+      const code = Number.parseInt(clean.slice(i, i + 4), 16)
+      if (code >= 0x4E00 && code <= 0x9FFF) cjkScore += 1
+      if (code >= 0x20 && code <= 0x7E) asciiScore += 1
+      if (code > 0) utf16 += String.fromCharCode(code)
+    }
+    if (cjkScore > 0 || (asciiScore > 0 && clean.startsWith('00'))) return utf16
+  }
+  let latin = ''
+  for (let i = 0; i + 1 < clean.length; i += 2) {
+    const code = Number.parseInt(clean.slice(i, i + 2), 16)
+    if (code >= 0x20 && code !== 0x7F) latin += String.fromCharCode(code)
+  }
+  return latin
+}
+
+function extractTextFromPdfStream(streamText, cmap) {
+  const parts = []
+  const btRe = /BT([\s\S]*?)ET/g
+  let bm
+  while ((bm = btRe.exec(streamText)) !== null) {
+    const block = bm[1]
+    let buf = ''
+    let i = 0
+    while (i < block.length) {
+      const ch = block[i]
+      if (ch === '(') {
+        let depth = 1
+        let j = i + 1
+        let raw = ''
+        while (j < block.length && depth > 0) {
+          if (block[j] === '\\' && j + 1 < block.length) {
+            raw += block[j] + block[j + 1]
+            j += 2
+            continue
+          }
+          if (block[j] === '(') depth += 1
+          else if (block[j] === ')') { depth -= 1; if (depth === 0) break }
+          raw += block[j]
+          j += 1
+        }
+        buf += decodePdfLiteral(raw)
+        i = j + 1
+        continue
+      }
+      if (ch === '<' && block[i + 1] !== '<') {
+        const end = block.indexOf('>', i + 1)
+        if (end > i) {
+          buf += decodePdfHex(block.slice(i + 1, end), cmap)
+          i = end + 1
+          continue
+        }
+      }
+      if (ch === 'T' && (block[i + 1] === 'd' || block[i + 1] === 'D' || block[i + 1] === '*')) {
+        if (buf.length > 0 && !buf.endsWith('\n')) buf += '\n'
+        i += 2
+        continue
+      }
+      i += 1
+    }
+    const cleaned = buf.replace(/[ \t]+\n/g, '\n').trim()
+    if (cleaned !== '') parts.push(cleaned)
+  }
+  return parts.join('\n')
+}
+
+async function extractPdfTextZeroDep(absolute) {
+  const buf = await readFile(absolute)
+  const rawLatin = buf.toString('latin1')
+  const streams = []
+  const cmap = new Map()
+  const streamRe = /stream\r?\n/g
+  let sm
+  while ((sm = streamRe.exec(rawLatin)) !== null) {
+    const start = sm.index + sm[0].length
+    const end = rawLatin.indexOf('endstream', start)
+    if (end <= start) break
+    const dictSlice = rawLatin.slice(Math.max(0, sm.index - 400), sm.index)
+    const isFlate = /\/FlateDecode\b/.test(dictSlice)
+    const isImage = /\/Subtype\s*\/Image\b/.test(dictSlice)
+    if (isImage) { streamRe.lastIndex = end + 9; continue }
+    let chunk = buf.subarray(start, end)
+    while (chunk.length > 0 && (chunk[chunk.length - 1] === 0x0A || chunk[chunk.length - 1] === 0x0D)) {
+      chunk = chunk.subarray(0, chunk.length - 1)
+    }
+    let decoded = null
+    if (isFlate) {
+      try { decoded = inflateSync(chunk) } catch {
+        try { decoded = inflateRawSync(chunk) } catch { decoded = null }
+      }
+    } else {
+      decoded = chunk
+    }
+    if (decoded && decoded.length > 0) {
+      const txt = decoded.toString('latin1')
+      if (txt.includes('beginbfchar') || txt.includes('beginbfrange')) {
+        parseCMapTable(txt, cmap)
+      } else if (txt.includes('BT') && txt.includes('ET')) {
+        streams.push(txt)
+      }
+    }
+    streamRe.lastIndex = end + 9
+  }
+  const pageTexts = []
+  for (const s of streams) {
+    const t = extractTextFromPdfStream(s, cmap)
+    if (t) pageTexts.push(t)
+  }
+  return pageTexts.join('\n\n')
+}
+
+async function parsePdf(absolute, relPath, bookTitle) {
+  let fullText = ''
+  try {
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const data = new Uint8Array(await readFile(absolute))
+    const doc = await pdfjs.getDocument({ data, useSystemFonts: true }).promise
+    const pages = []
+    for (let p = 1; p <= doc.numPages; p += 1) {
+      const page = await doc.getPage(p)
+      const content = await page.getTextContent()
+      let str = ''
+      for (const it of (content.items || [])) {
+        if (!it || typeof it.str !== 'string') continue
+        const piece = it.str
+        if (piece !== '' && str !== '' && !/[\s\n]$/.test(str) && !/^[\s\n]/.test(piece)) {
+          if (/[A-Za-z0-9]$/.test(str) && /^[A-Za-z0-9]/.test(piece)) str += ' '
+        }
+        str += piece
+        if (it.hasEOL) str += '\n'
+      }
+      if (str.trim()) pages.push(str.trim())
+    }
+    fullText = pages.join('\n\n')
+  } catch {
+    fullText = await extractPdfTextZeroDep(absolute)
+  }
+  const normalized = String(fullText || '')
+    .replace(/\u0000/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  if (normalized.replace(/\s+/g, '').length < 16) {
+    throw new Error('该 PDF 未检测到可提取的文字层（可能是纯扫描图片版），暂无法切换阅读版，请继续在原版 PDF 中阅读。')
+  }
+  const { chapters, totalChars, truncated } = splitTextChapters(normalized, 'txt')
+  const mapped = chapters.map((chapter) => ({ ...chapter, id: `${relPath}#${chapter.id}` }))
+  const toc = buildToc(mapped)
+  return {
+    kind: 'pdf',
+    relPath,
+    title: bookTitle,
+    toc,
+    chapters: mapped,
+    totalChars,
+    truncated,
+    encoding: 'utf-8',
+    errors: [],
+  }
 }
 
 function titleOfName(name) {
