@@ -16,9 +16,10 @@ import { basename, dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dataDir } from './store.js'
 import { ensureScratchDirs, requireInsideScratch, SCRATCH_DIR } from './libraries.js'
-import { getRoot } from './vault.js'
+import { getRoot, writeBinary } from './vault.js'
 import { getBinding, setBinding } from './studio-binding.js'
-import { awaitReply, getWorkbenchFocusSnapshot, openSession, resolvePetChatContext, sendToSession } from './studio-session.js'
+import { awaitReply, currentModel, getWorkbenchFocusSnapshot, modelCatalog, openSession, resolvePetChatContext, selectModel, sendToSession } from './studio-session.js'
+import { listBoardDiskSkills } from './write-experts.js'
 import { readHistory } from './history.js'
 import { readPublicSpeechSettings, readSpeechSettings, synthesizeSpeech, transcribeSpeechUnified } from './speech-host.js'
 import { runPowerShellDialog } from './win-dialog-process.js'
@@ -282,6 +283,42 @@ async function ensurePetServer(webCtx) {
           timeoutMs: body && typeof body.timeoutMs === 'number' ? body.timeoutMs : 120000,
           afterSeq: body && typeof body.afterSeq === 'number' ? body.afterSeq : undefined,
         }))
+        return
+      }
+      if (route === '/studio-model-catalog' && req.method === 'GET') {
+        sendPetJson(res, 200, await modelCatalog(petWebCtx))
+        return
+      }
+      if (route === '/studio-session-current-model' && req.method === 'GET') {
+        sendPetJson(res, 200, await currentModel(petWebCtx, { sessionId: url.searchParams.get('session') || '' }))
+        return
+      }
+      if (route === '/studio-session-model' && req.method === 'POST') {
+        const body = JSON.parse(await readReqBody(req))
+        sendPetJson(res, 200, await selectModel(petWebCtx, {
+          sessionId: body && body.sessionId,
+          provider: body && body.provider,
+          model: body && body.model,
+        }))
+        return
+      }
+      if (route === '/studio-board-skills' && req.method === 'GET') {
+        sendPetJson(res, 200, await listBoardDiskSkills(url.searchParams.get('board') || 'vault'))
+        return
+      }
+      if (route === '/studio-upload-image' && req.method === 'POST') {
+        const body = JSON.parse(await readReqBody(req))
+        const board = typeof (body && body.board) === 'string' ? body.board.trim() : ''
+        const subDir = board === 'write' ? '写作' : (board === 'copy' ? '文案' : '素材')
+        await ensureScratchDirs(root)
+        const extRaw = String((body && body.ext) || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')
+        const ext = ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(extRaw) ? extRaw : 'jpg'
+        const stamp = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)
+        const salt = Math.random().toString(36).slice(2, 6)
+        const relPath = `${SCRATCH_DIR}/${subDir}/chat-img-${stamp}-${salt}.${ext}`
+        const safeRel = requireInsideScratch(relPath)
+        const saved = await writeBinary(root, safeRel, body && body.dataBase64)
+        sendPetJson(res, 200, { ok: true, path: safeRel, absPath: resolve(root, safeRel), ...saved })
         return
       }
       if (route === '/speech/settings' && req.method === 'GET') {

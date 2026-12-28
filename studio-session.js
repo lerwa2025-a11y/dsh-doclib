@@ -452,6 +452,8 @@ export async function awaitReply(ctx, options) {
  * 注意：selectModel 的官方描述是「after explicitly resuming the Session」，
  * 所以这里也要先 activateSession 一次，保证选中的模型真的落到活 Agent 上。
  */
+const sessionModelCache = new Map()
+
 export async function selectModel(ctx, options) {
   const sessionId = options && typeof options.sessionId === 'string' ? options.sessionId : ''
   const provider = options && typeof options.provider === 'string' ? options.provider : ''
@@ -466,7 +468,14 @@ export async function selectModel(ctx, options) {
   await activateSession(ctx, sessionId, { force: true })
 
   const value = await ctrl.selectModel({ sessionId, provider, model })
-  return { selected: value && value.selected ? value.selected : { provider, model } }
+  const selected = value && value.selected ? value.selected : { provider, model }
+  if (selected && selected.model) {
+    sessionModelCache.set(sessionId, {
+      provider: typeof selected.provider === 'string' ? selected.provider : provider,
+      model: typeof selected.model === 'string' ? selected.model : model,
+    })
+  }
+  return { selected }
 }
 
 /**
@@ -490,18 +499,24 @@ export async function warmSession(ctx, options) {
 export async function currentModel(ctx, options) {
   const sessionId = options && typeof options.sessionId === 'string' ? options.sessionId : ''
   if (sessionId === '') throw new Error('no-session')
-  const { agent } = await activateSession(ctx, sessionId)
+  const cached = sessionModelCache.get(sessionId)
   try {
+    const { agent } = await activateSession(ctx, sessionId)
     const model = agent && agent.model
-    if (!model || typeof model.current !== 'function') return { provider: '', model: '' }
-    const sel = model.current()
-    return {
-      provider: sel && typeof sel.provider === 'string' ? sel.provider : '',
-      model: sel && typeof sel.model === 'string' ? sel.model : '',
+    if (model && typeof model.current === 'function') {
+      const sel = model.current()
+      const p = sel && typeof sel.provider === 'string' ? sel.provider : ''
+      const m = sel && typeof sel.model === 'string' ? sel.model : ''
+      if (m !== '') {
+        sessionModelCache.set(sessionId, { provider: p, model: m })
+        return { provider: p, model: m }
+      }
     }
   } catch {
-    return { provider: '', model: '' }
+    /* 激活或读取失败时回退到最近一次选中的模型缓存 */
   }
+  if (cached && cached.model) return cached
+  return { provider: '', model: '' }
 }
 
 /**

@@ -2503,6 +2503,19 @@ window.__ModuleLoader__.load({
       const [asrResult, setAsrResult] = useState('')
       const recRef = useRef(null)
 
+      // 小米音色定制（文生音色 VoiceDesign / 语音克隆 VoiceClone）状态
+      const [customMode, setCustomMode] = useState('design') // 'design' | 'clone'
+      const [customName, setCustomName] = useState('')
+      const [customDesignPrompt, setCustomDesignPrompt] = useState('青年女性，声线清亮温润，吐字自然清楚，语速适中，适合深夜读书与旁白。')
+      const [customCloneInstr, setCustomCloneInstr] = useState('请忠实保留参考音色质感，吐字自然清楚，节奏平稳。')
+      const [customCloneFile, setCustomCloneFile] = useState(null) // { name, size, mimeType, dataUrl }
+      const [customSampleText, setCustomSampleText] = useState('你好，这是我刚刚在工作台定制的专属音色，现在听起来自然吗？')
+      const [customBusy, setCustomBusy] = useState(false)
+      const [customPreviewUrl, setCustomPreviewUrl] = useState('')
+      const [customPreviewErr, setCustomPreviewErr] = useState('')
+      const customPreviewUrlRef = useRef('')
+      const customFileInputRef = useRef(null)
+
       useEffect(() => doclibSpeech.subscribe(setSpeechState), [])
       useEffect(() => () => {
         for (const k of ['dsh', 'xiaomi']) {
@@ -2510,6 +2523,10 @@ window.__ModuleLoader__.load({
             try { URL.revokeObjectURL(slotUrlsRef.current[k]) } catch {}
             slotUrlsRef.current[k] = ''
           }
+        }
+        if (customPreviewUrlRef.current) {
+          try { URL.revokeObjectURL(customPreviewUrlRef.current) } catch {}
+          customPreviewUrlRef.current = ''
         }
       }, [])
 
@@ -2816,10 +2833,152 @@ window.__ModuleLoader__.load({
 
       const spTabs = [
         { id: 'dub', label: '配音合成' },
+        { id: 'custom', label: '音色定制' },
         { id: 'asr', label: '语音识别' },
         { id: 'sfx', label: '交互音效' },
         { id: 'channels', label: '渠道配置' },
       ]
+
+      const customDesignTemplates = [
+        { label: '温柔夜读女声', prompt: '青年女性，声线清亮温润，吐字自然清楚，语速舒缓，情绪温柔克制，适合散文与夜读。' },
+        { label: '沉稳纪录片男声', prompt: '中年男性，嗓音低沉有磁性，吐字稳重清晰，带有纪录片旁白的厚重感与叙事张力。' },
+        { label: '元气少女主播', prompt: '年轻女孩，声线明亮活泼，语调轻快有亲和力，带一点微笑感，适合日常分享与播报。' },
+        { label: '沧桑说书老者', prompt: '年长男性，声线略带沙哑沧桑，语速从容有顿挫，像传统评书人娓娓道来。' },
+      ]
+
+      const handlePickCloneAudioFile = (file) => {
+        if (!file) return
+        if (file.size > 10 * 1024 * 1024) {
+          setCustomPreviewErr('参考音频超过 10 MB，请裁剪为 5～20 秒清晰人声（WAV/MP3）后再上传。')
+          return
+        }
+        setCustomPreviewErr('')
+        const reader = new FileReader()
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '')
+          const mime = file.type || (String(file.name || '').toLowerCase().endsWith('.wav') ? 'audio/wav' : 'audio/mpeg')
+          setCustomCloneFile({ name: file.name, size: file.size, mimeType: mime, dataUrl })
+        }
+        reader.onerror = () => setCustomPreviewErr('读取音频文件失败')
+        reader.readAsDataURL(file)
+      }
+
+      const previewCustomVoice = async (savedVoiceKey) => {
+        if (!cfg || cfg.enabled === false) {
+          setCustomPreviewErr('请先开启右上角「语音总开关」')
+          return
+        }
+        const text = (customSampleText || '').trim() || '你好，这是一段自定义音色试听。'
+        setCustomBusy(true)
+        setCustomPreviewErr('')
+        try {
+          const payload = savedVoiceKey
+            ? { text, voiceKey: savedVoiceKey, format: 'mp3', scope: 'full' }
+            : (customMode === 'clone'
+              ? {
+                  text,
+                  provider: 'xiaomi',
+                  format: 'mp3',
+                  scope: 'full',
+                  cloneAudioBase64: customCloneFile ? customCloneFile.dataUrl : '',
+                  cloneMimeType: customCloneFile ? customCloneFile.mimeType : 'audio/mpeg',
+                  instruction: customCloneInstr,
+                }
+              : {
+                  text,
+                  provider: 'xiaomi',
+                  format: 'mp3',
+                  scope: 'full',
+                  designPrompt: customDesignPrompt,
+                })
+          if (!savedVoiceKey && customMode === 'clone' && !payload.cloneAudioBase64) {
+            throw new Error('请先选择一段 WAV 或 MP3 参考音频')
+          }
+          if (!savedVoiceKey && customMode === 'design' && !String(payload.designPrompt || '').trim()) {
+            throw new Error('请先填写音色描述词')
+          }
+          const resp = await fetch(VAULT_API + '/speech/synthesize', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(payload),
+          })
+          if (!resp.ok) {
+            const errJson = await resp.json().catch(() => ({}))
+            throw new Error((errJson && errJson.error) || `HTTP ${resp.status}`)
+          }
+          const blob = await resp.blob()
+          if (customPreviewUrlRef.current) {
+            try { URL.revokeObjectURL(customPreviewUrlRef.current) } catch {}
+          }
+          const url = URL.createObjectURL(blob)
+          customPreviewUrlRef.current = url
+          setCustomPreviewUrl(url)
+          flashTip('试听音频已生成')
+        } catch (err) {
+          setCustomPreviewErr(messageOf(err))
+        } finally {
+          setCustomBusy(false)
+        }
+      }
+
+      const saveCustomVoiceEntry = async () => {
+        const cleanName = customName.trim()
+        if (!cleanName) {
+          setCustomPreviewErr('请先给这个音色起个名字')
+          return
+        }
+        if (customMode === 'design' && !customDesignPrompt.trim()) {
+          setCustomPreviewErr('请填写音色描述词')
+          return
+        }
+        if (customMode === 'clone' && (!customCloneFile || !customCloneFile.dataUrl)) {
+          setCustomPreviewErr('请先上传一段参考音频（WAV / MP3）')
+          return
+        }
+        setCustomBusy(true)
+        setCustomPreviewErr('')
+        try {
+          const res = await vaultApiPost('/speech/custom-voice', {
+            kind: customMode,
+            name: cleanName,
+            prompt: customMode === 'design' ? customDesignPrompt.trim() : '',
+            instruction: customMode === 'clone' ? customCloneInstr.trim() : '',
+            audioBase64: customMode === 'clone' && customCloneFile ? customCloneFile.dataUrl : '',
+            mimeType: customMode === 'clone' && customCloneFile ? customCloneFile.mimeType : '',
+            fileName: customMode === 'clone' && customCloneFile ? customCloneFile.name : '',
+          })
+          if (res && res.settings) {
+            setCfg(res.settings)
+            doclibSpeech.updateSettingsCache(res.settings)
+          }
+          setCustomName('')
+          if (customMode === 'clone') setCustomCloneFile(null)
+          flashTip(`已保存自定义音色「${cleanName}」，可在配音合成与朗读中直接使用`)
+        } catch (err) {
+          setCustomPreviewErr(messageOf(err))
+        } finally {
+          setCustomBusy(false)
+        }
+      }
+
+      const removeCustomVoiceEntry = async (cv) => {
+        if (!cv || !cv.id) return
+        setCustomBusy(true)
+        setCustomPreviewErr('')
+        try {
+          const res = await vaultApiPost('/speech/custom-voice-delete', { id: cv.id })
+          if (res && res.settings) {
+            setCfg(res.settings)
+            doclibSpeech.updateSettingsCache(res.settings)
+          }
+          flashTip(`已删除音色「${cv.name}」`)
+        } catch (err) {
+          setCustomPreviewErr(messageOf(err))
+        } finally {
+          setCustomBusy(false)
+        }
+      }
 
       return h(
         'div',
@@ -3148,6 +3307,282 @@ window.__ModuleLoader__.load({
                 ),
               )
             })()
+            : null,
+
+          // ── Tab 1.5：音色定制（小米 MiMo 文生音色 VoiceDesign & 语音克隆 VoiceClone） ──
+          spTab === 'custom'
+            ? (() => {
+                const xmReady = Boolean(cfg.providersStatus && cfg.providersStatus.xiaomi && cfg.providersStatus.xiaomi.ready)
+                const customList = Array.isArray(cfg.xiaomiCustomVoices) ? cfg.xiaomiCustomVoices : []
+                return h(
+                  'div',
+                  { className: 'wb-speech-grid' },
+                  h(
+                    'section',
+                    { className: 'wb-speech-card' },
+                    h(
+                      'div',
+                      { className: 'wb-speech-card-hd' },
+                      h(
+                        'div',
+                        { className: 'wb-sp-hd-title-grp' },
+                        h('h3', null, '小米 MiMo 音色定制'),
+                        h('span', { className: 'wb-sp-hd-sub' }, '保存后的音色会自动加入「配音合成」、电子书朗读与助手配音列表'),
+                      ),
+                    ),
+                    !xmReady
+                      ? h('div', { className: 'wb-sp-asr-tip' }, '提示：小米 MiMo 渠道暂未就绪，请先在「渠道配置」开启小米 MiMo 并配置 API Key。')
+                      : null,
+                    h(
+                      'div',
+                      { className: 'wb-sp-custom-modes', role: 'tablist', 'aria-label': '音色定制模式' },
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'wb-sp-custom-mode' + (customMode === 'design' ? ' is-active' : ''),
+                          onClick: () => { setCustomMode('design'); setCustomPreviewErr('') },
+                        },
+                        '文生音色 (VoiceDesign)',
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'wb-sp-custom-mode' + (customMode === 'clone' ? ' is-active' : ''),
+                          onClick: () => { setCustomMode('clone'); setCustomPreviewErr('') },
+                        },
+                        '语音克隆 (VoiceClone)',
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'wb-speech-field' },
+                      h('label', null, '音色名称'),
+                      h('input', {
+                        type: 'text',
+                        className: 'wb-speech-inp',
+                        value: customName,
+                        maxLength: 40,
+                        placeholder: customMode === 'design' ? '例如：深夜温柔女声 / 磁性旁白男声' : '例如：我的克隆音色 / 角色原声',
+                        onChange: (e) => setCustomName(e.target.value),
+                      }),
+                    ),
+                    customMode === 'design'
+                      ? h(
+                          Fragment,
+                          null,
+                          h(
+                            'div',
+                            { className: 'wb-speech-field' },
+                            h('label', null, '音色描述词（年龄、性别、质感、语速、情绪）'),
+                            h('textarea', {
+                              className: 'wb-speech-ta',
+                              rows: 3,
+                              value: customDesignPrompt,
+                              placeholder: '用自然语言描述你想要的声音特征…',
+                              onChange: (e) => setCustomDesignPrompt(e.target.value),
+                            }),
+                            h(
+                              'div',
+                              { className: 'wb-sp-tpl-row' },
+                              customDesignTemplates.map((tpl) =>
+                                h(
+                                  'button',
+                                  {
+                                    key: tpl.label,
+                                    type: 'button',
+                                    className: 'wb-sp-tpl-chip',
+                                    onClick: () => {
+                                      setCustomDesignPrompt(tpl.prompt)
+                                      if (!customName.trim()) setCustomName(tpl.label)
+                                    },
+                                  },
+                                  tpl.label,
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      : h(
+                          Fragment,
+                          null,
+                          h(
+                            'div',
+                            { className: 'wb-speech-field' },
+                            h('label', null, '参考音频（支持 WAV / MP3，推荐 5～20 秒清晰无背景音人声，上限 10 MB）'),
+                            h('input', {
+                              ref: customFileInputRef,
+                              type: 'file',
+                              accept: '.wav,.mp3,audio/wav,audio/mpeg',
+                              style: { display: 'none' },
+                              onChange: (e) => {
+                                const f = e.target && e.target.files && e.target.files[0]
+                                if (f) handlePickCloneAudioFile(f)
+                                if (e.target) e.target.value = ''
+                              },
+                            }),
+                            h(
+                              'div',
+                              { className: 'wb-sp-clone-upload' },
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'wb-sp-action-btn',
+                                  disabled: customBusy,
+                                  onClick: () => { if (customFileInputRef.current) customFileInputRef.current.click() },
+                                },
+                                customCloneFile ? '重新选择音频' : '选择参考音频…',
+                              ),
+                              h(
+                                'span',
+                                { className: 'wb-sp-clone-meta' },
+                                customCloneFile
+                                  ? `${customCloneFile.name}（${(customCloneFile.size / 1024).toFixed(0)} KB）`
+                                  : '尚未选择音频文件',
+                              ),
+                            ),
+                          ),
+                          h(
+                            'div',
+                            { className: 'wb-speech-field' },
+                            h('label', null, '语气与节奏提示（可选）'),
+                            h('input', {
+                              type: 'text',
+                              className: 'wb-speech-inp',
+                              value: customCloneInstr,
+                              placeholder: '例如：保持原声质感，语气自然克制，语速适中',
+                              onChange: (e) => setCustomCloneInstr(e.target.value),
+                            }),
+                          ),
+                        ),
+                    h(
+                      'div',
+                      { className: 'wb-speech-field' },
+                      h('label', null, '试听台词'),
+                      h('textarea', {
+                        className: 'wb-speech-ta',
+                        rows: 2,
+                        value: customSampleText,
+                        onChange: (e) => setCustomSampleText(e.target.value),
+                      }),
+                    ),
+                    customPreviewErr ? h('div', { className: 'wb-sp-cmp-err' }, customPreviewErr) : null,
+                    h(
+                      'div',
+                      { className: 'wb-speech-row' },
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'wb-sp-action-btn',
+                          disabled: customBusy || !xmReady,
+                          onClick: () => void previewCustomVoice(''),
+                        },
+                        customBusy ? '合成中…' : (customMode === 'clone' ? '试听克隆效果' : '试听文生效果'),
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'wb-sp-cmp-btn is-primary',
+                          disabled: customBusy,
+                          onClick: () => void saveCustomVoiceEntry(),
+                        },
+                        '保存到我的音色',
+                      ),
+                    ),
+                    customPreviewUrl
+                      ? h(
+                          'div',
+                          { className: 'wb-sp-custom-player' },
+                          h('audio', { controls: true, autoPlay: true, src: customPreviewUrl }),
+                        )
+                      : null,
+                  ),
+                  h(
+                    'section',
+                    { className: 'wb-speech-card' },
+                    h(
+                      'div',
+                      { className: 'wb-speech-card-hd' },
+                      h(
+                        'div',
+                        { className: 'wb-sp-hd-title-grp' },
+                        h('h3', null, `我的自定义音色（${customList.length}）`),
+                        h('span', { className: 'wb-sp-hd-sub' }, '可直接设为默认阅读音色，或在配音合成与电子书听书中选用'),
+                      ),
+                    ),
+                    customList.length === 0
+                      ? h('div', { className: 'wb-sp-custom-empty' }, '还没有保存的自定义音色。在左侧通过「文生音色」或「语音克隆」试听满意后点保存，就会出现在这里。')
+                      : h(
+                          'div',
+                          { className: 'wb-sp-custom-list' },
+                          customList.map((cv) => {
+                            const vKey = `xiaomi:${cv.kind === 'clone' ? 'clone' : 'design'}:${cv.id}`
+                            const isDefault = (cfg.effectiveReadingVoice || cfg.readingVoice) === vKey
+                            return h(
+                              'div',
+                              { key: cv.id, className: 'wb-sp-custom-item' + (isDefault ? ' is-active' : '') },
+                              h(
+                                'div',
+                                { className: 'wb-sp-custom-info' },
+                                h(
+                                  'div',
+                                  { className: 'wb-sp-custom-top' },
+                                  h('strong', null, cv.name),
+                                  h('span', { className: 'wb-sp-custom-tag' }, cv.kind === 'clone' ? '语音克隆' : '文生音色'),
+                                  isDefault ? h('span', { className: 'wb-sp-custom-tag is-cur' }, '默认阅读') : null,
+                                ),
+                                h(
+                                  'div',
+                                  { className: 'wb-sp-custom-desc' },
+                                  cv.kind === 'clone'
+                                    ? `参考音频：${cv.audioFile || '已保存'}${cv.size ? ' · ' + Math.round(cv.size / 1024) + ' KB' : ''}${cv.instruction ? ' · ' + cv.instruction : ''}`
+                                    : cv.prompt,
+                                ),
+                              ),
+                              h(
+                                'div',
+                                { className: 'wb-sp-custom-acts' },
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'wb-sp-mini-btn',
+                                    disabled: customBusy || !xmReady,
+                                    onClick: () => void previewCustomVoice(vKey),
+                                  },
+                                  '试听',
+                                ),
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'wb-sp-mini-btn',
+                                    disabled: saving || isDefault,
+                                    onClick: () => void savePatch({ readingVoice: vKey }, `已将「${cv.name}」设为默认阅读音色`),
+                                  },
+                                  isDefault ? '当前默认' : '设为阅读',
+                                ),
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'wb-sp-mini-btn',
+                                    disabled: customBusy,
+                                    onClick: () => void removeCustomVoiceEntry(cv),
+                                  },
+                                  '删除',
+                                ),
+                              ),
+                            )
+                          }),
+                        ),
+                  ),
+                )
+              })()
             : null,
 
           // ── Tab 2：交互音效（独立板块：纯电子点击按键音 与 任务语音播报彻底分离） ──
@@ -15912,8 +16347,8 @@ function useScrollMemo(bucket, selector, ready) {
 
         const needsWorkspaceSetup = rootLoaded && (typeof root !== 'string' || root.trim() === '')
         const activeBoardConsole = !needsWorkspaceSetup && (tab === 'vault' || tab === 'copy' || tab === 'write') && boardConsoleOpen[tab] === true
-        const isOverlayView = tab === 'pet' || tab === 'speech' || activeBoardConsole
-        const hideTopHeader = tab === 'scratch' || tab === 'trash'
+        const isOverlayView = tab === 'pet' || tab === 'speech' || tab === 'scratch' || tab === 'trash' || activeBoardConsole
+        const hideTopHeader = false
         const curLeftHidden = tab !== 'trash' && tab !== 'scratch' && leftHidden === true
         const curRightHidden = tab !== 'trash' && tab !== 'scratch' && rightHidden === true
         const curSkinOpt = SKIN_OPTIONS.find((item) => item.id === skin) || SKIN_OPTIONS[0]
@@ -16049,31 +16484,6 @@ function useScrollMemo(bucket, selector, ready) {
               h(BoardIcon, { name: 'music', className: 'wb-ic-sm' }),
               h('span', null, t('speechBtnLabel')),
             ),
-            !needsWorkspaceSetup && tab !== 'trash' && tab !== 'scratch'
-              ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'wb-console-btn',
-                  'data-active': activeBoardConsole ? 'true' : 'false',
-                  title: activeBoardConsole ? t('consoleBtnTipBack') : t('consoleBtnTipOpen'),
-                  onClick: () => {
-                    if (activeBoardConsole) {
-                      setBoardConsoleOpen({ vault: false, copy: false, write: false })
-                    } else {
-                      const targetBoard = (tab === 'write' || tab === 'copy' || tab === 'vault')
-                        ? tab
-                        : (lastContentTab || 'vault')
-                      setTab(targetBoard)
-                      setMounted((prev) => (prev[targetBoard] === true ? prev : { ...prev, [targetBoard]: true }))
-                      setBoardConsoleOpen({ vault: false, copy: false, write: false, [targetBoard]: true })
-                    }
-                  },
-                },
-                h(BoardIcon, { name: 'console', className: 'wb-ic-sm' }),
-                h('span', null, t('consoleBtnLabel')),
-              )
-              : null,
             h(
               'div',
               { className: 'wb-ws-wrap wb-menu-wrap', ref: wbMenuBoxRef },
@@ -16083,7 +16493,7 @@ function useScrollMemo(bucket, selector, ready) {
                   type: 'button',
                   className: 'wb-menu-btn',
                   'data-open': wbMenuOpen ? 'true' : 'false',
-                  'data-active': tab === 'trash' ? 'true' : 'false',
+                  'data-active': (activeBoardConsole || tab === 'trash' || tab === 'scratch') ? 'true' : 'false',
                   'aria-expanded': wbMenuOpen ? 'true' : 'false',
                   'aria-haspopup': 'menu',
                   'aria-label': t('wbMenuAria'),
@@ -16098,6 +16508,86 @@ function useScrollMemo(bucket, selector, ready) {
                 ? h(
                   'div',
                   { className: 'wb-menu-pop', role: 'menu', 'aria-label': t('wbMenuAria') },
+                  !needsWorkspaceSetup
+                    ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        role: 'menuitem',
+                        className: 'wb-menu-item',
+                        'data-active': activeBoardConsole ? 'true' : 'false',
+                        title: activeBoardConsole ? t('consoleBtnTipBack') : t('consoleBtnTipOpen'),
+                        onClick: () => {
+                          setWbMenuOpen(false)
+                          if (activeBoardConsole) {
+                            setBoardConsoleOpen({ vault: false, copy: false, write: false })
+                          } else {
+                            const targetBoard = (tab === 'write' || tab === 'copy' || tab === 'vault')
+                              ? tab
+                              : (lastContentTab || 'vault')
+                            setTab(targetBoard)
+                            setMounted((prev) => (prev[targetBoard] === true ? prev : { ...prev, [targetBoard]: true }))
+                            setBoardConsoleOpen({ vault: false, copy: false, write: false, [targetBoard]: true })
+                          }
+                        },
+                      },
+                      h(BoardIcon, { name: 'console', className: 'wb-ic-sm wb-menu-ic' }),
+                      h(
+                        'span',
+                        { className: 'wb-menu-item-body' },
+                        h('span', { className: 'wb-menu-item-title' }, t('consoleBtnLabel')),
+                        h('span', { className: 'wb-menu-item-sub' }, activeBoardConsole ? t('consoleBtnTipBack') : t('consoleBtnTipOpen')),
+                      ),
+                    )
+                    : null,
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      role: 'menuitem',
+                      className: 'wb-menu-item',
+                      'data-active': tab === 'scratch' ? 'true' : 'false',
+                      onClick: () => {
+                        setWbMenuOpen(false)
+                        const backTo = (tab === 'copy' || tab === 'write' || tab === 'vault') ? tab : (lastContentTab || 'vault')
+                        setBoardConsoleOpen({ vault: false, copy: false, write: false })
+                        setScratchReturnTab(backTo)
+                        setScratchInitArea(backTo === 'copy' ? '文案' : backTo === 'write' ? '写作' : '素材')
+                        setScratchInitPath('')
+                        setTab('scratch')
+                      },
+                    },
+                    h(BoardIcon, { name: 'eye', className: 'wb-ic-sm wb-menu-ic' }),
+                    h(
+                      'span',
+                      { className: 'wb-menu-item-body' },
+                      h('span', { className: 'wb-menu-item-title' }, t('wbMenuScratch')),
+                      h('span', { className: 'wb-menu-item-sub' }, t('wbMenuScratchSub')),
+                    ),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      role: 'menuitem',
+                      className: 'wb-menu-item',
+                      'data-active': tab === 'trash' ? 'true' : 'false',
+                      onClick: () => {
+                        setWbMenuOpen(false)
+                        const backTo = (tab === 'copy' || tab === 'write' || tab === 'vault') ? tab : (lastContentTab || 'vault')
+                        setBoardConsoleOpen({ vault: false, copy: false, write: false })
+                        setTrashReturnTab(backTo)
+                        setTab('trash')
+                      },
+                    },
+                    h(BoardIcon, { name: 'trash', className: 'wb-ic-sm wb-menu-ic' }),
+                    h(
+                      'span',
+                      { className: 'wb-menu-item-body' },
+                      h('span', { className: 'wb-menu-item-title' }, t('wbMenuTrash')),
+                    ),
+                  ),
+                  h('div', { className: 'wb-menu-sep', role: 'separator' }),
                   h(
                     'button',
                     {
@@ -16116,51 +16606,6 @@ function useScrollMemo(bucket, selector, ready) {
                       { className: 'wb-menu-item-body' },
                       h('span', { className: 'wb-menu-item-title' }, t('wbMenuPickRoot')),
                       h('span', { className: 'wb-menu-item-sub' }, rootBaseName ? (t('wbMenuPickRootSub') + rootBaseName) : t('wbMenuPickRootEmpty')),
-                    ),
-                  ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      role: 'menuitem',
-                      className: 'wb-menu-item',
-                      onClick: () => {
-                        setWbMenuOpen(false)
-                        const backTo = tab === 'copy' || tab === 'write' ? tab : 'vault'
-                        setScratchReturnTab(backTo)
-                        setScratchInitArea(backTo === 'copy' ? '文案' : backTo === 'write' ? '写作' : '素材')
-                        setScratchInitPath('')
-                        setTab('scratch')
-                      },
-                    },
-                    h(BoardIcon, { name: 'eye', className: 'wb-ic-sm wb-menu-ic' }),
-                    h(
-                      'span',
-                      { className: 'wb-menu-item-body' },
-                      h('span', { className: 'wb-menu-item-title' }, t('wbMenuScratch')),
-                      h('span', { className: 'wb-menu-item-sub' }, t('wbMenuScratchSub')),
-                    ),
-                  ),
-                  h('div', { className: 'wb-menu-sep', role: 'separator' }),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      role: 'menuitem',
-                      className: 'wb-menu-item',
-                      'data-active': tab === 'trash' ? 'true' : 'false',
-                      onClick: () => {
-                        setWbMenuOpen(false)
-                        const backTo = tab === 'copy' || tab === 'write' ? tab : 'vault'
-                        setTrashReturnTab(backTo)
-                        setTab('trash')
-                      },
-                    },
-                    h(BoardIcon, { name: 'trash', className: 'wb-ic-sm wb-menu-ic' }),
-                    h(
-                      'span',
-                      { className: 'wb-menu-item-body' },
-                      h('span', { className: 'wb-menu-item-title' }, t('wbMenuTrash')),
                     ),
                   ),
                 )
@@ -18725,6 +19170,7 @@ function useScrollMemo(bucket, selector, ready) {
         const [notice, setNotice] = useState(null)
         const [models, setModels] = useState([])
         const [modelLabel, setModelLabel] = useState('')
+        const [selectedModel, setSelectedModel] = useState({ provider: '', model: '' })
         const [modelBusy, setModelBusy] = useState(false)
         const [modelOpen, setModelOpen] = useState(false)
         /* 模型菜单容器（2026-11-18：点外面要能关掉） */
@@ -19249,6 +19695,7 @@ function useScrollMemo(bucket, selector, ready) {
                 const flat = groups.reduce((all, g) => all.concat(Array.isArray(g.models) ? g.models : []), [])
                 const hit = flat.find((m) => m && m.id === def.model)
                 setModelLabel((prev) => (prev !== '' ? prev : (hit && typeof hit.name === 'string' ? hit.name : def.model)))
+                setSelectedModel((prev) => (prev && prev.model ? prev : { provider: def.provider || '', model: def.model }))
               }
             }).catch(() => {
               /* 全局都拿不到才真的没救；保持现状不清空 */
@@ -19256,8 +19703,18 @@ function useScrollMemo(bucket, selector, ready) {
           }
           loadGlobal()
 
-          /* ② 有会话时，再尝试用会话目录补「当前选中」的名字 */
+          /* ② 有会话时，再尝试用会话目录 + Host currentModel 补「当前选中」的名字与打勾状态 */
           if (sessionId === '') return () => { alive = false }
+          void api.currentModel(sessionId).then((cur) => {
+            if (!alive || !cur || !cur.model) return
+            setSelectedModel({ provider: cur.provider || '', model: cur.model })
+            setModels((curGroups) => {
+              const flat = (curGroups || []).reduce((all, g) => all.concat(Array.isArray(g.models) ? g.models : []), [])
+              const hit = flat.find((m) => m && m.id === cur.model)
+              setModelLabel(hit && typeof hit.name === 'string' ? hit.name : cur.model)
+              return curGroups
+            })
+          }).catch(() => {})
 
           const directory = api.modelDirectory(sessionId)
           if (!directory || !directory.store) return () => { alive = false }
@@ -19280,6 +19737,7 @@ function useScrollMemo(bucket, selector, ready) {
               const hit = flat.find((m) => m && m.id === current.model)
               const label = hit && typeof hit.name === 'string' ? hit.name : current.model
               if (label !== '') setModelLabel(label)
+              setSelectedModel({ provider: current.provider || '', model: current.model })
             }
           }
           read()
@@ -19318,6 +19776,15 @@ function useScrollMemo(bucket, selector, ready) {
             return
           }
           setModelOpen(true)
+          if (sessionId !== '') {
+            void api.currentModel(sessionId).then((cur) => {
+              if (!cur || !cur.model) return
+              setSelectedModel({ provider: cur.provider || '', model: cur.model })
+              const flat = (models || []).reduce((all, g) => all.concat(Array.isArray(g.models) ? g.models : []), [])
+              const hit = flat.find((m) => m && m.id === cur.model)
+              setModelLabel(hit && typeof hit.name === 'string' ? hit.name : cur.model)
+            }).catch(() => {})
+          }
         }
 
         /**
@@ -19331,6 +19798,7 @@ function useScrollMemo(bucket, selector, ready) {
           if (!group || typeof group.id !== 'string' || !model || typeof model.id !== 'string') return
           const label = typeof model.name === 'string' ? model.name : model.id
           setModelLabel(label)
+          setSelectedModel({ provider: group.id, model: model.id })
           if (sessionId === '') {
             pendingModelRef.current = { provider: group.id, model: model.id }
             return
@@ -21006,18 +21474,24 @@ function useScrollMemo(bucket, selector, ready) {
                             'div',
                             { key: gi, className: 'cb-model-group' },
                             h('div', { className: 'cb-model-gh' }, group.name),
-                            (Array.isArray(group.models) ? group.models : []).map((model, mi) =>
-                              h(
+                            (Array.isArray(group.models) ? group.models : []).map((model, mi) => {
+                              const isCur = Boolean(
+                                (selectedModel && selectedModel.model === model.id && (!selectedModel.provider || selectedModel.provider === group.id))
+                                || (!selectedModel.model && modelLabel !== '' && (model.name === modelLabel || model.id === modelLabel)),
+                              )
+                              return h(
                                 'button',
                                 {
                                   key: mi,
                                   type: 'button',
-                                  className: 'cb-model-item',
+                                  className: 'cb-model-item' + (isCur ? ' is-active' : ''),
+                                  'aria-checked': isCur ? 'true' : 'false',
                                   onClick: () => void pickModel(group, model),
                                 },
-                                model.name,
-                              ),
-                            ),
+                                h('span', { className: 'cb-model-item-name' }, model.name),
+                                isCur ? h('span', { className: 'cb-model-item-chk', 'aria-hidden': 'true' }, '✓') : null,
+                              )
+                            }),
                           ),
                         ),
                     )
@@ -38957,6 +39431,205 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
 }
 .wb-seek-tip.is-show {
   opacity: 1;
+}
+.wb-root .cb-model-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wb-root .cb-model-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.wb-root .cb-model-item.is-active {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent);
+  color: var(--dsw-alias-brand-primary);
+  font-weight: 600;
+}
+.wb-root .cb-model-item-chk {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ── 配音台「音色定制」Tab（文生音色 + 语音克隆） ── */
+.wb-sp-custom-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
+  background: var(--dsw-alias-bg-layer-2);
+  align-self: flex-start;
+}
+.wb-sp-custom-mode {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .14s ease, color .14s ease;
+}
+.wb-sp-custom-mode:hover {
+  color: var(--dsw-alias-label-primary);
+}
+.wb-sp-custom-mode.is-active {
+  background: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-label-primary-inverted, white);
+}
+.wb-sp-tpl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.wb-sp-tpl-chip {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.26));
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color .14s ease, color .14s ease, background .14s ease;
+}
+.wb-sp-tpl-chip:hover {
+  border-color: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+}
+.wb-sp-clone-upload {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.wb-sp-clone-meta {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.wb-sp-custom-player {
+  margin-top: 4px;
+}
+.wb-sp-custom-player audio {
+  width: 100%;
+  height: 36px;
+}
+.wb-sp-custom-empty {
+  padding: 24px 16px;
+  border-radius: 10px;
+  border: 1px dashed var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.28));
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--dsw-alias-label-secondary);
+  text-align: center;
+}
+.wb-sp-custom-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wb-sp-custom-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.2));
+  background: var(--dsw-alias-bg-layer-2);
+}
+.wb-sp-custom-item.is-active {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-2));
+}
+.wb-sp-custom-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.wb-sp-custom-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.wb-sp-custom-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent);
+  color: var(--dsw-alias-label-secondary);
+}
+.wb-sp-custom-tag.is-cur {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent);
+  color: var(--dsw-alias-brand-primary);
+}
+.wb-sp-custom-desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--dsw-alias-label-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.wb-sp-custom-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+/* ── 助手暂存文件 & 回收站：保留主顶栏并统一对齐配音台 / 悬浮宠物卡片质感 ── */
+.wb-root .tb-root,
+.wb-root .wb-sc-page {
+  background-color: var(--ms-bg, var(--dsw-alias-bg-base));
+  background-image:
+    radial-gradient(360px 260px at 14% 12%, color-mix(in srgb, var(--ms-primary, var(--dsw-alias-brand-primary)) 11%, transparent), transparent 72%),
+    radial-gradient(320px 240px at 84% 18%, color-mix(in srgb, var(--ms-tertiary, var(--dsw-alias-state-done-primary, var(--dsw-alias-brand-primary))) 8%, transparent), transparent 72%);
+}
+.wb-root .tb-topbar,
+.wb-root .wb-sc-bar {
+  background: color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-1)) 76%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 38%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.wb-root .tb-head,
+.wb-root .tb-group,
+.wb-root .wb-sc-side,
+.wb-root .wb-sc-main {
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ms-outline-variant, var(--dsw-alias-border-l2)) 42%, transparent);
+  background: color-mix(in srgb, var(--ms-surf-low, var(--dsw-alias-bg-layer-1)) 74%, transparent);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+.wb-root .wb-sc-body {
+  padding: 14px 16px;
+  gap: 14px;
+  box-sizing: border-box;
 }
 `
 

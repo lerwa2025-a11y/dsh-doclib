@@ -239,6 +239,38 @@
     }
     .msg.user { align-self: flex-end; background: var(--accent-soft); border: 1px solid rgba(106, 167, 255, 0.35); }
     .msg.assistant { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border); }
+    .msg-choices {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .msg-choices-hint {
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .msg-choice-btn {
+      display: block;
+      width: 100%;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(106, 167, 255, 0.38);
+      background: rgba(106, 167, 255, 0.12);
+      color: #dcecff;
+      font: inherit;
+      font-size: 12px;
+      line-height: 1.4;
+      text-align: left;
+      white-space: normal;
+      word-break: break-word;
+      cursor: pointer;
+      transition: background .14s, border-color .14s;
+    }
+    .msg-choice-btn:hover:not(:disabled) {
+      background: rgba(106, 167, 255, 0.24);
+      border-color: var(--accent);
+    }
+    .msg-choice-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .msg-tools { margin-top: 4px; display: flex; justify-content: flex-end; }
     .msg-mini { border: 0; background: transparent; color: var(--muted); font-size: 10.5px; cursor: pointer; }
     .msg-mini:hover { color: var(--accent); }
@@ -296,6 +328,7 @@
     .ctx-hint-toggle:hover { background: rgba(255, 255, 255, 0.22); }
 
     .composer {
+      position: relative;
       display: flex;
       flex-direction: column;
       background: var(--bg-input);
@@ -306,6 +339,175 @@
       flex-shrink: 0;
     }
     .composer:focus-within { border-color: var(--accent); }
+    .chat-img-strip {
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-bottom: 3px;
+    }
+    .chat-img-strip.show { display: flex; }
+    .chat-img-chip {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      flex-shrink: 0;
+    }
+    .chat-img-chip img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .chat-img-chip-x {
+      position: absolute;
+      top: 1px;
+      right: 1px;
+      width: 16px;
+      height: 16px;
+      border: 0;
+      border-radius: 50%;
+      background: rgba(14, 16, 22, 0.84);
+      color: #fff;
+      font-size: 11px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .chat-img-chip-x:hover { background: var(--danger); }
+    .pet-model-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 24px;
+      max-width: 122px;
+      padding: 0 7px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 11px;
+      font-family: inherit;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background .14s, border-color .14s, color .14s;
+    }
+    .pet-model-btn:hover { background: rgba(255, 255, 255, 0.13); border-color: rgba(106, 167, 255, 0.45); }
+    .pet-model-btn svg { width: 12px; height: 12px; flex-shrink: 0; opacity: 0.85; }
+    .pet-model-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .pet-pop-menu {
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 6px);
+      width: min(296px, calc(100% + 4px));
+      max-height: 240px;
+      display: none;
+      flex-direction: column;
+      background: rgba(18, 20, 27, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 10px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.58);
+      overflow: hidden;
+      z-index: 30;
+    }
+    .pet-pop-menu.open { display: flex; }
+    .pet-pop-hd {
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .pet-pop-hd-title { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .pet-pop-search {
+      width: 100%;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text);
+      font-size: 11.5px;
+      font-family: inherit;
+      outline: none;
+    }
+    .pet-pop-search:focus { border-color: var(--accent); }
+    .pet-pop-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .pet-pop-group {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 5px 8px 2px;
+    }
+    .pet-pop-item {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1px;
+      width: 100%;
+      padding: 6px 8px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: background .12s;
+    }
+    .pet-pop-item:hover { background: rgba(255, 255, 255, 0.1); }
+    .pet-pop-item.is-active {
+      background: var(--accent-soft);
+      color: #dcecff;
+      font-weight: 600;
+    }
+    .pet-pop-item-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .pet-pop-item-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .pet-pop-item-desc {
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .pet-pop-empty {
+      padding: 14px 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+      text-align: center;
+    }
     .composer textarea {
       border: 0;
       background: transparent;
@@ -643,17 +845,39 @@
           </div>
 
           <div class="composer">
-            <textarea id="chatInput" placeholder="给助手发消息（Enter 发送，Shift+Enter 换行）..."></textarea>
+            <div class="pet-pop-menu" id="petModelMenu" role="menu">
+              <div class="pet-pop-hd"><span class="pet-pop-hd-title">选择对话模型</span></div>
+              <div class="pet-pop-list" id="petModelList"></div>
+            </div>
+            <div class="pet-pop-menu" id="petSkillMenu" role="dialog">
+              <div class="pet-pop-hd">
+                <input type="search" class="pet-pop-search" id="petSkillSearch" placeholder="搜索技能..." />
+              </div>
+              <div class="pet-pop-list" id="petSkillList"></div>
+            </div>
+            <div class="chat-img-strip" id="chatImgStrip"></div>
+            <input type="file" id="chatImgFileInput" accept="image/*" multiple style="display:none" />
+            <textarea id="chatInput" placeholder="给助手发消息（Enter 发送，Shift+Enter 换行，支持粘贴图片）..."></textarea>
             <div class="composer-bar">
-              <button class="ic-btn" id="btnChatCapture" title="截取当前屏幕">
+              <button type="button" class="pet-model-btn" id="btnModelPick" title="切换模型">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>
+                <span class="pet-model-label" id="petModelLabel">模型…</span>
+              </button>
+              <button type="button" class="ic-btn" id="btnSkillPick" title="选择技能（插入 /技能名）">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+              </button>
+              <button type="button" class="ic-btn" id="btnChatImage" title="插入本地图片（也支持 Ctrl+V 粘贴）">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+              </button>
+              <button type="button" class="ic-btn" id="btnChatCapture" title="截取当前屏幕">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
               </button>
-              <button class="ic-btn" id="btnChatVoice" title="语音输入（识别后确认再发送）">
+              <button type="button" class="ic-btn" id="btnChatVoice" title="语音输入（识别后确认再发送）">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
               </button>
               <span class="voice-meter" id="chatVoiceMeter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
               <div class="mini-status" id="chatStatus"><span></span></div>
-              <button class="btn primary" id="btnChatSend">发送</button>
+              <button type="button" class="btn primary" id="btnChatSend">发送</button>
             </div>
           </div>
         </div>
@@ -1726,12 +1950,48 @@
       return chatSessionId
     }
 
-    async function loadChatHistory() {
+    function parsePetChoices(rawText) {
+      const src = String(rawText || '')
+      const choices = []
+      const seen = new Set()
+      const bodyText = src.replace(/(?:^|\r?\n)[ \t]*:::choices[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*:::[ \t]*(?=\r?\n|$)/g, (_, block) => {
+        for (const rawLine of String(block || '').split(/\r?\n/)) {
+          const item = rawLine.trim().replace(/^(?:[-*•+]|\d+[.)、])\s*/, '').trim()
+          if (!item || seen.has(item)) continue
+          seen.add(item)
+          choices.push(item)
+        }
+        return ''
+      }).trim()
+      return { bodyText, choices }
+    }
+
+    let lastChatDigest = ''
+    async function loadChatHistory(opts = {}) {
       try {
+        const silent = Boolean(opts && opts.silent)
+        // 同步工作台最新绑定会话，确保宠物与工作台始终指向同一个活动会话
+        const bindKey = currentBindKey()
+        if (bindKey) {
+          try {
+            const bind = await apiGet('/studio-binding?root=' + encodeURIComponent(bindKey))
+            if (bind && Array.isArray(bind.history)) sessionHistory = bind.history
+            if (bind && bind.sessionId && bind.sessionId !== chatSessionId) {
+              chatSessionId = bind.sessionId
+              renderSessionSelect()
+            }
+          } catch {}
+        }
         const sid = chatSessionId || (await ensureChatSession(false))
         if (!sid) return
+        void refreshPetModelInfo(sid)
         const data = await apiGet(`/ai-history?sessionId=${encodeURIComponent(sid)}&limit=24`)
         const msgs = Array.isArray(data.messages) ? data.messages : []
+        const digest = sid + '|' + msgs.length + '|' + (msgs.length ? (msgs[msgs.length - 1].role + ':' + String(msgs[msgs.length - 1].text || '').length + ':' + String(msgs[msgs.length - 1].text || '').slice(-40)) : '')
+        if (silent && digest === lastChatDigest) return
+        lastChatDigest = digest
+
+        const wasNearBottom = (chatList.scrollHeight - chatList.scrollTop - chatList.clientHeight) < 60
         chatList.innerHTML = ''
         if (msgs.length === 0) {
           const empty = document.createElement('div')
@@ -1741,11 +2001,39 @@
             : '已连通工作台「素材助手」，支持截屏、语音输入与历史会话切换。'
           chatList.appendChild(empty)
         } else {
-          for (const m of msgs) {
+          for (let mi = 0; mi < msgs.length; mi++) {
+            const m = msgs[mi]
+            const isUser = m.role === 'user'
+            const isLast = mi === msgs.length - 1
             const div = document.createElement('div')
-            div.className = 'msg ' + (m.role === 'user' ? 'user' : 'assistant')
-            div.textContent = m.text || (m.images && m.images.length ? '[图片]' : '')
-            if (m.role !== 'user' && m.text) {
+            div.className = 'msg ' + (isUser ? 'user' : 'assistant')
+            const parsed = isUser ? { bodyText: m.text || '', choices: [] } : parsePetChoices(m.text || '')
+            const bodyEl = document.createElement('div')
+            bodyEl.textContent = parsed.bodyText || (m.images && m.images.length ? '[图片]' : '')
+            div.appendChild(bodyEl)
+            if (!isUser && parsed.choices.length > 0 && isLast) {
+              const chWrap = document.createElement('div')
+              chWrap.className = 'msg-choices'
+              const hint = document.createElement('div')
+              hint.className = 'msg-choices-hint'
+              hint.textContent = '点击下方选项直接回复：'
+              chWrap.appendChild(hint)
+              for (const optText of parsed.choices) {
+                const cbtn = document.createElement('button')
+                cbtn.type = 'button'
+                cbtn.className = 'msg-choice-btn'
+                cbtn.textContent = optText
+                cbtn.disabled = chatBusy
+                cbtn.addEventListener('click', () => {
+                  if (chatBusy) return
+                  chatInput.value = optText
+                  document.getElementById('btnChatSend').click()
+                })
+                chWrap.appendChild(cbtn)
+              }
+              div.appendChild(chWrap)
+            }
+            if (!isUser && parsed.bodyText) {
               const tools = document.createElement('div')
               tools.className = 'msg-tools'
               tools.style.gap = '8px'
@@ -1767,7 +2055,7 @@
                   const res = await fetch(API + '/speech/synthesize', {
                     method: 'POST',
                     headers: { 'content-type': 'application/json' },
-                    body: JSON.stringify({ text: m.text, scope: 'smart' }),
+                    body: JSON.stringify({ text: parsed.bodyText, scope: 'smart' }),
                   })
                   if (!res.ok) {
                     const errData = await res.json().catch(() => ({}))
@@ -1813,12 +2101,27 @@
             chatList.appendChild(div)
           }
         }
-        chatList.scrollTop = chatList.scrollHeight
-        setChatMsg('')
+        if (!silent || wasNearBottom) {
+          chatList.scrollTop = chatList.scrollHeight
+        }
+        if (!silent) setChatMsg('')
       } catch (err) {
-        setChatMsg('刷新失败：' + err.message, 'err')
+        if (!opts || !opts.silent) setChatMsg('刷新失败：' + err.message, 'err')
       }
     }
+
+    // 聊天窗展开时定时静默拉取最新消息与模型状态（思考中 1.2s，空闲 2.5s），与工作台实时同步
+    let petPollTimer = null
+    function schedulePetChatPoll() {
+      if (petPollTimer) clearTimeout(petPollTimer)
+      petPollTimer = setTimeout(async () => {
+        if (openMode === 'chat') {
+          await loadChatHistory({ silent: true })
+        }
+        schedulePetChatPoll()
+      }, chatBusy ? 1200 : 2500)
+    }
+    schedulePetChatPoll()
 
     const ctxHintEl = document.getElementById('ctxHint')
     const ctxHintTextEl = document.getElementById('ctxHintText')
@@ -1967,10 +2270,326 @@
       }
     })
 
+    // ── 模型选择、技能选择与图片插入（与工作台内助手一致） ──
+    const petModelMenu = document.getElementById('petModelMenu')
+    const petModelList = document.getElementById('petModelList')
+    const petModelLabel = document.getElementById('petModelLabel')
+    const btnModelPick = document.getElementById('btnModelPick')
+    const petSkillMenu = document.getElementById('petSkillMenu')
+    const petSkillList = document.getElementById('petSkillList')
+    const petSkillSearch = document.getElementById('petSkillSearch')
+    const btnSkillPick = document.getElementById('btnSkillPick')
+    const btnChatImage = document.getElementById('btnChatImage')
+    const chatImgFileInput = document.getElementById('chatImgFileInput')
+    const chatImgStrip = document.getElementById('chatImgStrip')
+
+    let petModelCatalogData = { groups: [], default: null }
+    let petCurrentModel = { provider: '', model: '' }
+    let petSkillsCache = []
+    let pendingImages = [] // [{ id, path, absPath, mimeType, dataUrl, previewUrl }]
+
+    function updateModelLabelUI() {
+      const m = petCurrentModel.model || (petModelCatalogData.default && petModelCatalogData.default.model) || ''
+      const p = petCurrentModel.provider || (petModelCatalogData.default && petModelCatalogData.default.provider) || ''
+      if (m) {
+        let display = m
+        for (const g of (petModelCatalogData.groups || [])) {
+          const hit = (g.models || []).find((it) => (it && (it.id === m || it.model === m)))
+          if (hit && hit.name) { display = hit.name; break }
+        }
+        petModelLabel.textContent = display
+        btnModelPick.title = `当前模型：${p ? p + ' / ' : ''}${display}（点击切换）`
+      } else {
+        petModelLabel.textContent = '默认模型'
+        btnModelPick.title = '选择对话模型'
+      }
+    }
+
+    async function refreshPetModelInfo(sidOverride) {
+      try {
+        const sid = sidOverride || chatSessionId || ''
+        const [cat, cur] = await Promise.all([
+          apiGet('/studio-model-catalog').catch(() => null),
+          sid ? apiGet('/studio-session-current-model?session=' + encodeURIComponent(sid)).catch(() => null) : Promise.resolve(null),
+        ])
+        if (cat && Array.isArray(cat.groups)) {
+          petModelCatalogData = { groups: cat.groups, default: cat.default || null }
+        }
+        if (cur && (cur.model || cur.provider)) {
+          petCurrentModel = { provider: cur.provider || '', model: cur.model || '' }
+        } else if (petModelCatalogData.default && !petCurrentModel.model) {
+          petCurrentModel = {
+            provider: petModelCatalogData.default.provider || '',
+            model: petModelCatalogData.default.model || '',
+          }
+        }
+        updateModelLabelUI()
+        if (petModelMenu.classList.contains('open')) renderPetModelMenu()
+      } catch {}
+    }
+
+    function renderPetModelMenu() {
+      petModelList.innerHTML = ''
+      const groups = Array.isArray(petModelCatalogData.groups) ? petModelCatalogData.groups : []
+      if (groups.length === 0) {
+        const empty = document.createElement('div')
+        empty.className = 'pet-pop-empty'
+        empty.textContent = '暂无可切换模型（将使用 DSH 默认模型）'
+        petModelList.appendChild(empty)
+        return
+      }
+      for (const g of groups) {
+        const models = Array.isArray(g.models) ? g.models : []
+        if (models.length === 0) continue
+        const gh = document.createElement('div')
+        gh.className = 'pet-pop-group'
+        gh.textContent = g.name || g.id
+        petModelList.appendChild(gh)
+        for (const m of models) {
+          const mid = typeof m === 'string' ? m : (m.id || m.model || '')
+          const mname = typeof m === 'string' ? m : (m.name || mid)
+          if (!mid) continue
+          const isCur = petCurrentModel.model === mid && (!petCurrentModel.provider || petCurrentModel.provider === g.id)
+          const btn = document.createElement('button')
+          btn.type = 'button'
+          btn.className = 'pet-pop-item' + (isCur ? ' is-active' : '')
+          const row = document.createElement('div')
+          row.className = 'pet-pop-item-row'
+          const nameEl = document.createElement('span')
+          nameEl.className = 'pet-pop-item-name'
+          nameEl.textContent = mname
+          row.appendChild(nameEl)
+          if (isCur) {
+            const chk = document.createElement('span')
+            chk.textContent = '✓'
+            row.appendChild(chk)
+          }
+          btn.appendChild(row)
+          btn.addEventListener('click', async () => {
+            petModelMenu.classList.remove('open')
+            try {
+              const sid = chatSessionId || (await ensureChatSession(false))
+              if (!sid) return
+              setChatMsg('正在切换模型...')
+              await apiPost('/studio-session-model', { sessionId: sid, provider: g.id, model: mid })
+              petCurrentModel = { provider: g.id, model: mid }
+              updateModelLabelUI()
+              setChatMsg('已切换模型：' + mname, 'ok')
+            } catch (err) {
+              setChatMsg('切换模型失败：' + (err && err.message ? err.message : err), 'err')
+            }
+          })
+          petModelList.appendChild(btn)
+        }
+      }
+    }
+
+    btnModelPick.addEventListener('click', async (e) => {
+      e.stopPropagation()
+      petSkillMenu.classList.remove('open')
+      const willOpen = !petModelMenu.classList.contains('open')
+      if (!willOpen) {
+        petModelMenu.classList.remove('open')
+        return
+      }
+      petModelMenu.classList.add('open')
+      renderPetModelMenu()
+      await refreshPetModelInfo()
+      renderPetModelMenu()
+    })
+
+    function draftWithSkill(draft, name) {
+      const token = '/' + name
+      const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      if (new RegExp('(^|\\s)' + escaped + '(\\s|$)').test(draft)) return draft
+      const rest = String(draft || '').trimStart()
+      return rest === '' ? token + ' ' : token + ' ' + rest
+    }
+
+    async function loadPetSkills() {
+      const boardKey = activeRole === 'write' ? 'write' : 'vault'
+      const [boardRes, globalRes] = await Promise.all([
+        apiGet('/studio-board-skills?board=' + encodeURIComponent(boardKey)).catch(() => null),
+        apiGet('/skills').catch(() => null),
+      ])
+      const list = []
+      const seen = new Set()
+      const boardSkills = boardRes && Array.isArray(boardRes.skills) ? boardRes.skills : []
+      for (const sk of boardSkills) {
+        const name = sk && typeof sk.name === 'string' ? sk.name.trim() : ''
+        if (!name || seen.has(name.toLowerCase())) continue
+        seen.add(name.toLowerCase())
+        list.push({ name, description: sk.description || '', group: activeRole === 'write' ? '写作区技能' : '素材区技能' })
+      }
+      const flat = globalRes && Array.isArray(globalRes.flat) ? globalRes.flat : []
+      for (const sk of flat) {
+        const name = sk && typeof sk.name === 'string' ? sk.name.trim() : ''
+        if (!name || seen.has(name.toLowerCase())) continue
+        seen.add(name.toLowerCase())
+        list.push({ name, description: sk.description || '', group: 'DSH 全局技能' })
+      }
+      petSkillsCache = list
+    }
+
+    function renderPetSkillMenu() {
+      petSkillList.innerHTML = ''
+      const kw = (petSkillSearch.value || '').trim().toLowerCase()
+      const filtered = kw
+        ? petSkillsCache.filter((s) => s.name.toLowerCase().includes(kw) || (s.description || '').toLowerCase().includes(kw))
+        : petSkillsCache
+      if (filtered.length === 0) {
+        const empty = document.createElement('div')
+        empty.className = 'pet-pop-empty'
+        empty.textContent = petSkillsCache.length === 0 ? '当前暂无可用技能' : '没有匹配的技能'
+        petSkillList.appendChild(empty)
+        return
+      }
+      let lastGroup = ''
+      for (const sk of filtered) {
+        if (sk.group !== lastGroup) {
+          lastGroup = sk.group
+          const gh = document.createElement('div')
+          gh.className = 'pet-pop-group'
+          gh.textContent = sk.group
+          petSkillList.appendChild(gh)
+        }
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'pet-pop-item'
+        const nameEl = document.createElement('div')
+        nameEl.className = 'pet-pop-item-name'
+        nameEl.textContent = '/' + sk.name
+        btn.appendChild(nameEl)
+        if (sk.description) {
+          const descEl = document.createElement('div')
+          descEl.className = 'pet-pop-item-desc'
+          descEl.textContent = sk.description
+          btn.appendChild(descEl)
+        }
+        btn.addEventListener('click', () => {
+          chatInput.value = draftWithSkill(chatInput.value, sk.name)
+          petSkillMenu.classList.remove('open')
+          chatInput.focus()
+        })
+        petSkillList.appendChild(btn)
+      }
+    }
+
+    btnSkillPick.addEventListener('click', async (e) => {
+      e.stopPropagation()
+      petModelMenu.classList.remove('open')
+      const willOpen = !petSkillMenu.classList.contains('open')
+      if (!willOpen) {
+        petSkillMenu.classList.remove('open')
+        return
+      }
+      petSkillMenu.classList.add('open')
+      petSkillSearch.value = ''
+      petSkillList.innerHTML = '<div class="pet-pop-empty">正在加载技能…</div>'
+      await loadPetSkills()
+      renderPetSkillMenu()
+      petSkillSearch.focus()
+    })
+    petSkillSearch.addEventListener('input', renderPetSkillMenu)
+
+    document.addEventListener('click', (e) => {
+      if (petModelMenu.classList.contains('open') && !petModelMenu.contains(e.target) && !btnModelPick.contains(e.target)) {
+        petModelMenu.classList.remove('open')
+      }
+      if (petSkillMenu.classList.contains('open') && !petSkillMenu.contains(e.target) && !btnSkillPick.contains(e.target)) {
+        petSkillMenu.classList.remove('open')
+      }
+    })
+
+    function renderPendingImages() {
+      chatImgStrip.innerHTML = ''
+      if (pendingImages.length === 0) {
+        chatImgStrip.classList.remove('show')
+        return
+      }
+      chatImgStrip.classList.add('show')
+      for (const img of pendingImages) {
+        const chip = document.createElement('div')
+        chip.className = 'chat-img-chip'
+        chip.title = img.path || '待发送图片'
+        const im = document.createElement('img')
+        im.src = img.dataUrl
+        im.alt = '附件图片'
+        const rm = document.createElement('button')
+        rm.type = 'button'
+        rm.className = 'chat-img-chip-x'
+        rm.title = '移除图片'
+        rm.textContent = '×'
+        rm.addEventListener('click', () => {
+          pendingImages = pendingImages.filter((it) => it.id !== img.id)
+          renderPendingImages()
+        })
+        chip.appendChild(im)
+        chip.appendChild(rm)
+        chatImgStrip.appendChild(chip)
+      }
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result || ''))
+        reader.onerror = () => reject(new Error('读取图片失败'))
+        reader.readAsDataURL(file)
+      })
+    }
+
+    async function attachChatImageFile(file) {
+      if (!file || !String(file.type || '').startsWith('image/')) return
+      try {
+        setChatMsg('正在上传图片...')
+        const dataUrl = await readFileAsDataUrl(file)
+        const mimeType = file.type || 'image/png'
+        const ext = (mimeType.split('/')[1] || 'png').replace('jpeg', 'jpg')
+        const saved = await apiPost('/studio-upload-image', {
+          board: activeRole === 'write' ? 'write' : 'vault',
+          ext,
+          dataBase64: dataUrl,
+        })
+        pendingImages.push({
+          id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          path: (saved && saved.path) || '',
+          absPath: (saved && saved.absPath) || '',
+          mimeType,
+          dataUrl,
+        })
+        renderPendingImages()
+        setChatMsg('已添加图片（共 ' + pendingImages.length + ' 张）', 'ok')
+      } catch (err) {
+        setChatMsg('插入图片失败：' + (err && err.message ? err.message : err), 'err')
+      }
+    }
+
+    btnChatImage.addEventListener('click', () => {
+      chatImgFileInput.value = ''
+      chatImgFileInput.click()
+    })
+    chatImgFileInput.addEventListener('change', async () => {
+      const files = Array.from(chatImgFileInput.files || [])
+      for (const f of files) {
+        await attachChatImageFile(f)
+      }
+    })
+    chatInput.addEventListener('paste', (e) => {
+      const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : []
+      const imgItems = items.filter((it) => it && it.kind === 'file' && String(it.type || '').startsWith('image/'))
+      if (imgItems.length === 0) return
+      e.preventDefault()
+      for (const it of imgItems) {
+        const f = it.getAsFile()
+        if (f) void attachChatImageFile(f)
+      }
+    })
+
     document.getElementById('btnChatSend').addEventListener('click', async () => {
       if (chatBusy) return
       const raw = chatInput.value.trim()
-      if (!raw && !pendingCapture) return
+      if (!raw && !pendingCapture && pendingImages.length === 0) return
       chatBusy = true
       petSpeaking = true
       const sendBtn = document.getElementById('btnChatSend')
@@ -1980,14 +2599,21 @@
         if (!sid) return
 
         const cap = pendingCapture
-        const textToSend = raw || '请帮我看看这张当前屏幕截图。'
-        const images = cap && cap.dataUrl
-          ? [{ path: cap.path || '', absPath: cap.absPath || '', mimeType: 'image/png', dataBase64: cap.dataUrl }]
-          : []
+        const attached = pendingImages.slice()
+        const textToSend = raw || (cap ? '请帮我看看这张当前屏幕截图。' : '请帮我看看这些图片。')
+        const images = []
+        for (const im of attached) {
+          images.push({ path: im.path || '', absPath: im.absPath || '', mimeType: im.mimeType || 'image/png', dataBase64: im.dataUrl })
+        }
+        if (cap && cap.dataUrl) {
+          images.push({ path: cap.path || '', absPath: cap.absPath || '', mimeType: 'image/png', dataBase64: cap.dataUrl })
+        }
 
         chatInput.value = ''
         pendingCapture = null
+        pendingImages = []
         capPreview.classList.remove('show')
+        renderPendingImages()
 
         setChatMsg('发送中...')
         set2dAnimState('thinking')

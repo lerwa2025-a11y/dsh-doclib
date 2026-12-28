@@ -7,7 +7,7 @@
 //   4. ASR 语音识别：DSH 原生 / 小米 MiMo / 豆包语音（与 TTS 共用同一条渠道密钥，无需重复配置），并向 DSH speechToText 注册；
 //   5. 文本清理与按句切段、长文自动分段拼接导出音频落盘到 素材/音频/（供配音台与素材助手 doclib_tts_dub 工具直接调用）。
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
@@ -456,6 +456,7 @@ export function normalizeSpeechSettings(raw) {
       ? src.xiaomiVoiceDesignPrompt.trim()
       : DEFAULT_SPEECH_SETTINGS.xiaomiVoiceDesignPrompt,
     xiaomiInstruction: typeof src.xiaomiInstruction === 'string' ? src.xiaomiInstruction : DEFAULT_SPEECH_SETTINGS.xiaomiInstruction,
+    xiaomiCustomVoices: normalizeCustomVoices(src.xiaomiCustomVoices),
     doubaoApiKey: '',
     doubaoModel: 'seed-tts-2.0',
     doubaoVoice,
@@ -479,6 +480,52 @@ export function normalizeSpeechSettings(raw) {
     doubaoAsrResourceId: 'volc.bigasr.auc_turbo',
     doubaoAsrApiKey: '',
   }
+}
+
+function customVoicesDir() {
+  return join(dataDir(), 'speech-voices')
+}
+
+function normalizeCustomVoices(raw) {
+  if (!Array.isArray(raw)) return []
+  const out = []
+  const seen = new Set()
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const id = typeof item.id === 'string' ? item.id.trim().replace(/[^a-zA-Z0-9_-]/g, '') : ''
+    const kind = item.kind === 'clone' ? 'clone' : (item.kind === 'design' ? 'design' : '')
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 40) : ''
+    if (!id || !kind || !name || seen.has(id)) continue
+    seen.add(id)
+    if (kind === 'design') {
+      const prompt = typeof item.prompt === 'string' ? item.prompt.trim().slice(0, 400) : ''
+      if (!prompt) continue
+      out.push({
+        id,
+        kind: 'design',
+        name,
+        prompt,
+        createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
+      })
+    } else {
+      const audioFile = typeof item.audioFile === 'string' ? item.audioFile.trim().replace(/[\\/]/g, '') : ''
+      if (!audioFile) continue
+      const mimeType = typeof item.mimeType === 'string' && /^audio\/(wav|mpeg|mp3|x-wav)$/i.test(item.mimeType.trim())
+        ? (item.mimeType.trim().toLowerCase() === 'audio/mp3' ? 'audio/mpeg' : item.mimeType.trim().toLowerCase())
+        : (audioFile.toLowerCase().endsWith('.wav') ? 'audio/wav' : 'audio/mpeg')
+      out.push({
+        id,
+        kind: 'clone',
+        name,
+        audioFile,
+        mimeType,
+        size: typeof item.size === 'number' ? item.size : 0,
+        instruction: typeof item.instruction === 'string' ? item.instruction.trim().slice(0, 240) : '',
+        createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
+      })
+    }
+  }
+  return out
 }
 
 export async function readSpeechSettings() {
@@ -529,6 +576,20 @@ function buildUnifiedVoiceCatalog(settings, providersStatus) {
       voice: `preset:${p.id}`,
       label: `${p.label} · ${p.summary}（角色音色）`,
       ready: xmReady,
+    })
+  }
+  const customs = Array.isArray(settings.xiaomiCustomVoices) ? settings.xiaomiCustomVoices : []
+  for (const cv of customs) {
+    const vKey = cv.kind === 'clone' ? `clone:${cv.id}` : `design:${cv.id}`
+    out.push({
+      key: `xiaomi:${vKey}`,
+      provider: 'xiaomi',
+      providerName: '小米 MiMo',
+      voice: vKey,
+      label: `${cv.name} · ${cv.kind === 'clone' ? '语音克隆（自定义）' : '文生音色（自定义）'}`,
+      ready: xmReady,
+      custom: true,
+      customKind: cv.kind,
     })
   }
   return out
@@ -649,6 +710,98 @@ export async function writeSpeechSettings(patch, webCtx) {
   await writeFile(file, JSON.stringify(next, null, 2), 'utf8')
   discoveredCache.at = 0
   return await readPublicSpeechSettings(webCtx)
+}
+
+export async function saveXiaomiCustomVoice({ id, kind, name, prompt, instruction, audioBase64, mimeType, fileName } = {}, webCtx) {
+  const cleanKind = kind === 'clone' ? 'clone' : 'design'
+  const cleanName = typeof name === 'string' ? name.trim().slice(0, 40) : ''
+  if (!cleanName) throw new Error('请填写音色名称')
+
+  const cur = await readSpeechSettings()
+  const list = Array.isArray(cur.xiaomiCustomVoices) ? cur.xiaomiCustomVoices.slice() : []
+  const targetId = typeof id === 'string' && id.trim() ? id.trim().replace(/[^a-zA-Z0-9_-]/g, '') : randomUUID().slice(0, 10)
+  const existingIdx = list.findIndex((x) => x.id === targetId)
+  const existing = existingIdx >= 0 ? list[existingIdx] : null
+
+  let entry
+  if (cleanKind === 'design') {
+    const cleanPrompt = typeof prompt === 'string' ? prompt.trim().slice(0, 400) : ''
+    if (!cleanPrompt) throw new Error('请填写音色描述词')
+    entry = {
+      id: targetId,
+      kind: 'design',
+      name: cleanName,
+      prompt: cleanPrompt,
+      createdAt: existing ? existing.createdAt : Date.now(),
+    }
+  } else {
+    let audioFile = existing && existing.kind === 'clone' ? existing.audioFile : ''
+    let finalMime = existing && existing.kind === 'clone' ? existing.mimeType : 'audio/mpeg'
+    let finalSize = existing && existing.kind === 'clone' ? (existing.size || 0) : 0
+
+    if (typeof audioBase64 === 'string' && audioBase64.trim() !== '') {
+      let rawB64 = audioBase64.trim()
+      const dataUrlMatch = /^data:([^;]+);base64,(.*)$/i.exec(rawB64)
+      let detectedMime = typeof mimeType === 'string' ? mimeType.trim().toLowerCase() : ''
+      if (dataUrlMatch) {
+        detectedMime = detectedMime || dataUrlMatch[1].trim().toLowerCase()
+        rawB64 = dataUrlMatch[2]
+      }
+      const buf = Buffer.from(rawB64, 'base64')
+      if (!buf.length) throw new Error('参考音频内容为空')
+      if (buf.length > 10 * 1024 * 1024) throw new Error('参考音频超过 10 MB，请裁剪为 5～20 秒清晰人声后再上传')
+
+      const lowerFn = String(fileName || '').toLowerCase()
+      const isWav = detectedMime.includes('wav') || lowerFn.endsWith('.wav')
+      const ext = isWav ? '.wav' : '.mp3'
+      finalMime = isWav ? 'audio/wav' : 'audio/mpeg'
+      finalSize = buf.length
+      const nextAudioFile = `clone-${targetId}${ext}`
+      await mkdir(customVoicesDir(), { recursive: true })
+      if (audioFile && audioFile !== nextAudioFile) {
+        try { await rm(join(customVoicesDir(), audioFile), { force: true }) } catch {}
+      }
+      await writeFile(join(customVoicesDir(), nextAudioFile), buf)
+      audioFile = nextAudioFile
+    }
+    if (!audioFile) throw new Error('请上传一段 WAV 或 MP3 格式的参考音频')
+
+    entry = {
+      id: targetId,
+      kind: 'clone',
+      name: cleanName,
+      audioFile,
+      mimeType: finalMime,
+      size: finalSize,
+      instruction: typeof instruction === 'string' ? instruction.trim().slice(0, 240) : '',
+      createdAt: existing ? existing.createdAt : Date.now(),
+    }
+  }
+
+  if (existingIdx >= 0) list[existingIdx] = entry
+  else list.unshift(entry)
+
+  const settings = await writeSpeechSettings({ xiaomiCustomVoices: list }, webCtx)
+  const voiceKey = `xiaomi:${entry.kind === 'clone' ? 'clone' : 'design'}:${entry.id}`
+  return { ok: true, voice: entry, voiceKey, settings }
+}
+
+export async function deleteXiaomiCustomVoice(id, webCtx) {
+  const cleanId = typeof id === 'string' ? id.trim() : ''
+  if (!cleanId) throw new Error('缺少音色 ID')
+  const cur = await readSpeechSettings()
+  const list = Array.isArray(cur.xiaomiCustomVoices) ? cur.xiaomiCustomVoices : []
+  const hit = list.find((x) => x.id === cleanId)
+  const nextList = list.filter((x) => x.id !== cleanId)
+  if (hit && hit.kind === 'clone' && hit.audioFile) {
+    try { await rm(join(customVoicesDir(), hit.audioFile), { force: true }) } catch {}
+  }
+  const patch = { xiaomiCustomVoices: nextList }
+  if (cur.readingVoice === `xiaomi:design:${cleanId}` || cur.readingVoice === `xiaomi:clone:${cleanId}`) {
+    patch.readingVoice = ''
+  }
+  const settings = await writeSpeechSettings(patch, webCtx)
+  return { ok: true, settings }
 }
 
 // ── 文本清洗与切段 ─────────────────────────────────────────────────────────────
@@ -880,41 +1033,86 @@ function resolveXiaomiEndpoint(apiKey, baseURL) {
   return `${base}/chat/completions`
 }
 
-async function synthesizeXiaomi(settings, discovered, text, voiceOverride, format = 'mp3', signal) {
+async function synthesizeXiaomi(settings, discovered, text, voiceOverride, format = 'mp3', signal, customOpts = {}) {
   const eff = resolveEffectiveXiaomi(settings, discovered)
   if (!eff.apiKey) {
-    throw new Error('尚未配置小米 MiMo API Key，请先在配音台「语音设置」中填写或在 DSH 配置小米模型')
+    throw new Error('尚未配置小米 MiMo API Key，请先在配音台「渠道配置」中填写或在 DSH 配置小米模型')
   }
   const endpoint = resolveXiaomiEndpoint(eff.apiKey, eff.baseURL)
   const targetVoice = (voiceOverride || settings.xiaomiVoice || '冰糖').trim()
-  let isDesign = false
+  const customs = Array.isArray(settings.xiaomiCustomVoices) ? settings.xiaomiCustomVoices : []
+
+  let mode = 'tts' // 'tts' | 'design' | 'clone'
   let designPrompt = ''
-  if (targetVoice.startsWith('preset:')) {
+  let cloneDataUrl = ''
+  let cloneInstruction = ''
+
+  // 1. 优先支持未保存前的实时试听参数
+  if (customOpts && typeof customOpts.cloneAudioBase64 === 'string' && customOpts.cloneAudioBase64.trim() !== '') {
+    mode = 'clone'
+    let rawB64 = customOpts.cloneAudioBase64.trim()
+    if (!/^data:/i.test(rawB64)) {
+      const mime = typeof customOpts.cloneMimeType === 'string' && customOpts.cloneMimeType.includes('wav')
+        ? 'audio/wav'
+        : 'audio/mpeg'
+      rawB64 = `data:${mime};base64,${rawB64}`
+    }
+    cloneDataUrl = rawB64
+    cloneInstruction = typeof customOpts.instruction === 'string' ? customOpts.instruction.trim() : ''
+  } else if (customOpts && typeof customOpts.designPrompt === 'string' && customOpts.designPrompt.trim() !== '') {
+    mode = 'design'
+    designPrompt = customOpts.designPrompt.trim()
+  } else if (targetVoice.startsWith('clone:')) {
+    const cid = targetVoice.slice('clone:'.length)
+    const hit = customs.find((c) => c.kind === 'clone' && c.id === cid)
+    if (!hit) throw new Error('未找到对应的克隆音色，请先在「音色定制」重新创建')
+    let buf
+    try {
+      buf = await readFile(join(customVoicesDir(), hit.audioFile))
+    } catch {
+      throw new Error(`克隆音色「${hit.name}」的参考音频文件已丢失，请重新上传`)
+    }
+    mode = 'clone'
+    const mime = hit.mimeType && hit.mimeType.includes('wav') ? 'audio/wav' : 'audio/mpeg'
+    cloneDataUrl = `data:${mime};base64,${buf.toString('base64')}`
+    cloneInstruction = hit.instruction || ''
+  } else if (targetVoice.startsWith('design:')) {
+    const did = targetVoice.slice('design:'.length)
+    const hit = customs.find((c) => c.kind === 'design' && c.id === did)
+    if (!hit) throw new Error('未找到对应的文生音色，请先在「音色定制」重新创建')
+    mode = 'design'
+    designPrompt = hit.prompt
+  } else if (targetVoice.startsWith('preset:')) {
     const pid = targetVoice.slice('preset:'.length)
     const preset = XIAOMI_VOICE_DESIGN_PRESETS.find((p) => p.id === pid)
     if (preset) {
-      isDesign = true
+      mode = 'design'
       designPrompt = preset.prompt
     }
   } else if (!voiceOverride && settings.xiaomiModel === 'mimo-v2.5-tts-voicedesign') {
-    isDesign = true
+    mode = 'design'
     designPrompt = settings.xiaomiVoiceDesignPrompt || DEFAULT_SPEECH_SETTINGS.xiaomiVoiceDesignPrompt
   }
 
   // 小米 MiMo TTS 协议要求：禁止 system 角色；待合成文本必须放在 assistant 角色，指令/音色描述放在 user 角色
+  let modelName = 'mimo-v2.5-tts'
+  let userPrompt = DEFAULT_SPEECH_SETTINGS.xiaomiInstruction
+  let audioCfg = { format, voice: targetVoice.startsWith('preset:') ? '冰糖' : targetVoice }
+
+  if (mode === 'design') {
+    modelName = 'mimo-v2.5-tts-voicedesign'
+    userPrompt = designPrompt || DEFAULT_SPEECH_SETTINGS.xiaomiVoiceDesignPrompt
+    audioCfg = { format }
+  } else if (mode === 'clone') {
+    modelName = 'mimo-v2.5-tts-voiceclone'
+    userPrompt = cloneInstruction || DEFAULT_SPEECH_SETTINGS.xiaomiInstruction
+    audioCfg = { format, voice: cloneDataUrl }
+  }
+
   const messages = [
-    {
-      role: 'user',
-      content: isDesign
-        ? (designPrompt || DEFAULT_SPEECH_SETTINGS.xiaomiVoiceDesignPrompt)
-        : DEFAULT_SPEECH_SETTINGS.xiaomiInstruction,
-    },
+    { role: 'user', content: userPrompt },
     { role: 'assistant', content: text },
   ]
-
-  const audioCfg = isDesign
-    ? { format }
-    : { format, voice: targetVoice.startsWith('preset:') ? '冰糖' : targetVoice }
 
   const res = await fetch(endpoint, {
     method: 'POST',
@@ -926,7 +1124,7 @@ async function synthesizeXiaomi(settings, discovered, text, voiceOverride, forma
       'user-agent': 'dsh-doclib-speech',
     },
     body: JSON.stringify({
-      model: isDesign ? 'mimo-v2.5-tts-voicedesign' : 'mimo-v2.5-tts',
+      model: modelName,
       messages,
       audio: audioCfg,
       stream: false,
@@ -1166,7 +1364,7 @@ function resolveTargetProviderAndVoice(settings, pubSettings, { provider, voice,
   return { useProvider: 'dsh', useVoice: 'stella' }
 }
 
-export async function synthesizeSpeech({ text, provider, voice, voiceKey, format = 'mp3', scope, override, webCtx } = {}) {
+export async function synthesizeSpeech({ text, provider, voice, voiceKey, format = 'mp3', scope, override, designPrompt, cloneAudioBase64, cloneMimeType, instruction, webCtx } = {}) {
   const base = await readSpeechSettings()
   const settings = override && typeof override === 'object' ? normalizeSpeechSettings({ ...base, ...override }) : base
   const pubSettings = await readPublicSpeechSettings(webCtx)
@@ -1174,7 +1372,10 @@ export async function synthesizeSpeech({ text, provider, voice, voiceKey, format
   const cleanText = prepareSpeakableText(text, scope || 'full')
   if (!cleanText) throw new Error('没有可朗读的文本内容')
 
-  const { useProvider, useVoice } = resolveTargetProviderAndVoice(settings, pubSettings, { provider, voice, voiceKey })
+  const hasCustomPreview = Boolean((designPrompt && String(designPrompt).trim()) || (cloneAudioBase64 && String(cloneAudioBase64).trim()))
+  const { useProvider, useVoice } = hasCustomPreview
+    ? { useProvider: 'xiaomi', useVoice: voice || '' }
+    : resolveTargetProviderAndVoice(settings, pubSettings, { provider, voice, voiceKey })
   const signal = AbortSignal.timeout(90000)
 
   if (useProvider === 'dsh') {
@@ -1183,7 +1384,12 @@ export async function synthesizeSpeech({ text, provider, voice, voiceKey, format
   if (useProvider === 'doubao') {
     return await synthesizeDoubao(settings, discovered, cleanText, useVoice, format, signal)
   }
-  return await synthesizeXiaomi(settings, discovered, cleanText, useVoice, format, signal)
+  return await synthesizeXiaomi(settings, discovered, cleanText, useVoice, format, signal, {
+    designPrompt,
+    cloneAudioBase64,
+    cloneMimeType,
+    instruction,
+  })
 }
 
 export async function exportSpeechToVault(root, { text, title = '配音音频', provider, voice, voiceKey, outputPath, format = 'mp3', webCtx } = {}) {

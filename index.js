@@ -100,11 +100,13 @@ import {
   setPetRole,
 } from './pet-host.js'
 import {
+  deleteXiaomiCustomVoice,
   exportSpeechToVault,
   prepareSpeakableText,
   readPublicSpeechSettings,
   readSpeechAudioAsset,
   registerDshAsrProviders,
+  saveXiaomiCustomVoice,
   setSpeechHostContext,
   splitTextSegments,
   synthesizeSpeech,
@@ -614,6 +616,16 @@ export function apply(ctx) {
                 sendJson(res, 200, { ok: true, text: clean, segments })
                 return
               }
+              if (route === '/speech/custom-voice' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, await saveXiaomiCustomVoice(body || {}, webCtx))
+                return
+              }
+              if (route === '/speech/custom-voice-delete' && req.method === 'POST') {
+                const body = JSON.parse(await readBody(req, BODY_LIMIT))
+                sendJson(res, 200, await deleteXiaomiCustomVoice(body && body.id, webCtx))
+                return
+              }
               if (route === '/speech/synthesize' && req.method === 'POST') {
                 const body = JSON.parse(await readBody(req, BODY_LIMIT))
                 const result = await synthesizeSpeech({
@@ -624,6 +636,10 @@ export function apply(ctx) {
                   format: body && body.format === 'wav' ? 'wav' : 'mp3',
                   scope: body && body.scope,
                   override: body && body.override,
+                  designPrompt: body && body.designPrompt,
+                  cloneAudioBase64: body && body.cloneAudioBase64,
+                  cloneMimeType: body && body.cloneMimeType,
+                  instruction: body && body.instruction,
                   webCtx,
                 })
                 res.writeHead(200, {
