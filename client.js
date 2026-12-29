@@ -4564,21 +4564,139 @@ function useScrollMemo(bucket, selector, ready) {
       return (d.getMonth() + 1) + '-' + d.getDate()
     }
 
-    function vaultInlineNodes(text, keyBase) {
+    /**
+     * 在当前文档正文中查找助手引用的原文片段（支持精确匹配、去省略号分段匹配、以及同词多次出现时循环定位）。
+     * 返回 { start, end, total, ordinal } 或 null。
+     */
+    function findDocQuoteMatch(docText, snippet, afterPos = -1) {
+      const src = typeof docText === 'string' ? docText : ''
+      if (src === '' || typeof snippet !== 'string') return null
+      const cleaned = snippet
+        .trim()
+        .replace(/^(?:……|\.{3,}|…)+/, '')
+        .replace(/(?:……|\.{3,}|…)+$/, '')
+        .trim()
+      if (cleaned.replace(/\s+/g, '').length < 3) return null
+
+      const tryFind = (needle) => {
+        if (!needle || needle.replace(/\s+/g, '').length < 3) return null
+        const all = []
+        let idx = src.indexOf(needle)
+        while (idx >= 0 && all.length < 50) {
+          all.push(idx)
+          idx = src.indexOf(needle, idx + Math.max(1, needle.length))
+        }
+        if (all.length === 0) return null
+        let pickIdx = 0
+        if (afterPos >= 0 && all.length > 1) {
+          const next = all.findIndex((p) => p > afterPos)
+          pickIdx = next >= 0 ? next : 0
+        }
+        const pos = all[pickIdx]
+        return { start: pos, end: pos + needle.length, total: all.length, ordinal: pickIdx + 1 }
+      }
+
+      const direct = tryFind(cleaned)
+      if (direct) return direct
+      // 若包含省略号（…… / ...），拆出最长的有效子句（≥4字）去定位
+      if (/……|\.{3,}|…/.test(cleaned)) {
+        const segs = cleaned.split(/……|\.{3,}|…/).map((s) => s.trim()).filter((s) => s.replace(/\s+/g, '').length >= 4)
+        segs.sort((a, b) => b.length - a.length)
+        for (const seg of segs) {
+          const hit = tryFind(seg)
+          if (hit) return hit
+        }
+      }
+      return null
+    }
+
+    /** 把纯文本片段中能匹配当前文档原文的引号句子（「」/『』/“”/""）渲染成可点击跳转原文的链接。 */
+    function renderJumpablePlainText(segment, keyBase, opts) {
+      if (!opts || typeof opts.matchQuote !== 'function' || typeof opts.onJumpQuote !== 'function') return [segment]
+      const out = []
+      const quoteRe = /(「[^「」\n]{3,160}」|『[^『』\n]{3,160}』|“[^“”\n]{3,160}”|"[^"\n]{3,160}")/g
+      let last = 0
+      let m
+      let qi = 0
+      while ((m = quoteRe.exec(segment)) !== null) {
+        const full = m[0]
+        const inner = full.slice(1, -1)
+        if (opts.matchQuote(inner)) {
+          if (m.index > last) out.push(segment.slice(last, m.index))
+          out.push(h(
+            'span',
+            {
+              key: `${keyBase}-q${qi++}`,
+              className: 'cb-quote-jump',
+              role: 'button',
+              tabIndex: 0,
+              title: '点击跳转到原文位置',
+              onClick: (ev) => { ev.stopPropagation(); opts.onJumpQuote(inner) },
+              onKeyDown: (ev) => {
+                if (ev.key === 'Enter' || ev.key === ' ') {
+                  ev.preventDefault()
+                  opts.onJumpQuote(inner)
+                }
+              },
+            },
+            full,
+          ))
+          last = m.index + full.length
+        }
+      }
+      if (last === 0) return [segment]
+      if (last < segment.length) out.push(segment.slice(last))
+      return out
+    }
+
+    function vaultInlineNodes(text, keyBase, opts) {
       const nodes = []
       let rest = text
       let index = 0
       const pattern = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*)/g
       let match
+      const canJump = Boolean(opts && typeof opts.matchQuote === 'function' && typeof opts.onJumpQuote === 'function')
       while ((match = pattern.exec(rest)) !== null) {
-        if (match.index > index) nodes.push(rest.slice(index, match.index))
+        if (match.index > index) {
+          nodes.push(...renderJumpablePlainText(rest.slice(index, match.index), `${keyBase}-p${index}`, opts))
+        }
         const token = match[0]
-        if (token.startsWith('`')) nodes.push(h('code', { className: 'v-code', key: `${keyBase}-c${index}` }, token.slice(1, -1)))
-        else if (token.startsWith('**')) nodes.push(h('strong', { key: `${keyBase}-b${index}` }, token.slice(2, -2)))
-        else nodes.push(h('em', { key: `${keyBase}-i${index}` }, token.slice(1, -1)))
+        if (token.startsWith('`')) {
+          const inner = token.slice(1, -1)
+          if (canJump && opts.matchQuote(inner)) {
+            nodes.push(h(
+              'code',
+              {
+                className: 'v-code is-jumpable',
+                key: `${keyBase}-c${index}`,
+                role: 'button',
+                tabIndex: 0,
+                title: '点击跳转到原文位置',
+                onClick: (ev) => { ev.stopPropagation(); opts.onJumpQuote(inner) },
+                onKeyDown: (ev) => {
+                  if (ev.key === 'Enter' || ev.key === ' ') {
+                    ev.preventDefault()
+                    opts.onJumpQuote(inner)
+                  }
+                },
+              },
+              inner,
+            ))
+          } else {
+            nodes.push(h('code', { className: 'v-code', key: `${keyBase}-c${index}` }, inner))
+          }
+        } else if (token.startsWith('**')) {
+          const inner = token.slice(2, -2)
+          nodes.push(h('strong', { key: `${keyBase}-b${index}` }, ...renderJumpablePlainText(inner, `${keyBase}-bs${index}`, opts)))
+        } else {
+          const inner = token.slice(1, -1)
+          nodes.push(h('em', { key: `${keyBase}-i${index}` }, ...renderJumpablePlainText(inner, `${keyBase}-is${index}`, opts)))
+        }
         index = match.index + token.length
       }
-      if (index < rest.length) nodes.push(rest.slice(index))
+      if (index < rest.length) {
+        nodes.push(...renderJumpablePlainText(rest.slice(index), `${keyBase}-t${index}`, opts))
+      }
       return nodes
     }
 
@@ -4675,7 +4793,19 @@ function useScrollMemo(bucket, selector, ready) {
             buffer.push(lines[index].replace(/^\s*>\s?/, ''))
             index += 1
           }
-          blocks.push(h('blockquote', { className: 'v-quote', key: nextKey() }, buffer.map((text, i) => h('div', { key: i }, vaultInlineNodes(text, `${key}-${i}`)))))
+          const quotePlain = buffer.join('\n').trim()
+          const quoteJumpable = Boolean(opts && typeof opts.matchQuote === 'function' && typeof opts.onJumpQuote === 'function' && opts.matchQuote(quotePlain))
+          blocks.push(h(
+            'blockquote',
+            {
+              className: 'v-quote' + (quoteJumpable ? ' is-jumpable' : ''),
+              key: nextKey(),
+              title: quoteJumpable ? '点击跳转到原文位置' : undefined,
+              onClick: quoteJumpable ? (ev) => { ev.stopPropagation(); opts.onJumpQuote(quotePlain) } : undefined,
+            },
+            buffer.map((text, i) => h('div', { key: i }, vaultInlineNodes(text, `${key}-${i}`, quoteJumpable ? null : opts))),
+            quoteJumpable ? h('span', { className: 'cb-quote-jump-hint' }, '定位原文 ↗') : null,
+          ))
           continue
         }
 
@@ -4696,11 +4826,11 @@ function useScrollMemo(bucket, selector, ready) {
                   'li',
                   { className: 'v-todo', 'data-done': done, key: items.length },
                   h('span', { className: 'v-todobox', 'aria-hidden': true }, done ? h(BoardIcon, { name: 'check', className: 'wb-ic-xs' }) : ''),
-                  h('span', { className: 'v-todotext' }, vaultInlineNodes(todo[2], `${key}-${items.length}`)),
+                  h('span', { className: 'v-todotext' }, vaultInlineNodes(todo[2], `${key}-${items.length}`, opts)),
                 ),
               )
             } else {
-              items.push(h('li', { key: items.length }, vaultInlineNodes(content, `${key}-${items.length}`)))
+              items.push(h('li', { key: items.length }, vaultInlineNodes(content, `${key}-${items.length}`, opts)))
             }
             index += 1
           }
@@ -4740,7 +4870,7 @@ function useScrollMemo(bucket, selector, ready) {
           paragraph.push(lines[index])
           index += 1
         }
-        blocks.push(h('p', { className: 'v-p', key: nextKey() }, vaultInlineNodes(paragraph.join('\n'), nextKey())))
+        blocks.push(h('p', { className: 'v-p', key: nextKey() }, vaultInlineNodes(paragraph.join('\n'), nextKey(), opts)))
       }
       return blocks
     }
@@ -6749,6 +6879,260 @@ function useScrollMemo(bucket, selector, ready) {
             : null,
           h('span', { className: 'vp-book-ext' }, ext),
           relDir ? h('span', { className: 'vp-book-dir' }, relDir) : null,
+        ),
+      )
+    }
+
+    /* 跨板块/切页保留的改写锚点（LRU 上限 10 条，防止长时间对话堆积内存） */
+    const REWRITE_ANCHOR_MEMO = new Map()
+    const REWRITE_ANCHOR_MAX = 10
+    function setRewriteAnchorMemo(key, value) {
+      if (!key || !value) return
+      REWRITE_ANCHOR_MEMO.delete(key)
+      REWRITE_ANCHOR_MEMO.set(key, value)
+      while (REWRITE_ANCHOR_MEMO.size > REWRITE_ANCHOR_MAX) {
+        const oldest = REWRITE_ANCHOR_MEMO.keys().next().value
+        if (oldest === undefined) break
+        REWRITE_ANCHOR_MEMO.delete(oldest)
+      }
+    }
+    function clearRewriteAnchorsForBoard(boardKey) {
+      if (!boardKey) return
+      REWRITE_ANCHOR_MEMO.delete(boardKey)
+      const prefix = boardKey + '::'
+      for (const k of Array.from(REWRITE_ANCHOR_MEMO.keys())) {
+        if (k.startsWith(prefix)) REWRITE_ANCHOR_MEMO.delete(k)
+      }
+    }
+
+    /** 实时检测当前正文中是否仍存在原文或同组任一改写方案（不在则判定已失效）。 */
+    function isRewriteAnchorValid(liveText, livePath, anchor, siblingTexts) {
+      const src = typeof liveText === 'string' ? liveText : ''
+      if (src === '') return false
+      if (anchor && anchor.docPath && livePath && anchor.docPath !== livePath) return false
+      if (anchor) {
+        const cur = typeof anchor.currentText === 'string' ? anchor.currentText : ''
+        const orig = typeof anchor.originalText === 'string' ? anchor.originalText : ''
+        if (cur !== '' && src.indexOf(cur) >= 0) return true
+        if (orig !== '' && src.indexOf(orig) >= 0) return true
+      }
+      if (Array.isArray(siblingTexts)) {
+        for (const sib of siblingTexts) {
+          const s = typeof sib === 'string' ? sib.trim() : ''
+          if (s !== '' && src.indexOf(s) >= 0) return true
+        }
+      }
+      return false
+    }
+
+    /** 从上一条用户消息的 `> 引用原文` 块中恢复原文（刷新页面后依然可替换）。 */
+    function extractQuotedFromUserMsg(rawText) {
+      const lines = String(rawText || '').split(/\r?\n/)
+      const out = []
+      let started = false
+      for (const line of lines) {
+        if (/^>\s?/.test(line)) {
+          started = true
+          out.push(line.replace(/^>\s?/, ''))
+        } else if (started) {
+          break
+        }
+      }
+      return out.join('\n').trim()
+    }
+
+    /** 替换完成后把受影响的 .md-line 滚入视野并柔和闪烁高亮约 2 秒。 */
+    function flashReplacedLines(editorNode, fullText, startPos, endPos) {
+      if (!editorNode || typeof fullText !== 'string') return
+      const s = Math.max(0, Math.min(Number(startPos) || 0, fullText.length))
+      const e = Math.max(s, Math.min(Number(endPos) || s, fullText.length))
+      const startLine = fullText.slice(0, s).split('\n').length - 1
+      const endLine = fullText.slice(0, e).split('\n').length - 1
+      const hits = []
+      for (let ln = startLine; ln <= endLine; ln += 1) {
+        const el = editorNode.querySelector('.md-line[data-line="' + ln + '"]')
+        if (el) hits.push(el)
+      }
+      if (hits.length === 0) return
+      try { hits[0].scrollIntoView({ block: 'center', behavior: 'smooth' }) } catch {}
+      for (const el of hits) {
+        el.classList.remove('wbg-resume-flash')
+        void el.offsetWidth
+        el.classList.add('wbg-resume-flash')
+      }
+      setTimeout(() => {
+        for (const el of hits) {
+          try { el.classList.remove('wbg-resume-flash') } catch {}
+        }
+      }, 2000)
+    }
+
+    /**
+     * 按锚点在正文中替换改写段落（2026-12-29）：
+     *   支持连续点选不同方案来回对比——每次替换后会更新 anchor.currentText / start / end，
+     *   再点另一个方案时直接把刚才换进去的内容覆盖掉；刷新页面后也能通过 siblingTexts 找回已换段落。
+     */
+    function replaceTextByAnchor(source, newText, anchor) {
+      const src = String(source || '')
+      const rep = String(newText || '').trim()
+      if (!anchor || rep === '') return null
+      let pos = -1
+      let len = 0
+      const cur = typeof anchor.currentText === 'string' ? anchor.currentText : ''
+      const orig = typeof anchor.originalText === 'string' ? anchor.originalText : ''
+      if (
+        cur !== ''
+        && Number.isFinite(anchor.start)
+        && Number.isFinite(anchor.end)
+        && anchor.start >= 0
+        && anchor.end <= src.length
+        && src.slice(anchor.start, anchor.end) === cur
+      ) {
+        pos = anchor.start
+        len = cur.length
+      } else if (cur !== '' && src.indexOf(cur) >= 0) {
+        pos = src.indexOf(cur)
+        len = cur.length
+      } else if (orig !== '' && src.indexOf(orig) >= 0) {
+        pos = src.indexOf(orig)
+        len = orig.length
+      } else if (Array.isArray(anchor.siblingTexts)) {
+        for (const sib of anchor.siblingTexts) {
+          const s = typeof sib === 'string' ? sib.trim() : ''
+          if (s !== '' && src.indexOf(s) >= 0) {
+            pos = src.indexOf(s)
+            len = s.length
+            break
+          }
+        }
+      }
+      if (pos < 0 || len <= 0) return null
+      const next = src.slice(0, pos) + rep + src.slice(pos + len)
+      return {
+        next,
+        caret: pos + rep.length,
+        anchor: { ...anchor, start: pos, end: pos + rep.length, currentText: rep },
+      }
+    }
+
+    /**
+     * 可编辑正文划词浮窗（2026-12-29 大王要求）：
+     * 仅在笔记 / 文案 / 写作台的可编辑正文选中 ≥ 2 字时出现，只放「改写」和「引用」两个按钮。
+     */
+    function EditorSelPopover(props) {
+      const { editorRef, enabled, docPath, boardKey, onEnsureAssistOpen } = props
+      const [pop, setPop] = useState(null)
+      const popRef = useRef(null)
+
+      useEffect(() => {
+        if (!enabled) { setPop(null); return undefined }
+        let rafId = 0
+        const update = () => {
+          rafId = 0
+          const rootEl = editorRef && editorRef.current
+          if (!rootEl || typeof window === 'undefined' || !window.getSelection) { setPop(null); return }
+          const sel = window.getSelection()
+          if (!sel || sel.rangeCount === 0 || sel.isCollapsed) { setPop(null); return }
+          const range = sel.getRangeAt(0)
+          if (!rootEl.contains(range.startContainer) || !rootEl.contains(range.endContainer)) {
+            setPop(null)
+            return
+          }
+          const picked = readSelectionIn(rootEl)
+          const rawText = picked && typeof picked.text === 'string' ? picked.text : String(sel.toString() || '')
+          if (!picked || picked.end <= picked.start || rawText.trim().length < 2) {
+            setPop(null)
+            return
+          }
+          const rect = range.getBoundingClientRect()
+          if (!rect || (rect.width === 0 && rect.height === 0)) { setPop(null); return }
+          const popW = 148
+          const left = Math.max(10, Math.min(window.innerWidth - popW - 10, rect.left + rect.width / 2 - popW / 2))
+          const above = rect.top > 60
+          const top = above ? (rect.top - 42) : Math.min(window.innerHeight - 48, rect.bottom + 8)
+          setPop({
+            left,
+            top,
+            quote: rawText,
+            start: picked.start,
+            end: picked.end,
+          })
+        }
+        const schedule = () => {
+          if (rafId) cancelAnimationFrame(rafId)
+          rafId = requestAnimationFrame(update)
+        }
+        const onDown = (ev) => {
+          if (popRef.current && popRef.current.contains(ev.target)) return
+          setPop(null)
+        }
+        const onKey = (ev) => {
+          if (ev.key === 'Escape') setPop(null)
+        }
+        const onScroll = () => setPop(null)
+        document.addEventListener('mouseup', schedule)
+        document.addEventListener('keyup', schedule)
+        document.addEventListener('mousedown', onDown)
+        document.addEventListener('keydown', onKey)
+        window.addEventListener('scroll', onScroll, true)
+        return () => {
+          if (rafId) cancelAnimationFrame(rafId)
+          document.removeEventListener('mouseup', schedule)
+          document.removeEventListener('keyup', schedule)
+          document.removeEventListener('mousedown', onDown)
+          document.removeEventListener('keydown', onKey)
+          window.removeEventListener('scroll', onScroll, true)
+        }
+      }, [enabled, docPath, editorRef])
+
+      if (!enabled || !pop) return null
+
+      const fire = (mode) => {
+        if (typeof onEnsureAssistOpen === 'function') onEnsureAssistOpen()
+        try {
+          window.dispatchEvent(new CustomEvent('dsh-notes:ai-rewrite-request', {
+            detail: {
+              boardKey,
+              docPath: docPath || '',
+              mode,
+              quote: pop.quote,
+              start: pop.start,
+              end: pop.end,
+            },
+          }))
+        } catch {}
+        setPop(null)
+      }
+
+      return h(
+        'div',
+        {
+          ref: popRef,
+          className: 'vp-sel-pop',
+          style: { left: Math.round(pop.left) + 'px', top: Math.round(pop.top) + 'px' },
+          onMouseDown: (ev) => { ev.preventDefault(); ev.stopPropagation() },
+        },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'vp-sel-pop-btn is-primary',
+            title: '引用选中段落到助手并出三个改写方案',
+            onClick: () => fire('rewrite'),
+          },
+          h(BoardIcon, { name: 'pen', className: 'wb-ic-xs' }),
+          h('span', null, '改写'),
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'vp-sel-pop-btn',
+            title: '引用选中段落到助手输入框',
+            onClick: () => fire('quote'),
+          },
+          h(BoardIcon, { name: 'chat', className: 'wb-ic-xs' }),
+          h('span', null, '引用'),
         ),
       )
     }
@@ -13987,6 +14371,15 @@ function useScrollMemo(bucket, selector, ready) {
             : null,
             ),
           ),
+          h(EditorSelPopover, {
+            editorRef,
+            enabled: Boolean(embedded && doc && doc.readOnly !== true && doc.paged !== true && openedBelongsToGroup && !vaultConsoleOpen),
+            docPath: doc ? doc.path : '',
+            boardKey: 'vault',
+            onEnsureAssistOpen: () => {
+              if (props.rightHidden && typeof props.onToggleRight === 'function') props.onToggleRight()
+            },
+          }),
           (embedded && !vaultConsoleOpen && !props.rightHidden)
             ? h(Splitter, {
               className: 'cb-split',
@@ -14033,10 +14426,79 @@ function useScrollMemo(bucket, selector, ready) {
                 }
                 return null
               },
-              canApply: false,
+              canApply: Boolean(doc && doc.readOnly !== true && doc.paged !== true),
+              liveDocPath: (doc && doc.readOnly !== true && doc.paged !== true) ? doc.path : '',
+              liveDocText: (doc && doc.readOnly !== true && doc.paged !== true) ? draft : '',
               activeRef: openedFile
                 ? { kind: '素材', label: openedFile.name || vaultTitleOf(openedFile.path), path: openedFile.path }
                 : (selected ? { kind: '素材目录', label: selected.name, path: selected.path } : null),
+              onReplaceRewrite: (incoming, anchor) => {
+                const curDoc = vaultDocRef.current
+                if (!curDoc || curDoc.readOnly === true || curDoc.paged === true) return null
+                if (anchor && anchor.docPath && curDoc.path !== anchor.docPath) {
+                  flashMessage('当前已切换文档，请切回原文档再替换')
+                  return null
+                }
+                const res = replaceTextByAnchor(vaultDraftRef.current, incoming, anchor)
+                if (!res) {
+                  flashMessage('未在当前文档中找到对应原文')
+                  return null
+                }
+                mdPreview.pushUndo()
+                setDraft(res.next)
+                setDoc((prev) => (prev ? { ...prev, dirty: true } : prev))
+                requestAnimationFrame(() => {
+                  if (editorRef.current) {
+                    mdPreview.paint(res.next, res.caret)
+                    flashReplacedLines(editorRef.current, res.next, res.anchor.start, res.anchor.end)
+                  }
+                })
+                flashMessage('已替换为改写方案')
+                return res.anchor
+              },
+              onJumpToQuote: (snippet, afterPos) => {
+                const curDoc = vaultDocRef.current
+                if (!curDoc || curDoc.paged === true) return null
+                const src = vaultDraftRef.current
+                const hit = findDocQuoteMatch(src, snippet, afterPos)
+                if (!hit) {
+                  flashMessage('当前文档中未找到该原文片段')
+                  return null
+                }
+                flashReplacedLines(editorRef.current, src, hit.start, hit.end)
+                if (hit.total > 1) flashMessage(`已定位到原文（第 ${hit.ordinal} / ${hit.total} 处）`)
+                return hit
+              },
+              onTurnEnd: () => {
+                void reloadTree()
+                const curDoc = vaultDocRef.current
+                if (!curDoc || curDoc.paged === true) return
+                const targetPath = curDoc.path
+                const targetMtime = curDoc.mtime
+                const targetText = curDoc.text
+                void vaultApiGet('/file?path=' + encodeURIComponent(targetPath)).then((fresh) => {
+                  if (!fresh) return
+                  const nextText = typeof fresh.text === 'string' ? fresh.text : ''
+                  if (fresh.mtime === targetMtime && nextText === targetText) return
+                  if (vaultDocPathRef.current !== targetPath) return
+                  if (vaultDraftRef.current !== targetText) {
+                    flashMessage('磁盘文件已被助手更新（当前有未保存修改）')
+                    return
+                  }
+                  const scroller = editorRef.current ? editorRef.current.closest('.vp-editor') : null
+                  const keepTop = scroller ? scroller.scrollTop : 0
+                  if (vaultDocRef.current && vaultDocRef.current.path === targetPath) {
+                    vaultDocRef.current = { ...vaultDocRef.current, text: nextText, mtime: fresh.mtime, dirty: false }
+                  }
+                  setDoc((prev) => (prev && prev.path === targetPath ? { ...prev, text: nextText, mtime: fresh.mtime, dirty: false } : prev))
+                  setDraft(nextText)
+                  requestAnimationFrame(() => {
+                    if (editorRef.current) mdPreview.paint(nextText)
+                    if (scroller) scroller.scrollTop = keepTop
+                  })
+                  flashMessage(t('assistDiskSynced'))
+                }).catch(() => {})
+              },
             })
             : null,
         ),
@@ -21548,6 +22010,98 @@ function useScrollMemo(bucket, selector, ready) {
           return () => window.removeEventListener('dsh-notes:ai-ask-quote', onAskQuote)
         }, [boardKey])
 
+        /* 划词改写/引用锚点（2026-12-29 大王要求）：跨板块 LRU 缓存（上限 10 条），切会话/库根自动清空 */
+        const activeRewriteRef = useRef(REWRITE_ANCHOR_MEMO.get(boardKey) || null)
+        const quoteCycleRef = useRef({ snippet: '', lastPos: -1 })
+        const [appliedRewrite, setAppliedRewrite] = useState(null)
+        const [copiedRewriteKey, setCopiedRewriteKey] = useState('')
+        const prevScopeClearRef = useRef(scopeRoot)
+        useEffect(() => {
+          if (prevScopeClearRef.current !== scopeRoot) {
+            prevScopeClearRef.current = scopeRoot
+            activeRewriteRef.current = null
+            setAppliedRewrite(null)
+            clearRewriteAnchorsForBoard(boardKey)
+          }
+        }, [scopeRoot, boardKey])
+
+        /* 接收编辑区划词浮窗的「改写 / 引用」事件：预填到输入框，光标停在「补充：」后。 */
+        useEffect(() => {
+          const onRewriteReq = (ev) => {
+            const detail = ev && ev.detail
+            if (!detail || typeof detail.quote !== 'string' || detail.quote.trim() === '') return
+            const targetBoard = typeof detail.boardKey === 'string' && detail.boardKey !== '' ? detail.boardKey : 'vault'
+            if (targetBoard !== boardKey) return
+            const rawQuote = detail.quote
+            const quoted = rawQuote.trim().split(/\r?\n/).map((line) => '> ' + line).join('\n')
+            if (detail.mode === 'rewrite') {
+              const anchor = {
+                docPath: typeof detail.docPath === 'string' ? detail.docPath : '',
+                originalText: rawQuote,
+                currentText: rawQuote,
+                start: typeof detail.start === 'number' ? detail.start : -1,
+                end: typeof detail.end === 'number' ? detail.end : -1,
+              }
+              activeRewriteRef.current = anchor
+              setRewriteAnchorMemo(boardKey, anchor)
+              setAppliedRewrite(null)
+              setDraft(`${quoted}\n\n改写这一段，并出三个方案。\n补充：`)
+            } else {
+              setDraft(`${quoted}\n\n`)
+            }
+            requestAnimationFrame(() => {
+              try {
+                const ta = document.querySelector('.cb-aside textarea.cb-in, .cb-input textarea')
+                if (ta && typeof ta.focus === 'function') {
+                  ta.focus()
+                  const len = ta.value.length
+                  ta.setSelectionRange(len, len)
+                }
+              } catch {}
+            })
+          }
+          window.addEventListener('dsh-notes:ai-rewrite-request', onRewriteReq)
+          return () => window.removeEventListener('dsh-notes:ai-rewrite-request', onRewriteReq)
+        }, [boardKey])
+
+        /** 解析助手回复里的 :::rewrite 方案标题 ... ::: 改写方案块（兼兜底识别「方案一/二/三」标题段）。 */
+        const parseAssistantRewrites = (rawText, allowFallback) => {
+          const src = String(rawText || '')
+          const options = []
+          const bodyText = src.replace(
+            /(?:^|\r?\n)[ \t]*:::rewrite[ \t]*([^\r\n]*)\r?\n([\s\S]*?)\r?\n[ \t]*:::[ \t]*(?=\r?\n|$)/g,
+            (_whole, titleRaw, contentRaw) => {
+              const content = String(contentRaw || '').trim()
+              if (content) {
+                const label = String(titleRaw || '').trim() || ('方案 ' + (options.length + 1))
+                options.push({ title: label, text: content })
+              }
+              return ''
+            },
+          ).trim()
+          if (options.length > 0 || !allowFallback) {
+            return { bodyText, options }
+          }
+          // 兜底：若模型未按 :::rewrite 块输出，尝试提取「方案一 / 方案二 / 方案三」段落
+          const headRe = /(?:^|\r?\n)[ \t]*(?:#{1,4}[ \t]+|\*\*)?(?:改写)?方案[一二三四1234][^\r\n]*(?:\*\*)?[ \t]*(?=\r?\n)/g
+          const matches = []
+          let m
+          while ((m = headRe.exec(src)) !== null) {
+            matches.push({ start: m.index, end: headRe.lastIndex, heading: m[0].trim().replace(/^#{1,4}\s+/, '').replace(/^\*\*|\*\*$/g, '').trim() })
+          }
+          if (matches.length >= 2 && matches.length <= 4) {
+            const lead = src.slice(0, matches[0].start).trim()
+            for (let i = 0; i < matches.length; i += 1) {
+              const segStart = matches[i].end
+              const segEnd = i + 1 < matches.length ? matches[i + 1].start : src.length
+              const chunk = src.slice(segStart, segEnd).trim().replace(/^> ?/gm, '').trim()
+              if (chunk) options.push({ title: matches[i].heading, text: chunk })
+            }
+            if (options.length >= 2) return { bodyText: lead, options }
+          }
+          return { bodyText: src, options: [] }
+        }
+
         /** 解析助手回复末尾的 :::choices ... ::: 选项块，拆成正文与可点击选项数组。 */
         const parseAssistantChoices = (rawText) => {
           const src = String(rawText || '')
@@ -22885,9 +23439,15 @@ function useScrollMemo(bucket, selector, ready) {
             if (usedSkills.indexOf(name) < 0) usedSkills.push(name)
             return lead
           }).trim()
-          const text = usedSkills.length === 0
+          const baseText = usedSkills.length === 0
             ? raw
             : '【先加载这些技能再回答：' + usedSkills.join('、') + '】\n' + bodyText
+          const isRewriteSend = Boolean(
+            (raw.includes('改写这一段') && raw.includes('三个方案'))
+            || (activeRewriteRef.current && raw.includes('改写')),
+          )
+          const REWRITE_FMT_GUIDE = '\n\n【输出格式要求】请直接输出三个不同风格的改写方案，不要直接修改磁盘文件，每个方案严格使用如下块格式（块内只放可直接替换原文的正文，不要加引号或多余说明）：\n:::rewrite 方案一 · 简短风格标签\n改写后的正文\n:::\n:::rewrite 方案二 · 简短风格标签\n改写后的正文\n:::\n:::rewrite 方案三 · 简短风格标签\n改写后的正文\n:::'
+          const text = isRewriteSend ? (baseText + REWRITE_FMT_GUIDE) : baseText
           const sendContext = typeof props.getContext === 'function' ? props.getContext() : null
 
           abortReqRef.current = false
@@ -22973,6 +23533,10 @@ function useScrollMemo(bucket, selector, ready) {
             const first = await loadRows(id)
             if (first.ok) {
               setMessages(first.messages)
+              const firstLast = first.messages.length > 0 ? first.messages[first.messages.length - 1] : null
+              if (firstLast && firstLast.role === 'user' && (firstLast.text === raw || firstLast.text === text || String(firstLast.text || '').replace(/\r?\n\r?\n【输出格式要求】[\s\S]*$/, '') === raw)) {
+                setOptimisticUser(null)
+              }
               if (first.pending) setPendingInfo(first.pending)
               if (first.failure && typeof first.failure.seq === 'number' && first.failure.seq > beforeFailSeq && maxAssistantSeq(first.messages) <= beforeAsstSeq) {
                 /* 发完刚查到的是上一轮遗留的 failure（本轮尚未产生新事件），计入基线防止 750ms 误退出 */
@@ -23010,7 +23574,7 @@ function useScrollMemo(bucket, selector, ready) {
               )
               if (hasNewFailure) lastFailure = got.failure
               const lastMsg = got.messages.length > 0 ? got.messages[got.messages.length - 1] : null
-              if (lastMsg && lastMsg.role === 'user' && lastMsg.text === raw) setOptimisticUser(null)
+              if (lastMsg && lastMsg.role === 'user' && (lastMsg.text === raw || lastMsg.text === text)) setOptimisticUser(null)
               const nowAsstSeq = maxAssistantSeq(got.messages)
               const hasNewAnswer = nowAsstSeq > beforeAsstSeq
               if (hasNewAnswer) {
@@ -23528,12 +24092,22 @@ function useScrollMemo(bucket, selector, ready) {
             historyMore && hiddenByClear === 0 && hiddenByScroll === 0 ? h('div', { className: 'cb-chat-hint' }, t('assistHistoryMore')) : null,
             displayedMessages.map((msg, localIdx) => {
               const index = windowStart + localIdx
+              const msgKey = 'm-' + (msg.seq !== undefined ? msg.seq : index)
+              const prevMsg = index > 0 ? messages[index - 1] : null
+              const prevIsRewrite = Boolean(prevMsg && prevMsg.role === 'user' && String(prevMsg.text || '').includes('改写这一段'))
               const parsedMsg = msg.role === 'assistant' ? parseAssistantChoices(msg.text) : null
+              const parsedRewrite = msg.role === 'assistant'
+                ? parseAssistantRewrites(parsedMsg ? parsedMsg.bodyText : msg.text, prevIsRewrite)
+                : null
+              const displayAiBody = parsedRewrite ? parsedRewrite.bodyText : (parsedMsg ? parsedMsg.bodyText : msg.text)
+              const displayUserText = msg.role === 'user'
+                ? String(msg.text || '').replace(/\r?\n\r?\n【输出格式要求】[\s\S]*$/, '')
+                : msg.text
               const isLatestAssistant = msg.role === 'assistant' && index === messages.length - 1
               return h(
                 'div',
                 {
-                  key: 'm-' + (msg.seq !== undefined ? msg.seq : index),
+                  key: msgKey,
                   className: msg.role === 'user' ? 'cb-msg cb-msg-user' : 'cb-msg cb-msg-ai',
                 },
                 msg.role === 'user'
@@ -23544,16 +24118,119 @@ function useScrollMemo(bucket, selector, ready) {
                     h('span', { className: 'cb-msg-ai-name' }, t(props.titleKey || 'assistAi')),
                   ),
                 msg.role === 'assistant'
-                  ? h('div', { className: 'cb-msg-text cb-msg-md' }, renderVaultMarkdown(parsedMsg ? parsedMsg.bodyText : msg.text, (rawSrc) => {
-                      const clean = String(rawSrc || '').trim().replaceAll('\\', '/')
-                      if (/^(素材|文案|写作|\.scratch)\//.test(clean)) {
-                        return VAULT_API + '/raw?path=' + encodeURIComponent(clean)
-                      }
-                      return null
-                    }))
+                  ? (displayAiBody !== ''
+                    ? h('div', { className: 'cb-msg-text cb-msg-md' }, renderVaultMarkdown(displayAiBody, (rawSrc) => {
+                        const clean = String(rawSrc || '').trim().replaceAll('\\', '/')
+                        if (/^(素材|文案|写作|\.scratch)\//.test(clean)) {
+                          return VAULT_API + '/raw?path=' + encodeURIComponent(clean)
+                        }
+                        return null
+                      }, typeof props.onJumpToQuote === 'function' && typeof props.liveDocText === 'string' && props.liveDocText !== ''
+                        ? {
+                            matchQuote: (snippet) => Boolean(findDocQuoteMatch(props.liveDocText, snippet)),
+                            onJumpQuote: (snippet) => {
+                              const prev = quoteCycleRef.current
+                              const afterPos = prev && prev.snippet === snippet ? prev.lastPos : -1
+                              const hit = props.onJumpToQuote(snippet, afterPos)
+                              if (hit) quoteCycleRef.current = { snippet, lastPos: hit.start }
+                            },
+                          }
+                        : undefined))
+                    : null)
                   : h('div', { className: 'cb-msg-text' },
                       renderMsgImages(msg.images),
-                      msg.text !== '' ? h('div', null, msg.text) : null),
+                      displayUserText !== '' ? h('div', null, displayUserText) : null),
+                parsedRewrite && parsedRewrite.options.length > 0
+                  ? (() => {
+                    const msgMemoKey = boardKey + '::' + msgKey
+                    const siblingTexts = parsedRewrite.options.map((o) => o.text)
+                    const quotedOrig = prevMsg ? extractQuotedFromUserMsg(prevMsg.text) : ''
+                    let groupAnchor = REWRITE_ANCHOR_MEMO.get(msgMemoKey) || null
+                    if (!groupAnchor) {
+                      const boardAnchor = activeRewriteRef.current || REWRITE_ANCHOR_MEMO.get(boardKey) || null
+                      if (boardAnchor && (quotedOrig === '' || boardAnchor.originalText === quotedOrig)) {
+                        groupAnchor = boardAnchor
+                      } else if (quotedOrig !== '') {
+                        groupAnchor = { docPath: '', originalText: quotedOrig, currentText: quotedOrig, start: -1, end: -1 }
+                      }
+                    }
+                    const liveText = typeof props.liveDocText === 'string' ? props.liveDocText : ''
+                    const livePath = typeof props.liveDocPath === 'string' ? props.liveDocPath : ''
+                    const groupValid = isRewriteAnchorValid(liveText, livePath, groupAnchor, siblingTexts)
+                    return h(
+                      'div',
+                      { className: 'cb-rewrites' },
+                      parsedRewrite.options.map((opt, optIdx) => {
+                        const isApplied = groupValid && Boolean(
+                          (appliedRewrite && appliedRewrite.msgKey === msgKey && appliedRewrite.optIdx === optIdx)
+                          || (liveText !== '' && opt.text.trim() !== '' && liveText.indexOf(opt.text.trim()) >= 0),
+                        )
+                        const copyId = msgKey + '-' + optIdx
+                        return h(
+                          'div',
+                          {
+                            key: 'rw-' + optIdx,
+                            className: 'cb-rewrite-card' + (!groupValid ? ' is-expired' : (isApplied ? ' is-applied' : '')),
+                          },
+                          h('div', { className: 'cb-rewrite-hd' },
+                            h('span', { className: 'cb-rewrite-title' }, opt.title),
+                            !groupValid ? h('span', { className: 'cb-rewrite-expired-tag' }, '已失效') : null,
+                          ),
+                          h('div', { className: 'cb-rewrite-body' }, opt.text),
+                          h('div', { className: 'cb-rewrite-acts' },
+                            typeof props.onReplaceRewrite === 'function'
+                              ? h('button', {
+                                  type: 'button',
+                                  disabled: !groupValid,
+                                  className: !groupValid
+                                    ? 'cb-rewrite-btn is-expired'
+                                    : ('cb-rewrite-btn is-primary' + (isApplied ? ' is-done' : '')),
+                                  title: !groupValid ? '当前文档已找不到对应原文（可能已被覆盖、修改或切换了文档）' : '用此方案替换正文中的对应段落',
+                                  onClick: () => {
+                                    if (!groupValid || !groupAnchor) return
+                                    const updated = props.onReplaceRewrite(opt.text, { ...groupAnchor, siblingTexts })
+                                    if (updated) {
+                                      activeRewriteRef.current = updated
+                                      setRewriteAnchorMemo(boardKey, updated)
+                                      setRewriteAnchorMemo(msgMemoKey, updated)
+                                      setAppliedRewrite({ msgKey, optIdx })
+                                    }
+                                  },
+                                }, !groupValid ? '已失效' : (isApplied ? '已替换 ✓' : '替换原文'))
+                              : null,
+                            typeof props.onReplaceRewrite === 'function' && isApplied && groupAnchor && groupAnchor.originalText && groupAnchor.originalText.trim() !== '' && groupAnchor.originalText.trim() !== opt.text.trim()
+                              ? h('button', {
+                                  type: 'button',
+                                  className: 'cb-rewrite-btn',
+                                  title: '恢复为替换前的原文',
+                                  onClick: () => {
+                                    const updated = props.onReplaceRewrite(groupAnchor.originalText, { ...groupAnchor, siblingTexts })
+                                    if (updated) {
+                                      activeRewriteRef.current = updated
+                                      setRewriteAnchorMemo(boardKey, updated)
+                                      setRewriteAnchorMemo(msgMemoKey, updated)
+                                      setAppliedRewrite((prev) => (prev && prev.msgKey === msgKey ? null : prev))
+                                    }
+                                  },
+                                }, '撤回')
+                              : null,
+                            h('button', {
+                              type: 'button',
+                              className: 'cb-rewrite-btn',
+                              onClick: () => {
+                                void copyText(opt.text).then((ok) => {
+                                  if (!ok) return
+                                  setCopiedRewriteKey(copyId)
+                                  setTimeout(() => setCopiedRewriteKey((prev) => (prev === copyId ? '' : prev)), 1500)
+                                })
+                              },
+                            }, copiedRewriteKey === copyId ? '已复制' : '复制'),
+                          ),
+                        )
+                      }),
+                    )
+                  })()
+                  : null,
                 parsedMsg && parsedMsg.choices.length > 0
                   ? h(
                     'div',
@@ -23678,7 +24355,12 @@ function useScrollMemo(bucket, selector, ready) {
                 }, t('assistNoticeDismiss')),
               )
               : null,
-            optimisticUser
+            optimisticUser && (() => {
+              const tail = displayedMessages.length > 0 ? displayedMessages[displayedMessages.length - 1] : null
+              if (!tail || tail.role !== 'user') return true
+              const tailClean = String(tail.text || '').replace(/\r?\n\r?\n【输出格式要求】[\s\S]*$/, '').trim()
+              return tailClean !== String(optimisticUser.text || '').trim()
+            })()
               ? h('div', { className: 'cb-msg cb-msg-user cb-msg-opt' },
                 h('div', { className: 'cb-msg-who' }, t('assistYou')),
                 h('div', { className: 'cb-msg-text' },
@@ -26048,6 +26730,15 @@ function useScrollMemo(bucket, selector, ready) {
           /* 浮动加号已移除：挪进上面的「稿件」标题行 */
           notice !== '' ? h('div', { className: 'cb-toast' }, notice) : null,
           mdPreview.renderMenu(),
+          h(EditorSelPopover, {
+            editorRef,
+            enabled: Boolean(doc && doc.readOnly !== true && doc.image !== true && !copyConsoleOpen),
+            docPath: doc ? doc.path : '',
+            boardKey: 'copy',
+            onEnsureAssistOpen: () => {
+              if (props.rightHidden && typeof props.onToggleRight === 'function') props.onToggleRight()
+            },
+          }),
           h(BoardAssistant, {
             t,
             ctx: props.ctx,
@@ -26074,6 +26765,8 @@ function useScrollMemo(bucket, selector, ready) {
               }
             },
             canApply: !!doc && doc.readOnly !== true,
+            liveDocPath: (doc && doc.readOnly !== true && doc.image !== true) ? doc.path : '',
+            liveDocText: (doc && doc.readOnly !== true && doc.image !== true) ? draft : '',
             activeRef: doc
               ? { kind: '文案', label: doc.title || vaultTitleOf(doc.path), path: doc.path, words: copyWordCount(draft), dirty: doc.text !== draft }
               : null,
@@ -26106,6 +26799,40 @@ function useScrollMemo(bucket, selector, ready) {
               flash(t('assistApplied'))
               return true
             },
+            onReplaceRewrite: (incoming, anchor) => {
+              if (!doc || doc.readOnly === true || doc.image === true) return null
+              if (anchor && anchor.docPath && doc.path !== anchor.docPath) {
+                flash('当前已切换稿件，请切回原稿件再替换')
+                return null
+              }
+              const res = replaceTextByAnchor(copyDraftRef.current, incoming, anchor)
+              if (!res) {
+                flash('未在当前稿件中找到对应原文')
+                return null
+              }
+              mdPreview.pushUndo()
+              setDraft(res.next)
+              requestAnimationFrame(() => {
+                if (editorRef.current) {
+                  mdPreview.paint(res.next, res.caret)
+                  flashReplacedLines(editorRef.current, res.next, res.anchor.start, res.anchor.end)
+                }
+              })
+              flash('已替换为改写方案')
+              return res.anchor
+            },
+            onJumpToQuote: (snippet, afterPos) => {
+              if (!doc || doc.image === true) return null
+              const src = copyDraftRef.current
+              const hit = findDocQuoteMatch(src, snippet, afterPos)
+              if (!hit) {
+                flash('当前稿件中未找到该原文片段')
+                return null
+              }
+              flashReplacedLines(editorRef.current, src, hit.start, hit.end)
+              if (hit.total > 1) flash(`已定位到原文（第 ${hit.ordinal} / ${hit.total} 处）`)
+              return hit
+            },
             onTurnEnd: () => {
               void reload()
               if (!doc) return
@@ -26113,11 +26840,18 @@ function useScrollMemo(bucket, selector, ready) {
               const targetMtime = doc.mtime
               const targetText = doc.text
               void vaultApiGet('/file?path=' + encodeURIComponent(targetPath)).then((fresh) => {
-                if (!fresh || fresh.mtime === targetMtime) return
-                if (copyDocPathRef.current !== targetPath || copyDraftRef.current !== targetText) return
+                if (!fresh) return
                 const nextText = typeof fresh.text === 'string' ? fresh.text : ''
+                if (fresh.mtime === targetMtime && nextText === targetText) return
+                if (copyDocPathRef.current !== targetPath || copyDraftRef.current !== targetText) return
+                const scroller = editorRef.current ? editorRef.current.closest('.cb-doc-scroll, .cb-edit-wrap') : null
+                const keepTop = scroller ? scroller.scrollTop : 0
                 setDoc((prev) => (prev && prev.path === targetPath ? { ...prev, text: nextText, mtime: fresh.mtime } : prev))
                 setDraft(nextText)
+                requestAnimationFrame(() => {
+                  if (editorRef.current) mdPreview.paint(nextText)
+                  if (scroller) scroller.scrollTop = keepTop
+                })
                 flash(t('assistDiskSynced'))
               }).catch(() => {})
             },
@@ -30354,6 +31088,15 @@ function useScrollMemo(bucket, selector, ready) {
           /* 新建项目输入条已挪进左栏 WritingList（贴着「项目 ＋」显示，2026-11-18） */
           notice !== '' ? h('div', { className: 'wbg-toast' }, notice) : null,
           mdPreview.renderMenu(),
+          h(EditorSelPopover, {
+            editorRef,
+            enabled: Boolean(file && file.readOnly !== true && !consoleOpen),
+            docPath: file ? file.path : '',
+            boardKey: 'write',
+            onEnsureAssistOpen: () => {
+              if (props.rightHidden && typeof props.onToggleRight === 'function') props.onToggleRight()
+            },
+          }),
           h(BoardAssistant, {
             t,
             ctx: props.ctx,
@@ -30398,6 +31141,8 @@ function useScrollMemo(bucket, selector, ready) {
               }
             },
             canApply: !!file && file.readOnly !== true,
+            liveDocPath: (file && file.readOnly !== true) ? file.path : '',
+            liveDocText: (file && file.readOnly !== true) ? draft : '',
             activeRef: file
               ? {
                 kind: file.path.indexOf('/正文/') >= 0 ? '正文章节' : (file.path.indexOf('/设定/') >= 0 ? '设定' : (file.path.indexOf('/人物/') >= 0 ? '人物' : '文件')),
@@ -30436,6 +31181,40 @@ function useScrollMemo(bucket, selector, ready) {
               flash(t('assistApplied'))
               return true
             },
+            onReplaceRewrite: (incoming, anchor) => {
+              if (!file || file.readOnly === true) return null
+              if (anchor && anchor.docPath && file.path !== anchor.docPath) {
+                flash('当前已切换文档，请切回原文档再替换')
+                return null
+              }
+              const res = replaceTextByAnchor(writeDraftRef.current, incoming, anchor)
+              if (!res) {
+                flash('未在当前文档中找到对应原文')
+                return null
+              }
+              mdPreview.pushUndo()
+              setDraft(res.next)
+              requestAnimationFrame(() => {
+                if (editorRef.current) {
+                  mdPreview.paint(res.next, res.caret)
+                  flashReplacedLines(editorRef.current, res.next, res.anchor.start, res.anchor.end)
+                }
+              })
+              flash('已替换为改写方案')
+              return res.anchor
+            },
+            onJumpToQuote: (snippet, afterPos) => {
+              if (!file) return null
+              const src = writeDraftRef.current
+              const hit = findDocQuoteMatch(src, snippet, afterPos)
+              if (!hit) {
+                flash('当前文档中未找到该原文片段')
+                return null
+              }
+              flashReplacedLines(editorRef.current, src, hit.start, hit.end)
+              if (hit.total > 1) flash(`已定位到原文（第 ${hit.ordinal} / ${hit.total} 处）`)
+              return hit
+            },
             onTurnEnd: () => {
               if (activeProject !== '') void loadProject(activeProject, { keepOpen: true })
               if (!file) return
@@ -30443,11 +31222,18 @@ function useScrollMemo(bucket, selector, ready) {
               const targetMtime = file.mtime
               const targetText = file.text
               void vaultApiGet('/file?path=' + encodeURIComponent(targetPath)).then((fresh) => {
-                if (!fresh || fresh.mtime === targetMtime) return
-                if (writeFilePathRef.current !== targetPath || writeDraftRef.current !== targetText) return
+                if (!fresh) return
                 const nextText = typeof fresh.text === 'string' ? fresh.text : ''
+                if (fresh.mtime === targetMtime && nextText === targetText) return
+                if (writeFilePathRef.current !== targetPath || writeDraftRef.current !== targetText) return
+                const scroller = editorRef.current ? editorRef.current.closest('.wbg-edit-wrap, .wbg-doc') : null
+                const keepTop = scroller ? scroller.scrollTop : 0
                 setFile((prev) => (prev && prev.path === targetPath ? { ...prev, text: nextText, mtime: fresh.mtime } : prev))
                 setDraft(nextText)
+                requestAnimationFrame(() => {
+                  if (editorRef.current) mdPreview.paint(nextText)
+                  if (scroller) scroller.scrollTop = keepTop
+                })
                 flash(t('assistDiskSynced'))
               }).catch(() => {})
             },
@@ -42700,6 +43486,184 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
   padding: 0 9px;
   font-size: 11.5px;
   white-space: nowrap;
+}
+/* 可编辑正文划词浮窗（2026-12-29：改写 / 引用） */
+.vp-sel-pop {
+  position: fixed;
+  z-index: 62;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+.vp-sel-pop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .12s ease, color .12s ease, border-color .12s ease;
+}
+.vp-sel-pop-btn:hover {
+  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2));
+}
+.vp-sel-pop-btn.is-primary {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 35%, transparent);
+  color: var(--dsw-alias-brand-primary);
+  font-weight: 600;
+}
+.vp-sel-pop-btn.is-primary:hover {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, transparent);
+}
+/* 助手改写三方案卡片 + 一键替换原文 */
+.cb-rewrites {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cb-rewrite-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 72%, transparent);
+  transition: border-color .14s ease, background .14s ease;
+}
+.cb-rewrite-card.is-applied {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-2));
+}
+.cb-rewrite-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.cb-rewrite-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dsw-alias-brand-primary);
+}
+.cb-rewrite-body {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--dsw-alias-label-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.cb-rewrite-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.cb-rewrite-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background .12s ease, color .12s ease, border-color .12s ease;
+}
+.cb-rewrite-btn:hover {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2));
+}
+.cb-rewrite-btn.is-primary {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 15%, transparent);
+  color: var(--dsw-alias-brand-primary);
+  font-weight: 600;
+}
+.cb-rewrite-btn.is-primary:hover {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, transparent);
+}
+.cb-rewrite-btn.is-done {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)) 45%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)) 14%, transparent);
+  color: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary));
+}
+.cb-rewrite-card.is-expired {
+  opacity: 0.68;
+}
+.cb-rewrite-expired-tag {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--dsw-alias-label-secondary) 14%, transparent);
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+}
+.cb-rewrite-btn.is-expired,
+.cb-rewrite-btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  background: transparent;
+}
+/* 助手消息中可点击跳转原文的引用片段（仅工作台助手启用） */
+.cb-quote-jump {
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 0 2px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--dsw-alias-brand-primary) 65%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+  color: var(--dsw-alias-label-primary);
+  transition: background .12s ease, border-color .12s ease, color .12s ease;
+}
+.cb-quote-jump:hover {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
+  border-bottom-color: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-brand-primary);
+}
+.cb-msg-md .v-code.is-jumpable {
+  cursor: pointer;
+  border: 1px dashed color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  transition: background .12s ease, border-color .12s ease, color .12s ease;
+}
+.cb-msg-md .v-code.is-jumpable:hover {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, transparent);
+  border-color: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-brand-primary);
+}
+.cb-msg-md .v-quote.is-jumpable {
+  position: relative;
+  cursor: pointer;
+  transition: background .12s ease, border-color .12s ease;
+}
+.cb-msg-md .v-quote.is-jumpable:hover {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
+  border-left-color: var(--dsw-alias-brand-primary);
+}
+.cb-quote-jump-hint {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: var(--dsw-alias-brand-primary);
+  opacity: 0.85;
 }
 .vp-foot-read-btn.is-playing {
   border-color: var(--dsw-alias-brand-primary);
