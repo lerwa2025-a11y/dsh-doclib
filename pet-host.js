@@ -1561,20 +1561,54 @@ async function ensureStickyNotesDir(root) {
   return dir
 }
 
-/** 列出便签目录下的全部 .md 文件，并返回指定/今日便签内容。 */
+/** 提取便签正文前 42 字作为摘要（自动跳过 `# 便签 · ...` 首行标题与 Markdown 标记）。 */
+function extractStickyExcerpt(rawText) {
+  const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n')
+  const kept = []
+  for (const line of lines) {
+    const t = line.trim()
+    if (!t) continue
+    if (/^#\s*便签\s*[·•\-]/.test(t)) continue
+    const clean = t
+      .replace(/^#{1,6}\s+/, '')
+      .replace(/^[-*+]\s+\[[ xX]\]\s+/, '')
+      .replace(/^[-*+>\s]+/, '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '[图片]')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/[*_`~]/g, '')
+      .trim()
+    if (!clean) continue
+    kept.push(clean)
+    if (kept.join(' ').length >= 48) break
+  }
+  const merged = kept.join(' ').replace(/\s+/g, ' ').trim()
+  if (merged.length <= 42) return merged
+  return merged.slice(0, 42) + '…'
+}
+
+/** 列出便签目录下的全部 .md/.txt 文件（带摘要），并返回指定/今日便签内容。 */
 export async function readStickyNotes(root, fileName) {
   const dir = await ensureStickyNotesDir(root)
   const targetFile = sanitizeNoteFile(fileName)
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
   const files = []
   for (const e of entries) {
-    if (!e.isFile() || !/\.md$/i.test(e.name)) continue
-    const info = await stat(join(dir, e.name)).catch(() => null)
+    if (!e.isFile() || !/\.(md|markdown|txt)$/i.test(e.name)) continue
+    const fullPath = join(dir, e.name)
+    const info = await stat(fullPath).catch(() => null)
+    let excerpt = ''
+    try {
+      const raw = await readFile(fullPath, 'utf8')
+      excerpt = extractStickyExcerpt(raw)
+    } catch {
+      excerpt = ''
+    }
     files.push({
       name: e.name,
       path: `${PET_NOTES_REL_DIR}/${e.name}`,
       mtime: info ? info.mtimeMs : 0,
       size: info ? info.size : 0,
+      excerpt,
     })
   }
   files.sort((a, b) => b.name.localeCompare(a.name, 'zh'))

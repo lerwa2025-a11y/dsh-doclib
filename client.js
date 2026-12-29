@@ -1465,6 +1465,9 @@ window.__ModuleLoader__.load({
     // ── 小工具 ───────────────────────────────────────────────────────────────
 
     function messageOf(error) {
+      if (error && (error instanceof ReferenceError || error instanceof TypeError || error instanceof RangeError)) {
+        return '界面内部操作异常：' + (error.message || String(error))
+      }
       return error && typeof error.message === 'string' ? error.message : String(error)
     }
 
@@ -5490,6 +5493,7 @@ function useScrollMemo(bucket, selector, ready) {
      */
     const IMAGE_PASTE_DIR = '素材/图片/插入图片'
     const EBOOK_NOTES_DIR = '素材/笔记/电子书笔记'
+    const STICKY_NOTES_DIR = '素材/笔记/便签'
     /* 请求体上限是 2MB（index.js 的 BODY_LIMIT），base64 膨胀 4/3，
        所以压到 1.4MB 以内留出余量。手机原图（3~8MB）走这条都会缩下来。 */
     const IMAGE_PASTE_MAX_BYTES = 1400 * 1024
@@ -8911,6 +8915,119 @@ function useScrollMemo(bucket, selector, ready) {
       /** 判断某个路径是不是插件自动维护的「插入图片」或「电子书笔记」固定目录。 */
       const isInsertedImageDirPath = (path) => typeof path === 'string' && (path === IMAGE_PASTE_DIR || path === EBOOK_NOTES_DIR)
       const isEbookNotesDirPath = (path) => typeof path === 'string' && path === EBOOK_NOTES_DIR
+      const isStickyNotesDirPath = (path) => typeof path === 'string' && path === STICKY_NOTES_DIR
+      const isStickyNoteFilePath = (path) => typeof path === 'string' && path.startsWith(STICKY_NOTES_DIR + '/')
+
+      /** 本地提取便签正文前 42 字摘要（用于当前正在编辑的便签实时预览）。 */
+      const extractStickyPreview = (rawText) => {
+        const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n')
+        const kept = []
+        for (const line of lines) {
+          const t = line.trim()
+          if (!t || /^#\s*便签\s*[·•\-]/.test(t)) continue
+          const clean = t
+            .replace(/^#{1,6}\s+/, '')
+            .replace(/^[-*+]\s+\[[ xX]\]\s+/, '')
+            .replace(/^[-*+>\s]+/, '')
+            .replace(/!\[[^\]]*\]\([^)]*\)/g, '[图片]')
+            .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+            .replace(/[*_`~]/g, '')
+            .trim()
+          if (!clean) continue
+          kept.push(clean)
+          if (kept.join(' ').length >= 48) break
+        }
+        const merged = kept.join(' ').replace(/\s+/g, ' ').trim()
+        return merged.length <= 42 ? merged : merged.slice(0, 42) + '…'
+      }
+
+      const [stickyMetaMap, setStickyMetaMap] = useState({})
+      const refreshStickyMeta = async () => {
+        if (!root) return
+        try {
+          const res = await vaultApiGet('/pet-notes')
+          const list = Array.isArray(res && res.files) ? res.files : []
+          const next = {}
+          for (const item of list) {
+            if (item && typeof item.path === 'string') {
+              next[item.path] = {
+                excerpt: typeof item.excerpt === 'string' ? item.excerpt : '',
+                mtime: typeof item.mtime === 'number' ? item.mtime : 0,
+              }
+            }
+          }
+          setStickyMetaMap(next)
+        } catch {
+          /* 便签目录尚未建立时静默忽略 */
+        }
+      }
+      useEffect(() => {
+        if (activeGroup !== MATERIAL_NOTE_GROUP || !root) return undefined
+        void refreshStickyMeta()
+        return undefined
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [activeGroup, root, tree])
+
+      /** 当前便签列表（合并树节点与 /pet-notes 摘要，当前编辑中的便签实时更新摘要）。 */
+      const getStickyItems = () => {
+        const noteNode = flatTree.find((n) => n && n.type === 'dir' && n.name === MATERIAL_NOTE_GROUP)
+        const scope = noteNode && Array.isArray(noteNode.children) ? noteNode.children : []
+        const stickyDir = scope.find((n) => n && n.type === 'dir' && isStickyNotesDirPath(n.path))
+        const files = []
+        const walk = (nodes) => {
+          if (!Array.isArray(nodes)) return
+          for (const nd of nodes) {
+            if (!nd) continue
+            if (nd.type === 'dir') walk(nd.children)
+            else files.push(nd)
+          }
+        }
+        if (stickyDir && Array.isArray(stickyDir.children)) walk(stickyDir.children)
+        files.sort((a, b) => String(b.name || '').localeCompare(String(a.name || ''), 'zh'))
+        return files.map((node) => {
+          const meta = stickyMetaMap[node.path]
+          const isEditingThis = Boolean(doc && doc.path === node.path)
+          const excerpt = isEditingThis
+            ? extractStickyPreview(draft)
+            : (meta && typeof meta.excerpt === 'string' ? meta.excerpt : '')
+          const mtime = (meta && meta.mtime) || node.mtime || 0
+          return { node, excerpt, mtime }
+        })
+      }
+
+      /** 在笔记主页点击「今日便签」：存在则直接打开，不存在则自动在 素材/笔记/便签/ 创建今日便签并打开。 */
+      const openOrCreateTodayStickyNote = async () => {
+        const now = new Date()
+        const pad = (v) => String(v).padStart(2, '0')
+        const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+        const fileName = `${today}.md`
+        const targetPath = `${STICKY_NOTES_DIR}/${fileName}`
+        const findInTree = (nodes) => {
+          if (!Array.isArray(nodes)) return null
+          for (const nd of nodes) {
+            if (!nd) continue
+            if (nd.path === targetPath && nd.type !== 'dir') return nd
+            if (nd.type === 'dir' && Array.isArray(nd.children)) {
+              const hit = findInTree(nd.children)
+              if (hit) return hit
+            }
+          }
+          return null
+        }
+        const existing = findInTree(tree)
+        if (existing) {
+          void openFile(existing)
+          return
+        }
+        try {
+          await vaultApiPost('/mkdir', { path: STICKY_NOTES_DIR }).catch(() => {})
+          await vaultApiPost('/file', { path: targetPath, content: `# 便签 · ${today}\n\n` }, 'PUT')
+          await reloadTree()
+          void openFile({ path: targetPath, name: fileName, type: 'file', image: false })
+        } catch (err) {
+          setError(messageOf(err))
+        }
+      }
 
       /** 某个目录下已用的名字（给新建项取不撞车的默认名）。dirPath 为空时取顶层。 */
       const namesInDir = (dirPath) => {
@@ -9372,6 +9489,30 @@ function useScrollMemo(bucket, selector, ready) {
         })
       }
 
+      const vaultVoiceSelRef = useRef(null)
+      const captureVaultVoiceSel = () => {
+        vaultVoiceSelRef.current = editorRef.current ? readSelectionIn(editorRef.current) : null
+      }
+      const insertVoiceIntoVault = (spoken) => {
+        if (!doc || doc.readOnly === true) return
+        const value = typeof vaultDraftRef.current === 'string' ? vaultDraftRef.current : String(draft || '')
+        const curSel = editorRef.current ? readSelectionIn(editorRef.current) : null
+        const sel = (curSel && editorRef.current && window.getSelection && window.getSelection().anchorNode && editorRef.current.contains(window.getSelection().anchorNode))
+          ? curSel
+          : vaultVoiceSelRef.current
+        const { next, caret } = insertVoiceIntoText(value, spoken, sel)
+        vaultVoiceSelRef.current = { start: caret, end: caret }
+        setDraft(next)
+        setDoc((current) => (current ? { ...current, dirty: true } : current))
+        requestAnimationFrame(() => {
+          if (!editorRef.current) return
+          textToEditor(editorRef.current, next)
+          editorEcho.current = next
+          editorRef.current.focus()
+          setCaret(editorRef.current, caret)
+        })
+      }
+
       const sendToChat = () => {
         if (!doc) return
         const service = ctx && typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined
@@ -9493,9 +9634,28 @@ function useScrollMemo(bucket, selector, ready) {
         await reloadTree(next)
       }
 
-      /* 树拖拽：同级排序（目录/文件各自排序） + 拖进文件夹移动 */
+      /* 树拖拽：同级排序（目录/文件各自排序） + 拖进文件夹移动 + 拖出至根目录 */
       const [dragFolder, setDragFolder] = useState(null)
+      const dragFolderRef = useRef(null)
       const [dropHint, setDropHint] = useState(null)
+      const startVaultDrag = (info, event) => {
+        dragFolderRef.current = info
+        if (event && event.dataTransfer) {
+          event.dataTransfer.effectAllowed = 'move'
+          event.dataTransfer.setData('text/plain', info.path)
+        }
+        requestAnimationFrame(() => {
+          if (dragFolderRef.current === info) {
+            setDragFolder(info)
+            setDropHint(null)
+          }
+        })
+      }
+      const endVaultDrag = () => {
+        dragFolderRef.current = null
+        setDragFolder(null)
+        setDropHint(null)
+      }
       const parentDirOf = (p) => {
         if (typeof p !== 'string') return ''
         const idx = p.lastIndexOf('/')
@@ -9544,18 +9704,24 @@ function useScrollMemo(bucket, selector, ready) {
       const moveVaultEntryDirect = async (fromPath, targetDir) => {
         if (!fromPath || !targetDir || fromPath === targetDir) return
         try {
-          if (openedFile && openedFile.path === fromPath && doc && doc.dirty) {
-            await saveNow()
+          if (openedFile && (openedFile.path === fromPath || openedFile.path.startsWith(fromPath + '/')) && doc && doc.dirty) {
+            await saveDoc(true)
           }
           const res = await vaultApiPost('/move', { path: fromPath, targetDir })
           const nextPath = res && typeof res.path === 'string' && res.path !== '' ? res.path : ''
           if (nextPath !== '') {
-            if (openedFile && openedFile.path === fromPath) {
-              setOpenedFile((cur) => (cur ? { ...cur, path: nextPath } : cur))
-              setDoc((cur) => (cur ? { ...cur, path: nextPath } : cur))
+            const remapPath = (p) => {
+              if (typeof p !== 'string') return p
+              if (p === fromPath) return nextPath
+              if (p.startsWith(fromPath + '/')) return nextPath + p.slice(fromPath.length)
+              return p
             }
-            if (selected && selected.path === fromPath) {
-              setSelected((cur) => (cur ? { ...cur, path: nextPath } : cur))
+            if (openedFile && (openedFile.path === fromPath || openedFile.path.startsWith(fromPath + '/'))) {
+              setOpenedFile((cur) => (cur ? { ...cur, path: remapPath(cur.path) } : cur))
+              setDoc((cur) => (cur ? { ...cur, path: remapPath(cur.path) } : cur))
+            }
+            if (selected && (selected.path === fromPath || selected.path.startsWith(fromPath + '/'))) {
+              setSelected((cur) => (cur ? { ...cur, path: remapPath(cur.path) } : cur))
             }
           }
           setExpanded((prev) => (prev[targetDir] === true ? prev : { ...prev, [targetDir]: true }))
@@ -9828,9 +9994,10 @@ function useScrollMemo(bucket, selector, ready) {
                 }),
               )
               : h(
-              'button',
+              'div',
               {
-                type: 'button',
+                role: 'button',
+                tabIndex: 0,
                 className: 'vp-tree-row',
                 'data-active': dirActive,
                 'data-kind': 'dir',
@@ -9842,14 +10009,13 @@ function useScrollMemo(bucket, selector, ready) {
                 onDragStart: canDragDir ? (event) => {
                   event.stopPropagation()
                   const parent = parentDirOf(node.path)
-                  setDragFolder({ path: node.path, parent, isDir: true })
-                  setDropHint(null)
-                  if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', node.path) }
+                  startVaultDrag({ path: node.path, parent, isDir: true }, event)
                 } : undefined,
                 onDragOver: (event) => {
-                  if (dragFolder === null || dragFolder.path === node.path) return
-                  const sameParent = dragFolder.isDir === true && dragFolder.parent === parentDirOf(node.path) && canDragDir
-                  const canInto = canDropIntoVaultDir(dragFolder, node.path)
+                  const curDrag = dragFolderRef.current || dragFolder
+                  if (curDrag === null || curDrag.path === node.path) return
+                  const sameParent = curDrag.isDir === true && curDrag.parent === parentDirOf(node.path) && canDragDir
+                  const canInto = canDropIntoVaultDir(curDrag, node.path)
                   if (!sameParent && !canInto) return
                   event.preventDefault()
                   event.stopPropagation()
@@ -9868,9 +10034,10 @@ function useScrollMemo(bucket, selector, ready) {
                   setDropHint((prev) => (prev && prev.path === node.path ? null : prev))
                 },
                 onDrop: (event) => {
-                  if (dragFolder === null || dragFolder.path === node.path) return
-                  const sameParent = dragFolder.isDir === true && dragFolder.parent === parentDirOf(node.path) && canDragDir
-                  const canInto = canDropIntoVaultDir(dragFolder, node.path)
+                  const curDrag = dragFolderRef.current || dragFolder
+                  if (curDrag === null || curDrag.path === node.path) return
+                  const sameParent = curDrag.isDir === true && curDrag.parent === parentDirOf(node.path) && canDragDir
+                  const canInto = canDropIntoVaultDir(curDrag, node.path)
                   if (!sameParent && !canInto) return
                   event.preventDefault()
                   event.stopPropagation()
@@ -9882,13 +10049,19 @@ function useScrollMemo(bucket, selector, ready) {
                     else if (ratio > 0.75) pos = 'after'
                     else pos = canInto ? 'into' : (ratio < 0.5 ? 'before' : 'after')
                   }
-                  const from = dragFolder
-                  setDragFolder(null)
-                  setDropHint(null)
+                  const from = curDrag
+                  endVaultDrag()
                   if (pos === 'into') void moveVaultEntryDirect(from.path, node.path)
                   else void reorderVaultEntry(from.path, node.path, pos, true)
                 },
-                onDragEnd: () => { setDragFolder(null); setDropHint(null) },
+                onDragEnd: endVaultDrag,
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    setExpanded((prev) => ({ ...prev, [node.path]: !prev[node.path] }))
+                    setSelected(node)
+                  }
+                },
                 style: { paddingLeft: `${6 + depth * 14}px` },
                 onClick: () => {
                   // 点文件夹：既展开/收起，也设为当前选中（删除、重命名、新建子项用它定位）
@@ -9958,10 +10131,11 @@ function useScrollMemo(bucket, selector, ready) {
         }
         const fileDropPos = dropHint !== null && dropHint.path === node.path ? dropHint.pos : undefined
         const fileRowEl = h(
-          'button',
+          'div',
           {
             key: node.path,
-            type: 'button',
+            role: 'button',
+            tabIndex: 0,
             className: 'vp-tree-row',
             'data-active': active,
             'data-kind': 'file',
@@ -9970,13 +10144,12 @@ function useScrollMemo(bucket, selector, ready) {
             draggable: true,
             onDragStart: (event) => {
               event.stopPropagation()
-              setDragFolder({ path: node.path, parent: parentDirOf(node.path), isDir: false })
-              setDropHint(null)
-              if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', node.path) }
+              startVaultDrag({ path: node.path, parent: parentDirOf(node.path), isDir: false }, event)
             },
             onDragOver: (event) => {
-              if (dragFolder === null || dragFolder.isDir === true || dragFolder.path === node.path) return
-              if (dragFolder.parent !== parentDirOf(node.path)) return
+              const curDrag = dragFolderRef.current || dragFolder
+              if (curDrag === null || curDrag.isDir === true || curDrag.path === node.path) return
+              if (curDrag.parent !== parentDirOf(node.path)) return
               event.preventDefault()
               event.stopPropagation()
               if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
@@ -9988,18 +10161,25 @@ function useScrollMemo(bucket, selector, ready) {
               setDropHint((prev) => (prev && prev.path === node.path ? null : prev))
             },
             onDrop: (event) => {
-              if (dragFolder === null || dragFolder.isDir === true || dragFolder.path === node.path) return
-              if (dragFolder.parent !== parentDirOf(node.path)) return
+              const curDrag = dragFolderRef.current || dragFolder
+              if (curDrag === null || curDrag.isDir === true || curDrag.path === node.path) return
+              if (curDrag.parent !== parentDirOf(node.path)) return
               event.preventDefault()
               event.stopPropagation()
               const rect = event.currentTarget.getBoundingClientRect()
               const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
-              const fromPath = dragFolder.path
-              setDragFolder(null)
-              setDropHint(null)
+              const fromPath = curDrag.path
+              endVaultDrag()
               void reorderVaultEntry(fromPath, node.path, pos, false)
             },
-            onDragEnd: () => { setDragFolder(null); setDropHint(null) },
+            onDragEnd: endVaultDrag,
+            onKeyDown: (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                setCtxMenu(null)
+                openFile(node)
+              }
+            },
             style: { paddingLeft: `${22 + depth * 14}px` },
             onClick: () => { setCtxMenu(null); openFile(node) },
             /* 右键菜单：重命名 / 移动到… / 删除 */
@@ -11468,12 +11648,15 @@ function useScrollMemo(bucket, selector, ready) {
          * 现在给四件事：主提示、快捷入口、最近打开、库根路径。
          */
         if (!openedFile || !openedBelongsToGroup) {
+          const isNoteGroup = activeGroup === MATERIAL_NOTE_GROUP
+          const isCopyGroup = activeGroup === '文案'
           let totalFiles = 0
           let totalDirs = 0
           const countMat = (nodes) => {
             if (!Array.isArray(nodes)) return
             for (const nd of nodes) {
               if (!nd) continue
+              if (isNoteGroup && nd.type === 'dir' && isStickyNotesDirPath(nd.path)) continue
               if (nd.kind === 'dir' || nd.type === 'dir' || Array.isArray(nd.children)) {
                 totalDirs += 1
                 countMat(nd.children)
@@ -11484,14 +11667,19 @@ function useScrollMemo(bucket, selector, ready) {
           }
           const scopeNodes = activeGroupNode && Array.isArray(activeGroupNode.children) ? activeGroupNode.children : []
           countMat(scopeNodes)
+          const stickyItems = isNoteGroup ? getStickyItems() : []
+
           const groupPrefix = activeGroupPath + '/'
-          const groupRecent = recent.filter((item) => item && typeof item.path === 'string' && item.path.startsWith(groupPrefix))
+          const groupRecent = recent.filter((item) => {
+            if (!item || typeof item.path !== 'string' || !item.path.startsWith(groupPrefix)) return false
+            if (isNoteGroup && isStickyNoteFilePath(item.path)) return false
+            return true
+          })
           const lastUpdated = groupRecent.length > 0 && groupRecent[0] && groupRecent[0].at ? relTime(groupRecent[0].at) : '暂无'
-          const isCopyGroup = activeGroup === '文案'
           const homeTitle = isCopyGroup ? '文案 · 创作工作台' : '笔记 · 资料工作台'
           const homeSub = isCopyGroup
             ? '从左侧选择一篇文案，或新建文件夹与文稿继续打磨'
-            : '从左侧选择一篇笔记，或新建文件夹与文档整理资料'
+            : '从左侧选择一篇笔记，或在下方打开便签与最近文档'
           const overviewLabel = isCopyGroup ? '文案库概览' : '笔记库概览'
           const fileStatLabel = isCopyGroup ? '总文案数' : '总笔记数'
           const fileStatDesc = isCopyGroup ? '文案分组下的稿件与素材' : '笔记分组下的文档与资料'
@@ -11558,32 +11746,118 @@ function useScrollMemo(bucket, selector, ready) {
                 ),
               ),
             ),
-            groupRecent.length > 0
+            isNoteGroup
               ? h(
                 'div',
-                { className: 'vp-recent' },
+                { className: 'vp-home-split' },
                 h(
                   'div',
-                  { className: 'vp-recent-head' },
-                  h('span', null, recentLabel),
-                  h('span', { className: 'vp-recent-line' }),
+                  { className: 'vp-recent vp-home-col vp-sticky-col' },
+                  h(
+                    'div',
+                    { className: 'vp-recent-head' },
+                    h('span', null, '便签'),
+                    stickyItems.length > 0 ? h('span', { className: 'vp-sticky-count' }, String(stickyItems.length)) : null,
+                    h('span', { className: 'vp-recent-line' }),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'vp-sticky-today-btn',
+                        title: '打开或创建今日便签',
+                        onClick: () => { void openOrCreateTodayStickyNote() },
+                      },
+                      h(BoardIcon, { name: 'plus', className: 'wb-ic-xs' }),
+                      h('span', null, '今日便签'),
+                    ),
+                  ),
+                  stickyItems.length > 0
+                    ? h(
+                      'div',
+                      { className: 'vp-home-col-list' },
+                      stickyItems.map(({ node, excerpt, mtime }) => h(
+                        'button',
+                        {
+                          key: node.path,
+                          type: 'button',
+                          className: 'vp-sticky-card',
+                          onClick: () => { void openFile(node) },
+                          onContextMenu: (event) => openCtxMenu(event, node),
+                          title: node.path,
+                        },
+                        h(
+                          'div',
+                          { className: 'vp-sticky-card-hd' },
+                          h('span', { className: 'vp-recent-ic' }, h(BoardIcon, { name: 'edit', className: 'wb-ic-xs' })),
+                          h('span', { className: 'vp-sticky-card-title' }, String(node.name || '').replace(/\.(md|markdown|txt)$/i, '')),
+                          mtime ? h('span', { className: 'vp-sticky-card-time' }, relTime(mtime)) : null,
+                        ),
+                        h(
+                          'div',
+                          { className: 'vp-sticky-card-excerpt' + (excerpt ? '' : ' is-empty') },
+                          excerpt || '空白便签',
+                        ),
+                      )),
+                    )
+                    : h('div', { className: 'vp-home-col-empty' }, '暂无便签，点击右上角「今日便签」或用悬浮宠物随时速记'),
                 ),
-                groupRecent.map((item) => h(
-                  'button',
-                  {
-                    key: item.path,
-                    type: 'button',
-                    className: 'vp-recent-item',
-                    onClick: () => openRecent(item),
-                    title: item.path,
-                  },
-                  h('span', { className: 'vp-recent-ic' }, h(BoardIcon, { name: 'fileText', className: 'wb-ic' })),
-                  h('span', { className: 'vp-recent-name' }, item.name),
-                  h('span', { className: 'vp-recent-path' }, dirOf(item.path)),
-                  h('span', { className: 'vp-recent-time' }, relTime(item.at)),
-                )),
+                h(
+                  'div',
+                  { className: 'vp-recent vp-home-col' },
+                  h(
+                    'div',
+                    { className: 'vp-recent-head' },
+                    h('span', null, recentLabel),
+                    h('span', { className: 'vp-recent-line' }),
+                  ),
+                  groupRecent.length > 0
+                    ? h(
+                      'div',
+                      { className: 'vp-home-col-list' },
+                      groupRecent.map((item) => h(
+                        'button',
+                        {
+                          key: item.path,
+                          type: 'button',
+                          className: 'vp-recent-item',
+                          onClick: () => openRecent(item),
+                          title: item.path,
+                        },
+                        h('span', { className: 'vp-recent-ic' }, h(BoardIcon, { name: 'fileText', className: 'wb-ic' })),
+                        h('span', { className: 'vp-recent-name' }, item.name),
+                        h('span', { className: 'vp-recent-path' }, dirOf(item.path)),
+                        h('span', { className: 'vp-recent-time' }, relTime(item.at)),
+                      )),
+                    )
+                    : h('div', { className: 'vp-home-col-empty' }, '暂无最近打开的笔记'),
+                ),
               )
-              : null,
+              : (groupRecent.length > 0
+                ? h(
+                  'div',
+                  { className: 'vp-recent' },
+                  h(
+                    'div',
+                    { className: 'vp-recent-head' },
+                    h('span', null, recentLabel),
+                    h('span', { className: 'vp-recent-line' }),
+                  ),
+                  groupRecent.map((item) => h(
+                    'button',
+                    {
+                      key: item.path,
+                      type: 'button',
+                      className: 'vp-recent-item',
+                      onClick: () => openRecent(item),
+                      title: item.path,
+                    },
+                    h('span', { className: 'vp-recent-ic' }, h(BoardIcon, { name: 'fileText', className: 'wb-ic' })),
+                    h('span', { className: 'vp-recent-name' }, item.name),
+                    h('span', { className: 'vp-recent-path' }, dirOf(item.path)),
+                    h('span', { className: 'vp-recent-time' }, relTime(item.at)),
+                  )),
+                )
+                : null),
           )
         }
         /* 2026-11-26 方案 6A：点固定分组/文件夹只做左栏展收与选中，不再把中栏清成空标题页 */
@@ -12801,7 +13075,7 @@ function useScrollMemo(bucket, selector, ready) {
                           'data-active': on ? 'true' : 'false',
                           'aria-selected': on ? 'true' : 'false',
                           onClick: () => {
-                            if (on && isMediaBoard && openedBelongsToGroup) {
+                            if (on && openedBelongsToGroup) {
                               clearVaultPick()
                               return
                             }
@@ -12845,7 +13119,90 @@ function useScrollMemo(bucket, selector, ready) {
                   h('span', { className: 'cb-list-rail-t' }, t('vaultTreeTitle')),
                 ),
               )
-              : h(
+              : (activeGroup === MATERIAL_NOTE_GROUP && openedFile !== null && isStickyNoteFilePath(openedFile.path))
+                ? (() => {
+                    const sidebarStickies = getStickyItems()
+                    return h(
+                      Fragment,
+                      null,
+                      h(
+                        'div',
+                        { className: 'vp-sticky-side-hd' },
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'vp-sticky-back-btn',
+                            title: '返回笔记目录与主页',
+                            onClick: () => clearVaultPick(),
+                          },
+                          h(BoardIcon, { name: 'arrowLeft', className: 'wb-ic-xs' }),
+                          h('span', null, '返回笔记'),
+                        ),
+                        h('span', { className: 'dn-spacer' }),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'vp-sticky-today-btn',
+                            title: '打开或创建今日便签',
+                            onClick: () => { void openOrCreateTodayStickyNote() },
+                          },
+                          h(BoardIcon, { name: 'plus', className: 'wb-ic-xs' }),
+                          h('span', null, '今日'),
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'vp-treehead-btn',
+                            title: t('panelHide'),
+                            'aria-label': t('panelHide'),
+                            onClick: () => setTreeHidden(true),
+                          },
+                          h(BoardIcon, { name: 'panelLeft', className: 'wb-ic-xs' }),
+                        ),
+                      ),
+                      h(
+                        'div',
+                        { className: 'vp-sticky-side-sub' },
+                        h('span', null, '全部便签'),
+                        h('span', { className: 'vp-sticky-count' }, String(sidebarStickies.length)),
+                      ),
+                      h(
+                        'div',
+                        { className: 'vp-treelist vp-sticky-side-list' },
+                        sidebarStickies.length === 0
+                          ? h('div', { className: 'vp-tree-empty vp-pad' }, '暂无便签')
+                          : sidebarStickies.map(({ node, excerpt, mtime }) => {
+                              const isAct = openedFile !== null && openedFile.path === node.path
+                              return h(
+                                'button',
+                                {
+                                  key: node.path,
+                                  type: 'button',
+                                  className: 'vp-sticky-card vp-sticky-side-card' + (isAct ? ' is-active' : ''),
+                                  onClick: () => { void openFile(node) },
+                                  onContextMenu: (event) => openCtxMenu(event, node),
+                                  title: node.path,
+                                },
+                                h(
+                                  'div',
+                                  { className: 'vp-sticky-card-hd' },
+                                  h('span', { className: 'vp-sticky-card-title' }, String(node.name || '').replace(/\.(md|markdown|txt)$/i, '')),
+                                  mtime ? h('span', { className: 'vp-sticky-card-time' }, relTime(mtime)) : null,
+                                ),
+                                h(
+                                  'div',
+                                  { className: 'vp-sticky-card-excerpt' + (excerpt ? '' : ' is-empty') },
+                                  excerpt || '空白便签',
+                                ),
+                              )
+                            }),
+                      ),
+                    )
+                  })()
+                : h(
                 Fragment,
                 null,
             /*
@@ -13066,12 +13423,58 @@ function useScrollMemo(bucket, selector, ready) {
               'div',
               {
                 className: 'vp-treelist',
+                'data-drop-root': !isEbookSplit && !searching && dropHint && dropHint.pos === 'root' ? 'true' : undefined,
+                onDragOver: (event) => {
+                  const curDrag = dragFolderRef.current || dragFolder
+                  if (isEbookSplit || searching || curDrag === null || !activeGroupPath) return
+                  if (!canDropIntoVaultDir(curDrag, activeGroupPath)) return
+                  event.preventDefault()
+                  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                  setDropHint((prev) => (prev && prev.pos === 'root' && prev.path === activeGroupPath ? prev : { path: activeGroupPath, pos: 'root' }))
+                },
+                onDragLeave: (event) => {
+                  if (event.currentTarget.contains(event.relatedTarget)) return
+                  setDropHint((prev) => (prev && prev.pos === 'root' ? null : prev))
+                },
+                onDrop: (event) => {
+                  const curDrag = dragFolderRef.current || dragFolder
+                  if (isEbookSplit || searching || curDrag === null || !activeGroupPath) return
+                  if (!canDropIntoVaultDir(curDrag, activeGroupPath)) return
+                  event.preventDefault()
+                  const from = curDrag
+                  endVaultDrag()
+                  void moveVaultEntryDirect(from.path, activeGroupPath)
+                },
                 onDoubleClick: (event) => {
                   if (event.target !== event.currentTarget) return
                   setExpanded({})
                   if (selected !== null || openedFile !== null) clearVaultPick()
                 },
               },
+              !isEbookSplit && !searching && dragFolder !== null && activeGroupPath !== '' && canDropIntoVaultDir(dragFolder, activeGroupPath)
+                ? h(
+                  'div',
+                  {
+                    className: 'vp-root-dropzone',
+                    'data-active': dropHint && dropHint.pos === 'root' ? 'true' : 'false',
+                    onDragOver: (event) => {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                      setDropHint((prev) => (prev && prev.pos === 'root' && prev.path === activeGroupPath ? prev : { path: activeGroupPath, pos: 'root' }))
+                    },
+                    onDrop: (event) => {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      const from = dragFolderRef.current || dragFolder
+                      endVaultDrag()
+                      if (from) void moveVaultEntryDirect(from.path, activeGroupPath)
+                    },
+                  },
+                  h(BoardIcon, { name: 'folder', className: 'wb-ic-xs' }),
+                  h('span', null, `拖到此处移至「${activeGroup}」根目录`),
+                )
+                : null,
               isEbookSplit
                 ? (() => {
                     const renderEbookDirNodes = (nodes, parentRel, depth) => {
@@ -13189,7 +13592,11 @@ function useScrollMemo(bucket, selector, ready) {
                           ),
                     )
                   : (() => {
-                      const noteChildren = activeGroupNode && Array.isArray(activeGroupNode.children) ? activeGroupNode.children : []
+                      const rawNoteChildren = activeGroupNode && Array.isArray(activeGroupNode.children) ? activeGroupNode.children : []
+                      /* 便签目录移至笔记主页双栏展示，不再在左侧目录栏作为分组显示 */
+                      const noteChildren = activeGroup === MATERIAL_NOTE_GROUP
+                        ? rawNoteChildren.filter((n) => !(n && n.type === 'dir' && isStickyNotesDirPath(n.path)))
+                        : rawNoteChildren
                       const rest = activeGroup === MATERIAL_NOTE_GROUP
                         ? flatTree.filter((node) => !(node && node.type === 'dir' && MATERIAL_GROUP_ORDER.indexOf(node.name) >= 0))
                         : []
@@ -13401,9 +13808,17 @@ function useScrollMemo(bucket, selector, ready) {
                               })()
                             },
                           },
-                          h(BoardIcon, { name: ebookSpeaking ? 'square' : 'mic', className: 'wb-ic-xs' }),
+                          h(BoardIcon, { name: ebookSpeaking ? 'square' : 'volume', className: 'wb-ic-xs' }),
                           h('span', null, ebookSpeaking ? '停止朗读' : (!ebookSpeechEnabled ? '语音已关' : (mode === 'read' && pagedBook ? '朗读本章' : '朗读'))),
                         )
+                      : null,
+                    doc && doc.readOnly !== true && mode === 'edit'
+                      ? h(VoiceDictationButton, {
+                          docPath: doc.path,
+                          onBeforeStart: captureVaultVoiceSel,
+                          onInsert: insertVoiceIntoVault,
+                          onError: (msg) => setError(msg),
+                        })
                       : null,
                     h(
                       'button',
@@ -15282,7 +15697,26 @@ function useScrollMemo(bucket, selector, ready) {
         const [addMenu, setAddMenu] = useState(null)
         /* 文案区拖拽：同级目录上下可排序，拖到目标文件夹中间/异级文件夹可移入归类，拖到空白区可移回根目录 */
         const [dragItem, setDragItem] = useState(null)
+        const dragItemRef = useRef(null)
         const [dropHint, setDropHint] = useState(null)
+        const startSimpleDrag = (info, event) => {
+          dragItemRef.current = info
+          if (event && event.dataTransfer) {
+            event.dataTransfer.effectAllowed = 'move'
+            event.dataTransfer.setData('text/plain', info.path)
+          }
+          requestAnimationFrame(() => {
+            if (dragItemRef.current === info) {
+              setDragItem(info)
+              setDropHint(null)
+            }
+          })
+        }
+        const endSimpleDrag = () => {
+          dragItemRef.current = null
+          setDragItem(null)
+          setDropHint(null)
+        }
         const parentDirOf = (p) => {
           if (typeof p !== 'string') return ''
           const idx = p.lastIndexOf('/')
@@ -15426,9 +15860,10 @@ function useScrollMemo(bucket, selector, ready) {
               }),
             )
             : h(
-              'button',
+              'div',
               {
-                type: 'button',
+                role: 'button',
+                tabIndex: 0,
                 className: 'vp-tree-row',
                 'data-active': isActive,
                 'data-kind': isDir ? 'dir' : 'file',
@@ -15438,15 +15873,14 @@ function useScrollMemo(bucket, selector, ready) {
                 draggable: true,
                 onDragStart: (event) => {
                   event.stopPropagation()
-                  setDragItem({ path: node.path, parent: parentDirOf(node.path), isDir })
-                  setDropHint(null)
-                  if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', node.path) }
+                  startSimpleDrag({ path: node.path, parent: parentDirOf(node.path), isDir }, event)
                 },
                 onDragOver: isDir ? (event) => {
-                  if (dragItem === null || dragItem.path === node.path) return
-                  if (dragItem.isDir && node.path.startsWith(dragItem.path + '/')) return
-                  const sameParent = dragItem.isDir && dragItem.parent === parentDirOf(node.path)
-                  const canInto = canDropInto(dragItem, node.path)
+                  const curDrag = dragItemRef.current || dragItem
+                  if (curDrag === null || curDrag.path === node.path) return
+                  if (curDrag.isDir && node.path.startsWith(curDrag.path + '/')) return
+                  const sameParent = curDrag.isDir && curDrag.parent === parentDirOf(node.path)
+                  const canInto = canDropInto(curDrag, node.path)
                   if (!sameParent && !canInto) return
                   event.preventDefault()
                   event.stopPropagation()
@@ -15465,10 +15899,11 @@ function useScrollMemo(bucket, selector, ready) {
                   setDropHint((prev) => (prev && prev.path === node.path ? null : prev))
                 } : undefined,
                 onDrop: isDir ? (event) => {
-                  if (dragItem === null || dragItem.path === node.path) return
-                  if (dragItem.isDir && node.path.startsWith(dragItem.path + '/')) return
-                  const sameParent = dragItem.isDir && dragItem.parent === parentDirOf(node.path)
-                  const canInto = canDropInto(dragItem, node.path)
+                  const curDrag = dragItemRef.current || dragItem
+                  if (curDrag === null || curDrag.path === node.path) return
+                  if (curDrag.isDir && node.path.startsWith(curDrag.path + '/')) return
+                  const sameParent = curDrag.isDir && curDrag.parent === parentDirOf(node.path)
+                  const canInto = canDropInto(curDrag, node.path)
                   if (!sameParent && !canInto) return
                   event.preventDefault()
                   event.stopPropagation()
@@ -15480,9 +15915,8 @@ function useScrollMemo(bucket, selector, ready) {
                     else if (ratio > 0.75) pos = 'after'
                     else pos = canInto ? 'into' : (ratio < 0.5 ? 'before' : 'after')
                   }
-                  const from = dragItem
-                  setDragItem(null)
-                  setDropHint(null)
+                  const from = curDrag
+                  endSimpleDrag()
                   if (pos === 'into') {
                     if (typeof props.onDropMove === 'function') {
                       setExpanded((prev) => (prev[node.path] === true ? prev : { ...prev, [node.path]: true }))
@@ -15492,7 +15926,19 @@ function useScrollMemo(bucket, selector, ready) {
                     finishDrop(from.path, node.path, pos)
                   }
                 } : undefined,
-                onDragEnd: () => { setDragItem(null); setDropHint(null) },
+                onDragEnd: endSimpleDrag,
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    setCtxMenu(null)
+                    if (isDir) {
+                      setExpanded((prev) => ({ ...prev, [node.path]: !prev[node.path] }))
+                      if (typeof props.onPickDir === 'function') props.onPickDir(node)
+                    } else if (typeof props.onPick === 'function') {
+                      props.onPick(node)
+                    }
+                  }
+                },
                 style: rowStyle,
                 title: node.path,
                 onClick: () => {
@@ -15612,7 +16058,8 @@ function useScrollMemo(bucket, selector, ready) {
             style: { padding: '2px 8px 10px' },
             'data-drop-root': dropHint && dropHint.pos === 'root' ? 'true' : undefined,
             onDragOver: (event) => {
-              if (dragItem === null || treeRootPath === '' || dragItem.parent === treeRootPath) return
+              const curDrag = dragItemRef.current || dragItem
+              if (curDrag === null || treeRootPath === '' || curDrag.parent === treeRootPath) return
               event.preventDefault()
               if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
               setDropHint((prev) => (prev && prev.pos === 'root' ? prev : { path: treeRootPath, pos: 'root' }))
@@ -15622,11 +16069,11 @@ function useScrollMemo(bucket, selector, ready) {
               setDropHint((prev) => (prev && prev.pos === 'root' ? null : prev))
             },
             onDrop: (event) => {
-              if (dragItem === null || treeRootPath === '' || dragItem.parent === treeRootPath) return
+              const curDrag = dragItemRef.current || dragItem
+              if (curDrag === null || treeRootPath === '' || curDrag.parent === treeRootPath) return
               event.preventDefault()
-              const from = dragItem
-              setDragItem(null)
-              setDropHint(null)
+              const from = curDrag
+              endSimpleDrag()
               if (typeof props.onDropMove === 'function') props.onDropMove(from.path, treeRootPath)
             },
             /* 点树里的空白处 = 取消选中（2026-11-26 大王要求） */
@@ -15637,6 +16084,30 @@ function useScrollMemo(bucket, selector, ready) {
               if (typeof props.onClearPick === 'function') props.onClearPick()
             },
           },
+          dragItem !== null && treeRootPath !== '' && dragItem.parent !== treeRootPath
+            ? h(
+              'div',
+              {
+                className: 'vp-root-dropzone',
+                'data-active': dropHint && dropHint.pos === 'root' ? 'true' : 'false',
+                onDragOver: (event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                  setDropHint((prev) => (prev && prev.pos === 'root' ? prev : { path: treeRootPath, pos: 'root' }))
+                },
+                onDrop: (event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  const from = dragItemRef.current || dragItem
+                  endSimpleDrag()
+                  if (from && typeof props.onDropMove === 'function') props.onDropMove(from.path, treeRootPath)
+                },
+              },
+              h(BoardIcon, { name: 'folder', className: 'wb-ic-xs' }),
+              h('span', null, '拖到此处移至根目录'),
+            )
+            : null,
           nodes.length === 0 && rootPendingRow === null
             ? h('div', { className: 'vp-tree-empty' }, t('vaultEmptyDir'))
             : [rootPendingRow, ...nodes.map((node) => row(node, 0))],
@@ -16664,6 +17135,237 @@ function useScrollMemo(bucket, selector, ready) {
         )
       }
 
+      /**
+       * 文档底部「语音输入」按钮（笔记 / 文案 / 写作台共享）：
+       *   点击开始录音 → 再次点击停止并分段调用 /studio-speech-transcribe 转文字 → 插入编辑区光标处。
+       *   完全复用 encodeWav16kSegmentsShared 与 DSH 统一 ASR 接口，切文档或卸载自动释放麦克风。
+       */
+      function VoiceDictationButton(props) {
+        const docPath = typeof props.docPath === 'string' ? props.docPath : ''
+        const [voiceState, setVoiceState] = useState('idle') // idle | recording | transcribing
+        const [voiceSec, setVoiceSec] = useState(0)
+        const [busyText, setBusyText] = useState('')
+        const [speechEnabled, setSpeechEnabled] = useState(() => doclibSpeech.getSnapshot().enabled !== false)
+        const recRef = useRef(null)
+        const limitRef = useRef(300)
+        const aliveRef = useRef(true)
+
+        useEffect(() => {
+          aliveRef.current = true
+          return () => { aliveRef.current = false }
+        }, [])
+
+        useEffect(() => doclibSpeech.subscribe((st) => {
+          setSpeechEnabled(st.enabled !== false)
+        }), [])
+
+        const cleanupRec = () => {
+          const rec = recRef.current
+          recRef.current = null
+          if (!rec) return null
+          try { if (rec.timer) clearInterval(rec.timer) } catch {}
+          try { if (rec.maxTimer) clearTimeout(rec.maxTimer) } catch {}
+          try { if (rec.proc) { rec.proc.onaudioprocess = null; rec.proc.disconnect() } } catch {}
+          try { if (rec.src) rec.src.disconnect() } catch {}
+          try { if (rec.gain) rec.gain.disconnect() } catch {}
+          try { if (rec.stream) rec.stream.getTracks().forEach((tr) => tr.stop()) } catch {}
+          try { if (rec.audioCtx && rec.audioCtx.state !== 'closed') void rec.audioCtx.close() } catch {}
+          return rec
+        }
+
+        // 切文档或卸载时自动释放麦克风
+        useEffect(() => () => {
+          cleanupRec()
+          if (aliveRef.current) {
+            setVoiceState('idle')
+            setVoiceSec(0)
+            setBusyText('')
+          }
+        }, [docPath])
+
+        const notifyErr = (msg) => {
+          if (typeof props.onError === 'function') props.onError(msg)
+        }
+
+        const stopVoice = async (cancelOnly) => {
+          const rec = cleanupRec()
+          if (aliveRef.current) setVoiceSec(0)
+          if (!rec || cancelOnly === true) {
+            if (aliveRef.current) {
+              setVoiceState('idle')
+              setBusyText('')
+            }
+            return
+          }
+          const encoded = encodeWav16kSegmentsShared(rec.chunks, rec.sampleRate, 45)
+          if (encoded.seconds < 0.25 || encoded.segments.length === 0) {
+            if (aliveRef.current) setVoiceState('idle')
+            notifyErr('说话时间太短，请再试一次')
+            return
+          }
+          if (encoded.peak < 0.003) {
+            if (aliveRef.current) setVoiceState('idle')
+            notifyErr('未检测到声音，请检查麦克风是否静音或切换输入设备')
+            return
+          }
+          const segs = encoded.segments
+          if (aliveRef.current) {
+            setVoiceState('transcribing')
+            setBusyText(segs.length > 1 ? `识别中 1/${segs.length}` : '识别中…')
+          }
+          const parts = []
+          let failCount = 0
+          let lastErr = ''
+          try {
+            for (let i = 0; i < segs.length; i += 1) {
+              if (!aliveRef.current) return
+              if (segs.length > 1) setBusyText(`识别中 ${i + 1}/${segs.length}`)
+              try {
+                const res = await vaultApiPost('/studio-speech-transcribe', { audioBase64: segs[i] })
+                const spoken = res && typeof res.text === 'string' ? res.text.trim() : ''
+                if (spoken !== '') parts.push(spoken)
+              } catch (err) {
+                failCount += 1
+                lastErr = messageOf(err)
+              }
+            }
+            const merged = parts.join(' ').trim()
+            if (merged !== '') {
+              if (typeof props.onInsert === 'function') props.onInsert(merged)
+              if (failCount > 0) notifyErr(`部分分段识别失败（${failCount}/${segs.length}），已插入其余内容：${lastErr}`)
+            } else if (failCount > 0) {
+              notifyErr('语音识别失败：' + lastErr)
+            } else {
+              notifyErr('未识别到有效文字')
+            }
+          } finally {
+            if (aliveRef.current) {
+              setVoiceState('idle')
+              setBusyText('')
+            }
+          }
+        }
+
+        const startVoice = async () => {
+          if (props.disabled || voiceState !== 'idle') return
+          if (!(await doclibSpeech.requireEnabled())) return
+          try {
+            if (doclibSpeech.getSnapshot().playing) doclibSpeech.stop()
+          } catch {}
+          if (typeof props.onBeforeStart === 'function') props.onBeforeStart()
+          try {
+            const st = await vaultApiGet('/studio-speech-status').catch(() => null)
+            if (st && st.available === false) {
+              notifyErr('语音识别不可用：当前 DSH 未启用语音识别服务')
+              return
+            }
+            if (st && typeof st.maxDurationSeconds === 'number' && st.maxDurationSeconds > 5) {
+              limitRef.current = Math.max(300, Math.floor(st.maxDurationSeconds))
+            }
+          } catch {}
+          if (typeof navigator === 'undefined' || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+            notifyErr('无法访问麦克风：当前环境不支持录音')
+            return
+          }
+          let stream = null
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+            })
+            const AudioCtx = window.AudioContext || window.webkitAudioContext
+            if (!AudioCtx) throw new Error('AudioContext unavailable')
+            const audioCtx = new AudioCtx()
+            if (audioCtx.state === 'suspended') await audioCtx.resume()
+            const src = audioCtx.createMediaStreamSource(stream)
+            const proc = audioCtx.createScriptProcessor(4096, 1, 1)
+            const gain = audioCtx.createGain()
+            gain.gain.value = 0
+            const chunks = []
+            proc.onaudioprocess = (ev) => {
+              const input = ev.inputBuffer.getChannelData(0)
+              chunks.push(new Float32Array(input))
+            }
+            src.connect(proc)
+            proc.connect(gain)
+            gain.connect(audioCtx.destination)
+            const startedAt = Date.now()
+            const timer = setInterval(() => {
+              if (aliveRef.current) setVoiceSec(Math.floor((Date.now() - startedAt) / 1000))
+            }, 300)
+            const maxSec = Math.max(300, limitRef.current || 300)
+            const maxTimer = setTimeout(() => { void stopVoice(false) }, Math.max(5, maxSec - 1) * 1000)
+            recRef.current = { stream, audioCtx, src, proc, gain, chunks, sampleRate: audioCtx.sampleRate, timer, maxTimer }
+            if (aliveRef.current) {
+              setVoiceSec(0)
+              setVoiceState('recording')
+            }
+          } catch (err) {
+            if (stream) {
+              try { stream.getTracks().forEach((tr) => tr.stop()) } catch {}
+            }
+            notifyErr('无法启动麦克风：' + messageOf(err))
+          }
+        }
+
+        const mm = String(Math.floor(voiceSec / 60)).padStart(2, '0')
+        const ss = String(voiceSec % 60).padStart(2, '0')
+        const isRec = voiceState === 'recording'
+        const isBusy = voiceState === 'transcribing'
+
+        return h(
+          'span',
+          { className: 'vp-foot-voice-wrap' },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'vpb-pill vpb-ib vp-foot-voice-btn' + (isRec ? ' is-recording' : '') + (isBusy ? ' is-busy' : '') + (!speechEnabled ? ' is-speech-off' : ''),
+              disabled: props.disabled || isBusy,
+              title: !speechEnabled
+                ? '语音已关闭，请先在「配音台」开启语音'
+                : (isRec ? '点击停止录音并转文字插入正文' : (isBusy ? '正在将语音转为文字…' : '语音输入（录音并直接插入到正文光标处）')),
+              onMouseDown: (e) => e.preventDefault(),
+              onClick: () => {
+                if (isRec) void stopVoice(false)
+                else if (voiceState === 'idle') void startVoice()
+              },
+            },
+            h(BoardIcon, { name: isRec ? 'square' : 'mic', className: 'wb-ic-xs' }),
+            h('span', null, isRec ? `停止 ${mm}:${ss}` : (isBusy ? (busyText || '识别中…') : (!speechEnabled ? '语音已关' : '语音输入'))),
+          ),
+          isRec
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'vpb-pill vpb-ib vp-foot-voice-cancel',
+                  title: '取消本次录音',
+                  'aria-label': '取消本次录音',
+                  onMouseDown: (e) => e.preventDefault(),
+                  onClick: () => { void stopVoice(true) },
+                },
+                h(BoardIcon, { name: 'x', className: 'wb-ic-xs' }),
+              )
+            : null,
+        )
+      }
+
+      /** 把语音转写结果插入到正文指定选区（无选区则追加到末尾），返回 { next, caret }。 */
+      function insertVoiceIntoText(source, spoken, sel) {
+        const value = typeof source === 'string' ? source : ''
+        const text = String(spoken || '').trim()
+        if (text === '') return { next: value, caret: value.length }
+        if (sel && typeof sel.start === 'number' && typeof sel.end === 'number' && sel.start >= 0 && sel.start <= value.length) {
+          const from = Math.max(0, Math.min(sel.start, value.length))
+          const to = Math.max(from, Math.min(sel.end, value.length))
+          const next = value.slice(0, from) + text + value.slice(to)
+          return { next, caret: from + text.length }
+        }
+        const sep = value !== '' && !/[\s\n]$/.test(value) ? '\n' : ''
+        const next = value + sep + text
+        return { next, caret: next.length }
+      }
+
       function FooterDocActions(props) {
         const t = props.t
         const hasDoc = props.hasDoc === true
@@ -16804,9 +17506,17 @@ function useScrollMemo(bucket, selector, ready) {
                   onMouseDown: (e) => e.preventDefault(),
                   onClick: () => { void handleToggleRead() },
                 },
-                h(BoardIcon, { name: speaking ? 'square' : 'mic', className: 'wb-ic-xs' }),
+                h(BoardIcon, { name: speaking ? 'square' : 'volume', className: 'wb-ic-xs' }),
                 h('span', null, speaking ? '停止朗读' : (!speechEnabled ? '语音已关' : '朗读')),
               )
+            : null,
+          hasDoc && props.readOnly !== true && typeof props.onVoiceInsert === 'function'
+            ? h(VoiceDictationButton, {
+                docPath,
+                onBeforeStart: props.onVoiceBeforeStart,
+                onInsert: props.onVoiceInsert,
+                onError: props.onVoiceError,
+              })
             : null,
           h(
             'button',
@@ -24053,10 +24763,14 @@ function useScrollMemo(bucket, selector, ready) {
                       className: 'cb-foot-acts',
                       t,
                       hasDoc: true,
+                      readOnly: doc.readOnly === true || isImage || mode !== 'edit',
                       docPath: doc.path,
                       currentContent: typeof props.draft === 'string' ? props.draft : (typeof doc.text === 'string' ? doc.text : ''),
                       onCopy: () => props.onCopyAll(),
                       onRestored: () => props.onReloadDoc(doc.path),
+                      onVoiceBeforeStart: props.onVoiceBeforeStart,
+                      onVoiceInsert: props.onVoiceInsert,
+                      onVoiceError: props.onVoiceError,
                     }),
                     props.error !== ''
                       ? h('span', { className: 'cb-foot-err' }, props.error)
@@ -24156,6 +24870,7 @@ function useScrollMemo(bucket, selector, ready) {
         const [createPending, setCreatePending] = useState(null)
         const [doc, setDoc] = useState(null)
         const [draft, setDraft] = useState('')
+        const copyVoiceSelRef = useRef(null)
         /* 图片缓存戳（2026-11-24 粘贴图片）：重传同名图片时靠它刷掉浏览器缓存。 */
         const [imageTick, setImageTick] = useState(0)
         /* 图片行的地址解析：传当前文档路径，相对路径按它的目录算。 */
@@ -25226,6 +25941,28 @@ function useScrollMemo(bucket, selector, ready) {
               setDraft((prev) => autoFormatMarkdown(prev))
               setDoc((prev) => (prev ? { ...prev, dirty: true } : prev))
             },
+            onVoiceBeforeStart: () => {
+              copyVoiceSelRef.current = editorRef.current ? readSelectionIn(editorRef.current) : null
+            },
+            onVoiceInsert: (spoken) => {
+              if (!doc || doc.readOnly === true || doc.image === true) return
+              const value = typeof copyDraftRef.current === 'string' ? copyDraftRef.current : String(draft || '')
+              const curSel = editorRef.current ? readSelectionIn(editorRef.current) : null
+              const sel = (curSel && editorRef.current && window.getSelection && window.getSelection().anchorNode && editorRef.current.contains(window.getSelection().anchorNode))
+                ? curSel
+                : copyVoiceSelRef.current
+              const { next, caret } = insertVoiceIntoText(value, spoken, sel)
+              copyVoiceSelRef.current = { start: caret, end: caret }
+              setDraft(next)
+              setDoc((prev) => (prev ? { ...prev, dirty: true } : prev))
+              requestAnimationFrame(() => {
+                if (!editorRef.current) return
+                textToEditor(editorRef.current, next)
+                editorRef.current.focus()
+                setCaret(editorRef.current, caret)
+              })
+            },
+            onVoiceError: (msg) => setError(msg),
             /* 历史版本恢复后重读正文（2026-11-19）：不进 pick 以免重置 mode */
             onReloadDoc: (path) => void reloadDoc(path),
             /* 标题原地改名（2026-11-19）：编辑模式下点标题变输入框 */
@@ -27402,10 +28139,14 @@ function useScrollMemo(bucket, selector, ready) {
                 className: 'wbg-foot-acts',
                 t,
                 hasDoc: true,
+                readOnly: file.readOnly === true || props.mode !== 'edit',
                 docPath: file.path,
                 currentContent: typeof props.draft === 'string' ? props.draft : (typeof file.text === 'string' ? file.text : ''),
                 onCopy: () => props.onCopyAll(),
                 onRestored: () => props.onReloadDoc(file.path),
+                onVoiceBeforeStart: props.onVoiceBeforeStart,
+                onVoiceInsert: props.onVoiceInsert,
+                onVoiceError: props.onVoiceError,
               }),
               props.error !== ''
                 ? h('span', { className: 'wbg-foot-err' }, props.error)
@@ -28467,6 +29208,9 @@ function useScrollMemo(bucket, selector, ready) {
         }
         const isCharacterDoc = Boolean(file && typeof file.path === 'string' && file.path.includes('/人物/'))
         const editorDraft = isCharacterDoc ? splitCharacterFrontMatter(draft).body : draft
+        const writeEditorDraftRef = useRef('')
+        writeEditorDraftRef.current = editorDraft
+        const writeVoiceSelRef = useRef(null)
         const setEditorDraft = (nextBodyOrFn) => {
           if (!isCharacterDoc) {
             setDraft(nextBodyOrFn)
@@ -29367,6 +30111,27 @@ function useScrollMemo(bucket, selector, ready) {
             onAutoFormat: () => {
               setEditorDraft((prev) => autoFormatMarkdown(prev))
             },
+            onVoiceBeforeStart: () => {
+              writeVoiceSelRef.current = editorRef.current ? readSelectionIn(editorRef.current) : null
+            },
+            onVoiceInsert: (spoken) => {
+              if (!file || file.readOnly === true) return
+              const value = typeof writeEditorDraftRef.current === 'string' ? writeEditorDraftRef.current : String(editorDraft || '')
+              const curSel = editorRef.current ? readSelectionIn(editorRef.current) : null
+              const sel = (curSel && editorRef.current && window.getSelection && window.getSelection().anchorNode && editorRef.current.contains(window.getSelection().anchorNode))
+                ? curSel
+                : writeVoiceSelRef.current
+              const { next, caret } = insertVoiceIntoText(value, spoken, sel)
+              writeVoiceSelRef.current = { start: caret, end: caret }
+              setEditorDraft(next)
+              requestAnimationFrame(() => {
+                if (!editorRef.current) return
+                textToEditor(editorRef.current, next)
+                editorRef.current.focus()
+                setCaret(editorRef.current, caret)
+              })
+            },
+            onVoiceError: (msg) => setError(msg),
             /* 历史版本恢复后重读正文（2026-11-19） */
             onReloadDoc: (path) => void reloadDoc(path),
             /* 标题原地改名（2026-11-19）：编辑模式下点标题变输入框 */
@@ -29905,12 +30670,39 @@ body.dsh-resizing, body.dsh-resizing * {
 .vp-tree-row:hover .vp-tree-add, .vp-tree-add:focus-visible, .vp-tree-add[data-open="true"] { opacity: 1; }
 .vp-tree-add:hover, .vp-tree-add[data-open="true"] { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-brand-primary); }
 /* 同级文件夹拖拽排序反馈：拖起半透明，目标上下边缘 2px 品牌色指示线 */
+.vp-tree-row[draggable="true"] { -webkit-user-drag: element; user-select: none; }
 .vp-tree-row[data-dragging="true"] { opacity: .42; }
 .vp-tree-row[data-drop="before"]::after, .vp-tree-row[data-drop="after"]::after { content: ""; position: absolute; left: 8px; right: 8px; height: 2px; background: var(--dsw-alias-brand-primary); pointer-events: none; z-index: 5; }
 .vp-tree-row[data-drop="before"]::after { top: -1px; }
 .vp-tree-row[data-drop="after"]::after { bottom: -1px; }
 .vp-tree-row[data-drop="into"] { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); }
+.vp-treelist { position: relative; }
 .vp-treelist[data-drop-root="true"] { outline: 1px dashed var(--dsw-alias-brand-primary); outline-offset: -4px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, transparent); }
+.vp-root-dropzone {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 4px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px dashed color-mix(in srgb, var(--dsw-alias-brand-primary) 58%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-layer-1));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+  color: var(--dsw-alias-brand-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: background .14s ease, border-color .14s ease;
+}
+.vp-root-dropzone[data-active="true"] {
+  border-style: solid;
+  border-color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, var(--dsw-alias-bg-layer-1));
+}
 
 /* ── 搜索框 + 收起左栏按钮同一行（2026-11-24 大王要求：按钮挪到搜索栏右侧）──────
  * 三个板块结构一致：外层 searchrow 负责外边距与横排，里面的搜索框改成 margin:0 + flex:1。
@@ -35062,6 +35854,189 @@ body:not([data-ds-dark-theme]):not([data-theme="dark"]) .wb-root[data-tone="stud
   width: 100%;
   max-width: none;
   margin-top: 0;
+}
+.vp-home-split {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 820px) {
+  .vp-home-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.vp-home-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.vp-home-col-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.vp-home-col-empty {
+  padding: 20px 14px;
+  border-radius: 10px;
+  border: 1px dashed var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+.vp-sticky-count {
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+  color: var(--dsw-alias-brand-primary);
+  font-weight: 600;
+}
+.vp-sticky-today-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
+  color: var(--dsw-alias-brand-primary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .14s ease, border-color .14s ease;
+}
+.vp-sticky-today-btn:hover {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, transparent);
+  border-color: var(--dsw-alias-brand-primary);
+}
+.vp-sticky-card {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease, transform .14s ease;
+}
+.vp-sticky-card:hover {
+  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-3));
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent);
+}
+.vp-sticky-card.is-active {
+  border-color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, var(--dsw-alias-bg-layer-2));
+}
+.wb-root[data-tone="studio"] .vp-sticky-card {
+  background: var(--ms-surf);
+  border: 1px solid transparent;
+}
+.wb-root[data-tone="studio"] .vp-sticky-card:hover {
+  background: var(--ms-surf-high);
+}
+.wb-root[data-tone="studio"] .vp-sticky-card.is-active {
+  border-color: var(--ms-primary);
+  background: color-mix(in srgb, var(--ms-primary) 12%, var(--ms-surf));
+}
+.vp-sticky-card-hd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.vp-sticky-card-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vp-sticky-card.is-active .vp-sticky-card-title {
+  color: var(--dsw-alias-brand-primary);
+}
+.vp-sticky-card-time {
+  flex: none;
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  white-space: nowrap;
+}
+.vp-sticky-card-excerpt {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.vp-sticky-card-excerpt.is-empty {
+  opacity: 0.55;
+  font-style: italic;
+}
+.vp-sticky-side-hd {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 8px 6px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+.vp-sticky-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.vp-sticky-back-btn:hover {
+  background: var(--dsw-alias-bg-layer-2);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent);
+}
+.vp-sticky-side-sub {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+.vp-sticky-side-list {
+  padding: 4px 8px 10px;
+}
+.vp-sticky-side-card {
+  padding: 8px 10px;
+  margin-bottom: 6px;
 }
 
 .wb-root[data-tone="studio"] .vp-lp-btn {
@@ -41540,6 +42515,42 @@ html.dark .wb-root[data-skin="native"] .wb-skin-menu,
 }
 .vp-foot-read-btn.is-speech-off {
   opacity: 0.58;
+}
+.vp-foot-voice-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.vp-foot-voice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.vp-foot-voice-btn.is-recording {
+  border-color: var(--dsw-alias-state-error-primary, rgba(224, 90, 90, 0.9));
+  color: var(--dsw-alias-state-error-primary, rgba(224, 90, 90, 0.95));
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, rgba(224, 90, 90, 0.9)) 12%, transparent);
+}
+.vp-foot-voice-btn.is-busy {
+  border-color: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-brand-primary);
+}
+.vp-foot-voice-btn.is-speech-off {
+  opacity: 0.58;
+}
+.vp-foot-voice-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  padding: 0;
+  color: var(--dsw-alias-label-secondary);
+}
+.vp-foot-voice-cancel:hover {
+  color: var(--dsw-alias-state-error-primary, rgba(224, 90, 90, 0.95));
 }
 .wb-seek-tip {
   position: fixed;

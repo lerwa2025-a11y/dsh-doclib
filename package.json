@@ -1,6 +1,6 @@
 {
   "name": "dsh-doclib",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "工作台：一个插件、一个页面——素材库（含文案）与写作台双板块（递归文件夹读写 md/文本/图片/电子书，Obsidian 式实时预览编辑与电子书阅读），带回收站、助手暂存区、控制台（预设/工具/技能/MCP 配置）、配音台与桌面悬浮宠物。",
   "type": "module",
   "main": "index.js",
