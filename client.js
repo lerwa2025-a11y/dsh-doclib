@@ -529,6 +529,8 @@ window.__ModuleLoader__.load({
         writeProjectInfo: '项目信息',
         writeNoProject: '还没有项目',
         writeNewProject: '新建项目',
+        writeResume: '继续写',
+        writeResumePara: '第 {n} 段',
         /* 项目删除（2026-11-18） */
         writeDeleteConfirm: '确定删除项目',
         writeDeleteConfirmSub: '整个项目文件夹会移入回收站，之后可从回收站恢复。',
@@ -1242,6 +1244,8 @@ window.__ModuleLoader__.load({
         writeProjectInfo: 'Project info',
         writeNoProject: 'No projects yet',
         writeNewProject: 'New project',
+        writeResume: 'Continue',
+        writeResumePara: 'para {n}',
         /* 项目删除（2026-11-18） */
         writeDeleteConfirm: 'Delete project',
         writeDeleteConfirmSub: 'The whole project folder will be moved to trash and can be restored.',
@@ -6648,6 +6652,34 @@ function useScrollMemo(bucket, selector, ready) {
       })
     }
 
+    /*
+     * 无封面时的排版封面（2026-12-29 大王要求）：十几本褐色默认封面放一起分不清。
+     * 用书名算一个稳定的色相（同名永远同色），再从文件名里拆出作者：
+     *   「书名 - 作者」「书名_作者」「书名 — 作者」「【作者】书名」「[作者]书名」「书名 作者：某某」
+     * 拆不出来就只放书名。整本书名被《》包住时去掉书名号，排版更干净。
+     */
+    function genBookCoverOf(rawTitle) {
+      let title = String(rawTitle || '').trim()
+      let author = ''
+      let m = title.match(/^[【\[]([^】\]]{1,20})[】\]]\s*(.+)$/)
+      if (m) { author = m[1].trim(); title = m[2].trim() }
+      if (author === '') {
+        m = title.match(/^(.+?)\s*(?:作者[:：]|著[:：])\s*(.{1,20})$/)
+        if (m) { title = m[1].trim(); author = m[2].trim() }
+      }
+      if (author === '') {
+        m = title.match(/^(.+?)\s+(?:-|—|–|by)\s+(.{1,20})$/i) || title.match(/^(.+?)[_—]+(.{1,20})$/)
+        if (m) { title = m[1].trim(); author = m[2].trim() }
+      }
+      author = author.replace(/[（(]?(?:著|编著|译)[)）]?$/, '').trim()
+      const wrapped = title.match(/^《([^《》]+)》$/)
+      if (wrapped) title = wrapped[1]
+      let hash = 0
+      const seed = String(rawTitle || '')
+      for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0
+      return { title: title || String(rawTitle || ''), author, hue: hash % 360, angle: 140 + (hash >>> 9) % 50 }
+    }
+
     /** 电子书卡片封面：epub/mobi/azw3 懒加载提取真实封面，无封面或 txt/pdf 优雅降级为默认书封。 */
     const EBOOK_COVER_EXT_RE = /\.(epub|mobi|azw3|azw)$/i
     function BookCoverBox(props) {
@@ -6694,12 +6726,20 @@ function useScrollMemo(bucket, selector, ready) {
             })
           : null,
         !loaded
-          ? h(
-              'div',
-              { className: 'vp-book-cover-fallback', 'aria-hidden': 'true' },
-              h('span', { className: 'vp-book-spine' }),
-              h('span', { className: 'vp-book-cover-title' }, title),
-            )
+          ? (() => {
+              const gen = genBookCoverOf(title)
+              return h(
+                'div',
+                { className: 'vp-book-cover-fallback is-gen', 'aria-hidden': 'true', style: { '--bk-h': String(gen.hue), '--bk-a': gen.angle + 'deg' } },
+                h('span', { className: 'vp-book-spine' }),
+                h('span', { className: 'vp-book-gen-frame' }),
+                h('span', { className: 'vp-book-gen-body' },
+                  h('span', { className: 'vp-book-cover-title' }, gen.title),
+                  h('span', { className: 'vp-book-gen-rule' }),
+                  gen.author !== '' ? h('span', { className: 'vp-book-gen-author' }, gen.author) : null,
+                ),
+              )
+            })()
           : null,
         h(
           'div',
@@ -13734,7 +13774,9 @@ function useScrollMemo(bucket, selector, ready) {
            *   工具条固定部分降到约 360px，600px 窗口也装得下。
            */
             h('div', { className: 'vp-editor' }, editorContent),
-            doc
+            /* 底栏只跟着「当前分区里打开的文件」走（2026-12-29 修）：
+               从电子书切回笔记主页时 doc 还留着电子书，旧写法会把「本章字数 / 第 N 章 / 只读」带到主页底部 */
+            doc && openedBelongsToGroup
               ? h(
                   'div',
                   { className: 'vp-docfoot' },
@@ -27814,16 +27856,33 @@ function useScrollMemo(bucket, selector, ready) {
                 h(
                   'div',
                   { className: 'vp-empty-acts' },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'vp-lp-btn is-primary',
-                      onClick: () => { if (typeof props.onCreateProject === 'function') props.onCreateProject() },
-                    },
-                    h(BoardIcon, { name: 'plus', className: 'wb-ic-sm' }),
-                    h('span', null, t('writeNewProject')),
-                  ),
+                  /* 主按钮（2026-12-29 大王要求）：有上次写过的章节就「继续写」回到那一章那一段；一章没写过才给「新建项目」 */
+                  props.resume && props.resume.item
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'vp-lp-btn is-primary wbg-resume-btn',
+                          title: props.resume.title,
+                          onClick: () => { if (typeof props.onResume === 'function') props.onResume(props.resume) },
+                        },
+                        h(BoardIcon, { name: 'pen', className: 'wb-ic-sm' }),
+                        h('span', null, t('writeResume')),
+                        h('span', { className: 'wbg-resume-t' }, props.resume.title),
+                        props.resume.para > 0
+                          ? h('span', { className: 'wbg-resume-p' }, t('writeResumePara').replace('{n}', String(props.resume.para)))
+                          : null,
+                      )
+                    : h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'vp-lp-btn is-primary',
+                          onClick: () => { if (typeof props.onCreateProject === 'function') props.onCreateProject() },
+                        },
+                        h(BoardIcon, { name: 'plus', className: 'wb-ic-sm' }),
+                        h('span', null, t('writeNewProject')),
+                      ),
                   h(
                     'button',
                     {
@@ -29126,6 +29185,108 @@ function useScrollMemo(bucket, selector, ready) {
 
         const writeDraftRef = useRef(draft)
         writeDraftRef.current = draft
+        /*
+         * 写作位置记忆（2026-12-29 大王要求）：首页「继续写」要回到上次停的那一章那一段。
+         * 按库根隔离存在 localStorage：{ [章节路径]: { line, para, at } }，最多留 60 条。
+         *   line = 编辑区 .md-line 的 data-line（源码行号，定位用）
+         *   para = 换算出的第几段（非空行计数，给首页显示用）
+         * 记录来源：光标所在行（优先，最能代表「写到哪」）+ 滚动时视口顶部第一行。
+         */
+        const writePosKey = 'dsh-notes:writePos::' + root
+        const readWritePos = () => {
+          try {
+            const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(writePosKey) : null
+            const parsed = raw ? JSON.parse(raw) : {}
+            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+          } catch { return {} }
+        }
+        const [writePosTick, setWritePosTick] = useState(0)
+        const saveWritePos = (path, line) => {
+          if (typeof path !== 'string' || path === '' || !Number.isFinite(line) || line < 0) return
+          const lines = String(writeDraftRef.current || '').split('\n')
+          let para = 0
+          for (let i = 0; i <= line && i < lines.length; i += 1) {
+            if (lines[i].trim() !== '' && !/^#{1,6}\s/.test(lines[i].trim())) para += 1
+          }
+          const all = readWritePos()
+          const prev = all[path]
+          if (prev && prev.line === line) return
+          all[path] = { line, para: Math.max(1, para), at: Date.now() }
+          const keys = Object.keys(all)
+          if (keys.length > 60) {
+            keys.sort((a, b) => Number((all[a] && all[a].at) || 0) - Number((all[b] && all[b].at) || 0))
+            for (const k of keys.slice(0, keys.length - 60)) delete all[k]
+          }
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem(writePosKey, JSON.stringify(all)) } catch {}
+        }
+        useEffect(() => {
+          const curPath = file && typeof file.path === 'string' && file.path.includes('/正文/') ? file.path : ''
+          if (curPath === '') return undefined
+          let scrollTimer = 0
+          const lineOfNode = (node) => {
+            const el = node && node.nodeType === 1 ? node : (node ? node.parentElement : null)
+            const lineEl = el && typeof el.closest === 'function' ? el.closest('.md-line[data-line]') : null
+            if (!lineEl) return -1
+            const n = Number(lineEl.getAttribute('data-line'))
+            return Number.isFinite(n) ? n : -1
+          }
+          const onSel = () => {
+            const surface = editorRef.current
+            const sel = typeof window !== 'undefined' && window.getSelection ? window.getSelection() : null
+            if (!surface || !sel || sel.rangeCount === 0 || !surface.contains(sel.anchorNode)) return
+            const n = lineOfNode(sel.anchorNode)
+            if (n >= 0) saveWritePos(curPath, n)
+          }
+          const onScroll = (event) => {
+            const scroller = event && event.target && event.target.nodeType === 1 ? event.target : null
+            if (!scroller) return
+            if (scrollTimer) clearTimeout(scrollTimer)
+            scrollTimer = setTimeout(() => {
+              scrollTimer = 0
+              const top = scroller.getBoundingClientRect().top
+              for (const el of scroller.querySelectorAll('.md-line[data-line]')) {
+                if (el.getBoundingClientRect().bottom > top + 4) {
+                  const n = Number(el.getAttribute('data-line'))
+                  if (Number.isFinite(n)) saveWritePos(curPath, n)
+                  break
+                }
+              }
+            }, 400)
+          }
+          const host = writeDocRef.current
+          document.addEventListener('selectionchange', onSel)
+          if (host) host.addEventListener('scroll', onScroll, true)
+          return () => {
+            if (scrollTimer) clearTimeout(scrollTimer)
+            document.removeEventListener('selectionchange', onSel)
+            if (host) host.removeEventListener('scroll', onScroll, true)
+            setWritePosTick((n) => n + 1)
+          }
+          // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [file && file.path, writePosKey])
+        /* 「继续写」：打开章节后滚到记下的那一行并短暂高亮；编辑区异步绘制，最多重试约 1.6 秒 */
+        const pendingResumeRef = useRef(null)
+        useEffect(() => {
+          const want = pendingResumeRef.current
+          if (!want || !file || file.path !== want.path) return undefined
+          pendingResumeRef.current = null
+          let tries = 0
+          let timer = 0
+          const attempt = () => {
+            const host = writeDocRef.current
+            const target = host ? host.querySelector('.md-line[data-line="' + want.line + '"]') : null
+            if (target) {
+              target.scrollIntoView({ block: 'center' })
+              target.classList.add('wbg-resume-flash')
+              setTimeout(() => { try { target.classList.remove('wbg-resume-flash') } catch {} }, 1800)
+              return
+            }
+            tries += 1
+            if (tries < 20) timer = setTimeout(attempt, 80)
+          }
+          timer = setTimeout(attempt, 60)
+          return () => { if (timer) clearTimeout(timer) }
+        }, [file && file.path])
         const save = async (silent, overrideText) => {
           if (!file) return
           /* 只读文件（含 项目.md）一律不落盘（2026-12-13 大王要求） */
@@ -30089,6 +30250,23 @@ function useScrollMemo(bucket, selector, ready) {
               : writeRecent,
             onOpenRecent: (item) => void openWriteRecent(item),
             onCreateProject: openNewProject,
+            resume: (() => {
+              void writePosTick
+              const inProj = (item) => !project || (
+                (typeof project.path === 'string' && project.path !== '' && typeof item.path === 'string' && item.path.startsWith(project.path + '/'))
+                || item.projectName === project.name
+                || item.projectName === project.title
+              )
+              const last = writeRecent.find((item) => item && typeof item.path === 'string' && item.path.includes('/正文/') && inProj(item))
+              if (!last) return null
+              const pos = readWritePos()[last.path] || null
+              return { item: last, title: last.title || last.name || '', para: pos && pos.para ? pos.para : 0, line: pos && Number.isFinite(pos.line) ? pos.line : -1 }
+            })(),
+            onResume: (resume) => {
+              if (!resume || !resume.item) return
+              pendingResumeRef.current = resume.line >= 0 ? { path: resume.item.path, line: resume.line } : null
+              void openWriteRecent(resume.item)
+            },
             onCreateChapter: () => {
               if (!project) { flash(t('writeNeedProjectHint')); return }
               const vols = namedVolumes()
@@ -32130,6 +32308,21 @@ mark.df-hit[data-active="true"] {
 .vp-book-spine { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: linear-gradient(90deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent), color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent)); border-right: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 55%, transparent); }
 .vp-book-cover-title { font-size: 13px; font-weight: 650; line-height: 1.45; color: var(--dsw-alias-label-secondary); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
 .vp-book-cover-overlay { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; align-items: center; gap: 6px; pointer-events: none; }
+/* 无封面时按书名生成的排版封面（2026-12-29）：色相由书名哈希决定，同名同色 */
+.vp-book-cover-fallback.is-gen { background: linear-gradient(var(--bk-a, 155deg), hsl(var(--bk-h) 34% 30%), hsl(var(--bk-h) 40% 15%)); padding: 26px 18px 14px 24px; }
+.vp-book-cover-fallback.is-gen .vp-book-spine { width: 10px; background: linear-gradient(90deg, hsl(var(--bk-h) 30% 10% / .75), hsl(var(--bk-h) 30% 22% / .2)); border-right: 1px solid hsl(var(--bk-h) 40% 70% / .18); }
+.vp-book-gen-frame { position: absolute; top: 10px; bottom: 10px; left: 20px; right: 10px; border: 1px solid hsl(var(--bk-h) 45% 78% / .22); pointer-events: none; }
+.vp-book-gen-body { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 100%; }
+.vp-book-cover-fallback.is-gen .vp-book-cover-title { font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif; font-size: 15px; font-weight: 700; letter-spacing: .04em; color: hsl(var(--bk-h) 35% 93%); text-shadow: 0 1px 2px hsl(var(--bk-h) 40% 8% / .5); }
+.vp-book-gen-rule { width: 28px; height: 1px; background: hsl(var(--bk-h) 50% 78% / .55); }
+.vp-book-gen-author { font-size: 11px; letter-spacing: .08em; color: hsl(var(--bk-h) 30% 82% / .85); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 写作台首页「继续写」主按钮（2026-12-29）：章名过长截断，段落号弱化 */
+.vp-lp-btn.wbg-resume-btn { max-width: 100%; min-width: 0; }
+.wbg-resume-t { min-width: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.wbg-resume-p { flex: none; font-size: 11.5px; opacity: .78; font-variant-numeric: tabular-nums; }
+.wbg-resume-t::before { content: "·"; margin-right: 6px; opacity: .7; }
+.md-line.wbg-resume-flash { animation: wbg-resume-flash 1.8s ease-out; }
+@keyframes wbg-resume-flash { 0% { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent); } 100% { background: transparent; } }
 .vp-book-ext { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 7px; border-radius: 6px; background: rgba(16, 18, 24, .72); backdrop-filter: blur(6px); color: rgba(244, 246, 250, 0.96); }
 .vp-book-dir { max-width: 110px; font-size: 10.5px; padding: 2px 6px; border-radius: 6px; background: rgba(16, 18, 24, .62); color: rgba(255, 255, 255, .86); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vp-book-body { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-between; padding: 10px 12px 11px; gap: 8px; }
