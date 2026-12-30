@@ -7062,6 +7062,12 @@ function useScrollMemo(bucket, selector, ready) {
           if (rafId) cancelAnimationFrame(rafId)
           rafId = requestAnimationFrame(update)
         }
+        const onSelChange = () => {
+          const sel = typeof window !== 'undefined' && window.getSelection ? window.getSelection() : null
+          if (!sel || sel.rangeCount === 0 || sel.isCollapsed || String(sel.toString() || '').trim().length < 2) {
+            setPop(null)
+          }
+        }
         const onDown = (ev) => {
           if (popRef.current && popRef.current.contains(ev.target)) return
           setPop(null)
@@ -7072,14 +7078,16 @@ function useScrollMemo(bucket, selector, ready) {
         const onScroll = () => setPop(null)
         document.addEventListener('mouseup', schedule)
         document.addEventListener('keyup', schedule)
-        document.addEventListener('mousedown', onDown)
+        document.addEventListener('selectionchange', onSelChange)
+        document.addEventListener('mousedown', onDown, true)
         document.addEventListener('keydown', onKey)
         window.addEventListener('scroll', onScroll, true)
         return () => {
           if (rafId) cancelAnimationFrame(rafId)
           document.removeEventListener('mouseup', schedule)
           document.removeEventListener('keyup', schedule)
-          document.removeEventListener('mousedown', onDown)
+          document.removeEventListener('selectionchange', onSelChange)
+          document.removeEventListener('mousedown', onDown, true)
           document.removeEventListener('keydown', onKey)
           window.removeEventListener('scroll', onScroll, true)
         }
@@ -7995,8 +8003,34 @@ function useScrollMemo(bucket, selector, ready) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [chapterBody])
 
-      // 打开电子书后，自动恢复到上次读到的章节与段落（精确到段落，回退滚动比例）
+      // 电子书阅读区当前是否处于可见挂载态（切分区 / 切写作台 / 开控制台后切回来时用于精准恢复位置与重绑滚动监听）
+      const ebookReaderVisible = Boolean(
+        props.paneActive !== false
+        && props.consoleOpen !== true
+        && mode === 'read'
+        && doc
+        && doc.path
+        && activeGroup === '电子书'
+        && String(doc.path).startsWith('素材/电子书/'),
+      )
+      const prevEbookVisibleRef = useRef(ebookReaderVisible)
+      if (ebookReaderVisible && !prevEbookVisibleRef.current && doc && doc.path) {
+        const saved = ebookProgressRef.current && ebookProgressRef.current[doc.path]
+        if (saved && !pendingRestorePosRef.current) {
+          pendingRestorePosRef.current = {
+            path: doc.path,
+            chapterIndex: pagedBook ? chapterIndex : 0,
+            paraIndex: Number(saved.paraIndex) || 0,
+            chapterRatio: Number(saved.chapterRatio) || 0,
+            scrollTop: Number(saved.scrollTop) || 0,
+          }
+        }
+      }
+      prevEbookVisibleRef.current = ebookReaderVisible
+
+      // 打开电子书或从其他板块切回电子书后，自动恢复到上次读到的章节与段落（精确到段落，回退滚动像素/比例）
       useEffect(() => {
+        if (!ebookReaderVisible) return undefined
         const pending = pendingRestorePosRef.current
         if (!pending || !doc || doc.path !== pending.path || mode !== 'read') return undefined
         if (pagedBook) {
@@ -8008,9 +8042,9 @@ function useScrollMemo(bucket, selector, ready) {
           raf2 = requestAnimationFrame(() => {
             const cur = pendingRestorePosRef.current
             if (!cur || !doc || doc.path !== cur.path) return
-            pendingRestorePosRef.current = null
             const scrollEl = getReadScrollEl()
-            if (!scrollEl) return
+            if (!scrollEl || scrollEl.clientHeight === 0) return
+            pendingRestorePosRef.current = null
             const paras = getReadParaEls()
             if (cur.paraIndex > 0 && cur.paraIndex < paras.length) {
               const targetEl = paras[cur.paraIndex]
@@ -8018,6 +8052,10 @@ function useScrollMemo(bucket, selector, ready) {
               const boxRect = scrollEl.getBoundingClientRect()
               const nextTop = scrollEl.scrollTop + (elRect.top - boxRect.top) - 16
               scrollEl.scrollTop = Math.max(0, nextTop)
+              return
+            }
+            if (cur.scrollTop > 0) {
+              scrollEl.scrollTop = cur.scrollTop
               return
             }
             if (cur.chapterRatio > 0) {
@@ -8031,11 +8069,11 @@ function useScrollMemo(bucket, selector, ready) {
           cancelAnimationFrame(raf2)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [doc && doc.path, mode, pagedBook, chapterBusy, chapterBody, chapterIndex])
+      }, [ebookReaderVisible, doc && doc.path, mode, pagedBook, chapterBusy, chapterBody, chapterIndex])
 
-      // 实时记忆电子书阅读进度（章 + 段落 + 百分比），防抖落盘 + 离开时立即保存
+      // 实时记忆电子书阅读进度（章 + 段落 + 像素 + 百分比），防抖落盘 + 离开时立即保存
       useEffect(() => {
-        if (mode !== 'read' || !doc || !doc.path) return undefined
+        if (!ebookReaderVisible || mode !== 'read' || !doc || !doc.path) return undefined
         const path = doc.path
         const isTrackable = /\.(txt|mobi|azw3|azw|epub)$/i.test(path) || path.startsWith('素材/电子书/')
         if (!isTrackable) return undefined
@@ -8044,7 +8082,8 @@ function useScrollMemo(bucket, selector, ready) {
         const captureProgress = () => {
           if (pendingRestorePosRef.current && pendingRestorePosRef.current.path === path) return
           const scrollEl = getReadScrollEl()
-          if (!scrollEl) return
+          // 容器已隐藏或卸载（clientHeight/scrollHeight 为 0）时绝不覆写已存进度
+          if (!scrollEl || scrollEl.clientHeight === 0 || scrollEl.scrollHeight === 0) return
           const maxScroll = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight)
           const scrollTop = Math.max(0, scrollEl.scrollTop)
           const chapterRatio = maxScroll > 0 ? Math.min(1, scrollTop / maxScroll) : 0
@@ -8069,6 +8108,7 @@ function useScrollMemo(bucket, selector, ready) {
             chapterIndex: curChap,
             totalChapters,
             paraIndex,
+            scrollTop,
             chapterRatio,
             percent,
           })
@@ -8091,7 +8131,7 @@ function useScrollMemo(bucket, selector, ready) {
           if (innerEl && innerEl !== rootEl) innerEl.removeEventListener('scroll', onScroll)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [mode, doc && doc.path, pagedBook, book, chapterIndex, chapterBusy, chapterBody])
+      }, [ebookReaderVisible, mode, doc && doc.path, pagedBook, book, chapterIndex, chapterBusy, chapterBody])
 
       const gotoChapter = (nextIndex, options) => {
         if (!pagedBook || !Array.isArray(book.chapters)) return
@@ -8556,10 +8596,9 @@ function useScrollMemo(bucket, selector, ready) {
           setSelToolbar(null)
           return undefined
         }
-        const onMouseUp = (ev) => {
-          if (ev && ev.target && typeof ev.target.closest === 'function') {
-            if (ev.target.closest('.vp-ebook-selbar, .vp-note-modal, .vp-mark-pop')) return
-          }
+        let selRaf = 0
+        const evalSelection = () => {
+          selRaf = 0
           const rootEl = readerRef.current
           const container = rootEl ? rootEl.querySelector('.vp-read') : null
           if (!container) return
@@ -8618,12 +8657,39 @@ function useScrollMemo(bucket, selector, ready) {
           setActiveMarkPop(null)
           setSelToolbar({ x: cx, y: cy, quote: text, paraIndex, offset, length: text.length })
         }
+        const onMouseUp = (ev) => {
+          if (ev && ev.target && typeof ev.target.closest === 'function') {
+            if (ev.target.closest('.vp-ebook-selbar, .vp-note-modal, .vp-mark-pop')) return
+          }
+          // 延迟到下一帧读取选区：点在已选文字内部取消框选时，Chromium 会在 mouseup 后才折叠选区，
+          // 同步读取会误以为仍处于选中态而把浮条重新弹出来。
+          if (selRaf) cancelAnimationFrame(selRaf)
+          selRaf = requestAnimationFrame(evalSelection)
+        }
+        const onSelChange = () => {
+          const sel = window.getSelection ? window.getSelection() : null
+          if (!sel || sel.isCollapsed || sel.rangeCount === 0 || String(sel.toString() || '').trim() === '') {
+            if (selRaf) { cancelAnimationFrame(selRaf); selRaf = 0 }
+            setSelToolbar(null)
+          }
+        }
         const onMouseDown = (ev) => {
           if (ev && ev.target && typeof ev.target.closest === 'function') {
             if (ev.target.closest('.vp-ebook-selbar, .vp-note-modal, .vp-mark-pop')) return
           }
+          if (selRaf) { cancelAnimationFrame(selRaf); selRaf = 0 }
           setSelToolbar(null)
           setActiveMarkPop(null)
+        }
+        const onKeyDown = (ev) => {
+          if (ev && ev.key === 'Escape') {
+            if (selRaf) { cancelAnimationFrame(selRaf); selRaf = 0 }
+            setSelToolbar(null)
+            setActiveMarkPop(null)
+          }
+        }
+        const onScroll = () => {
+          setSelToolbar(null)
         }
         const onClick = (ev) => {
           const target = ev && ev.target
@@ -8641,11 +8707,18 @@ function useScrollMemo(bucket, selector, ready) {
           setActiveMarkPop({ id: noteId, x: cx, y: cy })
         }
         document.addEventListener('mouseup', onMouseUp)
-        document.addEventListener('mousedown', onMouseDown)
+        document.addEventListener('selectionchange', onSelChange)
+        document.addEventListener('mousedown', onMouseDown, true)
+        document.addEventListener('keydown', onKeyDown)
+        window.addEventListener('scroll', onScroll, true)
         document.addEventListener('click', onClick)
         return () => {
+          if (selRaf) cancelAnimationFrame(selRaf)
           document.removeEventListener('mouseup', onMouseUp)
-          document.removeEventListener('mousedown', onMouseDown)
+          document.removeEventListener('selectionchange', onSelChange)
+          document.removeEventListener('mousedown', onMouseDown, true)
+          document.removeEventListener('keydown', onKeyDown)
+          window.removeEventListener('scroll', onScroll, true)
           document.removeEventListener('click', onClick)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -14405,6 +14478,9 @@ function useScrollMemo(bucket, selector, ready) {
               onToggleCollapse: typeof props.onToggleRight === 'function' ? props.onToggleRight : undefined,
               style: vaultConsoleOpen ? { display: 'none' } : { width: asideW + 'px' },
               getContext: () => {
+                const activeMediaFolder = isMediaBoard
+                  ? (effectiveMediaSubDir !== '' ? (activeGroupPath + '/' + effectiveMediaSubDir) : activeGroupPath)
+                  : ''
                 if (doc && openedFile) {
                   const text = typeof draft === 'string' && draft !== '' ? draft : (doc.text || '')
                   const ex = buildContextExcerpt(text, '', 0)
@@ -14412,8 +14488,33 @@ function useScrollMemo(bucket, selector, ready) {
                     docKind: '素材资料',
                     fileTitle: doc.title || vaultTitleOf(openedFile.path),
                     filePath: openedFile.path,
+                    ...(activeMediaFolder ? { folderPath: activeMediaFolder } : {}),
                     words: text.length,
                     ...ex,
+                  }
+                }
+                if (isMediaBoard) {
+                  if (typeof inlineVideoPath === 'string' && inlineVideoPath !== '') {
+                    return {
+                      docKind: '视频',
+                      fileTitle: vaultTitleOf(inlineVideoPath),
+                      filePath: inlineVideoPath,
+                      ...(activeMediaFolder ? { folderPath: activeMediaFolder } : {}),
+                    }
+                  }
+                  if (inlineAudioFile && typeof inlineAudioFile.path === 'string' && inlineAudioFile.path !== '') {
+                    return {
+                      docKind: '音频',
+                      fileTitle: inlineAudioFile.name || vaultTitleOf(inlineAudioFile.path),
+                      filePath: inlineAudioFile.path,
+                      ...(activeMediaFolder ? { folderPath: activeMediaFolder } : {}),
+                    }
+                  }
+                  if (activeMediaFolder) {
+                    return {
+                      docKind: '素材目录',
+                      folderPath: activeMediaFolder,
+                    }
                   }
                 }
                 const item = openedFile || selected
@@ -14431,7 +14532,13 @@ function useScrollMemo(bucket, selector, ready) {
               liveDocText: (doc && doc.readOnly !== true && doc.paged !== true) ? draft : '',
               activeRef: openedFile
                 ? { kind: '素材', label: openedFile.name || vaultTitleOf(openedFile.path), path: openedFile.path }
-                : (selected ? { kind: '素材目录', label: selected.name, path: selected.path } : null),
+                : (isMediaBoard && typeof inlineVideoPath === 'string' && inlineVideoPath !== ''
+                  ? { kind: '视频', label: vaultTitleOf(inlineVideoPath), path: inlineVideoPath }
+                  : (isMediaBoard && inlineAudioFile && typeof inlineAudioFile.path === 'string' && inlineAudioFile.path !== ''
+                    ? { kind: '音频', label: inlineAudioFile.name || vaultTitleOf(inlineAudioFile.path), path: inlineAudioFile.path }
+                    : (isMediaBoard && activeGroupPath
+                      ? { kind: '素材目录', label: effectiveMediaSubDir || activeGroup, path: effectiveMediaSubDir !== '' ? (activeGroupPath + '/' + effectiveMediaSubDir) : activeGroupPath }
+                      : (selected ? { kind: '素材目录', label: selected.name, path: selected.path } : null)))),
               onReplaceRewrite: (incoming, anchor) => {
                 const curDoc = vaultDocRef.current
                 if (!curDoc || curDoc.readOnly === true || curDoc.paged === true) return null
@@ -19386,7 +19493,7 @@ function useScrollMemo(bucket, selector, ready) {
             needsWorkspaceSetup ? null : h(
               'div',
               { className: 'wb-pane', hidden: tab !== 'vault' },
-              h(VaultPage, { t, ctx, embedded: true, root, refreshTick, onVaultMutated: () => setRefreshTick((tk) => tk + 1), onOpenTrash: () => { setTrashReturnTab('vault'); setTab('trash') }, consoleOpen: boardConsoleOpen.vault, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, vault: Boolean(v) })), onSwitchBoardConsole: switchToBoardConsole, onJumpToMaterialAssistant: jumpToMaterialAssistant, onJumpToScratch: jumpToScratch, assistantPrefill, leftHidden, onToggleLeft: toggleLeftHidden, rightHidden, onToggleRight: toggleRightHidden }),
+              h(VaultPage, { t, ctx, embedded: true, paneActive: tab === 'vault', root, refreshTick, onVaultMutated: () => setRefreshTick((tk) => tk + 1), onOpenTrash: () => { setTrashReturnTab('vault'); setTab('trash') }, consoleOpen: boardConsoleOpen.vault, onSetConsoleOpen: (v) => setBoardConsoleOpen((p) => ({ ...p, vault: Boolean(v) })), onSwitchBoardConsole: switchToBoardConsole, onJumpToMaterialAssistant: jumpToMaterialAssistant, onJumpToScratch: jumpToScratch, assistantPrefill, leftHidden, onToggleLeft: toggleLeftHidden, rightHidden, onToggleRight: toggleRightHidden }),
             ),
             !needsWorkspaceSetup && tab === 'pet'
               ? (() => {

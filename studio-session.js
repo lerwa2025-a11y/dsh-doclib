@@ -151,12 +151,6 @@ export async function openSession(ctx, options) {
  * mode: 'queue' —— 排成下一轮（工作台场景要的就是这个）。
  */
 
-const BOARD_ROLE_GUIDE = {
-  write: '[写作区共创助手] 你是专业小说共创助手。磁盘结构：写作/<项目>/正文/<卷>/<章>.md、设定/<分类>.md、人物/<人名>.md。请结合当前书目、章节、设定与人物保持人设口吻和伏笔连贯；如需直接修改文件，请读写对应路径。',
-  copy: '[素材区资料与文案助手] 你正在协助用户管理 素材/ 下的笔记、文案、电子书与多媒体资料，并协助撰写、润色与打磨 素材/文案/ 下的文案稿件。工作台已内置「配音台」，需要给文档/文案配音时请优先调用 doclib_tts_dub（及 doclib_tts_voices）直接合成音频到 素材/音频/。',
-  vault: '[素材区资料与文案助手] 你正在协助用户管理 素材/ 下的笔记、文案、电子书与多媒体资料，并协助撰写、润色与打磨 素材/文案/ 下的文案稿件。工作台已内置「配音台」，需要给文档/文案配音时请优先调用 doclib_tts_dub（及 doclib_tts_voices）直接合成音频到 素材/音频/。',
-}
-
 /**
  * 工作台前端实时焦点快照（供桌面悬浮宠物判断当前工作台是否正打开着某篇文档）。
  * 规则：
@@ -266,12 +260,10 @@ export function resolvePetChatContext({ root, board, writeProject, detachDoc } =
  */
 export function buildContextHeader(board, context) {
   const b = typeof board === 'string' ? board.trim() : ''
-  const guide = BOARD_ROLE_GUIDE[b] || ''
   const ctx = context && typeof context === 'object' ? context : null
-  if (guide === '' && !ctx) return ''
+  if (!ctx) return ''
 
   const lines = []
-  if (guide !== '') lines.push(guide)
 
   if (ctx) {
     if (typeof ctx.projectTitle === 'string' && ctx.projectTitle !== '') {
@@ -283,6 +275,9 @@ export function buildContextHeader(board, context) {
     }
     if (typeof ctx.volumeTitle === 'string' && ctx.volumeTitle !== '') {
       lines.push('当前卷: ' + ctx.volumeTitle)
+    }
+    if (typeof ctx.folderPath === 'string' && ctx.folderPath.trim() !== '') {
+      lines.push('当前浏览文件夹: ' + ctx.folderPath.trim())
     }
     if (typeof ctx.filePath === 'string' && ctx.filePath !== '') {
       const kind = typeof ctx.docKind === 'string' && ctx.docKind !== '' ? '[' + ctx.docKind + '] ' : ''
@@ -710,8 +705,9 @@ export function startArchiveWatcher(ctx, onArchived) {
 }
 
 /**
- * 中断当前正在运行的会话轮次（2026-11-27）。
- * 优先调用 sessionController.abort/cancel/interrupt，兜底尝试活 Agent 上的方法。
+ * 中断当前正在运行的会话轮次（2026-11-27，2026-12-30 适配 DSH 0.4.x）。
+ * 新版 DSH 的 sessionController 已移除 abort()，改用单参数 cancel({ sessionId })；
+ * 保留 abort / interrupt / stop 兜底以兼容旧版，并最后回退到活 Agent 上的方法。
  */
 export async function abortSession(ctx, options) {
   const sessionId = options && typeof options.sessionId === 'string' ? options.sessionId : ''
@@ -719,7 +715,12 @@ export async function abortSession(ctx, options) {
   const ctrl = ctrlOf(ctx)
   if (!ctrl) throw new Error('no-session-controller')
 
-  for (const method of ['abort', 'cancel', 'interrupt', 'stop']) {
+  if (typeof ctrl.cancel === 'function') {
+    await ctrl.cancel({ sessionId })
+    return { ok: true, aborted: true, via: 'controller.cancel' }
+  }
+
+  for (const method of ['abort', 'interrupt', 'stop']) {
     if (typeof ctrl[method] === 'function') {
       await ctrl[method]({ sessionId }, AbortSignal.timeout(10000))
       return { ok: true, aborted: true, via: 'controller.' + method }
@@ -728,7 +729,7 @@ export async function abortSession(ctx, options) {
 
   try {
     const { agent } = await activateSession(ctx, sessionId)
-    for (const method of ['abort', 'cancel', 'interrupt', 'stop']) {
+    for (const method of ['cancel', 'abort', 'interrupt', 'stop']) {
       if (agent && typeof agent[method] === 'function') {
         await agent[method]()
         return { ok: true, aborted: true, via: 'agent.' + method }
